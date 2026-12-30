@@ -109,8 +109,33 @@ pub(crate) fn eingabewert(s: &str, grenzen: &RangeInclusive<f64>) -> Option<f64>
         .filter(|v| v.is_finite() && grenzen.contains(v))
 }
 
+// egui löst den Tastaturfokus bei Esc schon vor dem ersten Werkzeug.
+// Die erste Taste verwirft ausschließlich den Text im aktiven Maßfeld.
+// Sonst beendet dasselbe Esc auch die Bauteilauswahl im Grundriss.
+fn massfeld() -> Id {
+    Id::new("PLAN · aktives Maßfeld")
+}
+
+pub(crate) fn eingabe_abbrechen(c: &Context) {
+    if !c.input(|i| i.key_pressed(Key::Escape)) {
+        return;
+    }
+    let Some(feld) = c.data(|d| d.get_temp::<Id>(massfeld())) else { return };
+    if c.memory(|m| m.had_focus_last_frame(feld)) {
+        // Ein gelöschter Entwurf kann beim Fokuswechsel nicht nachträglich
+        // von DragValue übernommen werden.
+        c.data_mut(|d| {
+            d.remove::<String>(feld);
+            d.remove::<Id>(massfeld());
+        });
+        c.memory_mut(|m| m.surrender_focus(feld));
+        c.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+    }
+}
+
 pub(crate) fn feldhinweis(ui: &mut Ui, r: &Response, grenzen: &RangeInclusive<f64>, einheit: &str) {
     if !r.has_focus() { return; }
+    ui.data_mut(|d| d.insert_temp(massfeld(), r.id));
     let text = ui.data(|d| d.get_temp::<String>(r.id));
     if text.is_some_and(|s| eingabewert(&s, grenzen).is_none()) {
         ui.painter().rect_stroke(r.rect, 4, Stroke::new(1.5f32, RED), StrokeKind::Inside);
@@ -128,10 +153,10 @@ fn zeile(
     angle: bool,
     st: &mut Stand,
 ) -> bool {
+    let vorher = *v;
     let antwort = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.;
         name_zelle(ui, label);
-        let vorher = *v;
         let format = move |v:f64| if angle { format!("{v:.1}").replace('.', ",") } else { number(v) };
         let control = DragValue::new(v)
             .speed(if angle { 0.5 } else { 0.01 })
@@ -151,7 +176,9 @@ fn zeile(
         r
     }).inner;
     feldhinweis(ui, &antwort, &limits, if angle { "°" } else { "m" });
-    antwort.changed()
+    // DragValue meldet auch Änderungen am noch unbestätigten Text.
+    // Nur ein neues Maß darf Achsen und Öffnungsenden neu berechnen.
+    *v != vorher
 }
 
 /// Tabellenzeile mit einem Wert, der sich aus anderen ergibt.

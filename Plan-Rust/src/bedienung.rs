@@ -608,6 +608,7 @@ impl Plan {
             self.ng.open = false;
         }
         self.poll(c);
+        crate::inspektor::eingabe_abbrechen(c);
         self.mitrechnung_takt(c); // LIVE-01
         self.agentenlauf_takt(Some(c)); // KI-15
         self.entscheidungen_takt(Some(c)); // LIVE-04

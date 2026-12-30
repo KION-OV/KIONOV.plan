@@ -2933,19 +2933,32 @@ mod tests {
         d.click(zeile);
         assert_eq!(d.plan.sel, Some(id));
         assert_eq!(d.plan.doc, before);
-        for (eingabe,taste) in [("0,8",Key::Escape),("-1",Key::Enter),("0.8",Key::Enter)] {
-            for _ in 0..4 { d.draw(vec![]); }
-            let feld=d.c.data(|m|m.get_temp::<Rect>(Id::new(("Eingabe","Breite")))).unwrap();
+        let schritte = d.plan.back.len();
+        for (eingabe, taste) in [("0,8", Key::Escape), ("-1", Key::Enter), ("0.8", Key::Enter)] {
+            for _ in 0..4 {
+                d.draw(vec![]);
+            }
+            let feld = d.c.data(|m| m.get_temp::<Rect>(Id::new(("Eingabe", "Breite")))).unwrap();
             d.click(feld.center());
-            d.key(Key::A,true);
+            assert!(d.c.wants_keyboard_input(), "{eingabe} · {feld:?}");
+            d.key(Key::A, true);
             d.text(eingabe);
-            d.key(taste,false);
-            if eingabe != "0.8" { assert_eq!(d.plan.doc, before, "{eingabe}"); }
+            assert_eq!(d.plan.doc, before, "vor {taste:?}");
+            d.key(taste, false);
+            for _ in 0..3 {
+                d.draw(vec![]);
+            }
+            assert_eq!(d.plan.sel, Some(id), "Auswahl nach {eingabe} und {taste:?}");
+            if eingabe != "0.8" {
+                assert_eq!(d.plan.back.len(), schritte, "{eingabe}");
+                assert_eq!(d.plan.doc, before, "{eingabe}");
+            }
         }
-        let fenster=find(&d.plan.doc,id).unwrap();
-        assert!((fenster.a.dist(fenster.b)-0.8).abs()<1e-8);
-        d.key(Key::Z,true);
-        assert_eq!(d.plan.doc,before);
+        assert_eq!(d.plan.back.len(), schritte + 1, "{:?}", d.plan.notice);
+        let fenster = find(&d.plan.doc, id).unwrap();
+        assert!((fenster.a.dist(fenster.b) - 0.8).abs() < 1e-8, "{fenster:?} · {:?}", d.plan.notice);
+        d.key(Key::Z, true);
+        assert_eq!(d.plan.doc, before);
     }
     #[test]
     fn shortcut_search_and_keyboard_selection() {
