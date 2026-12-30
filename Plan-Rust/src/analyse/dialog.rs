@@ -614,8 +614,15 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
         }
     }
     for g in m.gaps.iter().filter(|g| g.floor == e.floor) {
+        if fach && g.an_teilwand(&m.teilwaende, &m.zones) {
+            continue;
+        }
         p.circle_filled(tr(g.position), 6., RED);
         p.circle_filled(tr(g.position), 2.5, WHITE);
+        if treffer.is_none() && zeiger.is_some_and(|pos| pos.distance(tr(g.position)) <= 8.) {
+            let info = g.wall.map_or_else(|| g.reason.clone(), |wand| format!("W{wand} · {}", g.reason));
+            response.clone().on_hover_text(info);
+        }
     }
     if let Some(s) = sun {
         let at = r.right_top() + vec2(-35., 35.);

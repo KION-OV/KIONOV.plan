@@ -47,6 +47,18 @@ const WANDSTUECK: &str = "Wandabschnitt ohne geschlossene Zone.";
 /// Wandachsen.
 pub(super) const INNENFLAECHE: &str = "Lichte Innenfläche nicht eindeutig. Raumkontur prüfen.";
 impl Gap {
+    /// Für Fachmodell und Zeichnung dieselben zwei geometrisch geklärten
+    /// Hinweise ausnehmen. Andere Lücken an derselben Wand bleiben sichtbar.
+    pub(super) fn an_teilwand(&self, teile: &[Face], zonen: &[Zone]) -> bool {
+        teile.iter().any(|f| {
+            self.wall == Some(f.wall)
+                && self.floor == zonen[f.from].floor
+                && ((self.reason == WANDSTUECK && self.position.dist((f.a + f.b) * 0.5) < EPS)
+                    || (self.reason == WANDENDE
+                        && (self.position.dist(f.a) < EPS || self.position.dist(f.b) < EPS)))
+        })
+    }
+
     pub fn vorlaeufig(&self) -> bool {
         [OHNE_ZONE, WANDHOEHE, WANDENDE, WANDSTUECK, INNENFLAECHE].contains(&self.reason.as_str())
     }
@@ -151,12 +163,8 @@ fn innenstueck(a: Pt, b: Pt, polygon: &[Pt]) -> bool {
 impl Model {
     /// Preserve the original diagnostics for PLAN's other analyses. The
     /// physics projection resolves just the two messages for this exact span.
-    pub(super) fn teilwaende_zuordnen(&mut self){
-        self.gaps.retain(|g| !self.teilwaende.iter().any(|f|{
-            g.wall==Some(f.wall) && g.floor==self.zones[f.from].floor &&
-            ((g.reason==WANDSTUECK && g.position.dist((f.a+f.b)*0.5)<EPS) ||
-             (g.reason==WANDENDE && (g.position.dist(f.a)<EPS || g.position.dist(f.b)<EPS)))
-        }));
+    pub(super) fn teilwaende_zuordnen(&mut self) {
+        self.gaps.retain(|g| !g.an_teilwand(&self.teilwaende, &self.zones));
     }
 
     pub fn from_plan(doc: &Doc, book: &Book) -> Self {
