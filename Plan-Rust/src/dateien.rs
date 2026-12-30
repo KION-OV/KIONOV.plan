@@ -382,6 +382,7 @@ impl Plan {
             || self.aussenleitungen.pending() // LAND-10
             || self.kollision.pending() // KOD-05
             || self.papierplan.pending() // ENT-04
+            || self.textentwurf.pending() // KI-08
             || self.keller.pending() // BIM-37
             || self.schornstein.pending() // BIM-37
             || self.fussbodenheizung.pending() // HEI-03

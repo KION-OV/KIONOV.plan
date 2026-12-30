@@ -209,6 +209,7 @@ impl Plan {
             || self.staende.open // KOD-04
             || self.kollision.open // KOD-05
             || self.papierplan.open // ENT-04
+            || self.textentwurf.open // KI-08
             || self.keller.open // BIM-37
             || self.schornstein.open // BIM-37
             || self.fussbodenheizung.open // HEI-03
@@ -722,6 +723,7 @@ impl Plan {
         self.staende_ui(c); // KOD-04
         self.kollision_ui(c); // KOD-05
         self.papierplan_ui(c); // ENT-04
+        self.textentwurf_ui(c); // KI-08
         crate::werkbereich::ui::<crate::keller::Bereich>(self, c); // BIM-37
         crate::werkbereich::ui::<crate::schornstein::Bereich>(self, c); // BIM-37
         crate::werkbereich::ui::<crate::fussbodenheizung::Bereich>(self, c); // HEI-03

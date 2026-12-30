@@ -158,6 +158,7 @@ pub struct Plan {
     pub(crate) staende: Box<crate::referenzen::staende::Editor>, // KOD-04
     pub(crate) kollision: Box<crate::kollision::Editor>, // KOD-05
     pub(crate) papierplan: Box<crate::papierplan::Editor>, // ENT-04
+    pub(crate) textentwurf: Box<crate::textentwurf::Editor>, // KI-08
     pub(crate) keller: Box<crate::werkbereich::Editor<crate::keller::Bereich>>, // BIM-37
     pub(crate) schornstein: Box<crate::werkbereich::Editor<crate::schornstein::Bereich>>, // BIM-37
     pub(crate) fussbodenheizung: Box<crate::werkbereich::Editor<crate::fussbodenheizung::Bereich>>, // HEI-03
@@ -404,6 +405,7 @@ impl Plan {
             staende: Default::default(), // KOD-04
             kollision: Default::default(), // KOD-05
             papierplan: Default::default(), // ENT-04
+            textentwurf: Default::default(), // KI-08
             keller: Default::default(), // BIM-37
             schornstein: Default::default(), // BIM-37
             fussbodenheizung: Default::default(), // HEI-03
@@ -1171,6 +1173,7 @@ impl Plan {
         self.staende = Default::default(); // KOD-04
         self.kollision = Default::default(); // KOD-05
         self.papierplan = Default::default(); // ENT-04
+        self.textentwurf = Default::default(); // KI-08
         self.keller = Default::default(); // BIM-37
         self.schornstein = Default::default(); // BIM-37
         self.fussbodenheizung = Default::default(); // HEI-03

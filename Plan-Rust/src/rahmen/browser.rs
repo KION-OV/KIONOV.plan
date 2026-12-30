@@ -256,6 +256,10 @@ impl Plan {
             if zeile(ui, "Papierplan …", "", self.papierplan.open, false) && frei {
                 self.run_entry_action(Action::Papierplan);
             }
+            // KI-08
+            if zeile(ui, "Entwurf aus Text …", "", self.textentwurf.open, false) && frei {
+                self.run_entry_action(Action::Textentwurf);
+            }
             // BIM-46
             if zeile(ui, "Wandformen …", "", self.wandformen.open, false) && frei {
                 self.run_entry_action(Action::Wandformen);
