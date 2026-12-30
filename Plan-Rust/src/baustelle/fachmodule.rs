@@ -358,7 +358,14 @@ impl Panel {
                         focus.push(model.reference(id)?.token)
                     }
                 }
-                grant(&mut db, &source, app, self.model.trim(), &focus)?;
+                // SURVEY liest die Kennung selbst wieder aus der .kplan.
+                // Aktuelle PLAN-Dateien führen ein Modell je Projekt.
+                let modell = if app == "survey" {
+                    source.project.as_str()
+                } else {
+                    self.model.trim()
+                };
+                grant(&mut db, &source, app, modell, &focus)?;
                 self.preview = None;
                 format!("Auftrag erteilt. Dieselbe .kplan in KIONOV.{app} öffnen und verknüpfen.")
             }
@@ -445,13 +452,15 @@ impl Panel {
             if api::APPS[self.app].0=="struct" {
                 if let Some(w)=self.tragangaben.zeigen(ui,d,b){action=Some(Command::Tragangabe(w))}
             }
-            ui.horizontal_wrapped(|ui|{
-                ui.label("Modellkennung");
-                ui.add(TextEdit::singleline(&mut self.model).hint_text("Stabile Kennung des Modells"));
-            });
             let survey=api::APPS[self.app].0=="survey";
             if survey {
+                ui.label("SURVEY liest die Modellkennung aus der Projektdatei.");
                 ui.checkbox(&mut self.current_storey,format!("Nur aktuelles Geschoss · {}",b.level_name(b.index())));
+            } else {
+                ui.horizontal_wrapped(|ui|{
+                    ui.label("Modellkennung");
+                    ui.add(TextEdit::singleline(&mut self.model).hint_text("Stabile Kennung des Modells"));
+                });
             }
             if !survey || !self.current_storey {
                 ui.horizontal_wrapped(|ui|{

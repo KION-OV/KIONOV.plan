@@ -19,6 +19,11 @@ pub(in crate::baustelle) fn pruefablauf(p: &super::super::Plan, teil: &Value) ->
         let rev = modellkern::save(&projekt, d, b, r)?.revision;
         let (d, b, gelesen) = modellkern::load(&projekt)?;
         assert_eq!(rev, gelesen);
+        if pfad.is_some() {
+            let kopie = ordner.join(format!("Stand-{}.kplan", rev.number));
+            std::fs::copy(&projekt, &kopie).map_err(err)?;
+            assert_eq!(rev, modellkern::load(&kopie)?.2);
+        }
         let s = Source {
             project: b.meta.uid.clone(),
             revision: format!("{} · Stand {}", b.meta.revision, rev.number),
@@ -29,7 +34,7 @@ pub(in crate::baustelle) fn pruefablauf(p: &super::super::Plan, teil: &Value) ->
     let (a, d, b, r1) = speichern(&p.doc, &p.book, None)?;
     let mut db = Connection::open_in_memory().map_err(err)?;
     super::super::tabellen(&db)?;
-    let modell = "Nachaufnahme";
+    let modell = a.project.as_str();
     let name = "plan-00000000000000000000000000000001";
     let run = "b".repeat(64);
     let mut paket = teil.clone();
