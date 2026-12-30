@@ -557,6 +557,7 @@ impl Plan {
                 ("Öffnen …     Strg+O", Action::Open),
                 ("Projekt wählen", Action::Start),
                 ("Gebäude entwerfen …", Action::Concept),
+                ("Handskizze …", Action::Handskizze),
                 ("Projektstruktur …", Action::Structure),
                 ("Änderungsverlauf …", Action::Journal),
                 ("Speichern     Strg+S", Action::Save),

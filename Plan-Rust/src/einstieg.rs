@@ -335,6 +335,7 @@ pub(crate) enum Action {
     Render,
     RenderAI,
     Concept,
+    Handskizze,
     DrawProfiles,
     FormSolid,
     Reshape,
@@ -1032,6 +1033,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "Skizze, Grundstück, Kataster, Grundrissfoto oder Text mit dem KI-Agenten"
     ),
     cmd!(
+        Action::Handskizze,
+        "Handskizze",
+        "",
+        "rect",
+        "Raum oder Gebäude skizzieren, ein Foto nachzeichnen oder einen Anbau im aktuellen Projekt ergänzen"
+    ),
+    cmd!(
         Action::RenderAI,
         "KI-Rendering",
         "",
@@ -1638,6 +1646,7 @@ impl Plan {
             Action::Foundation => self.open_footing(""),
             Action::Render => self.open_studio(""),
             Action::Concept => self.open_concept(),
+            Action::Handskizze => self.handskizze_oeffnen(),
             Action::RenderAI => self.open_studio("KI"),
             Action::DrawProfiles => self.open_profiles(""),
             Action::FormSolid => self.open_former(""),

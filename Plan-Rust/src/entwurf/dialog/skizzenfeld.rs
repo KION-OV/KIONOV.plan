@@ -7,6 +7,7 @@ use super::*;
 use egui::{Color32, Pos2, Rect, Sense};
 use std::sync::Arc;
 mod masse;
+mod probe;
 type State = (Sketch, Option<Arc<Photo>>);
 #[derive(Default, Copy, Clone, PartialEq)]
 enum Tool {
@@ -46,6 +47,48 @@ pub(super) struct Pad {
     horizontal: bool,
 }
 impl Pad {
+    pub(super) fn geschoss(&self, b: &Book) -> String {
+        let ix = if self.initialized {
+            self.state.0.level
+        } else {
+            b.index()
+        };
+        if ix >= b.house.as_ref().map_or(1, |h| h.levels.len()) {
+            "Neues Geschoss".into()
+        } else {
+            b.level_name(ix).to_owned()
+        }
+    }
+
+    fn erkennen(&mut self) -> R<()> {
+        let img = &self.state.1.as_ref().ok_or("Zuerst das Bild laden.")?.gray;
+        let found = linien::detect(img, self.state.0.room)?;
+        self.state.0.lines = found;
+        self.state.0.stroke.clear();
+        self.state.0.labels.clear();
+        self.selected = None;
+        self.reset_tool(Tool::Move);
+        Ok(())
+    }
+
+    fn uebernehmen(&mut self, p: &mut Plan) -> R<()> {
+        let built = self.preview.as_ref().ok_or("Entwurf zuerst prüfen.")?;
+        if built.epoch != p.revision.epoch() {
+            self.preview = None;
+            return Err("Modell geändert. Vorschau erneut prüfen.".into());
+        }
+        p.floor_change_ready()?;
+        p.commit_identified(built.doc.clone(), built.book.clone(), false)?;
+        p.select(None);
+        p.fit = true;
+        p.note(
+            "Handskizze übernommen · Strg+Z nimmt den Schritt zurück.",
+            false,
+        );
+        self.preview = None;
+        Ok(())
+    }
+
     fn reset_tool(&mut self, tool: Tool) {
         self.pending.clear();
         self.stroke.clear();
@@ -190,18 +233,7 @@ impl Pad {
             let more = self.original.is_some()
                 && ui.button("Übernehmen und nächsten Plan wählen").clicked();
             if done || more {
-                if built.epoch != p.revision.epoch() {
-                    self.preview = None;
-                    return Err("Modell geändert. Vorschau erneut prüfen.".into());
-                }
-                p.floor_change_ready()?;
-                p.commit_identified(built.doc.clone(), built.book.clone(), false)?;
-                p.select(None);
-                p.fit = true;
-                p.note(
-                    "Handskizze übernommen · Strg+Z nimmt den Schritt zurück.",
-                    false,
-                );
+                self.uebernehmen(p)?;
                 if more {
                     let ix = p.book.house.as_ref().map_or(1, |h| h.levels.len());
                     self.source(self.original.clone(), ix);
@@ -291,13 +323,7 @@ impl Pad {
                     self.reset_tool(Tool::Corner);
                 }
                 if ui.button("Wände vorschlagen").clicked() {
-                    let img = &self.state.1.as_ref().unwrap().gray;
-                    let found = linien::detect(img, self.state.0.room)?;
-                    self.state.0.lines = found;
-                    self.state.0.stroke.clear();
-                    self.state.0.labels.clear();
-                    self.selected = None;
-                    self.reset_tool(Tool::Move);
+                    self.erkennen()?;
                 }
             }
         }
@@ -488,6 +514,8 @@ impl Pad {
         let live = self.preview.is_none();
         if live {
             view.pick(None);
+            // Auch ohne Fensterauswahl kann die Geometrie geändert worden sein.
+            view.piece = None;
         }
         if live {
             ui.horizontal_wrapped(|ui| {

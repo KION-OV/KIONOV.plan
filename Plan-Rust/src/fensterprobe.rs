@@ -145,6 +145,7 @@ fn id() -> egui::Id {
 struct Run {
     cae: bool,
     aufzug: bool,
+    skizze: bool,
     dir: PathBuf,
     index: usize,
     start: Instant,
@@ -307,22 +308,26 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
         );
     let cae = std::env::args_os().any(|a| a == "--cae-probe");
     let aufzug = cae && std::env::args_os().any(|a| a == "--cae-kollision");
+    let skizze = cae && !aufzug && std::env::args_os().any(|a| a == "--cae-skizze");
     let dir = if cae {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/CAE")
             .join(env!("CARGO_PKG_VERSION")).join(dir.file_name().unwrap())
     } else { dir };
-    let dir = if aufzug { dir.join("Aufzug") } else { dir };
+    let dir = if aufzug { dir.join("Aufzug") } else if skizze { dir.join("Skizze") } else { dir };
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
     startzustand(p);
     if aufzug {
         kollisionsbild::hotel(p, 0, width, &dir);
+    } else if skizze {
+        p.skizzenprobe(0).expect("Bildvorlage und leerer Entwurf");
     } else if cae {cae::screen(p,0,width);}
     c.data_mut(|d| {
         d.insert_temp(
             id(),
             Arc::new(Mutex::new(Run {
-                cae: cae && !aufzug,
+                cae: cae && !aufzug && !skizze,
                 aufzug,
+                skizze,
                 dir,
                 index: 0,
                 start: Instant::now(),
@@ -609,6 +614,8 @@ impl Plan {
         names.push(ERSTSTART);
         if r.aufzug {
             names = kollisionsbild::AUFZUG.to_vec();
+        } else if r.skizze {
+            names = Plan::SKIZZENBILDER.to_vec();
         } else if r.cae {
             names = cae::NAMEN.to_vec();
             if std::env::args_os().any(|a| a == "--cae-kurz") {
@@ -650,7 +657,7 @@ impl Plan {
             if r.cae && r.index==0 && std::env::args_os().any(|a|a=="--cae-fenster"){
                 if cae::fenster(self,c,r.frames,&r.dir){return true}
             }
-            if r.frames > if r.index >= bedienbild::START { 24 } else { 5 }
+            if r.frames > if r.index >= bedienbild::START || r.skizze { 24 } else { 5 }
                 && (!matches!(r.index,147..=159|184..=196) || self.studio.settled())
                 && (!matches!(
                     name,
@@ -777,6 +784,16 @@ impl Plan {
                 r.awaiting = false;
                 kollisionsbild::hotel(self, r.index, spec.width, &r.dir);
                 r.start = Instant::now();
+                return true;
+            }
+            if r.skizze {
+                r.awaiting = false;
+                if let Err(grund)=self.skizzenprobe(r.index) {
+                    let _=std::fs::write(r.dir.join("Fehler.txt"),&grund);
+                    eprintln!("{grund}");
+                    std::process::exit(2)
+                }
+                r.start=Instant::now();
                 return true;
             }
             if r.cae {

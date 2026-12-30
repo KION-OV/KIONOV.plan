@@ -66,6 +66,12 @@ pub(crate) struct Studio {
     json: String,
 }
 impl Plan {
+    pub(crate) fn handskizze_oeffnen(&mut self) {
+        self.open_concept();
+        self.concept.mode = Mode::Sketch;
+        self.concept.brief = "Übernimm den Umriss und entwirf innen Wohnen, Küche und Bad.".into();
+    }
+
     pub(crate) fn open_concept(&mut self) {
         *self.concept = Studio {
             open: true,
@@ -586,7 +592,12 @@ impl Studio {
                             self.open = false
                         }
                         if !narrow {
-                            ui.label(RichText::new("Vorentwurf   /   Erdgeschoss").color(SUB));
+                            let ebene = if self.mode == Mode::Sketch && !self.classic {
+                                self.pad.geschoss(&p.book)
+                            } else {
+                                "Erdgeschoss".to_string()
+                            };
+                            ui.label(RichText::new(format!("Vorentwurf   /   {ebene}")).color(SUB));
                         }
                     });
                 });
