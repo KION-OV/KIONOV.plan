@@ -175,15 +175,16 @@ fn derselbe_text_ergibt_zwei_verschiedene_haeuser() {
     // In B liegen alle Aufenthaltsräume im Süden.
     assert!(b.bilanz.licht.iter().all(|l| l.himmel == [Himmel::Sued]));
 
-    // Der Entwurf nennt, was am Dach noch fehlt.
+    // Der Entwurf nennt den angenommenen Deckenbaustoff und was am Dach fehlt.
+    assert!(alle.iter().all(|f| f.entwurf.hinweise.iter().any(|h| h.contains("Decken aus Stahlbeton"))));
     assert!(a.entwurf.hinweise.iter().any(|h| h.contains("5,6 m") && h.contains("Pfette")), "{:?}", a.entwurf.hinweise);
     assert!(!b.entwurf.hinweise.iter().any(|h| h.contains("Pfette")));
 
-    // Holz über dem Eingangsgeschoss, Beton im Gelände, Hang um ein Geschoss.
+    // Holzwände über dem Gelände, Decken aus Stahlbeton, Hang um ein Geschoss.
     for f in &alle {
         let h = f.book.house.as_ref().unwrap();
         for ix in 0..h.levels.len() {
-            assert_eq!(h.levels[ix].plate.holz.is_some(), ix > f.entwurf.eingang, "{} {ix}", f.entwurf.name);
+            assert!(h.levels[ix].plate.holz.is_none(), "{} {ix}", f.entwurf.name);
         }
         let aussen = |ix: usize| {
             let id = h.doc(&f.doc, ix).items.iter().find(|i| i.kind == Kind::Wall).unwrap().id;
@@ -459,4 +460,29 @@ fn bereich_zeigt_annahmen_und_uebernimmt() {
     p.history(false);
     // Ohne abgelegte Variante gibt es nichts zu übernehmen.
     assert!(p.textentwurf_ganz_uebernehmen(1).unwrap_err().contains("neu entwerfen"));
+}
+
+/// Kein Vorschlag mit überlasteten Decken. Zu schwache Sparren sind am Entwurf
+/// genannt, weil die Pfette noch fehlt.
+#[test]
+fn decken_halten_den_ueberschlag() {
+    for text in [
+        TEXT,
+        "Mehrfamilienhaus mit sechs Wohnungen, Mauerwerk, Flachdach",
+        "Mehrfamilienhaus mit acht 2-Zimmer-Wohnungen, Stahlbeton, Flachdach",
+        "Mehrfamilienhaus mit vier 5-Zimmer-Wohnungen am Hang, Holzbau, Flachdach, ohne Balkone",
+    ] {
+        for f in varianten(&lesen(text)).unwrap() {
+            let m = Modellstand { doc: f.doc.clone(), book: f.book.clone(), revision: [1, 1] };
+            let g = lauf::rechnen(&m, &rechner(), &Abbruch::default()).unwrap();
+            let (Lage::Da(s) | Lage::Offen(s)) = g.lage(crate::mitrechnung::Fach::Tragwerk) else { panic!("{text}") };
+            let decken: Vec<_> = s.werte.iter().filter(|k| k.name.contains("ecke") && k.name.ends_with("Auslastung")).collect();
+            assert_eq!(decken.len(), f.book.house.as_ref().unwrap().levels.len(), "{text}: {:?}", s.werte);
+            for k in decken {
+                assert!(k.wert <= 100., "{text}, {}: {} {} %", f.entwurf.name, k.name, k.wert);
+            }
+            let sparren = s.werte.iter().any(|k| k.name.contains("Sparren") && k.einheit == "%" && k.wert > 100.);
+            assert!(!sparren || f.entwurf.hinweise.iter().any(|h| h.contains("Sparren als zu schwach")), "{text}");
+        }
+    }
 }

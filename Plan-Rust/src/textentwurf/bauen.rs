@@ -15,12 +15,10 @@ use crate::{
         gruendung::serie::Streifen,
     },
     detail::{material::System, Book, Spec},
-    ebenen,
     einheiten::{self, Raumbezug},
     erschliessung::{self, Aufzug, Schachtangabe},
     kern::{Doc, Kind, Pt},
     oeffnung::reihe::{Abschnitt, Reihe},
-    platte::balken::Balkenlage,
     raumdaten::auftrag::{Angabe, Auftrag as Raumauftrag, Bezug},
     referenzgebaeude::{alle, aussenwand, geschoss, innenwand, leer, wand, zeichnen, Achse},
     stapel::{self, Mode, Request},
@@ -135,14 +133,6 @@ pub(super) fn haus(p: &mut Plan, e: &Entwurf, u: &Umfang) -> R<()> {
         geschoss(p, ix)?;
         loecher(p, &e.geschosse[ix], u.ausbau).map_err(mit(ix))?;
     }
-    if e.werte.bauweise == Bauweise::Holz {
-        for ix in e.eingang.max(1)..n {
-            // Über dem Untergeschoss bleibt die Decke aus Stahlbeton.
-            if ix > e.eingang {
-                holzdecke(p, ix).map_err(mit(ix))?;
-            }
-        }
-    }
     if u.erschliessung {
         erschliessen(p, e)?;
     }
@@ -228,22 +218,6 @@ pub(super) fn loecher(p: &mut Plan, g: &Geschoss, ausbau: bool) -> R<()> {
         .map_err(|f| format!("{} bei {:.2} | {:.2}: {f}", q[0].bauart, q[0].ort.x, q[0].ort.y))?;
     }
     Ok(())
-}
-
-/// Holzbalkendecke unter dem Geschoss. Sie spannt von Norden nach Süden, im
-/// Treppenraum über 6,00 m. Die Höhe folgt aus `Test/KI-08/Handrechnung.md`.
-fn holzdecke(p: &mut Plan, ix: usize) -> R<()> {
-    geschoss(p, ix)?;
-    let lage = Balkenlage { breite: 0.12, hoehe: 0.28, richtung: 90., ..Default::default() };
-    let h = p.book.house.as_ref().ok_or("Das Gebäude fehlt.")?;
-    if h.levels[ix].plate.holz == Some(lage) {
-        return Ok(());
-    }
-    let mut e = ebenen::Edit::from(h);
-    e.thick = lage.dicke();
-    e.holz = Some(lage);
-    let r = ebenen::revise(&p.doc, &p.book, &e)?;
-    p.try_commit_all(r.doc, r.book, true)
 }
 
 /// Podesttreppe an der Westseite des Treppenraums `x`.

@@ -145,6 +145,7 @@ impl Plan {
         }
         self.variante_uebernehmen(nummer)?;
         self.textentwurf.open = false;
+        self.run_entry_action(crate::einstieg::Action::Plan);
         self.note(format!("„{name}“ übernommen. Strg+Z nimmt es in einem Schritt zurück."), false);
         Ok(())
     }
@@ -642,7 +643,21 @@ fn grundrissbild(ui: &mut Ui, e: &Entwurf, ix: usize) {
     if mass > 14. {
         for q in &g.raeume {
             let name = q.name.split(',').next().unwrap_or_default();
-            maler.text(p(q.punkt), Align2::CENTER_CENTER, name, FontId::proportional(10.), SUB);
+            let bild = maler.layout_no_wrap(name.into(), FontId::proportional(10.), SUB);
+            // Zwischen den nächsten Wänden links und rechts. Was nicht passt, entfällt.
+            let (mut links, mut rechts) = (0., e.breite);
+            for ((a, b), _) in &g.waende {
+                let quer = (a.x - b.x).abs() < 1e-6 && q.punkt.y > a.y.min(b.y) && q.punkt.y < a.y.max(b.y);
+                if quer && a.x < q.punkt.x {
+                    links = a.x.max(links);
+                } else if quer {
+                    rechts = a.x.min(rechts);
+                }
+            }
+            if ((rechts - links - 0.3) * mass) as f32 >= bild.size().x {
+                let mitte = p(crate::kern::Pt::new((links + rechts) / 2., q.punkt.y));
+                maler.galley(mitte - bild.size() * 0.5, bild, SUB);
+            }
         }
     }
     ui.label(

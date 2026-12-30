@@ -4,7 +4,7 @@
 //! Koordinaten in Metern, X nach Osten, Y nach Süden, Null in der Nordwestecke
 //! der Außenwandachsen. Beide Arten nutzen denselben Treppenraum. Der Hang fällt
 //! nach Süden, der Eingang liegt im Norden.
-use super::{Dachform, Gelaende, Verstaendnis, Werte, R};
+use super::{Bauweise, Dachform, Gelaende, Verstaendnis, Werte, R};
 use crate::{kern::Pt, referenzgebaeude::Achse};
 use serde::{Deserialize, Serialize};
 
@@ -383,10 +383,15 @@ pub(crate) fn entwerfen(typ: Typ, v: &Verstaendnis) -> R<Entwurf> {
             if hoch == 1 { "liegt" } else { "liegen" }
         ));
     }
+    if v.werte.bauweise == Bauweise::Holz && e.geschosse.len() > 1 {
+        e.hinweise.push(
+            "Angenommen sind Wände aus Brettsperrholz und Decken aus Stahlbeton. Holzbalkendecken lassen sich danach je Geschoss wählen.".into(),
+        );
+    }
     if e.dach != Dachform::Flach {
         let weit = if e.dach == Dachform::Pult { e.tiefe } else { e.tiefe / 2. };
         e.hinweise.push(format!(
-            "Die Sparren überbrücken im Grundriss rund {} m. Eine Pfette dazwischen ist noch nicht geplant.",
+            "Die Sparren überbrücken im Grundriss rund {} m. Eine Pfette dazwischen ist noch nicht geplant, deshalb meldet die Statik die Sparren als zu schwach.",
             super::zahl(weit, 1)
         ));
     }
