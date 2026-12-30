@@ -5,6 +5,9 @@ use eframe::egui::{ComboBox, ScrollArea, TextEdit, Ui};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde_json::Value;
 use std::fmt::Display;
+mod rueckmeldung;
+#[cfg(test)]
+pub(super) use rueckmeldung::pruefung::pruefablauf;
 
 type Res<T> = Result<T, String>;
 fn err(e: impl Display) -> String {
@@ -21,6 +24,11 @@ fn open() -> Res<Connection> {
         std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(err)?;
     }
     let db = Connection::open(path).map_err(err)?;
+    tabellen(&db)?;
+    Ok(db)
+}
+
+fn tabellen(db: &Connection) -> Res<()> {
     db.execute_batch("PRAGMA trusted_schema=OFF;
         CREATE TABLE IF NOT EXISTS grants (
             op TEXT PRIMARY KEY, app TEXT NOT NULL, project TEXT NOT NULL,
@@ -32,8 +40,12 @@ fn open() -> Res<Connection> {
         CREATE UNIQUE INDEX IF NOT EXISTS one_active ON grants(project,app) WHERE state='active';
         CREATE INDEX IF NOT EXISTS history ON grants(project,app,created);
         CREATE TABLE IF NOT EXISTS imports(op TEXT PRIMARY KEY, receipt TEXT NOT NULL) STRICT;
+        CREATE TABLE IF NOT EXISTS survey_links(
+            op TEXT PRIMARY KEY REFERENCES imports(op), links TEXT NOT NULL,
+            restored INTEGER NOT NULL DEFAULT 0 CHECK(restored IN (0,1))
+        ) STRICT;
         ").map_err(err)?;
-    Ok(db)
+    Ok(())
 }
 
 #[derive(Default)]
@@ -44,6 +56,7 @@ pub(super) struct Panel {
     current_storey: bool,
     rows: Vec<Entry>,
     preview: Option<Value>,
+    beleg: Option<rueckmeldung::Beleg>,
     lines: Vec<String>,
     confirm: Option<String>,
     pub(super) tragangaben: crate::tragangaben::Liste, // STR-01
@@ -57,11 +70,14 @@ struct Entry {
     created: String,
     received: bool,
     imported: bool,
+    zugeordnet: bool,
 }
 
 pub(super) enum Command {
     Import,
     Undo(String),
+    Beleg(String),
+    Speichern,
     Refresh,
     Grant,
     Read,
@@ -80,6 +96,9 @@ struct Source {
 
 impl Source {
     fn current(p: &Plan) -> Res<Self> {
+        Self::gespeichert(p).map(|(s, _, _)| s)
+    }
+    fn gespeichert(p: &Plan) -> Res<(Self, crate::kern::Doc, Book)> {
         if p.dirty() {
             return Err("Bitte zuerst alle Änderungen in PLAN speichern.".into());
         }
@@ -87,15 +106,19 @@ impl Source {
             .files
             .project_path()
             .ok_or("Projekt zuerst im Format .kplan speichern.")?;
-        let (_, b, revision) = crate::modellkern::load(path)?;
+        let (d, b, revision) = crate::modellkern::load(path)?;
         if p.files.revision() != Some(&revision) || b.meta.uid != p.book.meta.uid {
             return Err("Der gespeicherte Stand hat sich geändert. Bitte neu öffnen.".into());
         }
-        Ok(Self {
-            project: b.meta.uid,
-            revision: format!("{} · Stand {}", b.meta.revision, revision.number),
-            digest: revision.digest,
-        })
+        Ok((
+            Self {
+                project: b.meta.uid.clone(),
+                revision: format!("{} · Stand {}", b.meta.revision, revision.number),
+                digest: revision.digest,
+            },
+            d,
+            b,
+        ))
     }
     fn check(&self, app: &str, value: &Value) -> Res<String> {
         let request = api::auftrag(app, &self.project, &self.revision, &self.digest)?;
@@ -188,7 +211,8 @@ impl Panel {
         let mut stmt = db
             .prepare(
                 "SELECT op,model,revision,state,created,result IS NOT NULL,
-                EXISTS(SELECT 1 FROM imports WHERE imports.op=grants.op) FROM grants
+                EXISTS(SELECT 1 FROM imports WHERE imports.op=grants.op),
+                EXISTS(SELECT 1 FROM survey_links WHERE survey_links.op=grants.op) FROM grants
             WHERE project=?1 AND app=?2 ORDER BY rowid DESC LIMIT 100",
             )
             .map_err(err)?;
@@ -202,6 +226,7 @@ impl Panel {
                     created: r.get(4)?,
                     received: r.get(5)?,
                     imported: r.get(6)?,
+                    zugeordnet: r.get(7)?,
                 })
             })
             .map_err(err)?
@@ -226,6 +251,9 @@ impl Panel {
         let project_id = p.book.meta.uid.clone();
         let project = &project_id;
         let (app, scope, _, _) = api::APPS[self.app];
+        if !matches!(&cmd, Command::Speichern) {
+            self.beleg = None;
+        }
         let msg = match cmd {
             Command::Import => {
                 if app != "survey" {
@@ -243,20 +271,61 @@ impl Panel {
                 if !ok {
                     return Err("Auftrag zurückgezogen oder bereits übernommen.".into());
                 }
-                let receipt = super::scanimport::apply(p, value)?;
-                tx.execute("INSERT INTO imports(op,receipt) VALUES(?1,?2)",[&op,&receipt])
-                    .and_then(|_|tx.commit()).map_err(|e|format!("Zeichnung geändert, Importbeleg fehlt. Bitte sofort rückgängig machen. {e}"))?;
+                let schritt = super::scanimport::prepare(p, value)?;
+                rueckmeldung::ablegen(&tx, &op, &schritt)?;
+                tx.commit().map_err(err)?;
+                p.install_ready(schritt.doc, schritt.book, false);
                 self.preview = None;
                 "Wände und Öffnungen übernommen. Zeichnung prüfen und speichern.".into()
             }
             Command::Undo(op) => {
+                if app != "survey" {
+                    return Err("Bitte SURVEY auswählen.".into());
+                }
                 let _source = Source::current(p)?;
-                let receipt:String=db.query_row("SELECT receipt FROM imports JOIN grants USING(op) WHERE op=?1 AND project=?2 AND app='survey'",
+                let tx = db
+                    .transaction_with_behavior(TransactionBehavior::Immediate)
+                    .map_err(err)?;
+                let receipt:String=tx.query_row("SELECT receipt FROM imports JOIN grants USING(op) WHERE op=?1 AND project=?2 AND app='survey'",
                     [&op,project],|r|r.get(0)).map_err(|_|"Kein gespeicherter Import für diesen Auftrag.")?;
-                super::scanimport::undo(p, &receipt)?;
+                let (d, b) = super::scanimport::restore(p, &receipt)?;
+                // Ältere Importe haben nur einen internen Rücknahmebeleg.
+                tx.execute("UPDATE survey_links SET restored=1 WHERE op=?1", [&op])
+                    .map_err(err)?;
+                tx.commit().map_err(err)?;
+                p.install_ready(d, b, false);
                 self.preview = None;
                 "Import zurückgenommen. Korrigierte Objekte sind wiederhergestellt. Bitte speichern.".into()
             }
+            Command::Beleg(op) if app == "survey" => {
+                self.preview = None;
+                let (s, d, b) = Source::gespeichert(p)?;
+                self.beleg = Some(rueckmeldung::lesen(&db, &op, &s, &d, &b)?);
+                "Gespeicherten Stand geprüft. Bitte die Objektliste vor der Ausgabe kontrollieren."
+                    .into()
+            }
+            Command::Speichern if app == "survey" => {
+                let v = self
+                    .beleg
+                    .as_ref()
+                    .ok_or("Bitte die Rückmeldung zuerst prüfen.")?;
+                let Some(dir) = rfd::FileDialog::new()
+                    .set_title("Ordner für die SURVEY-Rückmeldung wählen")
+                    .pick_folder()
+                else {
+                    return Ok(String::new());
+                };
+                let (s, d, b) = Source::gespeichert(p)?;
+                let aktuell = rueckmeldung::lesen(&db, &v.operation_id, &s, &d, &b)?;
+                if *v != aktuell {
+                    self.beleg = Some(aktuell);
+                    return Err(
+                        "Der Stand hat sich geändert. Bitte die neue Rückmeldung prüfen.".into(),
+                    );
+                }
+                v.speichern(&dir)?
+            }
+            Command::Beleg(_) | Command::Speichern => return Err("Bitte SURVEY auswählen.".into()),
             Command::Refresh => "Aufträge aktualisiert.".to_owned(),
             Command::Tragangabe(_) => return Ok(String::new()), // STR-01
             Command::Grant => {
@@ -364,6 +433,7 @@ impl Panel {
                 });
                 if old!=self.app || ui.button("Aufträge laden").clicked(){
                     self.rows.clear();
+                    self.beleg=None;
                     self.preview=None;
                     self.confirm=None;
                     self.focus.clear();
@@ -400,6 +470,22 @@ impl Panel {
                 if ui.button("Entwurfsauftrag erteilen").clicked(){action=Some(Command::Grant)}
                 if ui.button("Rückgabe prüfen …").clicked(){action=Some(Command::Read)}
             });
+            if let Some(v) = &self.beleg {
+                if !survey || v.project_id != b.meta.uid {
+                    self.beleg = None;
+                } else {
+                    ui.separator();
+                    v.anzeigen(ui);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Rückmeldung für SURVEY speichern …").clicked() {
+                            action = Some(Command::Speichern);
+                        }
+                        if ui.button("Vorschau schließen").clicked() {
+                            self.beleg = None;
+                        }
+                    });
+                }
+            }
             if let Some(v)=&self.preview {
                 ui.separator();
                 ui.strong("Fachentwurf");
@@ -441,6 +527,12 @@ impl Panel {
                 ui.small(format!("{} UTC  ·  {}",row.created,row.id));
                 ui.push_id(&row.id,|ui|ui.horizontal_wrapped(|ui|{
                     if row.received && ui.button("Anzeigen").clicked(){action=Some(Command::Show(row.id.clone()))}
+                    if survey && row.imported {
+                        let button = ui.add_enabled(row.zugeordnet, eframe::egui::Button::new("Übernahme prüfen"));
+                        if button.on_disabled_hover_text("Für diesen früheren Import fehlen die Messkennungen. Die Rücknahme bleibt verfügbar.").clicked() {
+                            action=Some(Command::Beleg(row.id.clone()))
+                        }
+                    }
                     if row.imported && api::APPS[self.app].0=="survey" && ui.button("CAD-Import zurücknehmen").clicked(){action=Some(Command::Undo(row.id.clone()))}
                     if row.state=="active"{
                         if self.confirm.as_ref()==Some(&row.id) {

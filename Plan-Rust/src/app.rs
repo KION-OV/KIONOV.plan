@@ -840,7 +840,7 @@ impl Plan {
         self.install_ready(d,ready,observe);
         Ok(())
     }
-    fn prepare_followed(&self,d:&Doc,mut book:crate::detail::Book)->Result<crate::detail::Book,String>{
+    pub(crate) fn prepare_followed(&self,d:&Doc,mut book:crate::detail::Book)->Result<crate::detail::Book,String>{
         crate::identitaet::reconcile(&self.doc,&self.book,d,&mut book);
         crate::raumtypen::kopie::festlegen(d,&mut book); // BIM-35
         Self::checked_identified(&self.doc,&self.book,d,book)

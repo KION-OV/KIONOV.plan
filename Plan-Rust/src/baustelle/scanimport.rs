@@ -99,7 +99,10 @@ fn next_id(d: &Doc, b: &Book) -> u32 {
     last
 }
 
-type Changes = Vec<(String, Option<Item>, Item)>;
+// Nur explizit gemessene Objekte haben eine SURVEY-Kennung. Mitgeführte
+// Nachbaröffnungen braucht PLAN ausschließlich für die interne Rücknahme.
+type Changes = Vec<(String, Option<Item>, Item, Option<String>)>;
+pub(super) mod beleg;
 
 #[derive(serde::Serialize, Deserialize)]
 #[serde(untagged)]
@@ -264,7 +267,7 @@ fn insert(d: &mut Doc, b: &mut Book, payload: &Value, focus: &[Value]) -> Res<Ch
         }
         // Unvermessene Öffnungen behalten Station, Anschlag und Öffnungsrichtung.
         // Der Beleg enthält auch sie, damit spätere Änderungen die Rücknahme sperren.
-        changes.push((w.level.clone(), old, wall.clone()));
+        changes.push((w.level.clone(), old, wall.clone(), Some(w.id.clone())));
         for cut in d
             .items
             .iter_mut()
@@ -272,7 +275,8 @@ fn insert(d: &mut Doc, b: &mut Book, payload: &Value, focus: &[Value]) -> Res<Ch
         {
             let before = cut.clone();
             let mut params = original.opening(&original.reference(cut.id)?)?;
-            if let Some(h) = assigned.remove(&cut.id) {
+            let messung = assigned.remove(&cut.id);
+            if let Some(h) = messung {
                 let [left, sill, span, rise] = h.rect;
                 params.center = left + span / 2.;
                 params.sill = sill;
@@ -280,7 +284,12 @@ fn insert(d: &mut Doc, b: &mut Book, payload: &Value, focus: &[Value]) -> Res<Ch
                 params.height = rise;
             }
             params.write(&wall, cut)?;
-            changes.push((w.level.clone(), Some(before), cut.clone()));
+            changes.push((
+                w.level.clone(),
+                Some(before),
+                cut.clone(),
+                messung.map(|h| h.id.clone()),
+            ));
         }
         if !assigned.is_empty() {
             return Err("Eine zugeordnete Öffnung fehlt im Zielgeschoss.".into());
@@ -292,12 +301,12 @@ fn insert(d: &mut Doc, b: &mut Book, payload: &Value, focus: &[Value]) -> Res<Ch
             cut.height = rise;
             cut.sill = sill;
             d.items.push(cut.clone());
-            changes.push((w.level.clone(), None, cut));
+            changes.push((w.level.clone(), None, cut, Some(h.id.clone())));
         }
     }
     if changes
         .iter()
-        .all(|(_, old, new)| old.as_ref() == Some(new))
+        .all(|(_, old, new, _)| old.as_ref() == Some(new))
     {
         return Err("Alle Messwerte stimmen mit den bestehenden Bauteilen überein.".into());
     }
@@ -318,7 +327,16 @@ fn check_changes(p: &Plan, d: &mut Doc, b: &mut Book) -> Res<()> {
     Ok(())
 }
 
-pub(super) fn apply(p: &mut Plan, value: &Value) -> Res<String> {
+/// Der vorbereitete Modellschritt wird erst nach dem erfolgreichen
+/// Journalabschluss in die Zeichnung eingesetzt.
+pub(super) struct Import {
+    pub doc: Doc,
+    pub book: Book,
+    pub receipt: String,
+    pub links: String,
+}
+
+pub(super) fn prepare(p: &Plan, value: &Value) -> Res<Import> {
     let mut d = p.doc.clone();
     let mut b = p.book.clone();
     let active = b.house.as_ref().map(|h| h.active);
@@ -330,10 +348,18 @@ pub(super) fn apply(p: &mut Plan, value: &Value) -> Res<String> {
         h.switch(&mut d, ix)
     }
     check_changes(p, &mut d, &mut b)?;
+    let b = p.prepare_followed(&d, b)?;
     let model = BuildingModel::new(&d, &b)?;
     let mut receipt = Vec::new();
-    for (level, old, item) in changes {
+    let mut links = Vec::new();
+    for (level, old, item, source) in changes {
         let key = model.reference(item.id)?;
+        if model.item(&key)? != &item {
+            return Err("Die Geometrie hat sich beim Zuordnen geändert.".into());
+        }
+        if let Some(id) = source {
+            links.push((id, key.token.clone()));
+        }
         receipt.push(match old {
             Some(before) => Receipt::Updated {
                 level,
@@ -345,11 +371,16 @@ pub(super) fn apply(p: &mut Plan, value: &Value) -> Res<String> {
         });
     }
     let encoded = serde_json::to_string(&receipt).map_err(|e| e.to_string())?;
-    p.commit_followed(d, b, false)?;
-    Ok(encoded)
+    let links = beleg::zuordnen(&d, &b, value, &encoded, links)?;
+    Ok(Import {
+        doc: d,
+        book: b,
+        receipt: encoded,
+        links,
+    })
 }
 
-pub(super) fn undo(p: &mut Plan, text: &str) -> Res<()> {
+pub(super) fn restore(p: &Plan, text: &str) -> Res<(Doc, Book)> {
     let items: Vec<Receipt> = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let mut d = p.doc.clone();
     let mut b = p.book.clone();
@@ -394,7 +425,22 @@ pub(super) fn undo(p: &mut Plan, text: &str) -> Res<()> {
     }
     check_changes(p, &mut d, &mut b)?;
     BuildingModel::new(&d, &b)?;
-    p.commit_followed(d, b, false)
+    let b = p.prepare_followed(&d, b)?;
+    Ok((d, b))
+}
+
+#[cfg(test)]
+fn apply(p: &mut Plan, value: &Value) -> Res<String> {
+    let import = prepare(p, value)?;
+    p.install_ready(import.doc, import.book, false);
+    Ok(import.receipt)
+}
+
+#[cfg(test)]
+fn undo(p: &mut Plan, text: &str) -> Res<()> {
+    let (d, b) = restore(p, text)?;
+    p.install_ready(d, b, false);
+    Ok(())
 }
 
 #[test]
@@ -462,6 +508,7 @@ fn nachaufnahme_erhaelt_oeffnungen_und_nacharbeit() {
     assert!(apply(&mut p, &scoped).is_err());
     assert_eq!(p.doc, doc);
     scoped["result"]["payload"]["items"][0]["levelReference"]["storey"] = Value::String(storey);
+    super::fachmodule::pruefablauf(&p, &scoped).unwrap();
     let receipt = apply(&mut p, &scoped).unwrap();
     assert_eq!(p.doc.items[1].a, Pt::new(1., 1.));
     assert_eq!(p.doc.items[2].a, Pt::new(5.5, 1.));
