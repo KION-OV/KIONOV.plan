@@ -530,7 +530,7 @@ impl Viewer {
         if self.surface.open && self.stream.as_ref().is_some_and(|s| s.error.is_none()) {
             // AUF-15
             if self.surface.bauteile {
-                self.plot(ui, w, (h - 76.).max(95.));
+                self.plot(ui, w, (h - if w < 850. { 190. } else { 142. }).max(95.));
                 ui.add_space(3.);
                 let f = &self.surface;
                 let study = f.result.as_ref().filter(|_| !f.stale());
@@ -539,6 +539,8 @@ impl Viewer {
                         .zeigen(ui, study, &f.ignored, scene, self.which, p);
                 if zurueck {
                     self.surface.bauteile = false;
+                    // Nach neuer Flächenauswahl keine früheren Funde vormerken.
+                    self.bauteile = Default::default();
                 }
                 return false;
             }

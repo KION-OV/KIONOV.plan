@@ -512,8 +512,12 @@ impl Plan {
             ui.separator();
             let q=e.draft.analyze(&self.doc,&self.book);
             ui.horizontal(|ui|{
-                ui.selectable_value(&mut e.drawing,false,"Auswahl");
+                if ui.selectable_value(&mut e.drawing,false,"Auswahl").clicked() && e.view==4 {e.view=0;}
                 if ui.selectable_value(&mut e.drawing,true,"Zeichnen").clicked(){e.view=0;}
+                if ui.selectable_label(e.view==4, "Anlagen").on_hover_text("Wärmeerzeugung, Abgleich und Gebäudeautomation").clicked(){
+                    e.view=4;
+                    e.drawing=false;
+                }
                 // SAN-01
                 wasser=ui.add_enabled(!e.pending(),Button::new(if w < 740. { "Trinkwasser" } else { "Trinkwassernetz" })).on_hover_text("Druckverlust, Fließweg und ungünstigste Entnahmestelle").on_disabled_hover_text("Zuerst das Netz übernehmen oder den Entwurf verwerfen.").clicked();
                 ui.separator();ui.label(txt(format!("{} Punkte   ·   {} Strecken   ·   {:.2} m   ·   {} zu prüfen",e.draft.points.len(),e.draft.links.len(),q.length,q.errors.len())));
@@ -521,7 +525,7 @@ impl Plan {
                     undo=ui.add_enabled(!e.previous.is_empty(),Button::new("Zurück")).clicked();
                 });
             });
-            if e.view==3{e.route_view(ui,w,h,&self.doc,&self.book);}else{ui.horizontal(|ui|{
+            if e.view==4{e.draft.betrieb_ui(ui,h,&q,&self.book);}else if e.view==3{e.route_view(ui,w,h,&self.doc,&self.book);}else{ui.horizontal(|ui|{
                 ui.allocate_ui_with_layout(vec2(w-330.,h),Layout::top_down(Align::Min),|ui|{
                     if e.view==2{e.schema(ui,&q,h,&self.book)}else{e.map(ui,h,&self.doc,&self.book,&q)}
                 });

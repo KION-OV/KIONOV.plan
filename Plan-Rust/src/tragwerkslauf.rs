@@ -33,10 +33,13 @@ pub(crate) struct Fall {
     /// Summe der vertikalen Lasten und Auflagerkräfte in kN.
     pub last: f64,
     pub reaktion: f64,
+    pub vergleich: Option<lauf::Netzvergleich>,
+    pub stabilitaet: Option<R<lauf::Stabilitaet>>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Ergebnis {
     pub annahmen: Annahmen,
+    pub stand: String,
     pub faelle: Vec<Fall>,
     pub knoten: usize,
     pub elemente: usize,
@@ -71,11 +74,17 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
     }
     let t = annahmen::ableiten(&p, &mit, &book.tragangaben)?;
     let r = lauf::rechnen(&t.system, &p, stop)?;
-    if !r.weitere().is_empty() {
+    if a.kontrollnetz && r.faelle().iter().any(|name|r.netzvergleich(name).is_none()) {
+        return Err("Kontrollnetz fehlt für mindestens einen Lastfall.".into());
+    }
+    if r.weitere().iter().any(|&fach| fach != "Netzvergleich" || !a.kontrollnetz) {
         return Err(format!(
             "Der Probelauf zeigt diese Auswertungen noch nicht: {}.",
             r.weitere().join(", ")
         ));
+    }
+    if a.knickfall.as_ref().is_some_and(|fall| !r.faelle().contains(fall)) {
+        return Err("Der Bezugsfall für die Stabilität fehlt. Lastfall erneut wählen.".into());
     }
     let faelle = r.faelle().iter().enumerate().map(|(i, name)| {
         let (last, reaktion, _) = r.bilanz(i).unwrap_or_default();
@@ -88,11 +97,18 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
                 .collect(),
             last,
             reaktion,
+            vergleich: r.netzvergleich(name),
+            stabilitaet: (a.knickfall.as_ref()==Some(name)).then(||r.stabilitaet(name,stop)),
         }
     });
+    let faelle=faelle.collect();
+    if stop.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("Tragwerkslauf abgebrochen.".into());
+    }
     Ok(Ergebnis {
+        stand: r.stand.clone(),
         annahmen: a.clone(),
-        faelle: faelle.collect(),
+        faelle,
         knoten: r.netz().punkte.len(),
         elemente: r.netz().schalen.len() + r.netz().staebe.len(),
         restfehler: (0..r.faelle().len())

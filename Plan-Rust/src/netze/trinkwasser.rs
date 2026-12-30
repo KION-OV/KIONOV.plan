@@ -269,3 +269,23 @@ impl Network {
         self.points.remove(&id);
     }
 }
+
+impl Network {
+    /// ENT-01. Der automatisch erzeugte Anschlusspunkt liegt mittig am Rücken
+    /// des Objekts. Manuell versetzte und an eine Wand gebundene Punkte schützen.
+    pub(crate) fn entnahme_mitfuehren(
+        &mut self, b: &Book, strang: u16, id: u32, ix: usize, alt: Pt, nach: Pt,
+    ) -> Result<bool, String> {
+        let Some(n) = self.points.get_mut(&id) else { return Ok(false) };
+        if n.s != Water || n.role != Tap || n.group != strang || n.ix != ix || !n.level_ok(b)
+            || n.wall.is_some() || n.anchor.is_some() || n.p.dist(alt) > 1e-6
+        {
+            return Ok(false);
+        }
+        n.p = nach;
+        if self.links.values().filter(|l| l.a == id || l.b == id).any(|l| self.length(l, b) < 0.001) {
+            return Err(format!("Trinkwasser {strang} · Anschluss {id} würde auf den Nachbarpunkt fallen. Lage prüfen."));
+        }
+        Ok(true)
+    }
+}

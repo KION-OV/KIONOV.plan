@@ -40,6 +40,8 @@ pub(crate) struct Fenster {
     pub(super) fehler: Option<String>,
 }
 enum Tat {
+    Ablegen,
+    Entfernen,
     Rechnen,
     Abbrechen,
     Zeigen(String),
@@ -164,12 +166,18 @@ impl Plan {
                 ui.separator();
                 let hoehe = (feld.height() - 190.).max(120.);
                 match f.reiter {
-                    Reiter::Annahmen => tat = annahmen(ui, f, hoehe),
+                    Reiter::Annahmen => tat = annahmen(ui, f, hoehe, self.book.tragannahmen.as_ref()),
                     Reiter::Ergebnis => tat = ergebnis(ui, f, revision, &titel, hoehe),
                 }
             });
         self.tragwerkslauf.offen = offen;
         match tat {
+            Some(aktion @ (Tat::Ablegen | Tat::Entfernen)) => {
+                let mut b = self.book.clone();
+                b.tragannahmen = matches!(aktion, Tat::Ablegen)
+                    .then(|| self.tragwerkslauf.annahmen.clone());
+                self.tragwerkslauf.fehler = self.try_commit_all(self.doc.clone(), b, false).err();
+            }
             Some(Tat::Rechnen) => {
                 let a = self.tragwerkslauf.annahmen.clone();
                 if let Err(e) = self.tragwerkslauf_starten(a, Some(c.clone())) {
@@ -230,7 +238,7 @@ fn text(ui: &mut Ui, name: &str, v: &mut String) {
     ui.end_row();
 }
 
-fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32) -> Option<Tat> {
+fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annahmen>) -> Option<Tat> {
     let mut tat = None;
     let luecken = f.annahmen.luecken();
     let laeuft = f.laeuft();
@@ -250,6 +258,23 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32) -> Option<Tat> {
             {
                 f.annahmen = Annahmen::pruefwerte();
             }
+            ui.add_enabled_ui(!laeuft, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    let anders = gespeichert != Some(&f.annahmen);
+                    if ui.add_enabled(anders && luecken.is_empty(), Button::new("Im Projekt ablegen")).clicked() {
+                        tat = Some(Tat::Ablegen);
+                    }
+                    if let Some(werte) = gespeichert {
+                        if ui.add_enabled(anders, Button::new("Aus Projekt laden")).clicked() {
+                            f.annahmen = werte.clone();
+                        }
+                        if ui.button("Ablage entfernen").clicked() {
+                            tat = Some(Tat::Entfernen);
+                        }
+                    }
+                });
+                ui.small("Nur Eingaben werden abgelegt. Vor jeder Rechnung erneut prüfen und bestätigen.");
+            });
             let a = &mut f.annahmen;
             ui.add_enabled_ui(!laeuft, |ui| {
                 ui.label(bold("Herkunft", 13.));
@@ -308,6 +333,13 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32) -> Option<Tat> {
                     ui.add(DragValue::new(&mut a.teilung).range(1..=4).speed(0.05));
                     ui.end_row();
                 });
+                ui.checkbox(&mut a.kontrollnetz, "Zweites Netz mit halber Kantenlänge rechnen");
+                if let Some(fall) = &a.knickfall {
+                    ui.label(format!("Elastische Stabilität · {}", falltitel(fall)));
+                    if ui.button("Bezugsfall entfernen").clicked() { a.knickfall=None; }
+                } else {
+                    ui.small("Den Bezugsfall für die Stabilität nach dem ersten Lauf im Ergebnis wählen.");
+                }
             });
         });
     ui.separator();
@@ -375,6 +407,39 @@ fn ergebnis(
                 ui.selectable_value(&mut f.fall, i, falltitel(&x.name));
             }
         });
+    if let Some(v) = &fall.vergleich {
+        ui.collapsing(format!("Kontrollnetz · {} Knoten · {} Schalen", v.knoten, v.schalen), |ui| {
+            ScrollArea::vertical().id_salt("tl.kontrolle").max_height(155.).show(ui, |ui| {
+                ui.label(format!("{} gemeinsame Knoten · Rest {:.2e} / {:.2e}", v.gemeinsam, v.rest[0], v.rest[1]));
+                ui.small(format!("Lauf {} · Kontrolle {}", e.stand, v.stand));
+                ui.label(txt("Spitzenwerte können sich verlagern. Ort und Netzabhängigkeit prüfen. Zwei Netze belegen keine Konvergenz.").color(WARNUNG));
+                for z in &v.werte {
+                    let zeile = format!("{} · {:.4} → {:.4} {} · Δ Betrag {:+.4} {}",
+                        z.name, z.grob, z.fein, z.einheit, z.fein.abs() - z.grob.abs(), z.einheit);
+                    ui.label(zeile).on_hover_text(format!(
+                        "Ausgangsnetz · {} bei {:.3?} m\nKontrollnetz · {} bei {:.3?} m",
+                        z.teil_grob, z.ort_grob, z.teil_fein, z.ort_fein));
+                    if let Some(delta) = z.differenz_am_selben_ort {
+                        ui.small(format!("Größte örtliche Änderung {delta:.4} {}", z.einheit));
+                    }
+                }
+            });
+        });
+    }
+    if let Some(r) = &fall.stabilitaet {
+        match r {
+            Ok(s) => {
+                ui.label(format!("Elastisch · αcr {:.4} · Rest {:.2e}", s.faktor, s.rest))
+                    .on_hover_text(format!("{}\n{}\n{}",s.verfahren, s.grenzen, s.hinweise.join("\n")));
+                ui.small("Ideales System ohne Imperfektion. Keine Traglast.");
+            }
+            Err(grund) => { ui.label(txt(format!("Stabilität offen · {grund}")).color(WARNUNG)); }
+        }
+    } else if ui.button("Lastfall für Stabilität wählen").clicked() {
+        f.annahmen.knickfall=Some(fall.name.clone());
+        f.reiter=Reiter::Annahmen;
+        return None;
+    }
     let ausgeglichen = (fall.last + fall.reaktion).abs() <= 1e-3 * fall.last.abs().max(1.);
     ui.label(
         txt(format!(

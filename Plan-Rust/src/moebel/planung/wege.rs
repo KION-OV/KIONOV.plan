@@ -33,7 +33,16 @@ impl Box2 {
         x * x + y * y
     }
 }
+mod gebaeudewege;
+pub(in crate::moebel) use gebaeudewege::pruefen;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Durchgang {
+    Tuer(usize, u32),
+    Treppe(crate::treppe::Kennung),
+}
 struct Entry {
+    durchgang: Durchgang,
     centre: Pt,
     next: Option<usize>,
     label: String,
@@ -42,7 +51,7 @@ pub(super) struct Grid {
     points: Vec<Pt>,
     columns: usize,
     entries: Vec<Entry>,
-    doors:usize,
+    doors: usize,
     clear2: f64,
     radius: f64,
     middle: Pt,
@@ -95,18 +104,40 @@ impl Grid {
                         continue;
                     };
                     walls.push(Box2::segment(i.a, i.leaf(), 0.015));
-                    doorways.push((centre, inward, half, i.a.dist(i.b), format!("Tür {}",i.id)));
+                    doorways.push((
+                        centre,
+                        inward,
+                        half,
+                        i.a.dist(i.b),
+                        format!("Tür {}", i.id),
+                        Durchgang::Tuer(b.index(), i.id),
+                    ));
                 }
                 _ => {}
             }
         }
-        let doors=doorways.len();
+        let doors = doorways.len();
         if let Some(h) = &b.house {
             let ix = b.index();
-            for (t,upper) in h.laeufe(ix).map(|t|(t,false)).chain(h.treppen_in(ix).map(|t|(t,true))){
-                let (point,u,label)=if upper{(t.end,t.axis(),"Austritt")}else{(t.start,t.axis()*(-1.),"Antritt")};
-                if s.contains(point+u*0.05){
-                    doorways.push((point,u,0.,t.width,format!("Treppe · {label}")));
+            for (t, upper) in h
+                .laeufe(ix)
+                .map(|t| (t, false))
+                .chain(h.treppen_in(ix).map(|t| (t, true)))
+            {
+                let (point, u, label) = if upper {
+                    (t.end, t.exit_axis(), "Austritt")
+                } else {
+                    (t.start, t.axis() * (-1.), "Antritt")
+                };
+                if s.contains(point + u * 0.05) {
+                    doorways.push((
+                        point,
+                        u,
+                        0.,
+                        t.width,
+                        format!("Treppe · {label}"),
+                        Durchgang::Treppe(t.kennung()),
+                    ));
                 }
             }
             for (a, b) in h.laeufe(ix).map(|t| t.bounds()).chain(h.loecher(ix)) {
@@ -135,7 +166,7 @@ impl Grid {
             }
         }
         let mut entries = Vec::new();
-        for (centre, u, half, span, id) in doorways {
+        for (centre, u, half, span, id, durchgang) in doorways {
             let target = centre + u * (half + radius + 0.06);
             let next = points
                 .iter()
@@ -147,6 +178,7 @@ impl Grid {
                 .min_by(|(_, a), (_, b)| target.dist(**a).total_cmp(&target.dist(**b)))
                 .map(|(i, _)| i);
             entries.push(Entry {
+                durchgang,
                 centre,
                 next,
                 label: format!("{} · {}", s.title(), id),
@@ -162,18 +194,7 @@ impl Grid {
             middle: s.room.mitte,
         })
     }
-    pub fn trace(&self, s: &Space, items: &[Piece]) -> Paths {
-        let mut result = Paths {
-            doors: self.doors,
-            ..Paths::default()
-        };
-        if self.entries.is_empty() {
-            result.blocked.push((
-                self.middle,
-                format!("{} · Keine zugeordnete Tür", s.title()),
-            ));
-            return result;
-        }
+    fn zugaenge(&self, items: &[Piece]) -> (Vec<Box2>, Vec<bool>, Vec<Option<usize>>) {
         let blocks: Vec<_> = items.iter().map(|f| Box2::new(f, 0.)).collect();
         let open: Vec<_> = self
             .points
@@ -195,6 +216,35 @@ impl Grid {
                 })
             })
             .collect();
+        (blocks, open, starts)
+    }
+    fn nachbarn(&self, i: usize) -> impl Iterator<Item = usize> + '_ {
+        [
+            i.wrapping_sub(self.columns),
+            i + self.columns,
+            i.wrapping_sub(1),
+            i + 1,
+        ]
+        .into_iter()
+        .filter(move |&next| {
+            next < self.points.len()
+                && (next / self.columns == i / self.columns
+                    || next % self.columns == i % self.columns)
+        })
+    }
+    pub fn trace(&self, s: &Space, items: &[Piece]) -> Paths {
+        let mut result = Paths {
+            doors: self.doors,
+            ..Paths::default()
+        };
+        if self.entries.is_empty() {
+            result.blocked.push((
+                self.middle,
+                format!("{} · Keine zugeordnete Tür", s.title()),
+            ));
+            return result;
+        }
+        let (blocks, open, starts) = self.zugaenge(items);
         let Some((origin, &Some(start))) = starts.iter().enumerate().find(|(_, i)| i.is_some())
         else {
             for door in &self.entries {
@@ -229,18 +279,8 @@ impl Grid {
                     access[j] = i;
                 }
             }
-            for next in [
-                i.wrapping_sub(self.columns),
-                i + self.columns,
-                i.wrapping_sub(1),
-                i + 1,
-            ] {
-                if next < open.len()
-                    && open[next]
-                    && prev[next] == NONE
-                    && (next / self.columns == i / self.columns
-                        || next % self.columns == i % self.columns)
-                {
+            for next in self.nachbarn(i) {
+                if open[next] && prev[next] == NONE {
                     prev[next] = i;
                     q.push_back(next)
                 }

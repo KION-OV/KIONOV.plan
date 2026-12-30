@@ -350,6 +350,22 @@ fn rechnen(
     eigen::loesen(m, modell, e.formen, stop)
 }
 
+/// STR-06. Derselbe elastische Eigenwertlauf wie in der Fachausgabe.
+/// Der positive Faktor ist keine Traglast und enthält keine Vorverformung.
+pub(crate) fn plan_faktor(fall: &str, m: &Netz, l: &Lauf, stop: &AtomicBool)
+    -> R<crate::lauf::Stabilitaet>
+{
+    let e = Eingabe { fall: fall.into(), ..Default::default() };
+    let i = e.index(m, l)?;
+    let r = rechnen(&e, m, i, &l.faelle[i], l.anzahl, stop)?;
+    let faktor = r.vorwaerts.faktor.ok_or_else(|| r.vorwaerts.hinweis.clone())?;
+    let form = r.positiv.first().ok_or("Keine positive Eigenform.")?;
+    Ok(crate::lauf::Stabilitaet {
+        faktor, rest: form.rest, hinweise: r.hinweise,
+        grenzen: GRENZEN, verfahren: r.verfahren,
+    })
+}
+
 pub fn ausgabe(e: &Eingabe, s: &System, run: &str, m: &Netz, l: &Lauf) -> Value {
     let mut daten = json!({
         "schema":"kionov.elastic-buckling/1","run":run,"input":e,"designApproved":false,

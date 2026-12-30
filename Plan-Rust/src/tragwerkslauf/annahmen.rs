@@ -10,7 +10,7 @@ use tragwerk::{
     Plan, Punkt, System, Zuordnung as Ansatz,
 };
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Land {
     #[default]
     De,
@@ -32,7 +32,8 @@ impl Land {
 }
 
 /// Alle Eingaben, die nicht aus dem Modell stammen. Null heißt „fehlt“.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Annahmen {
     pub quelle: String,
     pub pruefer: String,
@@ -61,6 +62,8 @@ pub(crate) struct Annahmen {
     pub land: Land,
     pub region: String,
     pub teilung: usize,
+    pub kontrollnetz: bool,
+    pub knickfall: Option<String>,
 }
 impl Annahmen {
     /// Werte aus dem Softwarevergleich von KIONOV.struct. Keine Vorgabe.
@@ -85,6 +88,8 @@ impl Annahmen {
             land: Land::De,
             region: "Bayern".into(),
             teilung: 1,
+            kontrollnetz: false,
+            knickfall: None,
         }
     }
     /// Was vor der Rechnung noch fehlt.
@@ -179,6 +184,9 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
         ..Default::default()
     }));
     s.teilung = a.teilung;
+    if a.kontrollnetz {
+        tragwerk::lauf::kontrollnetz(&mut s)?;
+    }
     s.annahmen = format!(
         "{} Monolithische Anschlüsse, Flächenbettung unter der untersten Platte, waagrechte Führung an zwei Ecken. Treppen ohne Steifigkeit. Volle Belegung aller Geschosse zugleich.",
         a.quelle

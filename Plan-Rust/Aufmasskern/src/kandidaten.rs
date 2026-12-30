@@ -1,4 +1,4 @@
-//! Stützen, Unterzüge und sichtbare Leitungen als Kandidaten aus Messpunkten
+//! Bauteile, Dachflächen und sichtbare Anlagen aus Messpunkten
 //! (AUF-15). Alle Längen in Metern, Z zeigt nach oben. Ein Kandidat beschreibt
 //! nur, was die Punkte tragen: Jedes Maß nennt Unsicherheit und Herkunft, jeder
 //! Abschnitt ohne Punkte bleibt eine Annahme. Baustoff, Medium und Tragwirkung
@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 mod ausgleich;
 pub mod beispiel;
+mod flaechenbau;
 mod leitung;
 mod raum;
 mod stuetze;
@@ -30,6 +31,11 @@ pub enum Klasse {
     Stuetze,
     Unterzug,
     Leitung,
+    Treppe,
+    Dach,
+    Front,
+    Heizkoerper,
+    Sanitaer,
 }
 impl Klasse {
     pub fn name(self) -> &'static str {
@@ -37,6 +43,11 @@ impl Klasse {
             Self::Stuetze => "Stütze",
             Self::Unterzug => "Unterzug",
             Self::Leitung => "Leitung",
+            Self::Treppe => "Treppe mit Podest",
+            Self::Dach => "Dach mit First und Traufen",
+            Self::Front => "Front · Nutzung offen",
+            Self::Heizkoerper => "Heizkörper",
+            Self::Sanitaer => "Sanitärobjekt",
         }
     }
 }
@@ -70,8 +81,8 @@ pub struct Mass {
     pub herkunft: Herkunft,
 }
 impl Mass {
-    fn gueltig(&self) -> bool {
-        (0.005..=5.).contains(&self.wert)
+    fn gueltig(&self, max: f64) -> bool {
+        (0.005..=max).contains(&self.wert)
             && (1e-6..=1.).contains(&self.unsicherheit)
             && self.herkunft != Herkunft::Angenommen
     }
@@ -81,7 +92,9 @@ impl Mass {
 pub enum Querschnitt {
     /// Bei der Stütze liegt `breite` entlang [`Kandidat::richtung`]. Beim
     /// Unterzug ist `breite` waagrecht quer zur Achse und `tiefe` die Höhe
-    /// unter der Deckenfläche.
+    /// unter der Deckenfläche. Bei Treppen Laufbreite und Auftritt, bei
+    /// Dächern Firstlänge und Höhe über der ersten Traufe, bei einer Front
+    /// Breite und Höhe. Für diese Klassen ist die Tiefe kein Bauteilaufbau.
     Rechteck {
         breite: Mass,
         tiefe: Mass,
@@ -149,8 +162,15 @@ impl Kandidat {
     pub fn pruefe(&self) -> Result<()> {
         let fehler = || -> Result<()> { Err("Der Messkandidat ist widersprüchlich.".into()) };
         let masse = match &self.querschnitt {
-            Querschnitt::Rechteck { breite, tiefe } => breite.gueltig() && tiefe.gueltig(),
-            Querschnitt::Rund { durchmesser } => durchmesser.gueltig(),
+            Querschnitt::Rechteck { breite, tiefe } => {
+                let max = if self.klasse == Klasse::Dach {
+                    200.
+                } else {
+                    5.
+                };
+                breite.gueltig(max) && tiefe.gueltig(max)
+            }
+            Querschnitt::Rund { durchmesser } => durchmesser.gueltig(5.),
         };
         let hoehe = |h: Option<f64>| h.is_none_or(|z| valid([0., 0., z]));
         if !masse
@@ -191,14 +211,18 @@ impl Kandidat {
             .windows(2)
             .any(|w| (V::from(w[0].bis) - V::from(w[1].von)).norm() > 1e-6)
             || self.abschnitte.iter().all(|a| a.punkte == 0)
-            || self.abschnitte.iter().map(|a| a.punkte).sum::<usize>() > self.punkte.len()
+            || self
+                .abschnitte
+                .iter()
+                .try_fold(0usize, |n, a| n.checked_add(a.punkte))
+                .is_none_or(|n| n > self.punkte.len())
         {
             return fehler();
         }
-        Ok(())
+        flaechenbau::pruefe(self)
     }
 }
-/// Auffällige Stelle, die zu keiner der drei Klassen verlässlich passt.
+/// Auffällige Stelle, die zu keiner der Klassen verlässlich passt.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Offen {
@@ -427,6 +451,7 @@ pub fn suche(
         unterzug::suche(&mut s, r)?;
     }
     leitung::suche(&mut s)?;
+    flaechenbau::suche(&mut s, faces, &index)?;
     for k in &s.befund.kandidaten {
         k.pruefe()?;
     }

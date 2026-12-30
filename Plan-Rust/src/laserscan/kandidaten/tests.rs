@@ -42,6 +42,9 @@ fn lage(dz: f64) -> Frame {
     }
 }
 fn projekt(tag: &str, bezug: Frame) -> Probe {
+    projekt_mit(tag, bezug, befund::tragwerk(&Progress::default()).unwrap())
+}
+fn projekt_mit(tag: &str, bezug: Frame, mut scene: Scene) -> Probe {
     let mut d = crate::beispiel::haus();
     for i in d.items.iter_mut().filter(|i| i.kind == Kind::Wall) {
         i.height = RAUMHOEHE;
@@ -60,7 +63,6 @@ fn projekt(tag: &str, bezug: Frame) -> Probe {
     let path = home.join("Technikraum.kplan");
     p.save_to(&path, "kplan").unwrap();
     let pr = Progress::default();
-    let mut scene: Scene = befund::tragwerk(&pr).unwrap();
     scene.frame = bezug.clone();
     let prep = lokal::prepare(&path, &p.book.media, &scene.originals(), "Technik", &pr).unwrap();
     let record: Record = scene.record().unwrap();
@@ -213,6 +215,39 @@ fn ueberdeckte_leitung_bleibt_annahme() {
         a.herkunft = Herkunft::Gemessen;
     }
     assert!(falsch.pruefe(&b.scans).is_err());
+
+    // Nach der Bestandsbestätigung explizit nur die sichtbaren Stücke übergeben.
+    Vorgang::Oeffnen { kandidat: e.id }
+        .ausfuehren(&mut q.p)
+        .unwrap();
+    let v = Vorgang::Uebernehmen {
+        kandidat: e.id,
+        angabe: Angabe::Leitung {
+            medium: crate::netze::Service::Heat,
+            strang: 4,
+            dn: 25,
+            aussen_mm: 28.,
+            umkehren: false,
+        },
+    };
+    v.ausfuehren(&mut q.p).unwrap();
+    let netz = crate::netze::installation::netzbild(&q.p.doc, &q.p.book);
+    assert_eq!(netz.strecken.len(), 2);
+    assert_eq!(netz.punkte.len(), 4);
+    let laenge = netz.strecken.values().map(|s| s.laenge).sum::<f64>();
+    assert!((laenge - e.kandidat.laenge() + e.kandidat.angenommen()).abs() < 1e-6);
+    q.p.save_to(&q.path, "kplan").unwrap();
+    let (_, b, _) = crate::modellkern::load(&q.path).unwrap();
+    assert_eq!(q.p.book.network, b.network);
+    assert!(b.kandidaten.eintraege[&e.id]
+        .ziel
+        .as_ref()
+        .unwrap()
+        .vorhanden(&b));
+    assert!(v.ausfuehren(&mut q.p).is_err());
+    q.p.history(false);
+    assert!(q.p.book.network.is_empty());
+    assert_eq!(q.eintrag(e.id).stand, Stand::Offen);
 }
 #[test]
 fn unterzug_wird_traeger_mit_gemessener_hoehe() {
@@ -335,4 +370,139 @@ fn ausgeduennter_scan_zeigt_dieselben_bauteile() {
     assert_eq!(zahl(Klasse::Stuetze), 2);
     assert_eq!(zahl(Klasse::Unterzug), 1);
     assert!(b.kandidaten.iter().any(verdeckt));
+}
+
+#[test]
+fn messflaechen_im_wohnhaus() -> Result<()> {
+    use aufmasskern::wolke::Point;
+    let h = crate::gebaeude::House::new(&crate::beispiel::haus())?;
+    let mut punkte = vec![];
+    let mut flaechen = vec![];
+    let mut feld = |o: [f64; 3], u: [f64; 3], v: [f64; 3]| -> Result<()> {
+        let start = punkte.len();
+        let nx = if v[2] > 0. {
+            (24. * u[0] / v[2]).round() as u64
+        } else {
+            12
+        };
+        for i in 0..=nx {
+            for j in 0..=24 {
+                let xyz = std::array::from_fn(|k| {
+                    o[k] + u[k] * i as f64 / nx as f64 + v[k] * j as f64 / 24.
+                });
+                punkte.push(Point {
+                    row: punkte.len() as u64 + 1,
+                    xyz,
+                    rgb: None,
+                    scan: 0,
+                });
+            }
+        }
+        let n = start as u64 + 1;
+        flaechen.push(
+            aufmasskern::flaechen::from_three(&punkte[start..], [n, n + 24, n + 25 * nx], T)
+                .map_err(|t| format!("Feld {o:?} · {t}"))?,
+        );
+        Ok(())
+    };
+    let dz = (RAUMHOEHE + h.levels[0].plate.depth()) / 16.;
+    for i in 0..16 {
+        feld(
+            [0.60 + 0.27 * i as f64, -2., (i + 1) as f64 * dz],
+            [if i == 15 { 0.7 } else { 0.27 }, 0., 0.],
+            [0., 1., 0.],
+        )?;
+    }
+    feld([0., -8., 6.], [6., 0., 3.], [0., 8., 0.])?;
+    feld([6., -8., 9.], [6., 0., -3.], [0., 8., 0.])?;
+    feld([1., -6., 0.2], [1.2, 0., 0.], [0., 0., 0.6])?;
+    feld([6., -1., 0.], [0.8, 0., 0.], [0., 0., 0.85])?;
+    let pr = Progress::default();
+    let scene = befund::sample("Bauteile.ply", punkte.clone(), &pr)?;
+    let scan = &scene.base.as_ref().unwrap().scan;
+    let quelle = aufmasskern::kacheln::Source::from_scan(&scan.hash, &scan.info);
+    let stufen = punkte[..16 * 325].to_vec();
+    let start = |i: u64| [325 * i + 1, 325 * i + 25, 325 * i + 301];
+    let mut study = befund::Study::make(quelle, stufen, 16 * 325, true, T, Some(start(0)), &pr)?;
+    assert!(study.clone().ergaenzen(start(0), &pr).is_err());
+    for i in 1..16 {
+        study = study.ergaenzen(start(i), &pr)?;
+    }
+    assert_eq!(study.found.len(), 16);
+    study.files(&BTreeSet::new())?;
+    flaechen.splice(..16, study.found);
+    let befund = aufmasskern::kandidaten::suche(&punkte, &flaechen, T, || Ok(()))?;
+    let mut q = projekt_mit(
+        "Bauteile",
+        Frame::Local {
+            at: [0.; 3],
+            angle: 0.,
+        },
+        scene,
+    );
+    let mut b = q.p.book.clone();
+    b.house.as_mut().unwrap().add(&q.p.doc, true)?;
+    q.p.try_commit_all(q.p.doc.clone(), b, false)?;
+    Vorgang::Vormerken {
+        scan: q.scan.clone(),
+        bezug: q.bezug.clone(),
+        toleranz: T,
+        kandidaten: befund.kandidaten,
+    }
+    .ausfuehren(&mut q.p)?;
+    let t = q.finde(|k| k.klasse == Klasse::Treppe);
+    let dach = q.finde(|k| k.klasse == Klasse::Dach);
+    let heiz = q.finde(|k| k.klasse == Klasse::Front && k.anfang()[0] < 4.);
+    let bad = q.finde(|k| k.klasse == Klasse::Front && k.anfang()[0] > 4.);
+    for (e, angabe) in [
+        (
+            t,
+            Angabe::Treppe {
+                rand: 0.04,
+                ueberdeckt: 0,
+            },
+        ),
+        (dach, Angabe::Dach { dicke: 0.25 }),
+        (heiz, Angabe::Heizkoerper),
+        (
+            bad,
+            Angabe::Sanitaer {
+                art: "Waschtisch".into(),
+                tiefe: 0.5,
+                umkehren: false,
+            },
+        ),
+    ] {
+        let v = Vorgang::Uebernehmen {
+            kandidat: e.id,
+            angabe,
+        };
+        let vorher = q.p.book.clone();
+        let (_, vorschau, _) = v.mit_zeichnung(&q.p.book, Some(&q.p.doc))?;
+        assert_eq!(q.p.book, vorher);
+        assert_eq!(v.ausfuehren(&mut q.p)?, vorschau);
+        q.p.history(false);
+        assert_eq!(q.eintrag(e.id).stand, Stand::Offen);
+        q.p.history(true);
+        assert!(q.eintrag(e.id).ziel.as_ref().unwrap().vorhanden(&q.p.book));
+    }
+    q.p.save_to(&q.path, "kplan")?;
+    let (_, b, _) = crate::modellkern::load(&q.path)?;
+    assert_eq!(b.kandidaten, q.p.book.kandidaten);
+    for e in b.kandidaten.eintraege.values().filter(|e| e.ziel.is_some()) {
+        assert!(e.ziel.as_ref().unwrap().vorhanden(&b));
+    }
+    assert_eq!(b.house.unwrap().stairs[0].rises, 16);
+    assert!((b.volumes.bodies[0].gross() - 16. * 45f64.sqrt()).abs() < 1e-6);
+    assert_eq!(b.volumes.furniture[0].size[1], 0.5);
+    assert_eq!(
+        b.heizung
+            .raeume
+            .values()
+            .flat_map(|r| r.heizflaechen.values())
+            .filter(|f| f.werte.is_empty())
+            .count(),
+        1
+    );
+    Ok(())
 }

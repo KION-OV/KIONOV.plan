@@ -106,6 +106,7 @@ impl Surface {
             .unwrap_or_default();
         self.tolerance = x.tol * 1000.;
         self.scope = x.span;
+        self.seeds.clear();
         self.result = Some(x);
         self.manual = false;
     }
@@ -175,6 +176,31 @@ impl Surface {
                 })();
                 let _ = tx.send(result);
                 ctx.request_repaint()
+            }) {
+            Ok(_) => self.job = Some(Job { pr, rx }),
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+    fn ergaenzen(&mut self, c: &Context, s: &Stream) {
+        let (Some(st), [a, b, d]) = (&self.result, self.seeds.as_slice()) else {
+            return;
+        };
+        if st.source.hash != s.source.hash || st.source.unit != s.source.unit || self.stale() {
+            return self.fail("Scan, Suchabstand oder Ausschnitt geändert. Zuerst neu bestimmen.");
+        }
+        if !self.ignored.is_empty() {
+            return self.fail("Vor dem Ergänzen ausgeblendete Flächen wieder einblenden.");
+        }
+        let seed = [a.row, b.row, d.row];
+        let st = st.clone();
+        let pr = Progress::default();
+        let (p, ctx) = (pr.clone(), c.clone());
+        let (tx, rx) = mpsc::channel();
+        match std::thread::Builder::new()
+            .name("Messfläche ergänzen".into())
+            .spawn(move || {
+                let _ = tx.send(st.ergaenzen(seed, &p));
+                ctx.request_repaint();
             }) {
             Ok(_) => self.job = Some(Job { pr, rx }),
             Err(e) => self.fail(e.to_string()),
@@ -409,8 +435,13 @@ impl Surface {
             ui.add(egui::DragValue::new(&mut self.tolerance).range(0.1..=250.).speed(0.25).custom_formatter(|n,_|format!("{n:.2}").replace('.',",")).custom_parser(|s|s.replace(',',".").parse::<f64>().ok()).suffix(" mm")).on_hover_text("Größter zulässiger Abstand eines Messpunkts von der Ebene");
             ui.checkbox(&mut self.scope,"Ausschnitt").on_hover_text("Messpunkte im Bildausschnitt einschließlich der dahinterliegenden Flächen. Ohne Haken die Übersicht des gesamten Scans verwenden.");
             if ui.add_enabled_ui(!self.manual||self.seeds.len()==3,|ui|button(ui,if self.manual{148.}else{135.},if self.manual{"Ebene bestimmen"}else{"Flächen suchen"},true)).inner.clicked(){self.run(ui.ctx(),s,v,rect)}
+            if self.manual && self.result.is_some() && self.job.is_none()
+                && ui.add_enabled(self.seeds.len()==3, egui::Button::new("Fläche ergänzen"))
+                    .on_hover_text("Weitere Stufe, Podest oder Dachseite in derselben Prüfmenge bestimmen.").clicked() {
+                self.ergaenzen(ui.ctx(),s);
+            }
             if self.manual&&!self.seeds.is_empty()&&ui.button("Letzten lösen").clicked(){self.seeds.pop();}
-            if !self.manual&&ui.button("Bauteile").on_hover_text("Stützen, Unterzüge und sichtbare Leitungen suchen und prüfen").clicked(){self.bauteile=true;} // AUF-15
+            if !self.manual&&ui.button("Bauteile").on_hover_text("Bauteile und sichtbare Anlagen suchen und prüfen").clicked(){self.bauteile=true;} // AUF-15
         });
     }
     pub fn results(&mut self, ui: &mut Ui, w: f32) {

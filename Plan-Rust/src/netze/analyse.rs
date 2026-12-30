@@ -15,9 +15,12 @@ pub(crate) struct Segment {
 pub(crate) type Branches = BTreeMap<String, Result<Vec<Segment>, String>>;
 
 pub(crate) fn segments(d: &Doc, b: &Book) -> Branches {
-    let mut out = Branches::new();
     let g = &b.network;
-    let q = g.analyze(d, b);
+    entwurf(g, &g.analyze(d, b), b)
+}
+
+pub(super) fn entwurf(g:&Network, q:&Analysis, b:&Book) -> Branches {
+    let mut out = Branches::new();
     for n in g.points.values().filter(|n| !matches!(n.s, Power | Drain)) {
         let v = out.entry(n.group_name()).or_insert_with(|| Ok(Vec::new()));
         if let Some(reason) = q.errors.get(&n.id).and_then(|a| a.first()) {

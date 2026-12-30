@@ -15,6 +15,7 @@ use std::fmt::Write as _;
 pub(crate) mod analyse;
 mod beispiel;
 mod rohr;
+mod scan;
 mod dialog;
 mod elektro; // ELT-04
 pub(crate) mod schnitt;
@@ -34,13 +35,14 @@ pub(crate) use koordination::oeffnungen::Crossings;
 pub(crate) use koordination::oeffnungen::sample_link;
 pub(crate) use koordination::oeffnungen::sample_crossing;
 mod listen;
+mod betrieb;
 mod mengen; // KOS-02
 #[cfg(test)]
 mod tests;
 type Id = u32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Service {
+pub(crate) enum Service {
     #[default]
     Power,
     Supply,
@@ -67,7 +69,11 @@ const SYSTEMS: [Service; 10] = [
     Drain,
 ];
 impl Service {
-    fn title(self) -> &'static str {
+    pub(crate) fn scan_rohr(self) -> bool {
+        matches!(self, Heat | Return | Cold | CoolingReturn | Water | Drain)
+    }
+
+    pub(crate) fn title(self) -> &'static str {
         match self {
             Power => "Elektro",
             Supply => "Zuluft",
@@ -237,6 +243,8 @@ pub struct Network {
     links: BTreeMap<Id, Link>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     inquiries: Vec<koordination::Inquiry>,
+    #[serde(default, skip_serializing_if="betrieb::Daten::leer")]
+    betrieb: betrieb::Daten,
 }
 #[derive(Default, Debug)]
 struct Analysis {
@@ -245,6 +253,7 @@ struct Analysis {
     children: BTreeMap<Id, Vec<Id>>,
     parent: BTreeMap<Id, Id>,
     rooms: BTreeMap<Id, String>,
+    raum_id: BTreeMap<Id, String>,
     roots: Vec<Id>,
     length: f64,
 }
@@ -311,9 +320,11 @@ impl Network {
             && self.points.is_empty()
             && self.links.is_empty()
             && self.inquiries.is_empty()
+            && self.betrieb.leer()
     }
     pub fn validate(&self) -> Result<(), String> {
         koordination::validate(&self.inquiries)?;
+        self.betrieb.pruefen()?;
         if self.points.len() > 50000 || self.links.len() > 100000 || self.counter > 1_000_000_000 {
             return Err("Netz zu groß.".into());
         }
@@ -526,8 +537,12 @@ impl Network {
                     .zip(areas)
                     .collect::<Vec<_>>()
             });
-            if let Some((st, _)) = places.iter().find(|(_, r)| inside(n.p, &r.punkte)) {
+            let mut treffer = places.iter().filter(|(_,r)| inside(n.p,&r.punkte));
+            if let Some((st, _)) = treffer.next() {
                 q.rooms.insert(n.id, st.info.label());
+                if treffer.next().is_none() {
+                    q.raum_id.insert(n.id,st.key.clone());
+                }
             }
             if n.role == Source {
                 q.roots.push(n.id);

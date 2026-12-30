@@ -152,3 +152,54 @@ fn arbeitsblatt_braucht_ein_modell_aus_plan() {
     }));
     geht(&offen).unwrap();
 }
+
+/// STR-03. Die Kontrollteilung gehört vor der Bestätigung zum System.
+pub fn kontrollnetz(s: &mut System) -> R<()> {
+    let mut v = crate::netzpruefung::kontrolle::Vorgabe {
+        teilung: s.teilung, zielweite: s.zielweite, auszug: String::new(), lagerbild: None,
+    };
+    v.halbieren(s.teilung, s.zielweite)?;
+    s.kontrollnetz = Some(v);
+    Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Netzwert {
+    pub name: &'static str,
+    pub einheit: &'static str,
+    pub grob: f64,
+    pub fein: f64,
+    pub ort_grob: Punkt,
+    pub ort_fein: Punkt,
+    pub teil_grob: String,
+    pub teil_fein: String,
+    pub differenz_am_selben_ort: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Netzvergleich {
+    pub stand: String,
+    pub knoten: usize,
+    pub schalen: usize,
+    pub gemeinsam: usize,
+    pub rest: [f64; 2],
+    pub werte: Vec<Netzwert>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stabilitaet {
+    pub faktor: f64,
+    pub rest: f64,
+    pub hinweise: Vec<String>,
+    pub verfahren: &'static str,
+    pub grenzen: &'static str,
+}
+
+impl Rechnung {
+    pub fn netzvergleich(&self, fall: &str) -> Option<Netzvergleich> {
+        self.ergebnis.vergleich.as_ref()?.plan_auszug(fall)
+    }
+    pub fn stabilitaet(&self, fall: &str, stop: &AtomicBool) -> R<Stabilitaet> {
+        crate::knicklast::plan_faktor(fall, self.netz(), self.lauf(), stop)
+    }
+}
