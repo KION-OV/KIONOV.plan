@@ -80,6 +80,12 @@ Der Vergleichswert der Mittelstütze war zuerst zu grob. Der Nachtrag in der Han
 | Tests im Kern zu Stabmodell, Überschlag, Umbau und Druckgliedern | 53 bestanden |
 | Tests in PLAN zu Stabmodell, Fachaufträgen, Mitrechnung des Tragwerks, Umbau, Einstieg und Verlauf | 75 bestanden, 1 Zeitmessung ist dauerhaft ausgenommen |
 | Vollständiger Testlauf | offen, folgt nach der Zusammenführung |
-| Drei Prüfbilder, `src/fensterprobe/stabmodellbild.rs` | vorbereitet, Aufnahme steht noch aus |
+| Drei Prüfbilder, `src/fensterprobe/stabmodellbild.rs` | bei 1440 und 1024 Pixeln aufgenommen und angesehen, zwei Mängel siehe unten |
 | Bedienung im echten Fenster | offen |
 | Unabhängige fachliche Gegenprobe | **offen** |
+
+## Bekannte Mängel
+
+- In der Tabelle der Lasten steht hinter „Decke“ eine technische Kennung statt des Geschosses.
+- Verläufe ohne Wert zeigen „größter Wert 0,0 bei 0,00 m“ statt „überall null“.
+- Die Fensterprobe bricht nach dem letzten Bild ab, weil sie diese Bildgruppe noch einmal mit einer zu hohen Nummer aufruft. Die Bilder sind dann schon gespeichert, das Programm selbst ist nicht betroffen.
