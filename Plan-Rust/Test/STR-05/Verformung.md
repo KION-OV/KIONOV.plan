@@ -1,6 +1,6 @@
 # STR-05 · Verformung und Reaktionen
 
-Stand 29. Dezember 2026 · Status: in Prüfung
+Stand 30. Dezember 2026 · Status: in Prüfung
 
 ## Was das Paket leistet
 
@@ -38,4 +38,18 @@ Jedes Ergebnis gehört zu einem Projektstand. Nach einer Änderung rechnet PLAN 
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und lagen vor dem ersten Lauf fest.
 
-@@STR05@@
+| Prüfung | Soll | Erlaubte Abweichung | Stand |
+| --- | --- | --- | --- |
+| Einfeldträger, Moment in Feldmitte | 180,0 kNm | 0,000001 kNm | bestanden |
+| Einfeldträger, Durchbiegung | 6,968 mm | 0,001 mm | bestanden |
+| Träger über zwei Felder, Mittelauflager | 125,0 kN | 0,01 kN | bestanden |
+| Rahmen, Verschiebung der Ecken | 2,94 mm | 1 % | bestanden |
+| Rahmen, Momente an Fuß und Ecke | 21,02 und 18,98 kNm | 1 % | bestanden |
+| Rahmen, Summe der Reaktionen gegen 20 kN | −20,0 kN | 0,000001 kN | bestanden |
+| Rahmen unter Gleichlast, Ecke und Riegelmitte | 47,19 und 132,8 kNm | 1 % | bestanden |
+| Referenzbüro, Zuwachs je Auflager bei 40 kN | 20,0 kN | 0,02 kN | bestanden |
+| Referenzbüro, Zuwachs des Moments | 60,0 kNm | 0,06 kNm | bestanden |
+| Referenzbüro, Zuwachs der Durchbiegung | 1,858 mm | 0,019 mm | bestanden |
+| Altes Ergebnis nach einer Änderung | als überholt erkannt | | bestanden |
+
+Die Tests stehen in `Tragwerk/src/stabmodell/tests.rs` und `src/stabmodell/tests.rs`. Umfang des Laufs, Prüfbilder und offene Prüfungen stehen im [Bericht zu STR-02](../STR-02/Stabmodell.md#prüfstand).

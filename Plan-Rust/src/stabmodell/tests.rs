@@ -97,7 +97,7 @@ fn angaben_sind_ein_schritt_und_lassen_sich_zuruecknehmen() {
     // Unverändert heißt kein Schritt.
     assert!(last(40.).ausfuehren(&mut p).is_err());
     assert_eq!(p.back.len(), schritte + 1);
-    p.undo();
+    p.history(false);
     assert!(p.book.stabmodell.is_empty());
 }
 
@@ -148,6 +148,8 @@ fn altes_ergebnis_gilt_nach_einer_aenderung_als_ueberholt() {
 #[test]
 fn fenster_zeigt_jeden_zustand() {
     let c = Context::default();
+    // Lädt die Schriften der Oberfläche in den Kontext.
+    let _ = Plan::new(&c);
     let mut p = buero();
     p.konto.ohne_ki();
     p.stabmodell_oeffnen();
@@ -185,7 +187,7 @@ fn agent_nutzt_dieselbe_operation() {
     (f.ausfuehren)(&mut p, &text).unwrap();
     assert_eq!(p.back.len(), schritte + 1);
     let vom_agenten = p.book.stabmodell.clone();
-    p.undo();
+    p.history(false);
     last(40.).ausfuehren(&mut p).unwrap();
     assert_eq!(p.book.stabmodell, vom_agenten);
 }

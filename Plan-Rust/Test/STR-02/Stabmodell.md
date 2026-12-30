@@ -1,6 +1,6 @@
 # STR-02 · Stabmodell und Lager
 
-Stand 29. Dezember 2026 · Status: in Prüfung
+Stand 30. Dezember 2026 · Status: in Prüfung
 
 ## Was das Paket leistet
 
@@ -60,4 +60,26 @@ Diese Werte sind Programmgrenzen und keine Fachregeln:
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und lagen vor dem ersten Lauf fest.
 
-@@STR02@@
+| Prüfung | Stand |
+| --- | --- |
+| Zwei Pendelstützen ohne Halterung | beweglich, mit Bauteilen, Richtung und Rat gemeldet |
+| Dieselben Stützen mit Halterung oder eingespannten Füßen | gerechnet |
+| Träger mit nur einem gelenkigen Auflager | als beweglich gemeldet |
+| Modell aus zwei Stützen und Träger | 3 Stäbe, 2 Fußlager, 2 Halterungen, 3,75 kN/m Eigengewicht |
+| Träger 30 cm neben der Stützenachse | auf die Achse gezogen, bei den Annahmen genannt |
+| Mittelstütze | 5 Stäbe, Träger läuft durch, 22,772 kN wie von Hand mit Stauchung |
+| Referenzbüro ohne Halterung der Decke | beweglich, auch in der laufenden Mitrechnung gemeldet |
+| Eine Änderung | ein Schritt im Verlauf, zurückgenommen ohne Rest |
+| KI-Agent und Fenster | gleicher Auftrag, gleiches Ergebnis |
+
+Der Vergleichswert der Mittelstütze war zuerst zu grob. Der Nachtrag in der Handrechnung erklärt die Berichtigung.
+
+| Lauf am 30. Dezember 2026 | Ergebnis |
+| --- | --- |
+| Programm und Tests in PLAN und im Kern | übersetzt, ohne Fehler |
+| Tests im Kern zu Stabmodell, Überschlag, Umbau und Druckgliedern | 53 bestanden |
+| Tests in PLAN zu Stabmodell, Fachaufträgen, Mitrechnung des Tragwerks, Umbau, Einstieg und Verlauf | 75 bestanden, 1 Zeitmessung ist dauerhaft ausgenommen |
+| Vollständiger Testlauf | offen, folgt nach der Zusammenführung |
+| Drei Prüfbilder, `src/fensterprobe/stabmodellbild.rs` | vorbereitet, Aufnahme steht noch aus |
+| Bedienung im echten Fenster | offen |
+| Unabhängige fachliche Gegenprobe | **offen** |

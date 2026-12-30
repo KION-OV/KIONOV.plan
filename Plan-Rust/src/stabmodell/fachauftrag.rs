@@ -5,7 +5,6 @@ use crate::{
     agent::fachauftraege::{liste, rund, variante, zeile, Fachauftrag, Ruecknahme, Vorschau},
     app::Plan,
     erschliessung::zahl,
-    werkbereich::ergaenzen::objekt,
 };
 use ::tragwerk::stabmodell::{GEBRAUCH, TRAGFAEHIGKEIT};
 use serde_json::{json, Value};
@@ -64,7 +63,7 @@ fn auszug(p: &Plan) -> R<Value> {
     });
     let lasten = a.lasten.iter().map(|l| {
         json!({"name": l.name, "bauteil": kennung(&l.bauteil), "stelle": rund(l.stelle),
-            "kraft": objekt_kraft(l.kraft), "veraenderlich": l.veraenderlich, "quelle": l.quelle})
+            "kraft": kraft(l.kraft), "veraenderlich": l.veraenderlich, "quelle": l.quelle})
     });
     Ok(json!({
         "stuetzen": liste(stuetzen, 2500),
@@ -73,7 +72,7 @@ fn auszug(p: &Plan) -> R<Value> {
         "zusatzlasten": liste(lasten, 1500),
     }))
 }
-fn objekt_kraft([x, y, unten]: [f64; 3]) -> Value {
+fn kraft([x, y, unten]: [f64; 3]) -> Value {
     json!({"x": rund(x), "y": rund(y), "unten": rund(unten)})
 }
 

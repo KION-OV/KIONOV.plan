@@ -62,7 +62,8 @@ impl Plan {
     /// Öffnet das Fenster mit fertigem Ergebnis, für die Prüfbilder.
     pub(crate) fn stabmodell_vorfuehren(&mut self, bauteil: &str) {
         let stand = (self.modellrevision(), auswerten(&self.stabstand(), Abbruch::default().zeichen()));
-        *self.stabmodell = Editor { open: true, bauteil: bauteil.into(), stand: Some(stand), ..Default::default() };
+        let e = &mut *self.stabmodell;
+        (e.open, e.bauteil, e.stand, e.formular) = (true, bauteil.into(), Some(stand), None);
     }
     /// Rechnet neben der Oberfläche. Das alte Ergebnis bleibt bis zum neuen
     /// stehen und gilt so lange als überholt.
@@ -404,7 +405,6 @@ fn angaben(ui: &mut Ui, m: &Modell, bauteil: &str, b: &Book) -> Option<Tat> {
 }
 fn formular(ui: &mut Ui, l: &mut Zusatzlast, b: &Book) -> Option<Tat> {
     ui.label(bold(format!("Zusatzlast auf {}", kennung(&l.bauteil)), 16.));
-    let kn = |v| DragValue::new(v).speed(0.5).max_decimals(2).suffix(" kN");
     let ist_neu = !b.stabmodell.lasten.iter().any(|x| x.name == l.name);
     Grid::new("stabmodell.last").num_columns(2).spacing([16., 6.]).show(ui, |ui| {
         ui.label(txt("Name"));
@@ -416,7 +416,7 @@ fn formular(ui: &mut Ui, l: &mut Zusatzlast, b: &Book) -> Option<Tat> {
         ui.end_row();
         for (i, name) in [(2, "Kraft nach unten"), (0, "Kraft in X"), (1, "Kraft in Y")] {
             ui.label(txt(name));
-            ui.add(kn(&mut l.kraft[i]));
+            ui.add(DragValue::new(&mut l.kraft[i]).speed(0.5).max_decimals(2).suffix(" kN"));
             ui.end_row();
         }
         ui.label(txt("Art"));
