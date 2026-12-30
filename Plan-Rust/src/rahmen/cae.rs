@@ -1,0 +1,857 @@
+//! Gemeinsame Objektwahl für Projektbaum, Modell und Auswertung.
+//! Die Auswahl bleibt in Plan. Nur der ausdrücklich gemerkte Vergleich ist eine Kopie.
+use super::*;
+use crate::{
+    einstieg::Action,
+    kern::{Item, Kind},
+};
+
+#[derive(Default)]
+pub(crate) struct Arbeitsplatz {
+    pub baum: Option<bool>,
+    pub daten: Option<bool>,
+    pub detail: bool,
+    pub separat: bool,
+    pub rollen: bool,
+    pub tragliste: crate::tragangaben::Liste,
+    filter: String,
+    art: Option<Kind>,
+    vergleich: Option<Merkstand>,
+    nur_liste: bool,
+    letzte_zeile: Option<u32>,
+    letzter_ast: Option<u32>,
+    zurueck: Option<(usize, Option<String>, Pt, f32)>,
+}
+
+struct Merkstand {
+    geschoss: String,
+    key: String,
+    objekt: Item,
+    revision: [u64; 2],
+}
+
+impl Arbeitsplatz {
+    pub(crate) fn merken(&mut self, book: &crate::detail::Book, item: &Item, revision: [u64; 2]) {
+        self.nur_liste = false;
+        self.vergleich = Some(Merkstand {
+            geschoss: book.level_name(book.index()),
+            key: book.identity.key(&format!("item/{}", item.id)),
+            objekt: item.clone(),
+            revision,
+        });
+    }
+}
+
+fn code(i: &Item) -> String {
+    let k = match i.kind {
+        Kind::Window => "F",
+        Kind::Wall => "W",
+        Kind::Door => "T",
+        _ => name(i.kind),
+    };
+    format!("{k}{}", i.id)
+}
+fn zahl(v: f64) -> String {
+    format!("{v:.3}").replace('.', ",")
+}
+fn treffer(i: &Item, s: &str) -> bool {
+    s.is_empty() || code(i).to_lowercase().contains(s) || name(i.kind).to_lowercase().contains(s)
+}
+fn zeile(ui: &mut Ui, spalten: &[(&str, f32)], aktiv: bool, kopf: bool) -> Response {
+    let breite = spalten
+        .iter()
+        .map(|(_, b)| *b)
+        .sum::<f32>()
+        .max(ui.available_width());
+    let (r, a) = ui.allocate_exact_size(
+        vec2(breite, 24.),
+        if kopf { Sense::hover() } else { Sense::click() },
+    );
+    let p = ui.painter();
+    p.rect_filled(
+        r,
+        0,
+        if aktiv {
+            SOFT
+        } else if kopf || a.hovered() {
+            PAPER
+        } else {
+            WHITE
+        },
+    );
+    if aktiv {
+        p.vline(r.left() + 1., r.y_range(), Stroke::new(3.0f32, TEAL));
+    }
+    let mut x = r.left();
+    for (j, (s, b)) in spalten.iter().enumerate() {
+        let rechts = j >= 3;
+        let pos = pos2(if rechts { x + b - 9. } else { x + 8. }, r.center().y);
+        let zelle = Rect::from_min_size(pos2(x, r.top()), vec2(*b, r.height()));
+        p.with_clip_rect(zelle.intersect(ui.clip_rect())).text(
+            pos,
+            if rechts {
+                Align2::RIGHT_CENTER
+            } else {
+                Align2::LEFT_CENTER
+            },
+            s,
+            if kopf || j == 0 {
+                sem(12.)
+            } else {
+                FontId::proportional(13.)
+            },
+            if aktiv {
+                TEAL
+            } else if kopf {
+                SUB
+            } else {
+                INK
+            },
+        );
+        x += b;
+    }
+    p.hline(r.x_range(), r.bottom(), Stroke::new(0.6f32, EDGE));
+    if !kopf {
+        a.widget_info(|| {
+            WidgetInfo::selected(WidgetType::SelectableLabel, true, aktiv, spalten[0].0)
+        });
+    }
+    a
+}
+
+impl Plan {
+    pub(crate) fn daten_sichtbar(&self, c: &Context) -> bool {
+        self.rahmen.cae.daten.unwrap_or(
+            c.screen_rect().width() >= 1600.
+                && c.screen_rect().height() >= 920.
+                && self.book.house.is_some(),
+        )
+    }
+    pub(crate) fn objekt_zeigen(&mut self, geschoss: usize, id: Option<u32>, merken: bool) -> bool {
+        if self.proposal.is_some()
+            || self.job.is_some()
+            || self.anchor.is_some()
+            || self.drag.is_some()
+            || self.bau.inputs.is_some()
+            || self.group_active()
+            || self.section.panes.placing()
+        {
+            self.note(
+                "Zuerst die laufende Bearbeitung abschließen oder mit Esc beenden.",
+                false,
+            );
+            return false;
+        }
+        let doc = match &self.book.house {
+            Some(h) if geschoss < h.levels.len() => h.doc(&self.doc, geschoss),
+            None if geschoss == 0 => &self.doc,
+            _ => {
+                self.note("Das Geschoss ist nicht mehr verfügbar.", true);
+                return false;
+            }
+        };
+        if id.is_some_and(|id| find(doc, id).is_none()) {
+            self.note(
+                "Das Bauteil ist in diesem Geschoss nicht mehr vorhanden.",
+                true,
+            );
+            return false;
+        }
+        let vorher = (self.book.index(), self.sel, self.center, self.scale);
+        if geschoss != vorher.0 && !self.switch_floor(geschoss) {
+            return false;
+        }
+        if self.tool != Tool::Select {
+            let perspektive = self.perspective;
+            self.tool(Tool::Select);
+            self.perspective = perspektive;
+        }
+        self.stuetze.gewaehlt = None;
+        self.decke.gewaehlt = None;
+        self.text.gewaehlt = None;
+        self.select(id);
+        if merken && (vorher.0, vorher.1) != (geschoss, id) {
+            let key = vorher
+                .1
+                .map(|id| self.book.identity.key(&format!("item/{id}")));
+            self.rahmen.cae.zurueck = Some((vorher.0, key, vorher.2, vorher.3));
+        }
+        if id.is_some() {
+            self.rahmen.agent.offen = false;
+            self.workspace.inspector = Some(true);
+            if self.perspective && self.view.target.is_some() {
+                self.aim_selection();
+            }
+            if let Some(i) = &self.edit {
+                let ziel = (i.a + i.b) * 0.5;
+                let rel = ziel - self.center;
+                if rel.x.abs() as f32 * self.scale > self.area.width() * 0.43
+                    || rel.y.abs() as f32 * self.scale > self.area.height() * 0.43
+                {
+                    self.center = ziel;
+                }
+            }
+        }
+        true
+    }
+    pub(crate) fn letzte_auswahl(&mut self) {
+        if let Some((g, key, mitte, massstab)) = self.rahmen.cae.zurueck.take() {
+            let ziel = if let Some(key) = &key {
+                let found =
+                    (0..self.book.house.as_ref().map_or(1, |h| h.levels.len())).find_map(|ix| {
+                        let d = self
+                            .book
+                            .house
+                            .as_ref()
+                            .map_or(&self.doc, |h| h.doc(&self.doc, ix));
+                        d.items
+                            .iter()
+                            .find(|i| self.book.identity.key(&format!("item/{}", i.id)) == *key)
+                            .map(|i| (ix, Some(i.id)))
+                    });
+                let Some(ziel) = found else {
+                    self.note(
+                        "Die vorherige Auswahl ist in diesem Modellstand nicht mehr vorhanden.",
+                        true,
+                    );
+                    return;
+                };
+                ziel
+            } else {
+                (g, None)
+            };
+            if self.objekt_zeigen(ziel.0, ziel.1, false) {
+                self.center = mitte;
+                self.scale = massstab;
+                self.fit = false;
+            } else {
+                self.rahmen.cae.zurueck = Some((g, key, mitte, massstab));
+            }
+        }
+    }
+    pub(crate) fn objektbaum(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.label(bold("Projekt", 14.));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui
+                    .small_button("×")
+                    .on_hover_text("Projektbaum ausblenden")
+                    .clicked()
+                {
+                    self.rahmen.cae.baum = Some(false);
+                }
+                if ui
+                    .add_enabled(
+                        self.rahmen.cae.zurueck.is_some(),
+                        Button::new("Zurück").small(),
+                    )
+                    .on_hover_text("Zur letzten Auswahl · Alt+Links")
+                    .clicked()
+                {
+                    self.letzte_auswahl();
+                }
+            });
+        });
+        ui.add(
+            TextEdit::singleline(&mut self.rahmen.cae.filter)
+                .hint_text("Geschoss oder Bauteil")
+                .desired_width(f32::INFINITY),
+        );
+        let filter = self.rahmen.cae.filter.trim().to_lowercase();
+        let folgen = self.rahmen.cae.letzter_ast != self.sel;
+        self.rahmen.cae.letzter_ast = self.sel;
+        let mut wahl = None;
+        let mut raum = None;
+        ScrollArea::vertical()
+            .id_salt("Modellbaum")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let aktiv = self.book.index();
+                let Some(haus) = self.book.house.as_ref() else {
+                    return;
+                };
+                for (ix, titel, hoehe) in super::browser::geschosse(haus) {
+                    let d = self
+                        .book
+                        .house
+                        .as_ref()
+                        .map_or(&self.doc, |h| h.doc(&self.doc, ix));
+
+                    let suchtext = if titel.to_lowercase().contains(&filter) {
+                        ""
+                    } else {
+                        &filter
+                    };
+                    let mut gruppen = Vec::new();
+                    for (k, t) in [
+                        (Kind::Window, "Fenster"),
+                        (Kind::Door, "Türen"),
+                        (Kind::Wall, "Wände"),
+                    ] {
+                        let mut liste: Vec<_> =
+                            d.items
+                                .iter()
+                                .filter(|i| {
+                                    i.kind == k
+                                        && (treffer(i, suchtext)
+                                            || self.book.types.label(i.id).is_some_and(|t| {
+                                                t.to_lowercase().contains(suchtext)
+                                            }))
+                                })
+                                .collect();
+                        if !liste.is_empty() {
+                            liste.sort_unstable_by_key(|i| i.id);
+                            gruppen.push((t, liste));
+                        }
+                    }
+                    let mut raeume: Vec<_> = self
+                        .book
+                        .rooms
+                        .linked_labels()
+                        .filter(|(g, _, info)| {
+                            *g == ix
+                                && (suchtext.is_empty()
+                                    || info.label().to_lowercase().contains(suchtext))
+                        })
+                        .collect();
+                    raeume.sort_by(|a, b| a.2.number.cmp(&b.2.number));
+                    if gruppen.is_empty() && raeume.is_empty() && !suchtext.is_empty() {
+                        continue;
+                    }
+                    let auf = if !filter.is_empty() || (folgen && aktiv == ix) {
+                        Some(true)
+                    } else {
+                        None
+                    };
+                    CollapsingHeader::new(
+                        bold(format!("{titel}  ·  {hoehe}"), 13.).color(if ix == aktiv {
+                            TEAL
+                        } else {
+                            INK
+                        }),
+                    )
+                    .id_salt(("Geschoss", &self.book.meta.uid, ix))
+                    .default_open(aktiv == ix)
+                    .open(auf)
+                    .show(ui, |ui| {
+                        if ix != aktiv && ui.small_button("Geschoss zeigen").clicked() {
+                            wahl = Some((ix, None));
+                        }
+                        if !raeume.is_empty() {
+                            CollapsingHeader::new(format!("Räume  ·  {}", raeume.len()))
+                                .id_salt(("Räume", ix))
+                                .open((!filter.is_empty()).then_some(true))
+                                .show(ui, |ui| {
+                                    for (_, key, info) in raeume {
+                                        let label = info.label();
+                                        if ui
+                                            .add(Button::new(&label).frame(false).truncate())
+                                            .on_hover_text(format!(
+                                                "{label} · In der Analyse öffnen"
+                                            ))
+                                            .clicked()
+                                        {
+                                            raum = Some((ix, key.to_owned()));
+                                        }
+                                    }
+                                });
+                        }
+                        for (t, liste) in gruppen {
+                            let gewaehlt = liste.iter().any(|i| Some(i.id) == self.sel);
+                            CollapsingHeader::new(format!("{t}  ·  {}", liste.len()))
+                                .id_salt((ix, t))
+                                .default_open(gewaehlt || (ix == aktiv && t == "Fenster"))
+                                .open(if !filter.is_empty() || (folgen && gewaehlt) {
+                                    Some(true)
+                                } else {
+                                    None
+                                })
+                                .show(ui, |ui| {
+                                    for i in liste {
+                                        let an = Some(i.id) == self.sel;
+                                        let titel = if i.kind.is_opening() {
+                                            format!("{}   ·   W{}", code(i), i.host)
+                                        } else {
+                                            code(i)
+                                        };
+                                        let r = ui.selectable_label(an, titel);
+                                        if an && folgen {
+                                            r.scroll_to_me(Some(Align::Center));
+                                        }
+                                        if r.clicked() {
+                                            wahl = Some((ix, Some(i.id)));
+                                        }
+                                    }
+                                });
+                        }
+                    });
+                }
+                if filter.is_empty() {
+                    ui.separator();
+                    self.projektbrowser(ui);
+                } else if !self.doc.items.iter().any(|i| treffer(i, &filter)) {
+                    ui.label(txt("Filter leeren für alle Projektfunktionen."));
+                }
+            });
+        if let Some((ix, id)) = raum {
+            if self.objekt_zeigen(ix, None, true) {
+                self.open_analysis();
+                if !self.analysis.raum_waehlen(&id) {
+                    self.analysis = Default::default();
+                    self.note(
+                        "Raum nicht im aktuellen Zonenmodell. Zuordnung im Raumbuch prüfen.",
+                        true,
+                    );
+                }
+            }
+        } else if let Some((g, id)) = wahl {
+            self.objekt_zeigen(g, id, true);
+        }
+    }
+
+    pub(crate) fn cae_leiste(&mut self, ui: &mut Ui) {
+        let c = ui.ctx().clone();
+        if self.book.house.is_some()
+            && ui.available_width() > 620.
+            && ui.button("Drei Ansichten").clicked()
+        {
+            self.drei_ansichten();
+        }
+        let baum = self.cad_breite(&c) >= BREIT;
+        if ui.available_width() > 495.
+            && self.book.house.is_some()
+            && (!self.perspective || c.screen_rect().width() - self.menu_mode(&c).width() >= 1200.)
+            && c.screen_rect().width() >= 1060.
+            && ui.selectable_label(baum, "Baum").clicked()
+        {
+            self.rahmen.cae.baum = Some(!baum);
+        }
+        let sichtbar = self.daten_sichtbar(&c);
+        if ui
+            .selectable_label(sichtbar, "Tabelle")
+            .on_hover_text("Modellwerte vergleichen · Strg+Alt+T")
+            .clicked()
+        {
+            self.rahmen.cae.daten = Some(!sichtbar);
+        }
+        if ui.available_width() > 445. {
+            ui.toggle_value(&mut self.rahmen.cae.detail, "Detail")
+                .on_hover_text("Ansicht der gewählten Öffnung neben dem Modell");
+        }
+        ui.menu_button("Fachansichten", |ui| {
+            ui.checkbox(&mut self.rahmen.cae.detail, "Öffnungsdetail");
+            if ui
+                .checkbox(&mut self.rahmen.cae.separat, "Tabelle im Zweitfenster")
+                .changed()
+            {
+                self.rahmen.cae.daten = Some(true);
+            }
+            if ui.button("Tragrollen bearbeiten").clicked() {
+                self.rahmen.cae.rollen = true;
+                self.rahmen.cae.daten = Some(true);
+                ui.close_menu();
+            }
+            ui.separator();
+            for (titel, ziel) in [
+                ("Detail bearbeiten", Action::Detail),
+                ("Tragwerk", Action::Tragwerk),
+                ("Stabdiagramme", Action::Stabmodell),
+                ("Thermische Zonen", Action::ThermischeZonen),
+                ("Wärmebrücken", Action::Waermebruecken),
+                ("Analyse und Varianten", Action::Analysis),
+                ("Raumbuch", Action::Rooms),
+                ("Offene Punkte", Action::Offenliste),
+            ] {
+                if ui.button(titel).clicked() {
+                    ui.close_menu();
+                    self.gehe_zu(&c, ziel);
+                }
+            }
+        });
+    }
+
+    pub(crate) fn auswertung(&mut self, c: &Context) {
+        if self.proposal.is_some()
+            || crate::bereich::offen(c)
+            || self.ng.agenda
+            || self.furnishing.open
+        {
+            return;
+        }
+        if self.daten_sichtbar(c) {
+            if self.rahmen.cae.separat {
+                c.show_viewport_immediate(
+                    ViewportId::from_hash_of("PLAN-Modellwerte"),
+                    ViewportBuilder::default()
+                        .with_title(format!("{} · Modellwerte", self.title))
+                        .with_inner_size([1080., 560.])
+                        .with_min_inner_size([480., 240.]),
+                    |ctx, klasse| {
+                        if klasse == ViewportClass::Embedded {
+                            self.rahmen.cae.separat = false;
+                            return;
+                        }
+                        if ctx.input(|i| i.viewport().close_requested()) {
+                            self.rahmen.cae.separat = false;
+                        }
+                        CentralPanel::default()
+                            .frame(Frame::new().fill(WHITE).inner_margin(8))
+                            .show(ctx, |ui| self.datentafel(ui));
+                    },
+                );
+            } else {
+                let max = (c.available_rect().height() * 0.48).max(110.);
+                TopBottomPanel::bottom("Modellwerte")
+                    .resizable(true)
+                    .default_height((c.screen_rect().height() * 0.22).clamp(110., 325.))
+                    .height_range(108. ..=max)
+                    .frame(
+                        Frame::new()
+                            .fill(WHITE)
+                            .inner_margin(5)
+                            .stroke(Stroke::new(1.0f32, EDGE)),
+                    )
+                    .show(c, |ui| self.datentafel(ui));
+            }
+        }
+        if self.rahmen.cae.detail {
+            if c.available_rect().width() > 760. {
+                let max = c.available_rect().width() * 0.48;
+                SidePanel::right("Öffnungsdetail")
+                    .resizable(true)
+                    .default_width(max * 0.8)
+                    .width_range(235. ..=max)
+                    .frame(
+                        Frame::new()
+                            .fill(WHITE)
+                            .inner_margin(8)
+                            .stroke(Stroke::new(1.0f32, EDGE)),
+                    )
+                    .show(c, |ui| self.oeffnungsdetail(ui, true));
+            } else {
+                let mut offen = true;
+                Window::new("Öffnungsdetail")
+                    .open(&mut offen)
+                    .default_size([310., 252.])
+                    .min_size([220., 170.])
+                    .show(c, |ui| self.oeffnungsdetail(ui, false));
+                self.rahmen.cae.detail &= offen;
+            }
+        }
+    }
+    fn oeffnungsdetail(&mut self, ui: &mut Ui, angedockt: bool) {
+        if angedockt {
+            ui.horizontal(|ui| {
+                ui.label(bold("Öffnung · Innenansicht", 14.));
+                if ui.small_button("×").clicked() {
+                    self.rahmen.cae.detail = false;
+                }
+            });
+            ui.separator();
+        }
+        let Some(i) = self
+            .sel
+            .and_then(|id| find(&self.doc, id))
+            .filter(|i| i.kind.is_opening())
+        else {
+            ui.label(txt(
+                "Im Modell oder in der Tabelle ein Fenster oder eine Tür wählen.",
+            ));
+            return;
+        };
+        let (Some(w), Some(a)) = (find(&self.doc, i.host), self.book.oeffnungen.zu(i.id)) else {
+            ui.label(txt("Für die Ansicht fehlen Wand oder Bauart."));
+            return;
+        };
+        ui.label(
+            bold(
+                format!(
+                    "{}  ·  W{}   {} × {} m",
+                    code(i),
+                    w.id,
+                    zahl(i.a.dist(i.b)),
+                    zahl(i.height)
+                ),
+                13.,
+            )
+            .color(TEAL),
+        );
+        let (r, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        if r.height() > 90. {
+            crate::oeffnung::ansicht::ansicht(&ui.painter_at(r), r, i, w, a);
+        }
+    }
+    fn datentafel(&mut self, ui: &mut Ui) {
+        ui.spacing_mut().item_spacing = vec2(4., 2.);
+        if self.rahmen.cae.rollen {
+            ui.horizontal(|ui| {
+                if ui.button("← Modellwerte").clicked() {
+                    self.rahmen.cae.rollen = false;
+                }
+                ui.label(bold("Tragrollen · Planmodell", 13.));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.small_button("×").clicked() {
+                        self.rahmen.cae.daten = Some(false);
+                    }
+                });
+            });
+            let tat = ScrollArea::vertical()
+                .id_salt("Tragrollen")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let wand = self
+                        .sel
+                        .and_then(|id| find(&self.doc, id))
+                        .filter(|i| i.kind == Kind::Wall)
+                        .map(|i| crate::tragangaben::wand(&self.book, i.id));
+                    self.rahmen.cae.tragliste.fokus(wand);
+                    self.rahmen.cae.tragliste.zeigen(ui, &self.doc, &self.book)
+                })
+                .inner;
+            match tat {
+                Some(crate::tragangaben::Wunsch::Zeigen(key)) => {
+                    if let Err(e) = self.tragangabe_zeigen(&key) {
+                        self.note(e, true);
+                    }
+                }
+                Some(crate::tragangaben::Wunsch::Uebernehmen(a)) => match a.ausfuehren(self) {
+                    Ok(t) => {
+                        self.rahmen.cae.tragliste.uebernommen();
+                        self.note(format!("{t}. Strg+Z nimmt es zurück."), false);
+                    }
+                    Err(e) => self.note(e, true),
+                },
+                None => {}
+            }
+            return;
+        }
+        let schmal = ui.available_width() <= 920.;
+        let revision = self.modellrevision();
+        let aktuell = self
+            .sel
+            .and_then(|id| find(&self.doc, id))
+            .filter(|i| i.kind == Kind::Wall || i.kind.is_opening());
+        ui.horizontal(|ui| {
+            if ui.available_width() > 625. {
+                ui.label(bold("Modellwerte", 13.));
+            }
+            ComboBox::from_id_salt("Art")
+                .width(85.)
+                .selected_text(self.rahmen.cae.art.map_or("Alle", name))
+                .show_ui(ui, |ui| {
+                    for (k, t) in [
+                        (None, "Alle"),
+                        (Some(Kind::Window), "Fenster"),
+                        (Some(Kind::Door), "Türen"),
+                        (Some(Kind::Wall), "Wände"),
+                    ] {
+                        ui.selectable_value(&mut self.rahmen.cae.art, k, t);
+                    }
+                });
+            if ui
+                .add_enabled(aktuell.is_some(), Button::new("Stand merken"))
+                .on_hover_text("Maße der Auswahl für den Vergleich im aktuellen Projekt merken")
+                .clicked()
+            {
+                if let Some(i) = aktuell {
+                    self.rahmen.cae.merken(&self.book, i, revision);
+                }
+            }
+            if schmal
+                && self.rahmen.cae.vergleich.is_some()
+                && ui
+                    .small_button(if self.rahmen.cae.nur_liste {
+                        "Vergleich"
+                    } else {
+                        "Liste"
+                    })
+                    .clicked()
+            {
+                self.rahmen.cae.nur_liste ^= true;
+            }
+            if self.rahmen.cae.vergleich.is_some() && ui.small_button("Lösen").clicked() {
+                self.rahmen.cae.vergleich = None;
+            }
+            if ui.available_width() > 295. && ui.button("Tragrollen").clicked() {
+                self.rahmen.cae.rollen = true;
+            }
+            if ui.available_width() > 300. {
+                ui.label(txt("Planmodell · Rohmaße"));
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui
+                    .small_button("×")
+                    .on_hover_text("Tabelle schließen")
+                    .clicked()
+                {
+                    self.rahmen.cae.daten = Some(false);
+                }
+                if ui.available_width() > 100.
+                    && ui
+                        .small_button(if self.rahmen.cae.separat {
+                            "Andocken"
+                        } else {
+                            "Zweitfenster"
+                        })
+                        .clicked()
+                {
+                    self.rahmen.cae.separat ^= true;
+                }
+            });
+        });
+        let mut zeilen = Vec::new();
+        let mut ziel = None;
+        for g in 0..self.book.house.as_ref().map_or(1, |h| h.levels.len()) {
+            let doc = self
+                .book
+                .house
+                .as_ref()
+                .map_or(&self.doc, |h| h.doc(&self.doc, g));
+            for i in &doc.items {
+                if (i.kind == Kind::Wall || i.kind.is_opening())
+                    && self.rahmen.cae.art.is_none_or(|k| k == i.kind)
+                {
+                    if Some(i.id) == self.sel {
+                        ziel = Some(zeilen.len());
+                    }
+                    zeilen.push((g, i));
+                }
+            }
+        }
+        let sprung = self.rahmen.cae.letzte_zeile != self.sel;
+        self.rahmen.cae.letzte_zeile = self.sel;
+        let mut wahl = None;
+        let mut tabelle = |ui: &mut Ui| {
+            ui.spacing_mut().item_spacing.y = 0.;
+            if zeilen.is_empty() {
+                ui.label(txt("Keine passenden Wände oder Öffnungen."));
+                return;
+            }
+            ScrollArea::horizontal()
+                .id_salt("Spalten")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let breit = (ui.available_width() - 674.).max(130.);
+                    let kopf = [
+                        ("Objekt", 82.), ("Geschoss", 98.), ("Bauteil", breit),
+                        ("L / B [m]", 94.), ("H [m]", 78.), ("Dicke [m]", 90.),
+                        ("Brüstung [m]", 104.), ("Wand", 62.), ("A¹ [m²]", 66.),
+                    ];
+                    zeile(ui, &kopf, false, true).on_hover_text(
+                        "¹ Rechteckige Öffnungsfläche aus Rohbreite und Höhe. Bei Wänden steht L für die Achslänge.",
+                    );
+                    let mut scroll = ScrollArea::vertical()
+                        .id_salt("Bauteile").auto_shrink([false, false]);
+                    if let Some(ix) = ziel.filter(|_| sprung) {
+                        let y = ix as f32 * 24. - ui.available_height() * 0.5 + 12.;
+                        scroll = scroll.vertical_scroll_offset(y.max(0.));
+                    }
+                    scroll.show_rows(ui, 24., zeilen.len(), |ui, bereich| {
+                        for j in bereich {
+                            let (g, i) = zeilen[j];
+                            let l = i.a.dist(i.b);
+                            let o = i.kind.is_opening();
+                            let typ = self.book.types.label(i.id)
+                                .map(|t| format!("{} · {t}",name(i.kind)))
+                                .unwrap_or_else(|| name(i.kind).into());
+                            let werte = [
+                                code(i), self.book.level_name(g), typ, zahl(l), zahl(i.height),
+                                if o { "–".into() } else { zahl(i.thick) },
+                                if o { zahl(i.sill) } else { "–".into() },
+                                if o { format!("W{}", i.host) } else { "–".into() },
+                                if o { zahl(l * i.height) } else { "–".into() },
+                            ];
+                            let zellen: [_; 9] = std::array::from_fn(|n| (werte[n].as_str(), kopf[n].1));
+                            let a = zeile(ui, &zellen, Some(i.id) == self.sel, false);
+                            if a.on_hover_ui(|ui| {
+                                ui.label(&werte[2]);
+                                ui.label(txt(self.book.identity.key(&format!("item/{}", i.id))));
+                            }).clicked() {
+                                wahl = Some((g, i.id));
+                            }
+                        }
+                    });
+                });
+        };
+        if let Some(stand) = self
+            .rahmen
+            .cae
+            .vergleich
+            .as_ref()
+            .filter(|_| !schmal || !self.rahmen.cae.nur_liste)
+        {
+            let alt = &stand.objekt;
+            let g = &stand.geschoss;
+            let vergleich = |ui: &mut Ui| {
+                ui.label(bold(
+                    format!("Vergleich · {g} · {} gemerkt", code(alt)),
+                    13.,
+                ))
+                .on_hover_text(format!(
+                    "{} · {}",
+                    stand.key,
+                    if revision == stand.revision {
+                        "aktueller Modellstand"
+                    } else {
+                        "früherer Modellstand"
+                    }
+                ));
+                if let Some(neu) = aktuell.filter(|i| i.kind == alt.kind) {
+                    Grid::new("Vergleich")
+                        .min_col_width(42.)
+                        .spacing(vec2(12., 3.))
+                        .show(ui, |ui| {
+                            for s in ["Maß", "Gemerkt", &code(neu), "Änderung"] {
+                                ui.label(txt(s));
+                            }
+                            ui.end_row();
+                            let a = alt.a.dist(alt.b);
+                            let b = neu.a.dist(neu.b);
+                            let mut mass = |titel: &str, x: f64, y: f64| {
+                                ui.label(txt(titel));
+                                ui.label(zahl(x));
+                                ui.label(zahl(y));
+                                ui.label(bold(zahl(y - x), 12.).color(TEAL));
+                                ui.end_row();
+                            };
+                            mass(
+                                if alt.kind.is_opening() {
+                                    "Breite [m]"
+                                } else {
+                                    "Länge [m]"
+                                },
+                                a,
+                                b,
+                            );
+                            mass("Höhe [m]", alt.height, neu.height);
+                            if alt.kind.is_opening() {
+                                mass("Brüstung [m]", alt.sill, neu.sill);
+                                mass("Öffnung [m²]", a * alt.height, b * neu.height);
+                            } else {
+                                mass("Dicke [m]", alt.thick, neu.thick);
+                            }
+                        });
+                } else {
+                    ui.label(txt(format!("{} zum Vergleich auswählen.", name(alt.kind))));
+                }
+            };
+            if !schmal {
+                SidePanel::right("Vergleich")
+                    .resizable(true)
+                    .default_width(345.)
+                    .width_range(305. ..=500.)
+                    .show_inside(ui, |ui| {
+                        ScrollArea::both().show(ui, vergleich);
+                    });
+                tabelle(ui);
+            } else {
+                ScrollArea::both().show(ui, vergleich);
+            }
+        } else {
+            tabelle(ui);
+        }
+        if let Some((g, id)) = wahl {
+            self.objekt_zeigen(g, Some(id), true);
+        }
+    }
+}

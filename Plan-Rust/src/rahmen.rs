@@ -9,6 +9,7 @@ use eframe::egui::*;
 
 pub(crate) mod agent;
 mod browser;
+mod cae;
 mod infoleiste;
 mod palette;
 mod symbole;
@@ -44,6 +45,7 @@ pub(crate) enum Methode {
 /// Referenzlinie, Typ und Oberkante führt die Typwahl (`crate::typwahl`).
 #[derive(Default)]
 pub(crate) struct Rahmen {
+    pub(crate) cae: cae::Arbeitsplatz,
     pub(crate) methode: Methode,
     /// Zugeklappte Gruppen im Projektbrowser.
     pub(crate) zu: std::collections::BTreeSet<&'static str>,
@@ -76,11 +78,10 @@ pub(crate) fn zug_beenden(methode: Methode, tool: Tool, anker: Option<Pt>, anfan
 }
 
 impl Plan {
-    /// Die CAD-Spalte gehört zum Grundriss der Architektur. 3D, große
-    /// Schnitte, Fachbereiche und offene Arbeitsbereiche behalten ihr Layout.
+    /// Der Projektbaum bleibt beim Wechsel vom Grundriss zum Gebäudemodell stehen.
     pub(crate) fn cad_rahmen(&self, c: &Context) -> bool {
         self.active_zone() == "entwurf"
-            && !self.perspective
+            && (!self.perspective || self.house_mode())
             && !self.tech.open
             && !self.out.open
             && !self.st.open
@@ -92,7 +93,16 @@ impl Plan {
             && !crate::bereich::offen(c)
     }
     fn cad_spaltenbreite(&self, c: &Context) -> Option<f32> {
-        spaltenbreite(c.screen_rect().width(), self.menu_mode(c).width(), self.cad_rahmen(c))
+        let breite = c.screen_rect().width();
+        let nav = self.menu_mode(c).width();
+        if self.perspective && (self.rahmen.cae.baum == Some(false) || breite-nav < 1200.) {
+            return None;
+        }
+        match self.rahmen.cae.baum {
+            Some(true) if self.cad_rahmen(c) && breite - nav >= 1000. => Some(BREIT),
+            Some(false) => spaltenbreite(breite, nav, self.cad_rahmen(c)).map(|_| SCHMAL),
+            _ => spaltenbreite(breite, nav, self.cad_rahmen(c)),
+        }
     }
     pub(crate) fn cad_breite(&self, c: &Context) -> f32 {
         self.cad_spaltenbreite(c).unwrap_or(0.)
@@ -102,6 +112,18 @@ impl Plan {
         let Some(breite) = self.cad_spaltenbreite(c) else {
             return;
         };
+        if breite >= BREIT && self.book.house.is_some() {
+            SidePanel::left("Projektbaum")
+                .resizable(true)
+                .default_width(if c.screen_rect().width() > 2000. { 254. } else { 212. })
+                .width_range(184. ..= (c.screen_rect().width()*0.22).min(410.))
+                .frame(Frame::new().fill(PAPER).stroke(Stroke::new(1.0f32,EDGE)).inner_margin(8))
+                .show(c,|ui|{
+                    ui.spacing_mut().item_spacing=vec2(4.,3.);
+                    self.objektbaum(ui);
+                });
+            return;
+        }
         SidePanel::left("cad-werkzeuge")
             .resizable(false)
             .exact_width(breite)

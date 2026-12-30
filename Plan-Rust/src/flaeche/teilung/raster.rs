@@ -39,6 +39,12 @@ impl Panes {
     }
 }
 impl Plan {
+    pub(crate) fn drei_ansichten(&mut self) {
+        self.perspective = false;
+        self.split_view(None, true);
+        self.section.panes.grid = GridMode::PlanSectionModel;
+        self.section.panes.fraction = 0.5;
+    }
     pub(super) fn grid_menu(&mut self, ui: &mut Ui, other: Option<usize>) {
         for (title, grid) in [
             ("Grundriss + Schnitt + 3D", GridMode::PlanSectionModel),
@@ -52,6 +58,11 @@ impl Plan {
                 .add_enabled(!grid.needs_floor() || other.is_some(), Button::new(title))
                 .clicked()
             {
+                if grid == GridMode::PlanSectionModel {
+                    self.drei_ansichten();
+                    ui.close_menu();
+                    return;
+                }
                 let level = if grid.needs_floor() {
                     self.section.panes.other.or(other)
                 } else {

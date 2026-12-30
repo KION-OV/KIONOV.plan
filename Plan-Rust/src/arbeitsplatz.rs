@@ -593,7 +593,7 @@ impl Plan {
     }
     fn work_header(&mut self, c: &Context) {
         TopBottomPanel::top("system")
-            .exact_height(60.)
+            .exact_height(48.)
             .frame(
                 Frame::new()
                     .fill(WHITE)
@@ -646,10 +646,11 @@ impl Plan {
                     }
                     let w =
                         (ui.available_width() - if small { 201. } else { 424. }).clamp(78., 300.);
+                    let ungesichert = self.dirty_label();
                     let name = format!(
                         "{}{}",
                         self.title,
-                        if self.dirty_label() { "  •" } else { "" }
+                        if ungesichert { "  •" } else { "" }
                     );
                     if ui
                         .add_sized(
@@ -669,10 +670,21 @@ impl Plan {
                         );
                         ui.label(txt(revision))
                             .on_hover_text("Zuletzt lokal gesicherter Projektstand");
+                        if ui.available_width()>480. {
+                            if self.analysis.pending() {
+                                ui.label(txt("Analyse · Eingaben offen").color(WARNUNG));
+                            } else if self.tragwerk.eingaben() {
+                                ui.label(txt("Tragwerk · Eingaben offen").color(WARNUNG));
+                            } else if self.unsaved_tools() {
+                                ui.label(txt("Entwurf offen").color(WARNUNG));
+                            } else if ungesichert {
+                                ui.label(txt("Ungespeichert").color(WARNUNG));
+                            }
+                        }
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_enabled_ui(self.proposal.is_none(), |ui| {
-                            let offen = self.dirty_label();
+                            let offen = ungesichert;
                             if ui
                                 .add_sized(
                                     vec2(if small { 84. } else { 104. }, 36.),
@@ -712,7 +724,7 @@ impl Plan {
                 // Die CAD-Spalte nimmt die Breite nur, wenn daneben Platz für
                 // den Inspektor bleibt (`crate::rahmen::spaltenbreite`).
                 let width = c.screen_rect().width() - self.menu_mode(c).width();
-                !self.section.panes.enabled && width >= 930.
+                (!self.section.panes.enabled || width >= 1220.) && width >= 930.
                     && (self.sel.is_some()
                         || self.group_active()
                         || self.house_mode()
@@ -732,7 +744,7 @@ impl Plan {
             return;
         }
         TopBottomPanel::top("ansichten")
-            .exact_height(46.)
+            .exact_height(40.)
             .frame(
                 Frame::new()
                     .fill(WHITE)
@@ -815,6 +827,9 @@ impl Plan {
                         if let Some(i) = self.sel.and_then(|id| find(self.current(), id)) {
                             ui.label(bold(format!("{}  {:02}", name(i.kind), i.id), 13.).color(TEAL));
                         }
+                    }
+                    if !self.special() && self.proposal.is_none() && !self.ng.agenda && ui.available_width() > 430. {
+                        self.cae_leiste(ui);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         // UX-06: Agent und Eigenschaften teilen sich die rechte

@@ -165,6 +165,11 @@ impl Plan {
         {
             return Err("Vor dem Sprung die aktuelle Bearbeitung abschließen.".into());
         }
+        if let Ziel::Wand(id)=t.ziel {
+            if !self.objekt_zeigen(t.ebene,Some(id),true){
+                return Err("Die Wand lässt sich gerade nicht auswählen.".into());
+            }
+        }
         if self.book.index() != t.ebene && !self.switch_floor(t.ebene) {
             return Err("Das Geschoss lässt sich gerade nicht wechseln.".into());
         }

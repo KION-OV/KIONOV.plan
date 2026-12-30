@@ -1518,18 +1518,7 @@ impl Plan {
                 self.geschoss_wechseln(-1);
             }
             Action::Focus(ix, id) => {
-                if self.group_active()
-                    || self.bau.inputs.is_some()
-                    || self.proposal.is_some()
-                    || self.job.is_some()
-                {
-                    self.note(
-                        "Vor der Bauteilsuche die aktuelle Bearbeitung abschließen.",
-                        false,
-                    );
-                    return;
-                }
-                if self.book.index() != ix && !self.switch_floor(ix) {
+                if !self.objekt_zeigen(ix, Some(id), true) {
                     return;
                 }
                 let Some(i) = find(&self.doc, id) else {
@@ -1540,7 +1529,6 @@ impl Plan {
                 let span = i.a.dist(i.b).max(1.5) as f32;
                 self.tool(Tool::Select);
                 self.ng.agenda = false;
-                self.select(Some(id));
                 self.workspace.plan_rect = None;
                 self.center = focus;
                 self.scale = (294. / span).clamp(0.0005, 170.);
@@ -2932,6 +2920,32 @@ mod tests {
         assert_eq!(d.plan.sel, Some(id));
         assert_eq!(d.plan.doc, before);
         assert!(!d.plan.perspective && !d.plan.fit);
+        d.plan.letzte_auswahl();
+        assert_eq!(d.plan.book.index(), 0);
+        d.size = vec2(2560., 1440.);
+        d.plan.rahmen.cae.daten = Some(true);
+        assert!(d.plan.objekt_zeigen(1, Some(id), true));
+        let merken = d.label("Stand merken");
+        d.click(merken);
+        d.label("Änderung");
+        let zeile = d.label(&format!("F{id}"));
+        d.plan.select(None);
+        d.click(zeile);
+        assert_eq!(d.plan.sel, Some(id));
+        assert_eq!(d.plan.doc, before);
+        for (eingabe,taste) in [("0,8",Key::Escape),("-1",Key::Enter),("0.8",Key::Enter)] {
+            for _ in 0..4 { d.draw(vec![]); }
+            let feld=d.c.data(|m|m.get_temp::<Rect>(Id::new(("Eingabe","Breite")))).unwrap();
+            d.click(feld.center());
+            d.key(Key::A,true);
+            d.text(eingabe);
+            d.key(taste,false);
+            if eingabe != "0.8" { assert_eq!(d.plan.doc, before, "{eingabe}"); }
+        }
+        let fenster=find(&d.plan.doc,id).unwrap();
+        assert!((fenster.a.dist(fenster.b)-0.8).abs()<1e-8);
+        d.key(Key::Z,true);
+        assert_eq!(d.plan.doc,before);
     }
     #[test]
     fn shortcut_search_and_keyboard_selection() {

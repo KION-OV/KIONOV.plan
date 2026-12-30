@@ -2,7 +2,7 @@
 //! ungeklärte Bauteile mit Sprung und gemeinsamer Angabe für mehrere Teile.
 use super::ansicht::Eingabe;
 use super::auftrag::Zahlen;
-use super::bauteile::{bauteile, Bauteil};
+use super::bauteile::{bauteile, Bauteil, Ziel};
 use super::{titel, Auftrag};
 use crate::app::{txt, GUT, RED, SUB, WARNUNG};
 use crate::detail::Book;
@@ -21,6 +21,13 @@ pub(crate) struct Liste {
     pub(super) alle: bool,
     pub(super) wahl: BTreeSet<String>,
     pub(super) eingabe: Eingabe,
+    fokus: Option<String>,
+    fokus_gewechselt: bool,
+    geschoss: Option<usize>,
+    nur_waende: bool,
+    typ: String,
+    rolle: Option<bool>,
+    bestaetigung: Option<(Auftrag, Vec<super::Angabe>)>,
 }
 
 /// Was nach dem Zeichnen zu tun ist.
@@ -35,6 +42,13 @@ impl Liste {
     /// bleiben stehen.
     pub(crate) fn uebernommen(&mut self) {
         self.wahl.clear();
+        self.bestaetigung = None;
+    }
+
+    // Die Markierung im Plan ist kein Auftrag zur Sammeländerung.
+    pub(crate) fn fokus(&mut self, key: Option<String>) {
+        self.fokus_gewechselt = self.fokus != key;
+        self.fokus = key;
     }
 
     pub(crate) fn zeigen(&mut self, ui: &mut Ui, doc: &Doc, book: &Book) -> Option<Wunsch> {
@@ -58,21 +72,48 @@ impl Liste {
         for t in crate::balkon::lastzeilen(book) {
             ui.label(txt(t).color(SUB));
         }
-        ui.checkbox(&mut self.alle, "Auch geklärte Bauteile zeigen");
+        ui.horizontal_wrapped(|ui|{
+            ComboBox::from_id_salt("Traggeschoss").selected_text(self.geschoss.map_or_else(||"Alle Geschosse".to_owned(),|ix|book.level_name(ix))).show_ui(ui,|ui|{
+                ui.selectable_value(&mut self.geschoss,None,"Alle Geschosse");
+                for ix in 0..book.house.as_ref().map_or(1,|h|h.levels.len()) {
+                    ui.selectable_value(&mut self.geschoss,Some(ix),book.level_name(ix));
+                }
+            });
+            ui.checkbox(&mut self.nur_waende,"Nur Wände");
+            if self.nur_waende {
+                ui.add(TextEdit::singleline(&mut self.typ).hint_text("Wandtyp").desired_width(140.));
+            }
+            ui.checkbox(&mut self.alle, "Auch geklärte Bauteile zeigen");
+            if self.alle {
+                ComboBox::from_id_salt("Tragrolle").selected_text(match self.rolle{None=>"Alle Rollen",Some(true)=>"tragend",Some(false)=>"nicht tragend"}).show_ui(ui,|ui|{
+                    ui.selectable_value(&mut self.rolle,None,"Alle Rollen");
+                    ui.selectable_value(&mut self.rolle,Some(true),"tragend");
+                    ui.selectable_value(&mut self.rolle,Some(false),"nicht tragend");
+                });
+            }
+        });
+        let typ=self.typ.trim().to_lowercase();
         let alle = self.alle;
         let zeilen: Vec<&Bauteil> = teile
             .iter()
-            .filter(|t| alle || angaben.zu(&t.key).is_none())
+            .filter(|t| self.geschoss.is_none_or(|ix|ix==t.ebene))
+            .filter(|t| !self.nur_waende || matches!(t.ziel,Ziel::Wand(id) if typ.is_empty() || book.types.label(id).is_some_and(|s|s.to_lowercase().contains(&typ))))
+            .filter(|t| if alle {self.rolle.is_none_or(|rolle|angaben.zu(&t.key).is_some_and(|a|a.tragend==rolle))}else{angaben.zu(&t.key).is_none()})
             .collect();
         // Gewählt bleibt nur, was die Liste auch zeigt.
         self.wahl.retain(|k| zeilen.iter().any(|t| t.key == *k));
+        let position = self.fokus.as_ref().and_then(|k| zeilen.iter().position(|t| t.key == *k));
+        if self.fokus.is_some() && position.is_none() {
+            ui.label(txt("Die ausgewählte Wand ist ausgefiltert.").color(WARNUNG));
+        }
         if zeilen.is_empty() {
-            ui.label(txt("Zu jedem Bauteil gibt es eine belegte Angabe."));
+            ui.label(txt("Keine Bauteile für diesen Filter."));
         } else {
-            ScrollArea::vertical()
-                .id_salt("tragangaben.liste")
-                .max_height(190.)
-                .show_rows(ui, ZEILE, zeilen.len(), |ui, sichtbar| {
+            let mut rollen = ScrollArea::vertical().id_salt("tragangaben.liste").max_height(190.);
+            if let Some(ix) = position.filter(|_| self.fokus_gewechselt) {
+                rollen = rollen.vertical_scroll_offset(ix as f32 * (ZEILE + ui.spacing().item_spacing.y));
+            }
+            rollen.show_rows(ui, ZEILE, zeilen.len(), |ui, sichtbar| {
                     // Rechts bleibt Platz für den Rollbalken.
                     let rand = Margin {
                         right: 14,
@@ -87,8 +128,8 @@ impl Liste {
                     });
                 });
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Alle gezeigten wählen").clicked() {
-                    self.wahl = zeilen.iter().map(|t| t.key.clone()).collect();
+                if ui.button("Alle ungeklärten Treffer wählen").clicked() {
+                    self.wahl = zeilen.iter().filter(|t|angaben.zu(&t.key).is_none()).map(|t| t.key.clone()).collect();
                 }
                 if ui
                     .add_enabled(!self.wahl.is_empty(), Button::new("Auswahl aufheben"))
@@ -102,6 +143,8 @@ impl Liste {
             if let Some(a) = self.angabe(ui, &teile, book) {
                 wunsch = Some(Wunsch::Uebernehmen(a));
             }
+        } else {
+            self.bestaetigung = None;
         }
         ui.separator();
         wunsch
@@ -125,9 +168,25 @@ impl Liste {
                 ui.label(txt(e.as_str()).color(RED));
             }
         }
-        ui.add_enabled(vorschau.is_ok(), Button::new("Tragangaben übernehmen"))
-            .clicked()
-            .then_some(auftrag)
+        // Eine Bestätigung gilt ausschließlich für die sichtbaren bisherigen Angaben.
+        let vorher: Vec<_> = self.wahl.iter()
+            .filter_map(|key| book.tragangaben.zu(key).cloned()).collect();
+        let belegt = vorher.len();
+        if !self.bestaetigung.as_ref().is_some_and(|(a, alt)| a == &auftrag && alt == &vorher) {
+            self.bestaetigung = None;
+        }
+        if belegt > 0 {
+            let mut ok = self.bestaetigung.is_some();
+            if ui.checkbox(&mut ok, format!("{belegt} vorhandene Angaben ersetzen oder lösen")).changed() {
+                self.bestaetigung = ok.then(|| (auftrag.clone(), vorher));
+            }
+        }
+        ui.add_enabled(
+            vorschau.is_ok() && (belegt == 0 || self.bestaetigung.is_some()),
+            Button::new("Tragangaben übernehmen"),
+        )
+        .clicked()
+        .then_some(auftrag)
     }
 
     /// Eine Zeile. `true`, wenn der Sprung gewünscht ist.
@@ -148,7 +207,8 @@ impl Liste {
             ui.set_height(ZEILE);
             // Schmale Fenster kürzen den Text, der Hinweis zeigt ihn ganz.
             ui.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
-            let zeigen = ui.button("Zeigen").clicked();
+            let aktiv = self.fokus.as_ref() == Some(&t.key);
+            let zeigen = ui.selectable_label(aktiv, if aktiv { "Im Plan" } else { "Zeigen" }).clicked();
             let mut an = self.wahl.contains(&t.key);
             let r = ui.checkbox(&mut an, text.as_str());
             if r.changed() {

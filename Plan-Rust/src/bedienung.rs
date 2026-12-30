@@ -269,6 +269,16 @@ impl Plan {
         if c.wants_keyboard_input() {
             return;
         }
+        if self.proposal.is_none() && !self.section.open && !self.st.open && !self.out.open && !self.tech.open && !self.ng.open {
+            if c.input_mut(|i|i.consume_key(Modifiers::ALT,Key::ArrowLeft)){
+                self.letzte_auswahl();
+                return;
+            }
+            if c.input_mut(|i|i.consume_key(Modifiers::COMMAND | Modifiers::ALT,Key::T)){
+                self.rahmen.cae.daten=Some(!self.daten_sichtbar(c));
+                return;
+            }
+        }
         let hit = |k| c.input(|i| i.key_pressed(k));
         if hit(Key::F1) && self.proposal.is_none() {
             self.help_open = true;
@@ -486,13 +496,11 @@ impl Plan {
         self.infoleiste(c, c.screen_rect().height() < 760.);
     }
     fn side(&mut self, c: &Context) {
+        let breite = c.screen_rect().width();
         SidePanel::right("detail")
-            .resizable(false)
-            .exact_width(if c.screen_rect().width() < 920. {
-                300.
-            } else {
-                340.
-            })
+            .resizable(true)
+            .default_width(if breite < 1200. { 300. } else { 340. })
+            .width_range(286. ..= (breite * 0.35).clamp(300., 580.))
             .frame(
                 Frame::new()
                     .fill(WHITE)
@@ -668,6 +676,7 @@ impl Plan {
                 self.side(c);
             }
             self.kennzahlenzeilen(c); // LIVE-01
+            self.auswertung(c);
             CentralPanel::default()
                 .frame(Frame::new().fill(PAPER))
                 .show(c, |ui| {
