@@ -33,7 +33,7 @@ mod tests;
 
 pub(crate) use auftrag::Auftrag;
 pub(crate) use fachauftrag::FACHAUFTRAG;
-pub(crate) use fenster::Werkzeug;
+pub(crate) use fenster::{Werkzeug, Wertfeld};
 pub(crate) use nachfuehren::nachfuehren;
 
 type R<T> = Result<T, String>;

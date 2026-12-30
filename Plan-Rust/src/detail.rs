@@ -652,6 +652,9 @@ pub struct Book {
     // ENE-01, KUE-01: Thermische Zonen für Energie, Heizung und Kühlung.
     #[serde(default, skip_serializing_if = "crate::zonen::Zonen::is_empty")]
     pub(crate) zonen: crate::zonen::Zonen,
+    // ENE-03: Kennwerte und pauschaler Zuschlag für Wärmebrücken.
+    #[serde(default, skip_serializing_if = "crate::gebaeudehuelle::Waermebruecken::is_empty")]
+    pub(crate) waermebruecken: crate::gebaeudehuelle::Waermebruecken,
     // BAA-01: Bewegungsflächen mit eingegebenem Maß und Quelle.
     #[serde(default, skip_serializing_if = "crate::barrierefrei::Bewegungsflaechen::is_empty")]
     pub(crate) barrierefrei: crate::barrierefrei::Bewegungsflaechen,
@@ -970,6 +973,7 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.brandschutz.pruefe()?; // BRA-01
     book.einheiten.pruefe()?; // BIM-34
     book.zonen.pruefe()?; // ENE-01, KUE-01
+    book.waermebruecken.pruefe()?; // ENE-03
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
     book.tragwerksstand.pruefe()?; // STR-13

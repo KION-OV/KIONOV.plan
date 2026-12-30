@@ -250,6 +250,7 @@ pub struct Plan {
     pub(crate) brandschutz: crate::brandschutz::Werkzeug, // BRA-01
     pub(crate) einheiten: crate::einheiten::Werkzeug, // BIM-34
     pub(crate) zonen: Box<crate::zonen::Werkzeug>, // ENE-01, KUE-01
+    pub(crate) gebaeudehuelle: Box<crate::gebaeudehuelle::Werkzeug>, // ENE-02, ENE-03
     pub(crate) listen: crate::listen::Werkzeug, // PLN-08
     pub(crate) leistungen: Box<crate::leistungsverzeichnis::Werkzeug>, // PLN-09
     pub(crate) fortschreibung: Box<crate::kostenfortschreibung::Werkzeug>, // PLN-10
@@ -492,6 +493,7 @@ impl Plan {
             brandschutz: Default::default(), // BRA-01
             einheiten: Default::default(), // BIM-34
             zonen: Default::default(), // ENE-01, KUE-01
+            gebaeudehuelle: Default::default(), // ENE-02, ENE-03
             listen: Default::default(), // PLN-08
             leistungen: Default::default(), // PLN-09
             fortschreibung: Default::default(), // PLN-10
@@ -1125,6 +1127,7 @@ impl Plan {
         self.brandschutz = Default::default(); // BRA-03
         self.einheiten = Default::default(); // BIM-34
         self.zonen = Default::default(); // ENE-01, KUE-01
+        self.gebaeudehuelle = Default::default(); // ENE-02, ENE-03
         self.listen = Default::default(); // PLN-08
         self.leistungen = Default::default(); // PLN-09
         self.fortschreibung = Default::default(); // PLN-10

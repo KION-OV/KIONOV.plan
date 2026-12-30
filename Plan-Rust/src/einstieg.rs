@@ -323,6 +323,7 @@ pub(crate) enum Action {
     Wandformen, // BIM-46
     Heizlast, // HEI-01
     ThermischeZonen, // ENE-01, KUE-01
+    Waermebruecken, // ENE-02, ENE-03
     Volumes,
     Gable,
     Turns,
@@ -722,6 +723,14 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Räume zu beheizten, gekühlten und unbeheizten Zonen zusammenfassen und ihre Grenzflächen prüfen"
+    ),
+    // ENE-02, ENE-03
+    cmd!(
+        Action::Waermebruecken,
+        "Hüllflächen und Wärmebrücken",
+        "",
+        "rect",
+        "Hüllflächen mit Richtung und U-Wert, Anschlüsse mit Länge und Kennwert der beheizten Räume prüfen"
     ),
     cmd!(
         Action::Luftkanaele,
@@ -1581,6 +1590,7 @@ impl Plan {
             Action::Fussbodenheizung => crate::werkbereich::oeffnen::<crate::fussbodenheizung::Bereich>(self), // HEI-03
             Action::Wandformen => crate::werkbereich::oeffnen::<crate::baukoerper::wandform::auftrag::Bereich>(self), // BIM-46
             Action::ThermischeZonen => self.zonen_oeffnen(None), // ENE-01, KUE-01
+            Action::Waermebruecken => self.huelle_oeffnen(), // ENE-02, ENE-03
             // HEI-01
             Action::Heizlast => {
                 self.run_entry_action(Action::Plan);

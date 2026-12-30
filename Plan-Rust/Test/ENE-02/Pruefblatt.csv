@@ -1,0 +1,37 @@
+Kennung;Größe;Rechenweg;Sollwert;Einheit
+N1;Nord brutto;10 * 2,73 + 10 * 2,50 + 4 * 2,73;63,22000;m²
+O1;Ost brutto;(9 - 4) * 2,73 + 9 * 2,50 + 4 * 2,73;47,07000;m²
+S1;Süd brutto;wie Nord;63,22000;m²
+W1;West brutto;9 * 2,73 + 9 * 2,50;47,07000;m²
+N2;Öffnungen Nord;6 F2;12,54810;m²
+O2;Öffnungen Ost;2 FDK + F3;6,27405;m²
+S2;Öffnungen Süd;2 F2 + F3 + Hebeschiebe + Fenstertür;15,61425;m²
+W2;Öffnungen West;5 FDK + Haustür;9,55935;m²
+N3;Wand Nord ohne Öffnungen;N1 - N2;50,67190;m²
+O3;Wand Ost ohne Öffnungen;O1 - O2;40,79595;m²
+S3;Wand Süd ohne Öffnungen;S1 - S2;47,60575;m²
+W3;Wand West ohne Öffnungen;W1 - W2;37,51065;m²
+H1;Beheizte Hülle an Außenluft;N1 + O1 + S1 + W1;220,58000;m²
+H2;Beheizte Hülle an Erdreich;Boden Anbau 3,67 * 3,70;13,57900;m²
+H3;Decke zum unbeheizten Keller, einmal;79,092 - 3,861 Treppenöffnung;75,23100;m²
+H4;Decken zum Dachraum;79,092 + 13,579;92,67100;m²
+H5;Beheizte Hülle;H1 + H2 + H3 + H4;402,06100;m²
+H6;davon Neigung 0°;H4;92,67100;m²
+H7;davon Neigung 90°;H1;220,58000;m²
+H8;davon Neigung 180°;H2 + H3;88,81000;m²
+H9;Kellerwände und Kellerboden;38 * 2,73 + 79,8192;183,55920;m²
+H10;Alle Hüllflächen;H5 + H9, die Kellerdecke zählt einmal;585,62020;m²
+Z1;Wohnen Nord;4 * 2,50;10,00000;m²
+Z2;Wohnen West;5 * 2,50;12,50000;m²
+Z3;Wohnen an unbeheizt mit Tür;5 * 2,50;12,50000;m²
+Z4;Tür in der Trennwand;0,885 * 2,01;1,77885;m²
+Z5;Hülle Wohnen;10 + 12,5 + 10 + 12,5 + 2 * 17,625;80,25000;m²
+Z6;Hülle, beide Räume beheizt;26 * 2,50 + 4 * 17,625;135,50000;m²
+Z7;Leitwert Außenwände mit 0,20 W/(m²K);65 * 0,20;13,00000;W/K
+Z8;Azimut der Nordwand bei Nordwinkel 30°;360 - 30;330,00000;°
+D1;Dachunterseite über der Längswand;3,52 - 0,24 / cos 28° + 0,5 * tan 28°;3,51404;m
+D2;Dachunterseite am First;3,52 - 0,24 / cos 28° + 3 * tan 28°;4,84331;m
+D3;Längswand Nord oder Süd;8 * D1;28,11230;m²
+D4;Giebelwand Ost oder West;5 * (D1 + D2) / 2;20,89337;m²
+D5;Dachhälfte nach Nord oder Süd;17,625 / cos 28°;19,96155;m²
+D6;Hülle;2 * (D3 + D4 + D5) + 35,25;173,18445;m²

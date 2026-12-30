@@ -139,6 +139,7 @@ mod dachsicherheit; // BIM-26
 mod tragwerksumbau; // STR-09
 mod einheiten; // BIM-34
 mod zonen; // ENE-01, KUE-01
+mod gebaeudehuelle; // ENE-02, ENE-03
 mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16
 mod raumtypen; // BIM-35

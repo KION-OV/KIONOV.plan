@@ -24,6 +24,8 @@ mod shedglas; // BIM-36
 pub(crate) use shedglas::Glas;
 mod zonenbasis; // ENE-01, KUE-01
 pub(crate) use zonenbasis::Zonenbasis;
+mod lage; // ENE-02, ENE-03
+pub(crate) use lage::{planwinkel, Lage, Unklar};
 
 const KLEIN: f64 = 1e-6;
 /// Bis zu dieser Neigung in Grad gilt ein Dach als flach, wie in
@@ -179,6 +181,8 @@ pub(crate) struct Ueberschlag {
     pub huellwerte: Option<([f64; 4], String, String)>,
     /// Offene Stellen, über die nur der Überschlag hinwegsieht.
     pub vorlaeufig: Vec<String>,
+    /// ENE-03: Anschlusslinien und was zum Einordnen nötig ist.
+    pub lage: Lage,
 }
 
 fn kurzhash(data: &impl Serialize) -> String {
@@ -236,6 +240,7 @@ impl Raumhuelle {
                 ([v[4], v[5], v[6], v[7]], kuerzen(&g.source), kuerzen(&g.version))
             }),
             vorlaeufig: vorlaeufig.unwrap_or_default(),
+            lage: Lage::lesen(&m, doc, book), // ENE-03
         }
     }
     /// `vorlaeufig` sammelt im Überschlag, was sonst den Raum sperrt.

@@ -8,7 +8,7 @@
 use super::rechnen::{kurz, Bau, Mass};
 use super::vorschlag::{grad, raumangaben, vorschlagen, Raumangabe, Sollwert};
 use super::{kennung, zahl, Innenlast, Konditionierung, R};
-use crate::analyse::raumhuelle::{Art, Aufbau, Nach, Raumhuelle, Teil, Zonenbasis};
+use crate::analyse::raumhuelle::{Art, Aufbau, Glas, Nach, Raumhuelle, Teil, Zonenbasis};
 use crate::detail::Book;
 use crate::heizlast::{Kennwert, Luft};
 use crate::kern::{Doc, Pt};
@@ -77,6 +77,10 @@ pub(crate) struct Grenze {
     pub herkunft: String,
     /// Die Zuordnung ist angenommen und noch zu bestätigen.
     pub annahme: bool,
+    // ENE-02
+    /// Art des Bauteils aus Sicht dieses Raums.
+    pub teil: Art,
+    pub glas: Option<Glas>,
 }
 
 /// Luftmenge eines Raums mit Herkunft.
@@ -232,7 +236,7 @@ pub(crate) struct Zonenstand {
     pub rechnung: Rechenstand,
 }
 
-pub(super) fn wandnummer(key: &str) -> Option<u32> {
+pub(crate) fn wandnummer(key: &str) -> Option<u32> {
     key.split_once('-').and_then(|(_, n)| n.parse().ok())
 }
 
@@ -245,15 +249,18 @@ struct Rohzone {
 }
 
 pub(crate) fn auswerten(doc: &Doc, book: &Book) -> R<Zonenstand> {
-    let basis = Raumhuelle::fuer_zonen(doc, book);
-    let angaben = raumangaben(&basis, book);
+    auswerten_mit(&Raumhuelle::fuer_zonen(doc, book), doc, book)
+}
+/// Wie [`auswerten`] mit einer schon gelesenen Raumhülle (ENE-02).
+pub(crate) fn auswerten_mit(basis: &Zonenbasis, doc: &Doc, book: &Book) -> R<Zonenstand> {
+    let angaben = raumangaben(basis, book);
     let mut befunde = Vec::new();
     let vorschlag = book.zonen.liste.is_empty();
-    let (rohzonen, zone_von) = zuordnen(book, &basis, &angaben, vorschlag, &mut befunde);
-    let raeume = raumwerte(&basis, book, &angaben, &zone_von);
-    let grenzen = grenzflaechen(&basis, &raeume, &rohzonen, &mut befunde);
+    let (rohzonen, zone_von) = zuordnen(book, basis, &angaben, vorschlag, &mut befunde);
+    let raeume = raumwerte(basis, book, &angaben, &zone_von);
+    let grenzen = grenzflaechen(basis, &raeume, &rohzonen, &mut befunde);
     let wege = ueberstroemung(doc, book, &raeume)?;
-    let rechnung = rechenmodell(&basis, &rohzonen, &raeume, &grenzen, &wege).rechne()?;
+    let rechnung = rechenmodell(basis, &rohzonen, &raeume, &grenzen, &wege).rechne()?;
     let raeume = mit_aussenluft(raeume, &rechnung);
 
     let zonen: Vec<Zonenwert> = (rohzonen.into_iter().enumerate())
@@ -274,7 +281,7 @@ pub(crate) fn auswerten(doc: &Doc, book: &Book) -> R<Zonenstand> {
         })
         .collect();
     let gebaeude = summen(&rechnung, GEBAEUDE);
-    modellbefunde(book, &basis, &raeume, &mut befunde);
+    modellbefunde(book, basis, &raeume, &mut befunde);
     zonenbefunde(&zonen, &raeume, &grenzen, &mut befunde);
     // Offene Stellen zuerst, sonst in der Reihenfolge der Prüfung.
     befunde.sort_by_key(|b| b.stufe);
@@ -288,7 +295,7 @@ pub(crate) fn auswerten(doc: &Doc, book: &Book) -> R<Zonenstand> {
         wege,
         gebaeude,
         befunde,
-        gelaende: basis.gelaende,
+        gelaende: basis.gelaende.clone(),
         rechnung,
     })
 }
@@ -464,6 +471,8 @@ fn grenzflaechen(
                     aufbau: t.aufbau.clone(),
                     herkunft: g.herkunft,
                     annahme: g.annahme,
+                    teil: t.art,
+                    glas: t.glas.clone(),
                 });
             }
         }
