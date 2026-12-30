@@ -59,6 +59,9 @@ pub(crate) fn ereignisse(c: &Context, raw: &mut RawInput) {
 fn zeigen(p: &Plan, c: &Context, q: Pt, button: Option<PointerButton>) {
     let d = q - p.center;
     let pos = p.area.center() + vec2(d.x as f32, d.y as f32) * p.scale;
+    zeiger(c,pos,button);
+}
+pub(crate) fn zeiger(c:&Context,pos:egui::Pos2,button:Option<PointerButton>){
     let mut list = vec![Event::PointerMoved(pos)];
     if let Some(button) = button {
         for pressed in [true, false] {
@@ -71,6 +74,17 @@ fn zeigen(p: &Plan, c: &Context, q: Pt, button: Option<PointerButton>) {
         }
     }
     c.data_mut(|d| d.insert_temp(id(), list));
+}
+pub(crate) fn zahl(c:&Context,pos:egui::Pos2,wert:&str){
+    zeiger(c,pos,Some(PointerButton::Primary));
+    c.data_mut(|d|{
+        let mut list=d.get_temp::<Vec<Event>>(id()).unwrap_or_default();
+        let taste=|key,pressed,modifiers| Event::Key{key,physical_key:None,pressed,repeat:false,modifiers};
+        let alle=Modifiers{command:true,ctrl:true,..Modifiers::NONE};
+        list.extend([taste(egui::Key::A,true,alle),taste(egui::Key::A,false,alle),Event::Text(wert.to_owned()),
+            taste(egui::Key::Enter,true,Modifiers::NONE),taste(egui::Key::Enter,false,Modifiers::NONE)]);
+        d.insert_temp(id(),list);
+    });
 }
 pub(super) fn screen(p: &mut Plan, c: &Context, ix: usize) {
     let ix = ix - START;

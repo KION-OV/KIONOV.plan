@@ -1,10 +1,12 @@
 //! Read-only projection of a committed Plan revision. No cached results.
 use super::*;
 mod bauteil;
+mod land;
 mod daten;
 mod import;
 mod schnitt;
 mod fenster;
+pub(crate) use fenster::probe;
 mod eingabe;
 mod ergebnis;
 pub(crate) use daten::Stand;
@@ -19,7 +21,8 @@ fn snapshot(path: &Path) -> Result<Vec<u8>, String> {
 /// The CLI and live calculations share a single geometry projection. A draft
 /// never claims the digest of the last saved revision.
 fn projection(doc: &Doc, book: &Book, revision: Option<&crate::modellkern::Revision>) -> Result<Vec<u8>, String> {
-    let model = Model::from_plan(doc, book);
+    let mut model = Model::from_plan(doc, book);
+    model.teilwaende_zuordnen();
     let mut settings = book.analysis.clone();
     settings.validate()?;
     // Analysis results may predate a geometry edit. Project the saved input
@@ -48,6 +51,9 @@ fn projection(doc: &Doc, book: &Book, revision: Option<&crate::modellkern::Revis
         .filter_map(|(id, s)| s.library_entry().map(|e| (*id, e)))
         .collect();
     let mut data = serde_json::json!({"schema":SCHEMA,"method":LIMITS,"model":model,"inputs":settings,"face_azimuth_deg":angles,"open_inputs":missing,"stale":false,"meta":{"uid":book.meta.uid,"code":book.meta.code,"project":book.meta.project},"commit":revision,"approved":false});
+    if !model.teilwaende.is_empty(){
+        data["model"]["partitions"]=serde_json::json!(&model.teilwaende);
+    }
     if let Some(parts) = &book.physics {
         parts.check_geometry(&model.inventory())?;
         data["parts"] = serde_json::json!(parts);

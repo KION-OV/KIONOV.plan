@@ -20,8 +20,13 @@ pub(super) fn modell(
     let mut neu = None;
     if vorschau {
         ui.heading("Änderung im Entwurf");
-        for t in &d.vorher {
-            ui.label(t);
+        for (i, t) in d.vorher.iter().enumerate() {
+            if i == 0 {
+                ui.strong(t.split(" · ").take(2).collect::<Vec<_>>().join(" an "))
+                    .on_hover_text(t);
+            } else {
+                ui.label(t);
+            }
         }
         ui.label("Sturz und Schwelle prüfen. Die Vorschau enthält keine statische Freigabe.");
         ui.separator();
@@ -30,7 +35,79 @@ pub(super) fn modell(
     ui.label(format!(
         "Bodenfläche {:.4} m² · Höhe {:.3} m · Luftvolumen {:.4} m³",
         z.area, z.height, z.volume
-    )).on_hover_text(&z.id);
+    ))
+    .on_hover_text(&z.id);
+    for f in m.partitions.iter().filter(|f| f.from == s.zone) {
+        ui.label(format!(
+            "W{} · Innenwand im Raum · {:.3} m · beidseitig wirksam für Licht und Schall",
+            f.wall,
+            f.length()
+        ))
+        .on_hover_text(&f.token);
+    }
+    let mut faces: Vec<_> = m.faces.iter().filter(|f| f.from == s.zone).collect();
+    faces.sort_by_key(|f| !f.openings.iter().any(|o| Some(o.id) == s.opening));
+    for f in faces {
+        ui.separator();
+        ui.strong(format!(
+            "W{} · {} · brutto {:.4} m² · opak {:.4} m²",
+            f.wall,
+            f.to.map_or("Außen", |j| m.zones[j].name.as_str()),
+            f.gross,
+            f.opaque
+        ))
+        .on_hover_text(&f.token);
+        for o in &f.openings {
+            ui.horizontal_wrapped(|ui| {
+                let titel = format!(
+                    "{}{} · {:.3} × {:.3} m · {:.4} m²",
+                    if o.window() { "F" } else { "T" },
+                    o.id,
+                    o.width(),
+                    o.height,
+                    o.area
+                );
+                if ui
+                    .add_enabled(!offen, egui::SelectableLabel::new(s.opening == Some(o.id), titel))
+                    .on_disabled_hover_text("Die geänderte Breite zuerst prüfen oder zurücksetzen.")
+                    .on_hover_text(&o.token)
+                    .clicked()
+                {
+                    s.opening = Some(o.id);
+                    *breite = None;
+                }
+                if o.window() && s.opening == Some(o.id) {
+                    if m.openings().filter(|(_, w)| w.id == o.id).count() > 1 {
+                        ui.label("Geteilte Öffnung · Breite am Gesamtfenster ändern.");
+                    } else {
+                        if breite.is_none_or(|(id, _)| id != o.id) {
+                            *breite = Some((o.id, o.width()));
+                        }
+                        let wert = &mut breite.as_mut().unwrap().1;
+                        super::probe::knopf(
+                            ui.add_enabled(
+                                !vorschau,
+                                DragValue::new(wert)
+                                    .range(0.01..=100.)
+                                    .speed(0.01)
+                                    .suffix(" m"),
+                            ),
+                            "Breite",
+                        );
+                        if super::probe::knopf(
+                            ui.add_enabled(!vorschau, egui::Button::new("Breite prüfen")),
+                            "Vorschau",
+                        ) {
+                            neu = Some((o.id, *wert));
+                        }
+                        if vorschau {
+                            ui.label("Vorschau · erst mit Übernehmen im Modell");
+                        }
+                    }
+                }
+            });
+        }
+    }
     if let Some(u) = &d.zonen {
         if let Some(r) = u.inhalt.raeume.iter().find(|r| r.id == z.id) {
             let name = u
@@ -84,63 +161,11 @@ pub(super) fn modell(
             });
         }
     }
-    for f in m.faces.iter().filter(|f| f.from == s.zone) {
-        ui.separator();
-        ui.strong(format!(
-            "W{} · {} · brutto {:.4} m² · opak {:.4} m²",
-            f.wall, f.token, f.gross, f.opaque
-        ));
-        for o in &f.openings {
-            ui.horizontal_wrapped(|ui| {
-                let titel = format!(
-                    "{}{} · {} · {:.3} × {:.3} m · {:.4} m²",
-                    if o.window() { "F" } else { "T" },
-                    o.id,
-                    o.token,
-                    o.width(),
-                    o.height,
-                    o.area
-                );
-                if ui
-                    .add_enabled(!offen, egui::SelectableLabel::new(s.opening == Some(o.id), titel))
-                    .on_disabled_hover_text("Die geänderte Breite zuerst prüfen oder zurücksetzen.")
-                    .clicked()
-                {
-                    s.opening = Some(o.id);
-                    *breite = None;
-                }
-                if o.window() && s.opening == Some(o.id) {
-                    if m.openings().filter(|(_, w)| w.id == o.id).count() > 1 {
-                        ui.label("Geteilte Öffnung · Breite am Gesamtfenster ändern.");
-                    } else {
-                        if breite.is_none_or(|(id, _)| id != o.id) {
-                            *breite = Some((o.id, o.width()));
-                        }
-                        let wert = &mut breite.as_mut().unwrap().1;
-                        ui.add(
-                            DragValue::new(wert)
-                                .range(0.01..=100.)
-                                .speed(0.01)
-                                .suffix(" m"),
-                        );
-                        if ui
-                            .add_enabled(!vorschau, egui::Button::new("Breite prüfen"))
-                            .clicked()
-                        {
-                            neu = Some((o.id, *wert));
-                        }
-                        if vorschau {
-                            ui.label("Vorschau · erst mit Übernehmen im Modell");
-                        }
-                    }
-                }
-            });
-        }
-    }
     neu
 }
 
 pub(super) fn offen(ui: &mut Ui, d: &mut Daten) {
+    d.zuordnen(ui);
     let s = &d.studie;
     let m = &s.case().model;
     ui.heading("Zu prüfen");
@@ -823,6 +848,7 @@ fn feuchte(ui: &mut Ui, c: &mut Case, anschluss: bool) {
 
 #[derive(Default)]
 pub(super) struct Auswahl {
+    pub land: super::land::Arbeit,
     pub filter: String,
     pub ziele: [std::collections::BTreeSet<String>; 2],
 }
@@ -831,7 +857,11 @@ pub(super) fn profil(
     c: &mut Case,
     z: usize,
     ziele: &std::collections::BTreeSet<String>,
+    schutz: &std::collections::BTreeSet<String>,
 ) -> Result<(), String> {
+    if !schutz.is_disjoint(ziele) {
+        return Err("Geschützte Ausnahme in der Auswahl. Auswahl prüfen.".into());
+    }
     let raum = c.model.zones.get(z).ok_or("Quellraum fehlt")?;
     let u = c.usage_for(raum).clone();
     if ziele
@@ -852,12 +882,17 @@ pub(super) fn formular(
     v: usize,
     auswahl: &mut Auswahl,
     linie: &mut usize,
-    vorlage: &mut Option<PathBuf>,
     kennwert: &mut String,
     fehler: &mut String,
 ) {
+    if v == 9 {
+        auswahl.land.fach(ui, d);
+    }
     let s = &mut d.studie;
     let (i, z) = (s.selected, s.zone);
+    if v == 9 {
+        auswahl.land.zeigen(ui, s, d.vorlage.as_deref());
+    }
     if matches!(v, 2 | 3 | 5 | 7 | 8 | 9 | 12) {
         ui.collapsing("Standort und Wetter", |ui| ort(ui, &mut s.project, fehler));
     }
@@ -886,6 +921,12 @@ pub(super) fn formular(
             anschluesse(ui, c, linie)
         });
     }
+    if matches!(v, 2 | 3 | 12) {
+        ui.collapsing("Modellverschattung und Umgebung", |ui| umgebung(ui, c));
+    }
+    if v == 3 {
+        ui.collapsing("Kunstlicht und Regelung", |ui| beleuchtung(ui, c, z));
+    }
     match v {
         0 => {
             ui.label("Einzelzuordnung im PLAN-Bauteilkatalog. Ein Materialwechsel macht betroffene Eingaben und Ergebnisse prüfpflichtig.");
@@ -901,12 +942,39 @@ pub(super) fn formular(
                 .per_zone
                 .entry(r.id.clone())
                 .or_insert_with(|| c.usage.clone());
+            let vorher = bp::store::fingerprint(u);
             nutzung(ui, u);
+            let schutz = &mut d.stand.schutz[i];
+            if vorher != bp::store::fingerprint(u) {
+                schutz.insert(r.id.clone());
+            }
+            let mut fest = schutz.contains(&r.id);
+            if ui
+                .checkbox(&mut fest, "Manuelle Ausnahme bei Gruppenänderung schützen")
+                .changed()
+            {
+                if fest {
+                    schutz.insert(r.id.clone());
+                } else {
+                    schutz.remove(&r.id);
+                }
+            }
+            for w in c
+                .transfers
+                .iter()
+                .filter(|w| w.from == r.id || w.to == r.id)
+            {
+                ui.label(format!(
+                    "Überströmung {} → {} · {:.2} m³/h · {}",
+                    w.from, w.to, w.m3_h, w.source
+                ));
+            }
             ui.collapsing("Nutzungsprofil auf weitere Räume übertragen",|ui|{
                 ui.label("Ersetzt das vollständige Profil der markierten Räume in dieser Variante, einschließlich Sollwerten, Lasten, Luftwechsel und Leistungsgrenzen. Nicht markierte Ausnahmen bleiben erhalten.");
                 let ziele=&mut auswahl.ziele[i];
                 let m=&c.model;
                 ziele.remove(&m.zones[z].id);
+                ziele.retain(|id|!schutz.contains(id));
                 ui.horizontal_wrapped(|ui|{
                     ui.label("Raum oder Nutzung");
                     ui.text_edit_singleline(&mut auswahl.filter);
@@ -917,6 +985,7 @@ pub(super) fn formular(
                     for (j,a) in m.zones.iter().enumerate(){
                         let text=format!("{} · {} · {}",a.id,a.name,a.usage);
                         if j==z || !text.to_lowercase().contains(&suche){continue}
+                        if schutz.contains(&a.id){ui.weak(format!("{text} · geschützt"));continue;}
                         let mut aktiv=ziele.contains(&a.id);
                         if ui.checkbox(&mut aktiv,text).changed(){
                             if aktiv {ziele.insert(a.id.clone());}else{ziele.remove(&a.id);}
@@ -924,7 +993,7 @@ pub(super) fn formular(
                     }
                 });
                 if ui.add_enabled(!ziele.is_empty(),egui::Button::new(format!("Profil für {} Räume im Entwurf setzen",ziele.len()))).clicked(){
-                    match profil(c,z,ziele){Ok(())=>ziele.clear(),Err(e)=>*fehler=e}
+                    match profil(c,z,ziele,schutz){Ok(())=>ziele.clear(),Err(e)=>*fehler=e}
                 }
             });
             ui.horizontal_wrapped(|ui| {
@@ -959,7 +1028,12 @@ pub(super) fn formular(
                 .or_insert_with(|| c.usage.clone());
             feld(ui, "Verschattung [0–1]", &mut u.shade, 0.01);
         }
-        4 => schall(ui, &mut c.sound, fehler),
+        4 => {
+            ui.collapsing("Verbindungen zu Nachbarräumen und Fassade", |ui| {
+                wege(ui, c, z)
+            });
+            schall(ui, &mut c.sound, fehler)
+        }
         5 | 7 => {
             feuchte(ui, c, v == 7);
             ui.collapsing("Detailschnitt", |ui| detail(ui, &mut c.detail));
@@ -1012,7 +1086,7 @@ pub(super) fn formular(
                 });
         }
         13 => d.stand.klima[i].formular(ui, fehler, s.project.site.lat, s.project.site.lon),
-        8 | 9 => klimahaus(ui, c, v, vorlage, kennwert, fehler),
+        8 | 9 => klimahaus(ui, c, v, &mut d.vorlage, kennwert, fehler),
         _ => {}
     }
     if !fehler.is_empty() {
@@ -1321,5 +1395,186 @@ fn klimahaus(
         for (i, v) in k.replacements_eur.iter_mut().enumerate() {
             feld(ui, &format!("Ersatz Jahr {} [€]", i + 1), v, 1.);
         }
+    }
+}
+
+fn umgebung(ui: &mut Ui, c: &mut Case) {
+    ui.label("Zusätzliche vertikale Hindernisse in Modellkoordinaten, x nach rechts und y nach oben. Der Stundenlauf prüft den Direktanteil an 16 Punkten pro Fenster. Der Lichtlauf prüft einzelne Strahlen. Die pauschale Verschattung muss dabei null sein.");
+    ui.checkbox(
+        &mut c.scene.geometric,
+        "Geometrische Verschattung im Stundenlauf und zusätzliche Hindernisse im Lichtlauf",
+    );
+    if !c.scene.geometric {
+        return;
+    }
+    let mut weg = None;
+    for (i, s) in c.scene.screens.iter_mut().enumerate() {
+        ui.push_id(i, |ui| {
+            ui.strong(format!("Schirm {}", i + 1));
+            ui.label("Objekt und Quelle");
+            ui.text_edit_singleline(&mut s.source);
+            for (p, n) in [(&mut s.a, "Start"), (&mut s.b, "Ende")] {
+                feld(ui, &format!("{n} x [m]"), &mut p[0], 0.01);
+                feld(ui, &format!("{n} y [m]"), &mut p[1], 0.01);
+            }
+            feld(ui, "Unterkante [m]", &mut s.bottom, 0.01);
+            feld(ui, "Oberkante [m]", &mut s.top, 0.01);
+            if ui.button("Schirm entfernen").clicked() {
+                weg = Some(i);
+            }
+        });
+    }
+    if let Some(i) = weg {
+        c.scene.screens.remove(i);
+    }
+    if ui.button("Schirm ergänzen").clicked() {
+        c.scene.screens.push(Default::default());
+    }
+}
+fn beleuchtung(ui: &mut Ui, c: &mut Case, z: usize) {
+    let zone = &c.model.zones[z];
+    let key = zone.id.clone();
+    ui.label("Direktes Licht nach unten strahlender Lambert-Leuchten. Proportionale Dimmung auf den Mittelwert der Nutzebene. Position relativ zu Raumrechteck und Raumhöhe.");
+    let mut an = c.scene.lighting.contains_key(&key);
+    if ui.checkbox(&mut an, "Leuchten berücksichtigen").changed() {
+        if an {
+            c.scene.lighting.entry(key.clone()).or_default();
+        } else {
+            c.scene.lighting.remove(&key);
+        }
+    }
+    let Some(set) = c.scene.lighting.get_mut(&key) else {
+        return;
+    };
+    let mut regel = set.target_lux.is_some();
+    if ui.checkbox(&mut regel, "Nach Tageslicht dimmen").changed() {
+        set.target_lux = regel.then_some(0.);
+    }
+    if let Some(x) = &mut set.target_lux {
+        feld(ui, "Sollwert [lx]", x, 1.);
+    }
+    let mut weg = None;
+    for (i, l) in set.lamps.iter_mut().enumerate() {
+        ui.push_id(i, |ui| {
+            ui.label(format!("Leuchte {} · Typ und Quelle", i + 1));
+            ui.text_edit_singleline(&mut l.source);
+            for (v, t) in l.position.iter_mut().zip(["x", "y", "z"]) {
+                feld(ui, &format!("{t} [0–1]"), v, 0.01);
+            }
+            feld(ui, "Lichtstrom [lm]", &mut l.lm, 10.);
+            feld(ui, "Leistung [W]", &mut l.watts, 0.1);
+            feld(ui, "Wartungsfaktor", &mut l.maintenance, 0.01);
+            if ui.button("Leuchte entfernen").clicked() {
+                weg = Some(i);
+            }
+        });
+    }
+    if let Some(i) = weg {
+        set.lamps.remove(i);
+    }
+    if ui.button("Leuchte ergänzen").clicked() {
+        set.lamps.push(Default::default());
+    }
+}
+fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
+    let labels = c.model.deck_labels();
+    let rooms = &c.model.zones;
+    let receiver = &rooms[z].id;
+    let room_name = |id: &str| {
+        rooms
+            .iter()
+            .find(|r| r.id == id)
+            .map_or("Neu zuordnen", |r| r.name.as_str())
+    };
+    ui.collapsing("Flanken und Umwege für einzelne Raumpaare", |ui| {
+        ui.label("Einzeln gemessene oder berechnete Pegeldifferenz D = L₁ − L₂ je Weg. Nur unabhängige Beiträge eingeben, ohne Direktweg und ohne pauschale Flanken. Fehlende Oktaven bleiben offen.");
+        if ui.button("Indirekten Weg hinzufügen").clicked() {
+            c.bypasses.push(bp::engine::acoustic::Bypass { receiver:receiver.clone(), ..Default::default() });
+        }
+        let mut remove = None;
+        for (i,q) in c.bypasses.iter_mut().enumerate() {
+            if &q.receiver!=receiver && rooms.iter().any(|r|r.id==q.receiver) {continue}
+            ui.push_id(i,|ui|{
+                ui.separator();
+                ui.label("Empfangsraum");
+                ComboBox::from_id_salt("receiver").selected_text(room_name(&q.receiver)).show_ui(ui,|ui|{
+                    for r in rooms {ui.selectable_value(&mut q.receiver,r.id.clone(),&r.name);}
+                });
+                ui.label("Quelle des Schalls");
+                ComboBox::from_id_salt("sender").selected_text(q.sender.as_deref().map_or("Außen",room_name)).show_ui(ui,|ui|{
+                    ui.selectable_value(&mut q.sender,None,"Außen");
+                    for r in rooms.iter().filter(|r|r.id!=q.receiver) {
+                        ui.selectable_value(&mut q.sender,Some(r.id.clone()),&r.name);
+                    }
+                });
+                ui.label("Weg und beteiligte Bauteile");
+                ui.text_edit_singleline(&mut q.route);
+                ui.label("Datenquelle und Ausgabe");
+                ui.text_edit_singleline(&mut q.source);
+                for (hz,band) in BANDS.iter().zip(&mut q.difference_db) {
+                    ui.horizontal(|ui|{
+                        let mut known=band.is_some();
+                        if ui.checkbox(&mut known,format!("{hz} Hz")).changed(){*band=known.then_some(0.);}
+                        if let Some(v)=band {feld(ui,"D [dB]",v,0.1);}
+                    });
+                }
+                if ui.button("Weg entfernen").clicked(){remove=Some(i);}
+            });
+        }
+        if let Some(i)=remove{c.bypasses.remove(i);}
+    });
+    let kontakte = match bp::engine::acoustic::contacts(c, z) {
+        Ok(v) => v,
+        Err(e) => {
+            ui.colored_label(crate::app::RED, e.to_string());
+            return;
+        }
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for q in kontakte {
+        if !seen.insert(q.key.clone()) {
+            continue;
+        }
+        let typ = if q.vertical {
+            "Decke"
+        } else {
+            "Wand oder Öffnung"
+        };
+        let name = q
+            .sender
+            .as_ref()
+            .and_then(|id| c.model.zones.iter().find(|r| &r.id == id))
+            .map_or("Außen", |z| z.name.as_str());
+        ui.push_id(&q.key, |ui| {
+            ui.label(format!(
+                "{typ} · {} · {name}",
+                labels.get(&q.key).unwrap_or(&q.key)
+            ))
+            .on_hover_text(&q.key);
+            if c.parts.get(&q.key).is_some_and(|s| s.part.r_db.is_some()) {
+                ui.label(format!("Bauteilbibliothek · {}", q.source));
+                return;
+            }
+            let mut eigen = c.sound_paths.contains_key(&q.key);
+            if ui
+                .checkbox(&mut eigen, "Eigenes Schalldämmmaß je Oktave")
+                .changed()
+            {
+                if eigen {
+                    c.sound_paths.insert(q.key.clone(), Default::default());
+                } else {
+                    c.sound_paths.remove(&q.key);
+                }
+            }
+            if let Some(v) = c.sound_paths.get_mut(&q.key) {
+                ui.label("Quelle und Ausgabe");
+                ui.text_edit_singleline(&mut v.source);
+                for (hz, r) in BANDS.iter().zip(&mut v.r_db) {
+                    feld(ui, &format!("R bei {hz} Hz [dB]"), r, 0.1);
+                }
+            } else if q.r_db.is_none() {
+                ui.label("Spektrum offen");
+            }
+        });
     }
 }

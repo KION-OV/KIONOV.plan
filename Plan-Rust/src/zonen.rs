@@ -57,21 +57,23 @@ pub(crate) enum Konditionierung {
     Unbeheizt,
     Beheizt,
     BeheiztGekuehlt,
+    Gekuehlt,
 }
 impl Konditionierung {
-    pub const ALLE: &'static [Self] = &[Self::Beheizt, Self::BeheiztGekuehlt, Self::Unbeheizt];
+    pub const ALLE: &'static [Self] = &[Self::Beheizt, Self::BeheiztGekuehlt, Self::Gekuehlt, Self::Unbeheizt];
     pub fn titel(self) -> &'static str {
         match self {
             Self::Unbeheizt => "Unbeheizt",
             Self::Beheizt => "Beheizt",
             Self::BeheiztGekuehlt => "Beheizt und gekühlt",
+            Self::Gekuehlt => "Nur gekühlt",
         }
     }
     pub fn beheizt(self) -> bool {
-        self != Self::Unbeheizt
+        matches!(self, Self::Beheizt|Self::BeheiztGekuehlt)
     }
     pub fn gekuehlt(self) -> bool {
-        self == Self::BeheiztGekuehlt
+        matches!(self, Self::Gekuehlt|Self::BeheiztGekuehlt)
     }
 }
 

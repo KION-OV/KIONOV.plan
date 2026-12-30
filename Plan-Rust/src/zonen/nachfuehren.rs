@@ -36,8 +36,13 @@ pub(crate) fn nachfuehren(vorher: &Book, book: &mut Book) {
         }
         if let Some(z) = book.zonen.liste.get_mut(&id) {
             if gleich == 0 {
-                z.konditionierung = if zone_kalt { Konditionierung::Beheizt } else { Konditionierung::Unbeheizt };
-                z.kuehlsoll = None;
+                // A heating edit does not silently remove an existing cooling setpoint.
+                z.konditionierung = match (zone_kalt, z.konditionierung.gekuehlt()) {
+                    (true, true) => Konditionierung::BeheiztGekuehlt,
+                    (true, false) => Konditionierung::Beheizt,
+                    (false, true) => Konditionierung::Gekuehlt,
+                    (false, false) => Konditionierung::Unbeheizt,
+                };
             } else {
                 for (key, ..) in &anders {
                     z.raeume.remove(key);

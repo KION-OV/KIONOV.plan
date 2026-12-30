@@ -11,6 +11,16 @@ use std::path::Path;
 pub(super) fn bericht(d: &Daten, ziel: &Path) -> Result<(), String> {
     let s = &d.studie;
     d.pruefen(s.selected)?;
+    if s.records.iter().any(|r| {
+        matches!(&r.result, Output::Hygro(h)
+        if s.active(Method::Hygro,r.case,r.zone).is_some_and(|a| a.id == r.id)
+        && { let local = bp::engine::hygro::Solver::local();
+             h.solver != local.digest || local.checked().is_err() })
+    }) {
+        return Err(
+            "Archiviertes Feuchtefeld · Solver prüfen und vor dem Bericht neu berechnen.".into(),
+        );
+    }
     let roh = json!({"schema":"kionov.plan-bauphysik-bericht/1","projekt":s.project.uid,"index":s.case().model.revision,
         "eingabe":d.revision,"datei":d.datei,"letzte_dateipruefsumme":d.gespeichert,"entwurf":bp::store::hash(&d.original),"plan":s.project.source,"raum":s.case().model.zones[s.zone].id,
         "varianten":s.project.cases.iter().map(|c|&c.name).collect::<Vec<_>>(),
@@ -256,6 +266,33 @@ pub(super) fn zeigen(
                         ));
                     }
                 }
+                9 => {
+                    ui.label(format!(
+                        "{} Zellen gerechnet · Version {} · {}",
+                        x["evaluated"], x["version"], x["vorlage"]
+                    ));
+                    ui.label(format!("SHA-256 · {}", x["vorlage_sha256"]));
+                    if let Some(errors) = x["errors"].as_object() {
+                        for (k, msg) in errors {
+                            ui.colored_label(crate::app::RED, format!("{k} · {msg}"));
+                        }
+                    }
+                    for m in bp::klimahaus::static137::metrics() {
+                        let wert = &x["values"][m.id];
+                        let text = match wert {
+                            serde_json::Value::Null => "offen".into(),
+                            serde_json::Value::String(s) => s.clone(),
+                            _ => wert.to_string(),
+                        };
+                        ui.label(format!(
+                            "{} · {} {} · {}",
+                            m.label(s.lang),
+                            text,
+                            m.unit,
+                            m.addr()
+                        ));
+                    }
+                }
                 _ => {
                     ui.label(format!(
                         "{} Zellen gerechnet · Version {}",
@@ -306,10 +343,17 @@ pub(super) fn zeigen(
         }
         return;
     };
-    ui.label(format!("{} · {} ms · {}", r.version, r.elapsed_ms, r.stamp));
+    ui.small(format!(
+        "{} · {} ms · Eingabestand",
+        r.version, r.elapsed_ms
+    ))
+    .on_hover_text(&r.stamp);
     match &r.result {
         Output::Heat(h) => {
-            ui.heading(format!("{:.4} W/K · {:.3} m² Hülle", h.h, h.envelope));
+            ui.heading(format!(
+                "Leitwert {:.4} W/K · {:.3} m² Hülle",
+                h.h, h.envelope
+            ));
             ui.label(format!(
                 "U {:.4} W/(m²K) · opak {:.4} m² · Öffnungen {:.4} m²",
                 h.u, h.opaque, h.openings
@@ -321,12 +365,40 @@ pub(super) fn zeigen(
             for (i, t) in h.interfaces.iter().enumerate() {
                 ui.label(format!("Grenzfläche {} · {t:.3} °C", i + 1));
             }
-            for c in &h.components {
-                ui.label(format!(
-                    "{} · {:.4} m² × {:.4} W/(m²K) = {:.4} W/K",
-                    c.key, c.area, c.u, c.h
-                ));
+            ui.separator();
+            let labels = s.case().model.deck_labels();
+            if s.case().parts.is_empty() {
+                ui.label("Einzelbeiträge aus den Vorgaben der Variante · keine Bauteilzuordnungen");
             }
+            let anteil = h.h - h.components.iter().map(|q| q.h).sum::<f64>();
+            let anteil = if anteil.abs() < 0.00005 { 0. } else { anteil };
+            ui.label(format!(
+                "Anschlüsse und Zuschläge {} W/K",
+                s.lang.num(anteil, 4)
+            ));
+            let mut rows = h.components.iter().collect::<Vec<_>>();
+            rows.sort_by_cached_key(|q| labels.get(&q.key).unwrap_or(&q.key).clone());
+            egui::ScrollArea::horizontal()
+                .id_salt("leitwerte")
+                .show(ui, |ui| {
+                    egui::Grid::new("bp-anteile")
+                        .striped(true)
+                        .spacing([28., 6.])
+                        .show(ui, |ui| {
+                            for titel in ["Bauteil", "Fläche [m²]", "U [W/(m²K)]", "H [W/K]"] {
+                                ui.strong(titel);
+                            }
+                            ui.end_row();
+                            for c in rows {
+                                ui.label(labels.get(&c.key).unwrap_or(&c.key))
+                                    .on_hover_text(&c.key);
+                                for x in [c.area, c.u, c.h] {
+                                    ui.label(s.lang.num(x, 4));
+                                }
+                                ui.end_row();
+                            }
+                        });
+                });
         }
         Output::Bridge(b) => {
             ui.heading(format!("ψ {:.5} W/(mK) · fRsi {:.4}", b.psi, b.factor));
@@ -358,8 +430,25 @@ pub(super) fn zeigen(
                 *zeit = (*zeit).min(e.hours - 1);
                 ui.add(egui::Slider::new(zeit, 0..=e.hours - 1).text("Stunde ab Beginn"));
                 let h = &reihe[*zeit];
+                ui.label(format!("Start {} UTC · Stunde +{} · Heizen {:.3} kWh · Kühlen {:.3} kWh · Sonne {:.3} kWh",e.start.format("%d.%m.%Y %H:%M"), *zeit,h.heat,h.cool,h.solar));
+                ui.label(format!("Mittlere Oberflächentemperatur {:.2} °C · Raumluftkondensat ist kein Oberflächennachweis",h.surface));
                 ui.label(format!("{} · Luft {:.2} °C · operativ {:.2} °C · {:.1} % · CO₂ {:.0} ppm · Kondensat {:.2} g",s.case().model.zones[s.zone].name,h.air,h.operative,h.rh,h.co2,h.condensate_g));
             }
+            ui.label(format!(
+                "Freier Betrieb {} Raumstunden · Über Kühlsoll während Nutzung {} Raumstunden",
+                e.free_zone_hours, e.summer_hours
+            ));
+            ui.collapsing("Monatswerte des Raums",|ui|{
+                let mut start=0;
+                for m in &e.monthly{
+                    let ende=start+m.hours as usize;
+                    if let Some(werte)=e.zones.get(s.zone).and_then(|v|v.get(start..ende)){
+                        ui.label(format!("{:02}/{} · Wärme {:.3} kWh · Kälte {:.3} kWh · Solar {:.3} kWh · CO₂ maximal {:.0} ppm",m.month,m.year,werte.iter().map(|h|h.heat).sum::<f64>(),werte.iter().map(|h|h.cool).sum::<f64>(),werte.iter().map(|h|h.solar).sum::<f64>(),werte.iter().map(|h|h.co2).fold(0.,f64::max)));
+                    }
+                    start=ende;
+                }
+            });
+            ui.strong("Gesamtgebäude");
             for m in &e.monthly {
                 ui.label(format!(
                     "{:02}/{} · {} h · Heizen {:.2} kWh · Kühlen {:.2} kWh · Solar {:.2} kWh",
@@ -369,7 +458,26 @@ pub(super) fn zeigen(
         }
         Output::Light(l) => {
             ui.heading("Beleuchtungsstärke auf der Nutzebene [lx]");
+            ui.label(format!(
+                "Sonnenhöhe {:.2}° · {} Messpunkte · {} Strahlen · {} Reflexionen",
+                l.altitude, l.points, l.rays, l.bounces
+            ));
+            if let Some(area) = l.direct_area_m2 {
+                ui.label(format!(
+                    "Direkt beleuchtet · Rasterabschätzung {area:.3} m²"
+                ));
+            }
             raster(ui, &l.total, "lx");
+            if let Some(e) = &l.electric {
+                ui.label(format!(
+                    "Mit Kunstlicht {:.1} lx im Mittel · {:.1} W · {:.1} %",
+                    e.mean_lux,
+                    e.power_w,
+                    e.dim * 100.
+                ));
+                ui.collapsing("Leuchten", |ui| raster(ui, &e.artificial, "lx"));
+                ui.collapsing("Tages- und Kunstlicht", |ui| raster(ui, &e.combined, "lx"));
+            }
             for (name, m) in [
                 ("Direkt", &l.direct),
                 ("Diffus", &l.diffuse),
@@ -381,21 +489,150 @@ pub(super) fn zeigen(
         Output::Sound(a) => {
             ui.heading("Nachhall und Übertragungswege");
             let wert = |x: Option<f64>| x.map_or("offen".into(), |v| format!("{v:.2}"));
-            for b in &a.bands {
+            let raum = |idx: Option<usize>| {
+                idx.and_then(|i| s.case().model.zones.get(i))
+                    .map_or_else(|| "offen".to_owned(), |z| z.name.clone())
+            };
+            ui.label(format!(
+                "Luftschall mit Flanken aus {} · Trittschall von {} · jeweils größte Kontaktfläche",
+                raum(a.adjacent),
+                raum(a.above)
+            ));
+            ui.collapsing("Direktschall und erste Reflexionen bei 500 Hz", |ui| {
                 ui.label(format!(
-                    "{} Hz · T {} s · Luft {} dB · Trittschall {} dB · Anlage {} dB · außen {} dB",
-                    b.hz,
-                    wert(b.rt),
-                    wert(b.air),
-                    wert(b.impact),
-                    wert(b.plant),
-                    wert(b.outdoor)
+                    "Quelle {:?} m · Empfänger {:?} m · {:.2} m³",
+                    a.source, a.receiver, a.volume
                 ));
+                for p in &a.paths {
+                    let ort = p.via.map_or_else(
+                        || "Direkt".to_owned(),
+                        |[x, y, z]| format!("Über ({x:.3}, {y:.3}, {z:.3}) m"),
+                    );
+                    ui.label(format!(
+                        "{ort} · {:.3} m · {:.2} ms · {:.2} dB",
+                        p.length, p.arrival_ms, p.strength_db
+                    ));
+                }
+            });
+            ui.collapsing("Absorption und Abklingen", |ui| {
+                for b in &a.bands {
+                    ui.collapsing(
+                        format!(
+                            "{} Hz · {:.2} m² · diffus {:.3} s · Raum {} dB",
+                            b.hz,
+                            b.area,
+                            b.diffuse_s,
+                            wert(b.room_db)
+                        ),
+                        |ui| {
+                            egui::ScrollArea::vertical()
+                                .id_salt(b.hz)
+                                .max_height(172.)
+                                .show_rows(ui, 22., b.decay.len(), |ui, range| {
+                                    for n in range {
+                                        ui.label(format!(
+                                            "{:.3} s · {:.3} dB",
+                                            n as f64 * 0.01,
+                                            b.decay[n]
+                                        ));
+                                    }
+                                });
+                        },
+                    );
+                }
+            });
+            for b in &a.bands {
+                let mit = |x: Option<f64>, u: &str| {
+                    x.map_or_else(|| "offen".into(), |v| format!("{v:.2} {u}"))
+                };
+                ui.label(format!(
+                    "{} Hz · T {} · Luft {} · Trittschall {} · Anlage {} · außen {}",
+                    b.hz,
+                    mit(b.rt, "s"),
+                    mit(b.air, "dB"),
+                    mit(b.impact, "dB"),
+                    mit(b.plant, "dB"),
+                    mit(b.outdoor, "dB")
+                ));
+            }
+            ui.collapsing("Oktavbeiträge und Flanken",|ui|{
+                for band in &a.bands{
+                    ui.label(format!("{} Hz · Fassade {} dB · Glas {} dB · Anlage Luft {} dB · Körperschall {} dB",band.hz,wert(band.composite),wert(band.glass),wert(band.plant_air),wert(band.plant_solid)));
+                    if let Some(p)=band.path_share{ui.label(format!("Direkt {:.2} · Flanken {:.2} / {:.2} / {:.2} / {:.2}",p[0],p[1],p[2],p[3],p[4]));}
+                }
+            });
+            let labels = s.case().model.deck_labels();
+            ui.collapsing("Luftschall nach Sender und Übertragungsweg",|ui|{
+                ui.label("Energetische Summe für denselben Senderpegel. Enthält nur die erfassten Wege. Die pauschale Flankenabschätzung wird hier nicht addiert.");
+                for (j,pair) in a.pairs.iter().enumerate() {
+                    let name = pair.sender.as_ref().and_then(|id| s.case().model.zones.iter().find(|z| &z.id == id)).map_or("Außen", |z| z.name.as_str());
+                    ui.push_id(j,|ui|{
+                        ui.collapsing(format!("{name} · {} indirekte Wege",pair.indirect.len()),|ui|{
+                            for (i,hz) in bp::model::BANDS.iter().enumerate() {
+                                ui.strong(format!("{hz} Hz · D direkt {} dB · D zusammen {} dB",wert(pair.direct_db[i]),wert(pair.combined_db[i])));
+                                for q in &pair.indirect {
+                                    ui.label(format!("{} · D {} dB · {}",q.route,wert(q.difference_db[i]),q.source));
+                                }
+                            }
+                        });
+                    });
+                }
+            });
+            ui.label("Direkter Luftschall je Trennelement · ohne Flankenzuschlag");
+            for (idx, q) in a.contacts.iter().enumerate() {
+                let name = q
+                    .sender
+                    .as_ref()
+                    .and_then(|id| s.case().model.zones.iter().find(|z| &z.id == id))
+                    .map_or("Außen", |z| z.name.as_str());
+                ui.push_id(idx, |ui| {
+                    ui.collapsing(
+                        format!(
+                            "{} · {} · {:.3} m² · {}",
+                            labels.get(&q.key).unwrap_or(&q.key),
+                            name,
+                            q.area,
+                            if q.r_db.is_some() {
+                                q.source.as_str()
+                            } else {
+                                "Daten offen"
+                            }
+                        ),
+                        |ui| {
+                            if let (Some(r), Some(delta)) = (q.r_db, q.difference_db) {
+                                for (i, hz) in bp::model::BANDS.iter().enumerate() {
+                                    ui.label(format!(
+                                        "{hz} Hz · R {:.2} dB · D {:.2} dB",
+                                        r[i], delta[i]
+                                    ));
+                                }
+                            } else {
+                                ui.label("Schalldämmmaß und Quelle am Bauteil ergänzen.");
+                            }
+                        },
+                    );
+                });
             }
             raster(ui, &a.map, "dB");
         }
         Output::Hygro(h) => {
             let f = &h.result;
+            ui.small(format!(
+                "Solver {:.12} · Wetter {:.12}",
+                h.solver, h.weather_hash
+            ))
+            .on_hover_text(format!(
+                "SHA-256\nSolver {}\nWetter {}",
+                h.solver, h.weather_hash
+            ));
+            let solver = bp::engine::hygro::Solver::local();
+            if h.solver != solver.digest || !solver.path.is_file() {
+                ui.label("Archiviertes Feld · Lokaler Solver fehlt oder hat sich geändert.");
+            } else if !solver.integrated() {
+                ui.label(
+                    "Archiviertes Feld · Externer Solver wird beim Start und beim Bericht geprüft.",
+                );
+            }
             ui.label(format!(
                 "{} Schritte · Wasserrest {:.5} kg · Wärmerest {:.3} J",
                 f.accepted_steps, f.water_balance_kg, f.heat_balance_j
@@ -405,6 +642,7 @@ pub(super) fn zeigen(
                 ui.add(egui::Slider::new(zeit, 0..=f.frames.len() - 1).text("Ausgabe"));
                 let a = &f.frames[*zeit];
                 ui.label(format!("{} · Wasser {:.4} kg", a.time, a.water_kg));
+                feuchtefeld(ui, f, a, schnitt);
                 if !a.fields.is_empty() {
                     *schnitt = (*schnitt).min(a.fields.len() - 1);
                     ui.add(egui::Slider::new(schnitt, 0..=a.fields.len() - 1).text("Zelle"));
@@ -418,4 +656,99 @@ pub(super) fn zeigen(
             }
         }
     }
+}
+
+fn feuchtefeld(
+    ui: &mut Ui,
+    f: &bp::engine::hygro::Outcome,
+    a: &bp::engine::hygro::Frame,
+    probe: &mut usize,
+) {
+    let [nx, ny, nz] = f.shape();
+    if nx * ny * nz == 0 || nx * ny * nz != a.fields.len() {
+        return;
+    }
+    *probe = (*probe).min(a.fields.len() - 1);
+    let mut ebene = *probe / (nx * ny);
+    if nz > 1
+        && ui
+            .add(egui::Slider::new(&mut ebene, 0..=nz - 1).text("z-Ebene"))
+            .changed()
+    {
+        *probe = ebene * nx * ny + *probe % (nx * ny);
+    }
+    let unit = ui.make_persistent_id("feuchtefeld");
+    let mut art = ui.data(|d| d.get_temp::<usize>(unit).unwrap_or(0));
+    ui.horizontal_wrapped(|ui| {
+        for (i, n) in ["Temperatur [°C]", "Relative Feuchte [%]", "Wasser [kg/m³]"]
+            .iter()
+            .enumerate()
+        {
+            ui.selectable_value(&mut art, i, *n);
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(unit, art));
+    let wert = |k: usize| {
+        a.fields[k].as_ref().map(|q| match art {
+            0 => q.t,
+            1 => q.rh,
+            _ => q.water,
+        })
+    };
+    let start = nx * ny * ebene;
+    let (min, max) = (start..start + nx * ny)
+        .filter_map(wert)
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+            (a.min(v), b.max(v))
+        });
+    if !min.is_finite() {
+        ui.label("Keine Materialzellen auf dieser Ebene.");
+        return;
+    }
+    ui.label(format!(
+        "{nx} × {ny} × {nz} Zellen · {min:.3} bis {max:.3} · Messpunkt anklicken"
+    ));
+    let axis = |k: usize, j: usize| f.project["axes"][k][j].as_f64().unwrap_or_default();
+    let (rect, response) = ui.allocate_exact_size(
+        vec2(ui.available_width().min(610.), 206.),
+        egui::Sense::click(),
+    );
+    let pos = |x: usize, y: usize| {
+        Pos2::new(
+            rect.left()
+                + rect.width() * ((axis(0, x) - axis(0, 0)) / (axis(0, nx) - axis(0, 0))) as f32,
+            rect.bottom()
+                - rect.height() * ((axis(1, y) - axis(1, 0)) / (axis(1, ny) - axis(1, 0))) as f32,
+        )
+    };
+    let mut mesh = egui::Mesh::default();
+    for y in 0..ny {
+        for x in 0..nx {
+            let k = start + y * nx + x;
+            if let Some(v) = wert(k) {
+                let r = Rect::from_two_pos(pos(x, y), pos(x + 1, y + 1));
+                mesh.add_colored_rect(r, farbe(v, min, max));
+                if response.clicked()
+                    && response
+                        .interact_pointer_pos()
+                        .is_some_and(|p| r.contains(p))
+                {
+                    *probe = k;
+                }
+            }
+        }
+    }
+    ui.painter().add(egui::Shape::mesh(mesh));
+    let (i, j) = (*probe % nx, (*probe / nx) % ny);
+    ui.painter().circle_stroke(
+        Rect::from_two_pos(pos(i, j), pos(i + 1, j + 1)).center(),
+        4.,
+        egui::Stroke::new(1.5_f32, Color32::WHITE),
+    );
+    ui.label(format!(
+        "Zellmitte [mm] · x {:.2} · y {:.2} · z {:.2}",
+        500. * (axis(0, i) + axis(0, i + 1)),
+        500. * (axis(1, j) + axis(1, j + 1)),
+        500. * (axis(2, ebene) + axis(2, ebene + 1))
+    ));
 }
