@@ -713,11 +713,23 @@ mod tests {
         nah(r.volumen, z.volume);
         // Ein neuer Prüfwert für einen abweichenden Raum darf die
         // fachliche Zuordnung nicht erzwingen.
-        r.volumen = z.area * z.height;
+        let netto = z.area * z.height;
+        let raum = f.from;
+        r.volumen = netto;
         u.pruefsumme = crate::rechnung::pruefsumme(&u.inhalt);
+        let variante = d.studie.selected;
         let mut projekt = d.studie.project;
         let fehler = zonen_anwenden(&mut projekt, &u).unwrap_err();
         assert!(fehler.contains("Luftvolumen"), "{fehler}");
+        let energie = Method::Energy.stamp(&projekt, variante, 0);
+        let schall = Method::Sound.stamp(&projekt, variante, raum);
+        let anschluss = Method::Bridge.stamp(&projekt, variante, 0);
+        projekt.cases[variante].model.zones[raum].volume = netto;
+        // Auch bei gleichem Projekt und derselben Raumkennung dürfen die
+        // alten Energie- und Schallwerte nicht als aktuell erscheinen.
+        assert_ne!(energie, Method::Energy.stamp(&projekt, variante, 0));
+        assert_ne!(schall, Method::Sound.stamp(&projekt, variante, raum));
+        assert_eq!(anschluss, Method::Bridge.stamp(&projekt, variante, 0));
         Ok(())
     }
 
