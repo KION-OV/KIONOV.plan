@@ -65,6 +65,7 @@ impl Plan {
         ui.spacing_mut().item_spacing.y = 1.;
         let frei = self.proposal.is_none() && self.job.is_none();
         if self.browsergruppe(ui, "GEBÄUDE") {
+            crate::entwurf::toggle(ui, &self.book);
             if self.book.house.is_some() {
                 // BIM-11: Teilgeschosse des aktiven Geschosses und Einstieg für Lufträume.
                 self.teilgeschoss_browser(ui, frei);

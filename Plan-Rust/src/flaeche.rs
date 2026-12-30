@@ -990,6 +990,7 @@ impl Plan {
         self.masse.ziele.clear();
         let p = ui.painter_at(r);
         paper(&p, r, o, scale, self.grid);
+        crate::entwurf::overlay(&p, &self.book, map);
         crate::baukoerper::overlay(&p, &self.book, o, scale);
         if self.bau.outline || self.doc.items.is_empty() {
             if let Some(h) = &self.book.house {

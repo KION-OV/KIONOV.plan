@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub(crate) mod bauen;
+pub(crate) mod skizze;
 pub(crate) mod bilanz;
 #[cfg(test)]
 mod bild;

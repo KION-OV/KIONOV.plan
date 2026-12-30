@@ -358,3 +358,78 @@ fn hausaufbau_kopiert_ausstattung_und_freiraeume() {
     assert_eq!(haus.oeffnungen.zu(kopien[0]), book.oeffnungen.zu(fenster));
     assert_eq!(haus.freiraeume.zu(fenster), book.freiraeume.zu(fenster));
 }
+
+#[test]
+fn skizze_l_form_anbau_und_ruecknahme() {
+    use super::{linien::Lines, skizze::Sketch};
+    use crate::detail::{decode, encode};
+    let mut p = blank();
+    let mut s = Sketch {
+        lines: Lines {
+            ring: vec![
+                [0., 0.],
+                [800., 0.],
+                [800., 300.],
+                [500., 300.],
+                [500., 600.],
+                [0., 600.],
+            ],
+            inside: vec![[[0., 300.], [500., 300.]]],
+            cuts: vec![(0, 0.5, 120., true), (6, 0.5, 90., false)],
+        },
+        labels: vec![([100., 100.], "Küche".into()), ([100., 450.], "Bad".into())],
+        reference: vec![[100., 0.], [500., 0.]],
+        locked: true,
+        ..Default::default()
+    };
+    let ink = image::GrayImage::from_fn(880, 680, |x, y| {
+        let p = [x as f64 - 40., y as f64 - 40.];
+        let stroke = s.lines.edges().take(s.lines.ring.len()).any(|edge| {
+            let foot = linien::project(edge, p).0;
+            linien::dist(p, foot) < 2.5
+        });
+        image::Luma([if stroke { 0 } else { 255 }])
+    });
+    let detected = linien::detect(&ink, true).unwrap();
+    assert_eq!(detected.ring.len(), 6);
+    assert!(detected
+        .ring
+        .iter()
+        .any(|&p| linien::dist(p, [540., 340.]) < 4.));
+    assert!(s.prepare(&p, None, None).is_err());
+    s.length = 4.;
+    let proposal = s.prepare(&p, None, None).unwrap();
+    assert!(p.doc.items.is_empty());
+    assert_eq!(proposal.doc.items.len(), 9);
+    assert_eq!(proposal.book.rooms.named_rooms().count(), 2);
+    p.commit_identified(proposal.doc, proposal.book, false)
+        .unwrap();
+    let first = p.doc.clone();
+    let mut r = Sketch {
+        room: true,
+        lines: Lines {
+            ring: vec![[800., 0.], [0., 0.], [0., -300.], [730., -350.]],
+            ..Default::default()
+        },
+        shift: [8., 0.],
+        reference: s.reference.clone(),
+        length: 4.,
+        ..Default::default()
+    };
+    let a = r.prepare(&p, None, None).unwrap();
+    assert_eq!(a.doc.items.len(), first.items.len() + 3);
+    assert_eq!(&a.doc.items[..first.items.len()], first.items.as_slice());
+    p.commit_identified(a.doc, a.book, false).unwrap();
+    let expected = p.doc.clone();
+    let (doc, book) = decode(encode(&p.doc, &p.book).as_bytes()).unwrap();
+    assert_eq!(doc, expected);
+    assert_eq!(book.skizzen, p.book.skizzen);
+    assert!(p.apply_step(false).unwrap());
+    assert_eq!(p.doc, first);
+    assert_eq!(p.book.skizzen.len(), 1);
+    assert!(p.apply_step(true).unwrap());
+    assert_eq!(p.doc, expected);
+    r.level = 1;
+    let second = r.prepare(&p, None, None).unwrap();
+    assert_eq!(second.book.house.unwrap().levels[1].plan.items.len(), 4);
+}

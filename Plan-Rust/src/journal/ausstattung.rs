@@ -73,6 +73,7 @@ fields! {
     Durchbruchsanfragen(durchbruchsanfragen : crate::durchbruch::Anfragen) => "Durchbruchsanfragen", // KOD-06
     Uebergaben(uebergaben : crate::uebergabe::Uebergaben) => "Übergabepakete", // PLN-12, KOD-07
     Durchbrueche(durchbrueche : crate::durchbruch::Durchbrueche) => "Durchbrüche", // KOD-06
+    Skizzen(skizzen : Vec<crate::entwurf::Vorlage>) => "Handskizzen",
     Papierplaene(papierplaene : crate::papierplan::Register) => "Papierpläne", // ENT-04
     Fachbauteile(fachbauteile : crate::ifc_fach::Fachbauteile) => "Bauteile aus IFC", // IFC-10
     Keller(keller : crate::keller::Keller) => "Kellerabdichtung", // BIM-37
