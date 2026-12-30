@@ -23,7 +23,7 @@ Ein Kodex zählt nur, wenn PLAN ihn für genau diese Lücke angeboten hat. Den P
 
 ## Daten
 
-Das eingebaute Sprachmodell arbeitet auf diesem Rechner. Ist ChatGPT gewählt, zeigt PLAN vor dem Senden jede Anfrage vollständig. Eine Freigabe gilt für alle gezeigten Anfragen und endet bei einem Wechsel von Konto oder Modell. Enthalten sind Bauteilart, Baustoff, Dicke, gesuchte Leistung und amtliche Positionen. Mengen, Orte, Projektname und eigene Preise sind nicht enthalten.
+Das eingebaute Sprachmodell arbeitet auf diesem Rechner. Ist ChatGPT gewählt, lässt sich ein einzelner Lauf mit „Auf diesem Gerät“ trotzdem lokal ausführen. Sonst zeigt PLAN vor dem Senden jede Anfrage vollständig. Eine Freigabe gilt für alle gezeigten Anfragen und endet bei einem Wechsel von Konto oder Modell. Enthalten sind Bauteilart, Baustoff, Dicke, gesuchte Leistung und amtliche Positionen. Mengen, Orte, Projektname und eigene Preise sind nicht enthalten.
 
 ## Handrechnung
 

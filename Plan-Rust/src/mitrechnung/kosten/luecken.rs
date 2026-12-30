@@ -479,6 +479,8 @@ enum Phase {
 /// Der Preis-Agent in der Kostenübersicht.
 #[derive(Default)]
 pub(super) struct Agent {
+    /// Ausdrücklich auf diesem Gerät, auch wenn sonst ChatGPT gewählt ist.
+    lokal: bool,
     phase: Phase,
     luecken: Vec<Luecke>,
     pakete: Vec<Paket>,
@@ -494,13 +496,30 @@ pub(crate) struct Dienst<'a> {
     pub server: &'a mut Option<Arc<Backend>>,
 }
 
+/// Weg der Anfrage. „Auf diesem Gerät“ gilt nur für diesen Lauf und ändert die
+/// Einstellung nicht. Ist KI ausgeschaltet, bleibt sie aus.
+pub(super) fn weg(lokal: bool, e: Einstellung, modell: impl FnOnce() -> bool) -> R<Weg> {
+    if lokal && !e.ohne_ki {
+        return Einstellung::default().weg(modell);
+    }
+    e.weg(modell)
+}
+/// Ob das lokale Sprachmodell vorhanden ist, einmal je Programmstart geprüft.
+fn lokal_vorhanden() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(crate::lokal::available)
+}
+
 impl Agent {
     fn arbeitet(&self) -> bool {
         !matches!(self.phase, Phase::Ruhe)
     }
-    fn starten(&mut self, g: &Gebaeudekosten, c: &Costs, k: &Arc<Katalog>, d: &Dienst, ctx: &Context) -> R<()> {
-        Einstellung::aus(d.konto).weg(crate::lokal::available)?;
-        *self = Self::default();
+    fn starten(&mut self, lokal: bool, g: &Gebaeudekosten, c: &Costs, k: &Arc<Katalog>, d: &Dienst, ctx: &Context) -> R<()> {
+        if weg(lokal, Einstellung::aus(d.konto), crate::lokal::available)? == Weg::Freigabe {
+            // Ohne geprüftes Konto gar nicht erst suchen.
+            d.konto.externes_modell()?;
+        }
+        *self = Self { lokal, ..Default::default() };
         let (tx, rx) = mpsc::channel();
         let (g, c, k, ctx) = (g.clone(), c.clone(), k.clone(), ctx.clone());
         std::thread::Builder::new()
@@ -523,7 +542,7 @@ impl Agent {
         }
         self.pakete = pakete(&liste);
         self.luecken = liste;
-        self.phase = match Einstellung::aus(d.konto).weg(crate::lokal::available)? {
+        self.phase = match weg(self.lokal, Einstellung::aus(d.konto), crate::lokal::available)? {
             Weg::Lokal => Phase::Lokal(Lauf::starten(self.pakete.clone(), d.server.clone(), ctx)?),
             Weg::Freigabe => {
                 let daten = self.pakete.iter().map(Paket::freigabe).collect::<R<Vec<_>>>()?;
@@ -633,12 +652,17 @@ impl Agent {
     ) -> Option<Auftrag> {
         let ctx = ui.ctx().clone();
         let tun = self.beobachten(g, d, &ctx);
-        let (mut starten, mut abbrechen) = (false, false);
+        let (mut starten, mut lokal, mut abbrechen) = (false, false, false);
         ui.horizontal_wrapped(|ui| match &self.phase {
             Phase::Ruhe => {
                 if g.offen > 0 && k.is_some() {
                     let hinweis = "Sucht zu jeder Lücke eine vergleichbare amtliche Position. Nur wenn keine passt, schätzt der KI-Agent den Preis. Du prüfst und übernimmst.";
                     starten = button(ui, 250., "KI-Agent: Lücken füllen", false).on_hover_text(hinweis).clicked();
+                    if Einstellung::aus(d.konto).chatgpt && lokal_vorhanden() {
+                        lokal = button(ui, 170., "Auf diesem Gerät", false)
+                            .on_hover_text("Füllt die Lücken mit dem lokalen Sprachmodell. Es wird nichts gesendet, dauert aber länger.")
+                            .clicked();
+                    }
                 }
             }
             Phase::Sucht(_) => {
@@ -665,8 +689,8 @@ impl Agent {
                 abbrechen = ui.button("Abbrechen").clicked();
             }
         });
-        if let (true, Some(k)) = (starten, k) {
-            if let Err(e) = self.starten(g, c, k, d, &ctx) {
+        if let (true, Some(k)) = (starten || lokal, k) {
+            if let Err(e) = self.starten(lokal, g, c, k, d, &ctx) {
                 self.fehler = Some(e);
             }
         }

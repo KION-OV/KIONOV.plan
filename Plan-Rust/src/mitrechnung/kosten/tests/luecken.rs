@@ -1,6 +1,6 @@
 //! KOS-05 · Der KI-Agent füllt Preislücken. Handrechnung in
 //! `Plan-Rust/Test/KOS-05/Bericht.md`. Antworten und Preise sind erfunden.
-use super::super::luecken::{auftrag, lesen, luecken, pakete, Luecke, Wahl};
+use super::super::luecken::{auftrag, lesen, luecken, pakete, weg, Luecke, Wahl};
 use super::*;
 
 const PUTZ: &str = "02.09.01.03.A";
@@ -123,4 +123,16 @@ fn schaetzung_steht_getrennt_und_laesst_sich_verwerfen() {
 fn sprachmodell_kann_den_sammelvorgang_nicht_selbst_ausloesen() {
     let text = r#"{"vorgang":"fuellen","positionen":{},"gruende":{}}"#;
     assert!(serde_json::from_str::<Auftrag>(text).is_err());
+}
+
+#[test]
+fn auf_diesem_geraet_gilt_auch_bei_gewaehltem_chatgpt() {
+    use crate::agent::fachauftraege::lauf::{Einstellung, Weg};
+    let chatgpt = Einstellung { gewaehlt: true, chatgpt: true, ..Default::default() };
+    assert_eq!(weg(false, chatgpt, || true), Ok(Weg::Freigabe));
+    assert_eq!(weg(true, chatgpt, || true), Ok(Weg::Lokal));
+    // Ohne lokales Modell wird nicht heimlich ausgewichen.
+    assert!(weg(true, chatgpt, || false).is_err());
+    let aus = Einstellung { ohne_ki: true, ..Default::default() };
+    assert!(weg(true, aus, || true).is_err());
 }
