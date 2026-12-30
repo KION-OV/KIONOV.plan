@@ -10,8 +10,9 @@ pub(crate) mod auftrag;
 mod fachauftrag;
 pub(crate) mod katalog;
 mod luecken;
+pub(crate) mod rolle; // KI-15
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests; // KI-15: Prüfmodell auch für die Agenten
 mod zuordnung;
 
 pub(crate) use ansicht::Uebersicht;

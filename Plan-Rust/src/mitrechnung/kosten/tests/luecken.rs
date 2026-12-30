@@ -5,16 +5,36 @@ use super::*;
 
 const PUTZ: &str = "02.09.01.03.A";
 /// Prüfkatalog, in dem der Innenputz wie im Original ohne Preis steht.
+fn mit_luecke_bauen() -> Katalog {
+    katalog_mit(2026, |z| {
+        z.iter_mut().find(|z| z.stamm == PUTZ).unwrap().cent = 0;
+        z.push(position("02.09.01.01.A", Quadratmeter, 20., "Innenputz aus Kalk"));
+        z.push(position("02.09.01.02.A", Quadratmeter, 4., "Aufpreis Innenputz"));
+        z.push(position("01.09.01.02.A", Quadratmeter, 5., "Innenputz nur Material"));
+    })
+}
 fn mit_luecke() -> &'static Katalog {
-    static K: LazyLock<Katalog> = LazyLock::new(|| {
-        katalog_mit(2026, |z| {
-            z.iter_mut().find(|z| z.stamm == PUTZ).unwrap().cent = 0;
-            z.push(position("02.09.01.01.A", Quadratmeter, 20., "Innenputz aus Kalk"));
-            z.push(position("02.09.01.02.A", Quadratmeter, 4., "Aufpreis Innenputz"));
-            z.push(position("01.09.01.02.A", Quadratmeter, 5., "Innenputz nur Material"));
-        })
-    });
+    static K: LazyLock<Katalog> = LazyLock::new(mit_luecke_bauen);
     &K
+}
+/// KI-15 · Prüfmodell mit eigener Projektkennung. Nur dieses Projekt rechnet
+/// mit dem Katalog ohne Innenputzpreis.
+pub(crate) fn innenputz_ohne_preis() -> (Doc, Book) {
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+    static K: LazyLock<Arc<Katalog>> = LazyLock::new(|| Arc::new(mit_luecke_bauen()));
+    static NR: AtomicUsize = AtomicUsize::new(0);
+    let (doc, mut book) = raum(1.2);
+    book.meta.uid = format!("ki15-pruefung-{}", NR.fetch_add(1, Ordering::Relaxed));
+    katalog::PROBE.lock().unwrap().insert(book.meta.uid.clone(), K.clone());
+    (doc, book)
+}
+/// Baukosten in Cent und Zahl der Bauteile ohne Preis.
+pub(crate) fn netto_und_offen(p: &Plan) -> (i64, usize) {
+    let g = mit_luecke_rechnen(&p.doc, &p.book);
+    (g.netto, g.offen)
 }
 fn mit_luecke_rechnen(doc: &Doc, book: &Book) -> Gebaeudekosten {
     gebaeude(&mut Speicher::default(), doc, book, Some(mit_luecke()), &Abbruch::default()).unwrap()

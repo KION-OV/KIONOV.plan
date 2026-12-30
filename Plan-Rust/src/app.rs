@@ -243,6 +243,7 @@ pub struct Plan {
     pub(crate) tragwerk: Box<crate::tragwerksbereich::Bereich>, // STR-12
     pub(crate) heizlast: crate::heizlast::Fenster, // HEI-01
     pub(crate) mitrechnung: Box<crate::mitrechnung::Mitrechnung>, // LIVE-01
+    pub(crate) agentenlauf: Box<crate::agentenlauf::Agentenlauf>, // KI-15
     pub(crate) entscheidungen: Box<crate::mitrechnung::entscheidung::Entscheidungen>, // LIVE-04
     pub(crate) barrierefrei: crate::barrierefrei::Werkzeug, // BAA-01
     pub(crate) anschlussdetail: crate::anschlussdetail::Werkzeug, // DET-03
@@ -491,6 +492,7 @@ impl Plan {
             tragwerk: Default::default(), // STR-12
             heizlast: Default::default(), // HEI-01
             mitrechnung: Default::default(), // LIVE-01
+            agentenlauf: Default::default(), // KI-15
             entscheidungen: Default::default(), // LIVE-04
             barrierefrei: Default::default(), // BAA-01
             anschlussdetail: Default::default(), // DET-03
@@ -1189,6 +1191,7 @@ impl Plan {
         self.sources = Default::default();
         self.impact = Default::default();
         self.bestandsluecken = Default::default(); // KI-09
+        self.agentenlauf.zuruecksetzen(); // KI-15
         self.inspections = Default::default();
         self.recordings = Default::default();
         self.camera = Default::default();

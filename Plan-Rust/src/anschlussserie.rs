@@ -36,7 +36,7 @@ fn quelle(d: &Draft, k: usize) -> &'static str {
     }
     "Vorlage nach Wanddicke"
 }
-fn wert(s: &Spec, k: usize) -> String {
+pub(crate) fn wert(s: &Spec, k: usize) -> String {
     match k {
         17 => s.insulation_name().into(),
         18 => s.core_name().into(),

@@ -262,7 +262,7 @@ pub(super) struct Paket {
     pub nutzer: String,
 }
 impl Paket {
-    fn json(&self, modell: &str) -> Value {
+    pub(super) fn json(&self, modell: &str) -> Value {
         json!({
             "model": modell, "temperature": 0.0, "max_tokens": 1200, "stream": false,
             "response_format": {"type": "json_schema", "json_schema": {

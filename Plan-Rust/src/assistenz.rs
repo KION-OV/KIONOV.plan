@@ -95,16 +95,8 @@ pub fn parse(d: &Draft, s: &str) -> Result<Draft, String> {
     next.suggested = Some(next.spec.clone());
     Ok(next)
 }
-pub fn request(port: u16, model: &str, d: &Draft) -> Result<Draft, String> {
-    let until = Instant::now() + Duration::from_secs(300);
-    let model = if model.is_empty() {
-        http(port, None, until)?["data"][0]["id"]
-            .as_str()
-            .ok_or("Kein lokales Modell verfügbar.")?
-            .to_owned()
-    } else {
-        model.to_owned()
-    };
+/// Anweisung, Angaben und Antwortformat zu einem Entwurf.
+fn aufbau(d: &Draft) -> (String, Value, Value) {
     let b = &d.base;
     let mut current = serde_json::to_value(&d.spec).unwrap();
     if let Some(m) = current.as_object_mut() {
@@ -140,6 +132,39 @@ pub fn request(port: u16, model: &str, d: &Draft) -> Result<Draft, String> {
     } else {
         (system, task, json!({"type":"json_object"}))
     };
+    (system, task, format)
+}
+/// KI-15 · Dieselbe Anfrage mit festem Antwortformat für den Koordinator. Er
+/// sendet sie auf dem Weg aus „KI und Konto“.
+pub(crate) fn anfrage(d: &Draft, hinweis: Option<&str>) -> Value {
+    let (system, task, _) = aufbau(d);
+    let mut werte = serde_json::Map::new();
+    for (i, &(k, ..)) in FIELDS.iter().enumerate() {
+        if d.base.window() || !(4..=10).contains(&i) {
+            werte.insert(k.into(), json!({"type": "number"}));
+        }
+    }
+    werte.insert("wood".into(), json!({"type": "boolean"}));
+    werte.insert("material".into(), json!({"type": "string", "enum": material::System::ALL.map(|s| s.code())}));
+    let schema = json!({"type": "object", "additionalProperties": false, "required": ["set", "reason", "check"], "properties": {
+        "set": {"type": "object", "additionalProperties": false, "properties": werte},
+        "reason": {"type": "string"}, "check": {"type": "string"}}});
+    let nutzer = hinweis.map_or(task.to_string(), |h| format!("{task}\nKorrektur nötig. {h}"));
+    json!({"model": "auswahl", "temperature": 0.0, "max_tokens": 450, "stream": false,
+        "response_format": {"type": "json_schema", "json_schema": {"name": "Konstruktionsdetail", "strict": true, "schema": schema}},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": nutzer}]})
+}
+pub fn request(port: u16, model: &str, d: &Draft) -> Result<Draft, String> {
+    let until = Instant::now() + Duration::from_secs(300);
+    let model = if model.is_empty() {
+        http(port, None, until)?["data"][0]["id"]
+            .as_str()
+            .ok_or("Kein lokales Modell verfügbar.")?
+            .to_owned()
+    } else {
+        model.to_owned()
+    };
+    let (system, task, format) = aufbau(d);
     let mut feedback = String::new();
     for _ in 0..2 {
         let body = json!({"model":model,"temperature":0.0,"max_tokens":450,"stream":false,"response_format":format,"messages":[{"role":"system","content":system},{"role":"user","content":format!("{task}\n{feedback}")}]});

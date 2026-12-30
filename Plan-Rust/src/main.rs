@@ -97,6 +97,7 @@ mod masszahl;
 mod mengen;
 mod menue;
 mod mitrechnung; // LIVE-01
+mod agentenlauf; // KI-15
 mod messung;
 mod mikro;
 mod modellkern;
