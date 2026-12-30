@@ -3,6 +3,7 @@ use super::*;
 use crate::{querschnitt::Axis, treppe::Stair};
 mod decke;
 mod raster;
+mod fokus;
 mod lauf;
 mod wand;
 mod anschluss;
@@ -12,6 +13,8 @@ mod innenfenster;
 pub(crate) struct Panes {
     pub(crate) enabled: bool,
     horizontal: bool,
+    einzeln: Option<bool>,
+    fokus: fokus::Fokus,
     fraction: f32,
     grid: raster::GridMode,
     column: f32,
@@ -35,6 +38,18 @@ enum LineTool {
     Stair(Option<Pt>),
 }
 impl Panes {
+    pub(crate) fn anordnung(&self) -> ([f32;3],bool) {
+        ([self.fraction,self.column,self.row], self.enabled && self.grid == raster::GridMode::PlanSectionModel)
+    }
+    pub(crate) fn teile_setzen(&mut self, werte:[f32;3]){
+        [self.fraction,self.column,self.row]=werte.map(|x| if (0.05..=0.95).contains(&x){x}else{0.});
+        self.einzeln=None;
+    }
+    pub(crate) fn alle_zeigen(&mut self){ self.einzeln=Some(false); }
+    pub(crate) fn maximieren(&mut self, modell:bool) {
+        self.einzeln=Some(true);
+        self.fokus=if modell {fokus::Fokus::Modell}else{fokus::Fokus::Plan};
+    }
     #[cfg(test)]
     pub(crate) fn reference_camera(&self) -> Option<(Pt, f32)> {
         self.camera
@@ -133,6 +148,8 @@ impl Plan {
         self.section.compare = None;
         let panes = &mut self.section.panes;
         panes.enabled = true;
+        panes.einzeln=None;
+        panes.fokus=Default::default();
         panes.grid = Default::default();
         panes.clear_plate();
         panes.model = false;
@@ -156,6 +173,10 @@ impl Plan {
     }
     pub(crate) fn pane_menu(&mut self, ui: &mut Ui) {
         ui.menu_button("Teilen", |ui| {
+            if self.section.panes.enabled && ui.button("Ansicht maximieren …").clicked(){
+                self.section.panes.einzeln=Some(true);
+                ui.close_menu();
+            }
             let other = self.book.house.as_ref().and_then(|h| {
                 (h.levels.len() > 1).then(|| {
                     if h.active + 1 < h.levels.len() {
@@ -184,6 +205,11 @@ impl Plan {
                 ui.close_menu();
             }
             self.grid_menu(ui, other);
+            let mut daten = self.daten_sichtbar(ui.ctx());
+            if ui.checkbox(&mut daten, "Modellwerte und Vergleich").changed() {
+                self.rahmen.cae.daten = Some(daten);
+            }
+            ui.checkbox(&mut self.rahmen.cae.detail, "Öffnungsdetail");
             if self.section.panes.enabled && ui.button("Eine Fläche").clicked() {
                 self.single_plan();
                 ui.close_menu();
@@ -327,6 +353,7 @@ impl Plan {
         if self.section.panes.other.is_none() && self.section.panes.grid.needs_floor() {
             self.section.panes.grid = Default::default();
         }
+        if self.einzeln(ui,r){return;}
         let (plans, extra) = self.section.panes.columns(ui, r);
         let [main, other] = self.section.panes.rects(ui, plans);
         let mut field = |id: usize, rect: Rect| {

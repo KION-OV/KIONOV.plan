@@ -1,4 +1,5 @@
 use super::*;
+mod auswahl;
 use crate::{
     app::{bold, sem, txt, EDGE, NAVY, PAPER, RED, SOFT, SUB, TEAL, WHITE},
     detail_ui::button,
@@ -15,6 +16,11 @@ pub struct Editor {
     base: Option<(Doc, Book)>,
     floor: usize,
     choice: usize,
+    pub(crate) liste_frei: bool,
+    eingaben_klein: bool,
+    suche: String,
+    sichtbar: Option<usize>,
+    zeige: Option<(usize,u32)>,
     joint: usize,
     pub(super) draft: Settings,
     model: Model,
@@ -200,6 +206,7 @@ fn group(ui: &mut Ui, s: &mut Settings, k: usize, needed: Option<[bool;8]>) {
     for (i, (v, &(name, unit, min, max, _))) in g.values.iter_mut().zip(fields).enumerate() {
         if needed.is_some_and(|mask|!mask[i]){continue;}
         ui.push_id((k, i), |ui| {
+            let mut antwort=None;
             ui.horizontal(|ui| {
                 ui.add_sized(vec2(149., 22.), Label::new(txt(name)).wrap());
                 if let Some(n) = &mut v.number {
@@ -213,14 +220,17 @@ fn group(ui: &mut Ui, s: &mut Settings, k: usize, needed: Option<[bool;8]>) {
                     } else {
                         0.005
                     };
-                    ui.add_sized(
+                    let r=ui.add_sized(
                         vec2(64., 22.),
                         DragValue::new(n)
                             .speed(step)
                             .range(min..=max)
+                            .update_while_editing(false)
+                            .custom_parser(|s| crate::inspektor::eingabewert(s,&(min..=max)))
                             .max_decimals(if step == 1. { 0 } else { 4 }),
                     );
                     ui.label(txt(unit));
+                    antwort=Some(r);
                     if ui
                         .small_button("×")
                         .on_hover_text("Wert offen lassen")
@@ -235,6 +245,7 @@ fn group(ui: &mut Ui, s: &mut Settings, k: usize, needed: Option<[bool;8]>) {
                     ui.label(txt(unit));
                 }
             });
+            if let Some(r)=antwort { crate::inspektor::feldhinweis(ui,&r,&(min..=max),unit); }
         });
     }
     ui.separator();
@@ -337,6 +348,50 @@ fn inspector(ui: &mut Ui, e: &mut Editor) {
     }
     match e.tab {
         0 => {
+            let i=e.choice;
+            if let Some(z)=e.model.zones.get(i).filter(|z|z.floor==e.floor) {
+                ui.label(bold(&z.name,16.).color(TEAL));
+                ui.label(txt(format!("{} · Planmodell", z.usage)));
+                ui.label(txt(format!(
+                    "{} m² × {} m = {} m³",
+                    dec(z.area, 2),
+                    dec(z.height, 2),
+                    dec(z.volume, 2)
+                )));
+                for f in e.model.faces.iter().filter(|f| f.from == i) {
+                    let to = f.to.map_or("außen", |j| e.model.zones[j].name.as_str());
+                    if ui.link(format!("W{} · {to}",f.wall)).on_hover_text("Wand im Modell zeigen").clicked(){
+                        e.zeige=Some((z.floor,f.wall));
+                    }
+                    ui.label(txt(format!(
+                        "{} m² brutto · {} m² opak · {}°",
+                        dec(f.gross, 2),
+                        dec(f.opaque, 2),
+                        dec(f.plan_angle_deg, 0)
+                    )));
+                    for o in &f.openings {
+                        if ui.link(format!("{} {} · {} m²",crate::app::name(o.kind),o.id,dec(o.area,2))).on_hover_text("Öffnung im Modell zeigen").clicked(){
+                            e.zeige=Some((z.floor,o.id));
+                        }
+                    }
+                }
+                for f in e.model.horizontal.iter().filter(|f| f.from == i) {
+                    let to = f.to.map_or(
+                        if f.junction {
+                            "Wandanschluss"
+                        } else {
+                            "außen"
+                        },
+                        |j| e.model.zones[j].name.as_str(),
+                    );
+                    ui.label(txt(format!(
+                        "{} · {to} · {} m²",
+                        if f.top { "Decke" } else { "Boden" },
+                        dec(f.area, 2)
+                    )));
+                }
+                ui.separator();
+            }
             ui.label(bold("Zonengrenzen", 16.));
             if e.model.gaps.is_empty() {
                 ui.label(txt(
@@ -358,62 +413,9 @@ fn inspector(ui: &mut Ui, e: &mut Editor) {
                     .color(RED),
                 );
                 ui.label(txt(&q.reason));
+                if let Some(id)=q.wall {if ui.small_button(format!("W{id} im Modell zeigen")).clicked(){e.zeige=Some((q.floor,id));}}
             }
             ui.separator();
-            for (i, z) in e
-                .model
-                .zones
-                .iter()
-                .enumerate()
-                .filter(|(_, r)| r.floor == e.floor)
-            {
-                if ui.selectable_label(i == e.choice, &z.name).clicked() {
-                    e.choice = i;
-                }
-                if i != e.choice {
-                    continue;
-                }
-                ui.label(txt(format!(
-                    "{} m² × {} m = {} m³",
-                    dec(z.area, 2),
-                    dec(z.height, 2),
-                    dec(z.volume, 2)
-                )));
-                for f in e.model.faces.iter().filter(|f| f.from == i) {
-                    let to = f.to.map_or("außen", |j| e.model.zones[j].name.as_str());
-                    ui.label(bold(format!("W{} · {to}", f.wall), 12.).color(TEAL));
-                    ui.label(txt(format!(
-                        "{} m² brutto · {} m² opak · {}°",
-                        dec(f.gross, 2),
-                        dec(f.opaque, 2),
-                        dec(f.plan_angle_deg, 0)
-                    )));
-                    for o in &f.openings {
-                        ui.label(txt(format!(
-                            "{} {} · {} m²",
-                            crate::app::name(o.kind),
-                            o.id,
-                            dec(o.area, 2)
-                        )));
-                    }
-                }
-                for f in e.model.horizontal.iter().filter(|f| f.from == i) {
-                    let to = f.to.map_or(
-                        if f.junction {
-                            "Wandanschluss"
-                        } else {
-                            "außen"
-                        },
-                        |j| e.model.zones[j].name.as_str(),
-                    );
-                    ui.label(txt(format!(
-                        "{} · {to} · {} m²",
-                        if f.top { "Decke" } else { "Boden" },
-                        dec(f.area, 2)
-                    )));
-                }
-                ui.separator();
-            }
             ui.label(txt("Winkel ab Planoben im Uhrzeigersinn. Flächen auf Wandachsen, Böden und Decken auf Innenkanten. Die Höhen folgen dem Geschoss."));
         }
         1 => {
@@ -469,19 +471,12 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
     let scale = ((r.width() - 84.) / bounds.width().max(0.1))
         .min((r.height() - 54.) / bounds.height().max(0.1));
     let tr = |a: Pt| r.center() + (pos2(a.x as f32, a.y as f32) - bounds.center()) * scale;
-    if let Some(pos) = response.interact_pointer_pos() {
-        if let Some((i, _)) = m
-            .zones
-            .iter()
-            .enumerate()
-            .filter(|(_, z)| z.floor == e.floor)
-            .min_by(|(_, a), (_, b)| {
-                tr(a.center)
-                    .distance(pos)
-                    .total_cmp(&tr(b.center).distance(pos))
-            })
-        {
-            e.choice = i;
+    if let Some(pos) = response.interact_pointer_pos().filter(|_|scale>0.) {
+        let q=bounds.center()+(pos-r.center())/scale;
+        let punkt=Pt::new(q.x as f64,q.y as f64);
+        if let Some(i)=m.zones.iter().position(|z|z.floor==e.floor && crate::gelaende::contains_path(&z.contour,&[punkt])){
+            e.choice=i;
+            e.suche.clear();
         }
     }
     let sun = if e.tab == 2 {
@@ -504,11 +499,13 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
             ));
         }
         let a = tr(z.center);
-        if scale > 21. {
+        // Kleine Zonen vollständig lesbar lassen. Das Raumverzeichnis enthält alle Maße.
+        let platz = z.contour.iter().map(|q| tr(*q)).fold(Rect::NOTHING, |mut r, q| {r.extend_with(q); r});
+        if (scale > 21. && platz.width() > 68. && platz.height() > 24.) || i==e.choice {
             p.text(
                 a,
                 Align2::CENTER_CENTER,
-                format!("{} m³", dec(z.volume, 1)),
+                if i==e.choice {z.name.split(" · ").nth(1).unwrap_or(&z.name).to_owned()}else{format!("{} m³", dec(z.volume, 1))},
                 sem(if scale < 33. { 11. } else { 13. }),
                 if i == e.choice { TEAL } else { SUB },
             );
@@ -521,7 +518,7 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
         );
     }
     for f in m.faces.iter().filter(|f| m.zones[f.from].floor == e.floor) {
-        if f.from == e.choice && e.tab == 0 {
+        if f.from == e.choice && e.tab <= 1 {
             let offset = vec2(-f.outward.x as f32, -f.outward.y as f32)
                 * (f.thickness as f32 * scale / 2. + 2.);
             p.line_segment(
@@ -590,8 +587,10 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
             ],
         );
         ui.add_space(9.);
-        diagram(ui, e, (h - 90.).max(184.));
+        let liste=if e.liste_frei{0.}else{(h*0.23).clamp(72.,300.)};
+        diagram(ui,e,(h-liste-166.).max(154.));
         ui.label(txt("Petrol markiert die gewählte Zone. Rote Punkte zeigen offene Stellen. Hüllflächen aus dem Grundriss, freie Körper nur für Schatten."));
+        if !e.liste_frei {auswahl::raumliste(ui,e,liste);}
         return;
     }
     let Some(run) = current else {
@@ -619,7 +618,7 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
             Ok(q) => {
                 let [a, b] = &q.variants;
                 let delta = a.energy_kwh - b.energy_kwh;
-                ui.label(bold("Transmission im Nutzungszeitraum", 17.));
+                ui.label(bold("Gesamtes Gebäude · nur Transmission", 17.));
                 ui.add_space(8.);
                 if q.bound{
                     numbers(ui,[
@@ -631,12 +630,21 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
                 numbers(
                     ui,
                     [
-                        ("Variante A", format!("{} kWh", dec(a.energy_kwh, 0))),
-                        ("Variante B", format!("{} kWh", dec(b.energy_kwh, 0))),
-                        ("Differenz A − B", format!("{} kWh", dec(delta, 0))),
+                        ("Variante A", format!("{} kWh", dec(a.energy_kwh, 2))),
+                        ("Variante B", format!("{} kWh", dec(b.energy_kwh, 2))),
+                        ("Differenz A − B", format!("{} kWh", dec(delta, 2))),
                     ],
                 );
                 ui.add_space(12.);
+                ui.label(txt("Differenz aus ungerundeten Werten · alle Geschosse"));
+                Grid::new("Variantenvergleich").striped(true).spacing([16.,5.]).show(ui,|ui|{
+                    for s in ["Größe","A","B","A − B"]{ui.label(bold(s,13.));}
+                    ui.end_row();
+                    for (n,x,y,d) in [("Dämmung [mm]",a.mm,b.mm,1),("U [W/(m²K)]",a.u_w_m2k,b.u_w_m2k,3),("H [W/K]",a.h_w_k,b.h_w_k,2),("Verlust [kWh]",a.energy_kwh,b.energy_kwh,2)]{
+                        ui.label(n);ui.label(dec(x,d));ui.label(dec(y,d));ui.label(bold(dec(x-y,d),13.).color(TEAL));ui.end_row();
+                    }
+                });
+                ui.add_space(10.);
                 let max = a.energy_kwh.max(b.energy_kwh).max(0.01);
                 for (n, x, col) in [("A", a, SUB), ("B", b, TEAL)] {
                     ui.label(
@@ -792,6 +800,7 @@ impl Plan {
             self.analysis.tab=6;
         } else if !self.analysis.open {
             *self.analysis = Editor::start(&self.doc, &self.book);
+            if let Some(id) = self.sel { self.analysis.am_objekt(id); }
         }
     }
     pub fn analysis_ui(&mut self, c: &Context) {
@@ -806,13 +815,16 @@ impl Plan {
         let mut parts = false;
         let mut discard = false;
         let mut apply = false;
-        let w = crate::bereich::breite(c, 676.);
-        let h = crate::bereich::hoehe(c, eframe::egui::Id::new("lokale_studien"), 246., 308.);
+        auswahl::extrafenster(c,&mut e,&self.title);
+        let w = crate::bereich::arbeitsbreite(c, 626.);
+        let h = crate::bereich::hoehe(c, eframe::egui::Id::new("lokale_studien"), 222., 208.);
         let modal=crate::bereich::show(c, eframe::egui::Id::new("lokale_studien"),|ui|{
             ui.set_width(w);
-            ui.horizontal(|ui|{
-                ui.label(crate::bereich::titel(c, "Analyse").color(NAVY));
-                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{close=crate::bedienung::key(ui,30.,29.,"close","",false,false).clicked();});
+            crate::rahmen::arbeitsraum::leiste(ui,"Energie · Analyse","Planmodell und Entwurfsrechnung",|ui|{
+                close=crate::bedienung::key(ui,30.,29.,"close","",false,false).clicked();
+                if !c.embed_viewports() && e.tab<=1{
+                    ui.toggle_value(&mut e.liste_frei,"Räume im Zweitfenster");
+                }
             });
             ui.horizontal_wrapped(|ui|{
                 for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse","Bauphysik"].iter().enumerate(){
@@ -835,12 +847,16 @@ impl Plan {
             if e.tab==4||e.review.busy(){e.review.refresh(c,&e.model,&e.draft);}
             ui.horizontal(|ui|{
                 let count=self.book.house.as_ref().map_or(1,|b|b.levels.len());
-                if e.tab==0||e.tab==2{
+                if e.tab<=2{
                     ComboBox::from_id_salt("analyse_geschoss").selected_text(self.book.level_name(e.floor)).width(75.).show_ui(ui,|ui|{
                         for ix in 0..count{if ui.selectable_value(&mut e.floor,ix,self.book.level_name(ix)).clicked(){e.choice=e.model.zones.iter().position(|v|v.floor==ix).unwrap_or(0);}}
                     });
                 }
-                ui.label(txt(format!("Modell {} · {} Zonen",&e.model.fingerprint[..8],e.model.zones.len())));
+                if w>=850. {
+                    ui.label(txt(format!("Modell {} · {} Zonen",&e.model.fingerprint[..8],e.model.zones.len())));
+                }else{
+                    ui.toggle_value(&mut e.eingaben_klein,"Eigenschaften");
+                }
                 if !e.model.gaps.is_empty(){ui.label(bold(format!("{} offen",e.model.gaps.len()),12.).color(RED));}
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
                     if ui.button("JSON exportieren").clicked(){match e.save(){Ok(m)=>{e.message=m;e.error.clear();},Err(msg)=>e.error=msg}}
@@ -860,11 +876,39 @@ impl Plan {
             ui.add_space(6.);
             ui.horizontal_top(|ui|{
                 for right in [false,true]{
-                    let width=if right{354.}else{w-366.};
+                    let seite=(w*0.22).clamp(354.,460.);
+                    if w<850. && right!=e.eingaben_klein{continue}
+                    let width=if w<850.{w}else if right{seite}else{w-seite-12.};
                     ui.allocate_ui_with_layout(vec2(width,h),Layout::top_down(Align::Min),|ui|{
-                        ScrollArea::vertical().id_salt(("studie",e.tab,right)).max_height(h).auto_shrink([false,false]).show(ui,|ui|{
+                        ScrollArea::vertical().id_salt(("studie",e.tab,right,if e.tab==0 && right {Some(e.choice)}else{None})).max_height(h).auto_shrink([false,false]).show(ui,|ui|{
                             ui.set_width(width-20.);
-                            if right{inspector(ui,&mut e);}else{output(ui,&mut e,h);}
+                            if right{
+                                if e.tab==1{
+                                    ui.label(bold("Eingaben · gesamtes Gebäude",15.).color(TEAL));
+                                    ui.label(txt("Werte und Quelle eintragen, dann berechnen. Übernehmen schreibt den Entwurf ins Projekt."));
+                                    ui.separator();
+                                }
+                                inspector(ui,&mut e);
+                            }else if e.tab==1 {
+                                let modell=|ui:&mut Ui,e:&mut Editor,hoch:f32|{
+                                    if let Some(z)=e.model.zones.get(e.choice).filter(|z|z.floor==e.floor) {
+                                        ui.label(bold(format!("{} · {} m² · {} m³",z.name,dec(z.area,2),dec(z.volume,2)),14.).color(TEAL));
+                                    }
+                                    diagram(ui,e,hoch);
+                                };
+                                if width>1000. {
+                                    ui.columns(2,|sp|{
+                                        let liste = if e.liste_frei{0.}else{(h * 0.30).clamp(120., 360.)};
+                                        modell(&mut sp[0], &mut e, (h - liste - 130.).max(184.));
+                                        if !e.liste_frei{auswahl::raumliste(&mut sp[0], &mut e, liste);}
+                                        output(&mut sp[1], &mut e, h);auswahl::raumbezug(&mut sp[1],&mut e);
+                                    });
+                                }else{
+                                    modell(ui,&mut e,(h*0.42).max(145.));
+                                    output(ui,&mut e,h);auswahl::raumbezug(ui,&mut e);
+                                    if !e.liste_frei{auswahl::raumliste(ui,&mut e,180.);}
+                                }
+                            }else{output(ui,&mut e,h);}
                         });
                     });
                 }
@@ -883,6 +927,15 @@ impl Plan {
                 });
             });
         });
+        if let Some((geschoss,id))=e.zeige.take(){
+            if e.pending() {
+                e.error="Bitte offene Eingaben vor dem Wechsel übernehmen oder verwerfen.".into();
+            } else if self.objekt_zeigen(geschoss,Some(id),true){
+                return;
+            } else {
+                e.error="Das Bauteil kann gerade nicht gezeigt werden. Bearbeitung oder Objektbezug prüfen.".into();
+            }
+        }
         if parts{self.open_parts();return}
         if discard {
             return;

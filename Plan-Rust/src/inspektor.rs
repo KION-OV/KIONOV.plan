@@ -86,14 +86,62 @@ fn namensspalte(ui: &Ui) -> f32 {
 }
 
 fn name_zelle(ui: &mut Ui, label: &str) {
-    let (r, _) = ui.allocate_exact_size(vec2(namensspalte(ui), 28.), Sense::hover());
-    ui.painter().text(
+    let (r, antwort) = ui.allocate_exact_size(vec2(namensspalte(ui), 28.), Sense::hover());
+    let label = if r.width() < 138. && label == "Mitte ab Wandanfang" {
+        antwort.on_hover_text(label);
+        "Mitte ab Start"
+    } else {
+        label
+    };
+    ui.painter_at(r).text(
         r.left_center() + vec2(2., 0.),
         Align2::LEFT_CENTER,
         label,
         FontId::proportional(13.),
         SUB,
     );
+}
+
+/// Während einer Texteingabe bleibt der Modellwert bis Enter oder Tab unverändert.
+/// DragValue würde ungültige Zahlen sonst still auf die nächste Grenze setzen.
+pub(crate) fn eingabewert(s: &str, grenzen: &RangeInclusive<f64>) -> Option<f64> {
+    s.trim().replace(',', ".").replace('−', "-").parse::<f64>().ok()
+        .filter(|v| v.is_finite() && grenzen.contains(v))
+}
+
+// egui löst den Tastaturfokus bei Esc schon vor dem ersten Werkzeug.
+// Die erste Taste verwirft ausschließlich den Text im aktiven Maßfeld.
+// Sonst beendet dasselbe Esc auch die Bauteilauswahl im Grundriss.
+fn massfeld() -> Id {
+    Id::new("PLAN · aktives Maßfeld")
+}
+
+pub(crate) fn eingabe_abbrechen(c: &Context) {
+    if !c.input(|i| i.key_pressed(Key::Escape)) {
+        return;
+    }
+    let Some(feld) = c.data(|d| d.get_temp::<Id>(massfeld())) else { return };
+    if c.memory(|m| m.had_focus_last_frame(feld)) {
+        // Ein gelöschter Entwurf kann beim Fokuswechsel nicht nachträglich
+        // von DragValue übernommen werden.
+        c.data_mut(|d| {
+            d.remove::<String>(feld);
+            d.remove::<Id>(massfeld());
+        });
+        c.memory_mut(|m| m.surrender_focus(feld));
+        c.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+    }
+}
+
+pub(crate) fn feldhinweis(ui: &mut Ui, r: &Response, grenzen: &RangeInclusive<f64>, einheit: &str) {
+    if !r.has_focus() { return; }
+    ui.data_mut(|d| d.insert_temp(massfeld(), r.id));
+    let text = ui.data(|d| d.get_temp::<String>(r.id));
+    if text.is_some_and(|s| eingabewert(&s, grenzen).is_none()) {
+        ui.painter().rect_stroke(r.rect, 4, Stroke::new(1.5f32, RED), StrokeKind::Inside);
+        ui.label(txt(format!("{} bis {} {einheit} eingeben. Esc verwirft den Entwurf.",
+            grenzen.start(), grenzen.end()).replace('.', ",")).color(RED));
+    }
 }
 
 /// Tabellenzeile mit Name links und direkt änderbarem Wert rechts.
@@ -105,36 +153,32 @@ fn zeile(
     angle: bool,
     st: &mut Stand,
 ) -> bool {
-    ui.horizontal(|ui| {
+    let vorher = *v;
+    let antwort = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.;
         name_zelle(ui, label);
+        let format = move |v:f64| if angle { format!("{v:.1}").replace('.', ",") } else { number(v) };
         let control = DragValue::new(v)
             .speed(if angle { 0.5 } else { 0.01 })
-            .range(limits)
+            .range(limits.clone())
+            .update_while_editing(false)
             .clamp_existing_to_range(false)
             .suffix(if angle { "°" } else { " m" })
-            .custom_formatter(move |v, _| {
-                if angle {
-                    format!("{v:.1}").replace('.', ",")
-                } else {
-                    number(v)
-                }
-            })
+            .custom_formatter(move |v, _| format(v))
             .custom_parser(|s| {
-                s.trim()
-                    .replace(',', ".")
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|v| v.is_finite())
+                if s == format(vorher) { Some(vorher) } else { eingabewert(s, &limits) }
             });
         let r = ui.add_sized([ui.available_width(), 28.], control);
         #[cfg(test)]
         ui.ctx()
             .data_mut(|d| d.insert_temp(Id::new(("Eingabe", label)), r.rect));
         st.fertig |= r.drag_stopped() || r.lost_focus();
-        r.changed()
-    })
-    .inner
+        r
+    }).inner;
+    feldhinweis(ui, &antwort, &limits, if angle { "°" } else { "m" });
+    // DragValue meldet auch Änderungen am noch unbestätigten Text.
+    // Nur ein neues Maß darf Achsen und Öffnungsenden neu berechnen.
+    *v != vorher
 }
 
 /// Tabellenzeile mit einem Wert, der sich aus anderen ergibt.
@@ -500,6 +544,14 @@ impl Plan {
             properties(ui, &mut item, doc, &mut st)
         });
         let changed = item != base;
+        if item.kind.is_opening() {
+            let a = item.a.dist(item.b) * item.height;
+            wert(ui, "Rohbauöffnung", format!("{} m²", number(a)));
+            if changed {
+                let vorher = base.a.dist(base.b) * base.height;
+                ui.label(txt(format!("Entwurf · bisher {} m² · Änderung {} m²",number(vorher),number(a-vorher))).color(TEAL));
+            }
+        }
         self.edit = Some(item.clone());
         // UX-06: Der Wert wirkt mit Enter, beim Verlassen des Feldes oder am
         // Ende des Ziehens. Ein eigener Knopf „Anwenden“ entfällt.

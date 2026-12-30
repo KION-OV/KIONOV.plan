@@ -35,22 +35,26 @@ impl Plan {
                 ui.horizontal_centered(|ui| {
                     let breit = ui.available_width();
                     let offen = self.dirty_label();
+                    let datei = self.files.project_path().is_some();
+                    let gesichert = self.files.revision().is_some() && !offen;
                     let stand = self
                         .files
                         .revision()
                         .map_or_else(|| "Entwurf".to_string(), |r| format!("Rev. {}", r.number));
                     let (r, _) = ui.allocate_exact_size(vec2(8., 20.), Sense::hover());
                     ui.painter()
-                        .circle_filled(r.center(), 3.5, if offen { WARNUNG } else { GUT });
+                        .circle_filled(r.center(), 3.5, if gesichert { GUT } else { WARNUNG });
                     if breit > 1120. {
                         ui.add(Label::new(txt(&self.title)).truncate());
                     }
                     ui.label(txt(format!(
                         "{stand}  ·  {}",
-                        if offen {
+                        if gesichert {
+                            "gespeichert"
+                        } else if offen || !datei {
                             "nicht gespeichert"
                         } else {
-                            "gespeichert"
+                            "ohne Dateirevision"
                         }
                     )));
                     self.kennzahlen_schalter(ui); // LIVE-01
@@ -59,7 +63,7 @@ impl Plan {
                         strich(ui);
                         ui.label(bold(fach, 12.));
                     }
-                    if breit > 980. {
+                    if breit > 980. && datei {
                         strich(ui);
                         ui.label(txt("Lokale Datei")).on_hover_text(
                             "Das Projekt liegt auf diesem Rechner. Es wird nichts übertragen.",

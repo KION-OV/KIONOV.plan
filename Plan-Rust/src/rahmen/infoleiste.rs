@@ -144,7 +144,8 @@ impl Plan {
         };
         let (r, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
         symbole::zeichnen(ui.painter(), r.center(), symbol, TEAL);
-        if self.cad_breite(ui.ctx()) > 0. {
+        let baum = self.cad_breite(ui.ctx()) >= BREIT && self.book.house.is_some();
+        if self.cad_breite(ui.ctx()) > 0. && !baum {
             ui.label(bold(titel, 13.5));
         } else {
             // UX-06: Ohne Werkzeugspalte (kleines Fenster) öffnet der Name des
@@ -227,6 +228,22 @@ impl Plan {
             Tool::Pan if self.dach_aktiv() => self.dach_infoleiste(ui),
             Tool::Select if self.sel.is_none() && self.decke.gewaehlt.is_some() => self.typwahl_platz(ui),
             Tool::Select => {
+                if baum {
+                    for (_,liste) in super::palette::GRUPPEN.iter().skip(1) {
+                        for e in *liste {
+                            let aktiv = self.werkzeug_aktiv(e.werkzeug);
+                            let (r,a)=ui.allocate_exact_size(vec2(29.,30.),Sense::click());
+                            if aktiv || a.hovered() {ui.painter().rect_filled(r,4,SOFT);}
+                            symbole::zeichnen(ui.painter(),r.center(),e.symbol,if aktiv{TEAL}else{INK});
+                            a.widget_info(||WidgetInfo::selected(WidgetType::SelectableLabel,frei,aktiv,e.name));
+                            let taste=e.taste.map(super::palette::taste).unwrap_or("");
+                            if a.on_hover_text(format!("{}    {taste}\n{}",e.name,e.hinweis)).clicked() && frei && e.werkzeug.verfuegbar(){
+                                self.werkzeug(e.werkzeug);
+                            }
+                        }
+                        trenner(ui);
+                    }
+                }
                 let auswahl = self.sel.and_then(|id| find(self.current(), id));
                 if let Some(i) = auswahl {
                     let (kind, id) = (i.kind, i.id);
@@ -236,7 +253,7 @@ impl Plan {
                         trenner(ui);
                         self.typwahl_platz(ui);
                     }
-                } else if breit > 760. {
+                } else if breit > 760. && !baum {
                     ui.label(txt("Bauteil wählen oder Rahmen ziehen · Rechtsklick zeigt passende Befehle"));
                 }
             }

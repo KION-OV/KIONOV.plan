@@ -1,0 +1,267 @@
+//! Auswahl und Liste benutzen dieselben Zonen wie der Analysegrundriss.
+use super::*;
+
+pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
+    ui.horizontal(|ui| {
+        ui.label(bold("Räume", 14.));
+        ui.add(
+            TextEdit::singleline(&mut e.suche)
+                .desired_width(175.)
+                .hint_text("Name oder Nutzung"),
+        );
+        if !e.suche.is_empty() && ui.small_button("×").clicked() {
+            e.suche.clear();
+        }
+        if ui.available_width() > 200. {
+            ui.label(txt("Alle Geschosse · Planmodell"));
+        }
+    });
+    let text = e.suche.trim().to_lowercase();
+    let liste: Vec<_> = e
+        .model
+        .zones
+        .iter()
+        .enumerate()
+        .filter(|(_, z)| {
+            text.is_empty()
+                || z.name.to_lowercase().contains(&text)
+                || z.usage.to_lowercase().contains(&text)
+        })
+        .collect();
+    if liste.is_empty() {
+        ui.label(txt(
+            "Keine passenden Räume. Filter oder Zonengrenzen prüfen.",
+        ));
+        return;
+    }
+    let spalten = |ui: &mut Ui, werte: [&str; 4], aktiv: bool, kopf: bool| {
+        let (r, a) = ui.allocate_exact_size(
+            vec2(ui.available_width(), 24.),
+            if kopf { Sense::hover() } else { Sense::click() },
+        );
+        let p = ui.painter();
+        if aktiv || kopf || a.hovered() {
+            p.rect_filled(r, 0, if aktiv { SOFT } else { PAPER });
+        }
+        let breit = r.width() > 540.;
+        let name_w = if breit {
+            r.width() * 0.43
+        } else {
+            (r.width() - 165.).max(60.)
+        };
+        let x = [0., name_w, r.width() - 164., r.width() - 82., r.width()];
+        for (i, s) in werte.iter().enumerate() {
+            if i == 1 && !breit {
+                continue;
+            }
+            let mut cell = r;
+            cell.min.x += x[i];
+            cell.max.x = r.left() + x[i + 1];
+            let (pos, align) = if i < 2 {
+                (cell.left_center() + vec2(4., 0.), Align2::LEFT_CENTER)
+            } else {
+                (cell.right_center() - vec2(6., 0.), Align2::RIGHT_CENTER)
+            };
+            p.with_clip_rect(cell.intersect(ui.clip_rect())).text(
+                pos,
+                align,
+                s,
+                if aktiv || kopf {
+                    sem(12.)
+                } else {
+                    FontId::proportional(13.)
+                },
+                if aktiv { TEAL } else { NAVY },
+            );
+        }
+        if !kopf {
+            a.widget_info(|| {
+                WidgetInfo::selected(WidgetType::SelectableLabel, true, aktiv, werte[0])
+            });
+        }
+        a
+    };
+    ui.spacing_mut().item_spacing.y = 0.;
+    spalten(ui, ["Raum", "Nutzung", "A [m²]", "V [m³]"], false, true);
+    let mut scroll = ScrollArea::vertical()
+        .id_salt("Analyseliste")
+        .max_height(hoehe)
+        .auto_shrink([false, false]);
+    if e.sichtbar != Some(e.choice) {
+        e.sichtbar = Some(e.choice);
+        if let Some(ix) = liste.iter().position(|(i, _)| *i == e.choice) {
+            scroll = scroll.vertical_scroll_offset((24. * ix as f32 - hoehe * 0.5 + 12.).max(0.));
+        }
+    }
+    scroll.show_rows(ui, 24., liste.len(), |ui, range| {
+        for j in range {
+            let (i, z) = liste[j];
+            if spalten(
+                ui,
+                [&z.name, &z.usage, &dec(z.area, 2), &dec(z.volume, 2)],
+                i == e.choice,
+                false,
+            )
+            .on_hover_text(&z.name)
+            .clicked()
+            {
+                e.floor = z.floor;
+                e.choice = i;
+            }
+        }
+    });
+}
+
+/// Aus der echten Wand- bzw. Öffnungszuordnung den ersten angrenzenden Raum wählen.
+impl Editor {
+    pub(crate) fn am_objekt(&mut self, id: u32) {
+        if let Some(f) = self
+            .model
+            .faces
+            .iter()
+            .find(|f| f.wall == id || f.openings.iter().any(|o| o.id == id))
+        {
+            self.choice = f.from;
+            self.floor = self.model.zones[f.from].floor;
+        }
+    }
+    pub(crate) fn beispielvergleich(&mut self) -> Result<(), String> {
+        self.tab = 1;
+        self.draft = Settings::example();
+        self.calculate()
+    }
+
+    pub(crate) fn raum_waehlen(&mut self, id: &str) -> bool {
+        if let Some((i, z)) = self
+            .model
+            .zones
+            .iter()
+            .enumerate()
+            .find(|(_, z)| z.id == id)
+        {
+            self.choice = i;
+            self.floor = z.floor;
+            return true;
+        }
+        false
+    }
+}
+
+impl Editor {
+    pub(crate) fn baum(&mut self, ui: &mut Ui) {
+        ui.label(bold("Geschosse und Zonen", 13.));
+        let Some((_, book)) = &self.base else { return };
+        for g in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {
+            let aktiv = self.floor == g;
+            CollapsingHeader::new(book.level_name(g))
+                .id_salt(("Zonen", g))
+                .default_open(aktiv)
+                .show(ui, |ui| {
+                    for (i, z) in self
+                        .model
+                        .zones
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, z)| z.floor == g)
+                    {
+                        let a = ui.add(SelectableLabel::new(aktiv && self.choice == i, &z.name));
+                        if a.on_hover_text(format!("{} · {} m²", z.usage, dec(z.area, 2)))
+                            .clicked()
+                        {
+                            self.floor = g;
+                            self.choice = i;
+                            self.suche.clear();
+                            if self.tab > 2 {
+                                self.tab = 0;
+                            }
+                        }
+                    }
+                });
+        }
+    }
+}
+
+pub(super) fn extrafenster(c: &Context, e: &mut Editor, titel: &str) {
+    if !e.liste_frei {
+        return;
+    }
+    c.show_viewport_immediate(
+        ViewportId::from_hash_of("PLAN-Zonen"),
+        crate::rahmen::arbeitsraum::zweites_fenster(format!("{titel} · Räume"), [820., 610.]),
+        |ctx, klasse| {
+            if klasse == ViewportClass::Embedded || ctx.input(|i| i.viewport().close_requested()) {
+                e.liste_frei = false;
+                return;
+            }
+            CentralPanel::default()
+                .frame(Frame::new().fill(WHITE).inner_margin(10))
+                .show(ctx, |ui| {
+                    crate::rahmen::arbeitsraum::leiste(ui, titel, "Planmodell", |ui| {
+                        if ui.button("Andocken").clicked() {
+                            e.liste_frei = false;
+                        }
+                    });
+                    raumliste(ui, e, (ui.available_height() - 64.).max(80.));
+                });
+        },
+    );
+}
+
+/// Lokale Bezugsflächen bewusst getrennt vom Gebäudevergleich.
+pub(super) fn raumbezug(ui: &mut Ui, e: &mut Editor) {
+    let Some(z) = e.model.zones.get(e.choice).filter(|z| z.floor == e.floor) else {
+        return;
+    };
+    ui.add_space(12.);
+    crate::rahmen::arbeitsraum::leiste(ui, "Bezugsflächen", &z.name, |ui| {
+        if ui.button("Zur Zone").clicked() {
+            e.tab = 0;
+        }
+    });
+    ui.label(
+        bold(
+            format!("{} · {} · {} m²", z.name, z.usage, dec(z.area, 2)),
+            13.,
+        )
+        .color(TEAL),
+    );
+    ui.label(txt("Planmodell · Wandachsen. Die Eingaben rechts gelten für das Gebäude. Bauteile im Plan öffnen, um die Geometrie zu ändern."));
+    let frei = !e.pending();
+    Grid::new("Zone im Vergleich")
+        .striped(true)
+        .min_col_width(56.)
+        .spacing([14., 5.])
+        .show(ui, |ui| {
+            for s in ["Objekt", "Grenze", "Brutto [m²]", "Opak [m²]", "Winkel"] {
+                ui.label(bold(s, 12.));
+            }
+            ui.end_row();
+            for f in e.model.faces.iter().filter(|f| f.from == e.choice) {
+                let mut objekt = |ui: &mut Ui, id, titel: String| {
+                    if ui
+                        .add_enabled(frei, Button::new(titel))
+                        .on_disabled_hover_text("Entwurf zuerst übernehmen oder verwerfen.")
+                        .on_hover_text("Im Modell bearbeiten")
+                        .clicked()
+                    {
+                        e.zeige = Some((z.floor, id));
+                    }
+                };
+                objekt(ui, f.wall, format!("W{}", f.wall));
+                ui.add_sized(
+                    [116., 20.],
+                    Label::new(f.to.map_or("außen", |i| e.model.zones[i].name.as_str())).truncate(),
+                );
+                ui.label(dec(f.gross, 2));
+                ui.label(dec(f.opaque, 2));
+                ui.label(format!("{}°", dec(f.plan_angle_deg, 0)));
+                ui.end_row();
+                for o in &f.openings {
+                    objekt(ui, o.id, format!("{} {}", crate::app::name(o.kind), o.id));
+                    ui.label(format!("in W{}", f.wall));
+                    ui.label(dec(o.area, 2));
+                    ui.end_row();
+                }
+            }
+        });
+}

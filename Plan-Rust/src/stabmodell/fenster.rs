@@ -1,4 +1,6 @@
 //! Fenster „Stabmodell“ mit Verlauf, Auflagerkräften und Angaben.
+mod stelle;
+mod system;
 use super::{auswerten, kennung, Auftrag, Modell, Zusatzlast, Zustand, R};
 use crate::{app::*, detail::Book, detail_ui::button, erschliessung::zahl, mitrechnung::Abbruch};
 use ::tragwerk::stabmodell::{Lagerart, Schnitt, Verlauf, Werte, FAELLE, GEBRAUCH};
@@ -15,6 +17,7 @@ pub(crate) struct Editor {
     /// Gewählte Stütze oder gewählter Träger im Tragwerk, etwa `traeger/1`.
     pub(super) bauteil: String,
     fall: usize,
+    pub(crate) separat: bool,
     formular: Option<Zusatzlast>,
     pub(super) stand: Option<([u64; 2], Ergebnis)>,
     lauf: Option<([u64; 2], Receiver<Ergebnis>, Abbruch)>,
@@ -26,6 +29,7 @@ impl Default for Editor {
             open: false,
             bauteil: String::new(),
             fall: GEBRAUCH,
+            separat: false,
             formular: None,
             stand: None,
             lauf: None,
@@ -51,12 +55,18 @@ impl Editor {
 }
 enum Tat {
     Schliessen,
+    ImPlan(String),
     Auftrag(Auftrag),
     Formular(Option<Zusatzlast>),
 }
 
 impl Plan {
     pub(crate) fn stabmodell_oeffnen(&mut self) {
+        if !self.stabmodell.open {
+            if let Some(teil) = self.stuetze.gewaehlt {
+                self.stabmodell.bauteil = crate::tragangaben::stab(teil);
+            }
+        }
         self.stabmodell.open = true;
     }
     /// Öffnet das Fenster mit fertigem Ergebnis, für die Prüfbilder.
@@ -104,17 +114,14 @@ impl Plan {
         let mut e = std::mem::take(&mut self.stabmodell);
         self.stabmodell_takt(c, &mut e);
         let id = Id::new("stabmodell");
-        let (w, h) = (crate::bereich::breite(c, 640.), crate::bereich::hoehe(c, id, 128., 320.));
+        let (w, h) = (crate::bereich::arbeitsbreite(c, 640.), crate::bereich::hoehe(c, id, 128., 320.));
         let antwort = crate::bereich::show(c, id, |ui| {
             ui.set_width(w);
             let mut tat = None;
-            ui.horizontal(|ui| {
-                ui.label(crate::bereich::titel(c, "Stabmodell"));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            crate::rahmen::arbeitsraum::leiste(ui,"Tragwerk · Stabmodell","Überschlag · kein Nachweis",|ui| {
                     if button(ui, 104., "Schließen", false).clicked() {
                         tat = Some(Tat::Schliessen);
                     }
-                });
             });
             ui.separator();
             let rollen = ScrollArea::vertical().id_salt("stabmodell").max_height(h).auto_shrink([false, false]);
@@ -124,6 +131,10 @@ impl Plan {
         match antwort.inner.or(ende.then_some(Tat::Schliessen)) {
             Some(Tat::Schliessen) if e.pending() => e.fehler = "Zuerst die Zusatzlast übernehmen oder verwerfen.".into(),
             Some(Tat::Schliessen) => *e = Editor::default(),
+            Some(Tat::ImPlan(key)) => match self.tragangabe_zeigen(&key) {
+                Ok(()) => *e = Editor::default(),
+                Err(grund) => e.fehler = grund,
+            },
             Some(Tat::Formular(f)) => (e.formular, e.fehler) = (f, String::new()),
             Some(Tat::Auftrag(a)) => match a.ausfuehren(self) {
                 Ok(_) => (e.formular, e.fehler) = (None, String::new()),
@@ -176,7 +187,8 @@ impl Plan {
         // Ohne Auswahl zählt das ungünstigste Bauteil.
         let Some(&(m, bauteil)) = hier.or_else(|| wichtigstes(&alle)) else { return None };
         let mut gewaehlt = bauteil.to_owned();
-        ui.horizontal(|ui| {
+        let mut zeigen=false;
+        ui.horizontal_wrapped(|ui| {
             let name = |m: &Modell, b: &str| format!("{} · {}", kennung(b), self.book.level_name(m.geschoss));
             ComboBox::from_id_salt("stabmodell.bauteil").selected_text(name(m, bauteil)).show_ui(ui, |ui| {
                 for (m, b) in &alle {
@@ -188,25 +200,92 @@ impl Plan {
                     ui.selectable_value(&mut e.fall, i, *f);
                 }
             });
+            zeigen=ui.add_enabled(!alt,Button::new("Im Plan zeigen")).clicked();
+            if !alt {
+                ui.label(txt("Überschlag · kein Nachweis").color(ORANGE));
+                if m.werte().is_some() && !ui.ctx().embed_viewports(){
+                    ui.toggle_value(&mut e.separat,"Zweitfenster");
+                }
+            }
         });
         ui.add_space(6.);
-        match &m.zustand {
-            Zustand::Beweglich(b) => {
-                ui.label(bold("Das System ist beweglich.", 16.).color(ROT));
-                ui.label(txt(b.text.as_str()).color(INK));
-                ui.label(txt(b.rat.as_str()));
-                ui.label(txt("Schnittgrößen gibt es erst, wenn das System steht."));
+        if zeigen {return Some(Tat::ImPlan(gewaehlt));}
+        if alt { return None; }
+        let ergebnisse=|ui:&mut Ui|{
+            match &m.zustand {
+                Zustand::Beweglich(b) => {
+                    ui.label(bold("Das System ist beweglich.", 16.).color(ROT));
+                    ui.label(txt(b.text.as_str()).color(INK));
+                    ui.label(txt(b.rat.as_str()));
+                    ui.label(txt("Schnittgrößen gibt es erst, wenn das System steht."));
+                }
+                Zustand::Offen(grund) => {
+                    ui.label(bold("Hier fehlt noch etwas.", 16.));
+                    ui.label(txt(grund.as_str()));
+                }
+                Zustand::Gerechnet(w) => ergebnis(ui, m, w, bauteil, e.fall, alt),
             }
-            Zustand::Offen(grund) => {
-                ui.label(bold("Hier fehlt noch etwas.", 16.));
-                ui.label(txt(grund.as_str()));
-            }
-            Zustand::Gerechnet(w) => ergebnis(ui, m, w, bauteil, e.fall, alt),
+        };
+        if e.separat && m.werte().is_some(){
+            ui.ctx().show_viewport_immediate(ViewportId::from_hash_of("Stabdiagramme"),
+                crate::rahmen::arbeitsraum::zweites_fenster(format!("{} · {} · {}",self.title,kennung(bauteil),FAELLE[e.fall]),[1000.,850.]),
+                |c,klasse|{
+                    if klasse==ViewportClass::Embedded || c.input(|i|i.viewport().close_requested()){e.separat=false;return;}
+                    CentralPanel::default().frame(Frame::new().fill(WHITE).inner_margin(14)).show(c,|ui|{
+                        crate::rahmen::arbeitsraum::leiste(ui,"Schnittgrößen","Überschlag · kein Nachweis",|ui|{if ui.button("Andocken").clicked(){e.separat=false;}});
+                        ScrollArea::both().auto_shrink([false,false]).show(ui,ergebnisse);
+                    });
+                });
         }
-        ui.add_space(10.);
-        let tat = angaben(ui, m, bauteil, &self.book);
-        ui.add_space(10.);
-        eingaben(ui, m);
+        let eingabe=|ui:&mut Ui|{
+            crate::rahmen::arbeitsraum::leiste(ui,"Eigenschaften",&kennung(bauteil),|ui|{ui.label(self.book.level_name(m.geschoss));});
+            let tat=angaben(ui,m,bauteil,&self.book);
+            stelle::vergleich(ui,m,bauteil,e.fall);
+            ui.add_space(10.);
+            eingaben(ui,m);
+            tat
+        };
+        let tat=if ui.available_width()>=1080. {
+            let breite=ui.available_width();
+            let rechts=(breite*0.34).clamp(410.,580.);
+            let h=(ui.ctx().screen_rect().height()-245.).max(230.);
+            ui.horizontal_top(|ui|{
+                let abgesetzt=e.separat && m.werte().is_some();
+                let links=if abgesetzt{breite-rechts-32.}else if breite>=1440.{breite*0.31}else{0.};
+                if links>0. {
+                    ui.allocate_ui_with_layout(vec2(links,h),Layout::top_down(Align::Min),|ui|{
+                        let hoch=if m.werte().is_some(){(h*0.47).clamp(182.,590.)}else{(h*0.68).min(640.)};
+                        system::system(ui,m,bauteil,&mut gewaehlt,hoch);
+                        stelle::tabelle(ui,m,bauteil,e.fall,h-hoch-14.);
+                    });
+                }
+                if !abgesetzt {
+                ui.allocate_ui_with_layout(vec2(breite-rechts-links-36.,h),Layout::top_down(Align::Min),|ui|{
+                    ScrollArea::both().id_salt("Schnittgrößen").max_height(h).auto_shrink([false,false]).show(ui,ergebnisse);
+                });
+                }
+                ui.separator();
+                ui.allocate_ui_with_layout(vec2(rechts,h),Layout::top_down(Align::Min),|ui|{
+                    ScrollArea::both().id_salt("Stabeingaben").max_height(h).auto_shrink([false,false]).show(ui,|ui|{
+                        if links==0. {system::system(ui,m,bauteil,&mut gewaehlt,225.);stelle::tabelle(ui,m,bauteil,e.fall,210.);}
+                        eingabe(ui)
+                    }).inner
+                }).inner
+            }).inner
+        }else{
+            system::system(ui,m,bauteil,&mut gewaehlt,195.);
+            let key=Id::new("Stabtafel");
+            let mut seite=ui.data(|d|d.get_temp::<usize>(key)).unwrap_or_default();
+            ui.horizontal(|ui|{
+                for (i,s) in ["Diagramme","Stationen","Eingaben"].into_iter().enumerate(){ui.selectable_value(&mut seite,i,s);}
+            });
+            ui.data_mut(|d|d.insert_temp(key,seite));
+            e.bauteil=gewaehlt.clone();
+            if seite==0 && !e.separat{ergebnisse(ui);return None;}
+            if seite==1 || (seite==0 && e.separat){stelle::tabelle(ui,m,bauteil,e.fall,285.);return None}
+            ui.add_space(10.);
+            eingabe(ui)
+        };
         e.bauteil = gewaehlt;
         tat
     }
@@ -245,9 +324,13 @@ const STUETZE: [Groesse; 4] = [
 fn ergebnis(ui: &mut Ui, m: &Modell, w: &Werte, bauteil: &str, fall: usize, alt: bool) {
     if let Some(v) = w.verlaeufe.get(bauteil) {
         let lager = m.auflagerstellen.get(bauteil);
-        for g in if lager.is_some() { &TRAEGER } else { &STUETZE } {
-            verlauf(ui, v, lager.map_or(&[], |l| l), fall, g, alt);
-        }
+        let id=stelle::id(m,bauteil);
+        if let Some(ix)=stelle::waehlen(ui,v,bauteil,fall,id){
+            stelle::stab(ui,v,id,ix,lager.map_or(&[],|l|l));
+            for g in if lager.is_some() { &TRAEGER } else { &STUETZE } {
+                verlauf(ui, v, lager.map_or(&[], |l| l), fall, g, alt,id,ix);
+            }
+        }else{ui.label(txt("Keine berechneten Stationen."));}
         ui.label(txt("Zug und Zug an der Unterseite sind positiv. Stützen beginnen links am Fuß."));
     }
     if let Some(n) = w.nachweise.iter().find(|n| n.wert.token == bauteil) {
@@ -271,15 +354,19 @@ fn ergebnis(ui: &mut Ui, m: &Modell, w: &Werte, bauteil: &str, fall: usize, alt:
     auflager(ui, m, w, fall);
 }
 /// Ein Verlauf mit Nulllinie, Auflagern und dem größten Wert.
-fn verlauf(ui: &mut Ui, v: &Verlauf, lager: &[f64], fall: usize, g: &Groesse, alt: bool) {
+fn verlauf(ui: &mut Ui, v: &Verlauf, lager: &[f64], fall: usize, g: &Groesse, alt: bool, id:Id, ix:usize) {
     let (name, einheit, wert, unten) = *g;
     let [x, y] = v.groesster(fall, wert);
     let lang = v.laenge().max(1e-6);
     ui.horizontal(|ui| {
         ui.label(bold(name, 13.));
-        ui.label(txt(format!("größter Wert {} {einheit} bei {} m", zahl(y, 1), zahl(x, 2))));
+        let s=&v.stationen[ix];
+        ui.label(bold(format!("{} {einheit}",zahl(wert(&s.werte[fall]),2)),13.).color(TEAL));
+        if y==0. {ui.label(txt("An allen Stationen null"));}
+        else{ui.label(txt(format!("Extremwert {} {einheit} bei {} m", zahl(y, 2), zahl(x, 2))));}
     });
-    let (feld, antwort) = ui.allocate_exact_size(vec2(ui.available_width().min(600.), 64.), Sense::hover());
+    let hoehe=((ui.ctx().screen_rect().height()-590.)/4.).clamp(56.,210.);
+    let (feld, antwort) = ui.allocate_exact_size(vec2(ui.available_width(), hoehe), Sense::click_and_drag());
     let p = ui.painter_at(feld);
     let innen = feld.shrink2(vec2(10., 6.));
     let farbe = if alt { SUB } else { BLAU };
@@ -304,6 +391,7 @@ fn verlauf(ui: &mut Ui, v: &Verlauf, lager: &[f64], fall: usize, g: &Groesse, al
         let dreieck = vec![q, q + vec2(-4., 7.), q + vec2(4., 7.)];
         p.add(Shape::convex_polygon(dreieck, INK, Stroke::NONE));
     }
+    stelle::markieren(ui,&antwort,innen,v,id,ix,hoch(wert(&v.stationen[ix].werte[fall])));
     if let Some(zeiger) = antwort.hover_pos() {
         let x = f64::from((zeiger.x - innen.left()) / innen.width()).clamp(0., 1.) * lang;
         let nah = v.stationen.iter().min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()));
@@ -380,7 +468,7 @@ fn angaben(ui: &mut Ui, m: &Modell, bauteil: &str, b: &Book) -> Option<Tat> {
         (*x, *y) = (haelt[0], haelt[1]);
     }
     for l in a.lasten.iter().filter(|l| m.staebe.iter().any(|s| s.bauteil == l.bauteil)) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(bold(l.name.as_str(), 13.));
             ui.label(txt(format!("{} bei {} m · {} kN nach unten", kennung(&l.bauteil), zahl(l.stelle, 2), zahl(l.kraft[2], 1))));
             if ui.button("Ändern").clicked() {

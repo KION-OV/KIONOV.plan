@@ -1246,6 +1246,7 @@ impl Plan {
         self.identity_open = false;
     }
     fn projekt_einsetzen(&mut self, d: Doc, book: crate::detail::Book, title: &str) {
+        self.rahmen.cae = Default::default();
         self.install_state(d, book, false, false);
         self.revision = Default::default();
         self.journal = Default::default();

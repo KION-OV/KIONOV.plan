@@ -794,7 +794,7 @@ impl Plan {
                 .inner_margin(Margin::symmetric(16, 0))
         };
         TopBottomPanel::top("Hausleiste")
-            .exact_height(46.)
+            .exact_height(40.)
             .frame(toolbar())
             .show(c, |ui| {
                 ui.horizontal_centered(|ui| {
@@ -963,12 +963,9 @@ if ui.available_width()>812.{                    ui.label(txt(format!("{}    /  
         crate::raum::messfenster::mark("Werkzeugleisten");
         if self.inspector_open(c) {
             SidePanel::right("Hausdaten")
-                .exact_width(if c.screen_rect().width() < 900. {
-                    304.
-                } else {
-                    340.
-                })
-                .resizable(false)
+                .resizable(true)
+                .default_width(if c.screen_rect().width()<1200. {304.} else {340.})
+                .width_range(286. ..=(c.screen_rect().width()*0.35).clamp(304.,580.))
                 .frame(
                     Frame::new()
                         .fill(WHITE)
@@ -986,7 +983,7 @@ if ui.available_width()>812.{                    ui.label(txt(format!("{}    /  
                         return;
                     }
                     ScrollArea::vertical()
-                        .id_salt(("Geschosse", self.book.index()))
+                        .id_salt(("Geschosse", self.book.index(), self.sel))
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             if self.sel.is_some()
@@ -1037,6 +1034,7 @@ if ui.available_width()>812.{                    ui.label(txt(format!("{}    /  
         }
         crate::raum::messfenster::mark("Geschosse");
         self.kennzahlenzeilen(c); // LIVE-01
+        self.auswertung(c);
         CentralPanel::default()
             .frame(
                 Frame::new()

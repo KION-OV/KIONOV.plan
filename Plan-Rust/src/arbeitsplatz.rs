@@ -49,6 +49,8 @@ pub(crate) struct Workspace {
     sprites: TextureHandle,
     pub(crate) left: Menu,
     path: Option<PathBuf>,
+    pub(crate) anordnung: crate::rahmen::arbeitsraum::Anordnung,
+    pub(crate) anordnung_laden: bool,
     pub(crate) inspector: Option<bool>,
     pub(crate) plan_rect: Option<(Rect, Vec2)>,
     /// Höhe der Zeichenfläche beim letzten Einpassen.
@@ -99,6 +101,8 @@ impl Workspace {
             ),
             left: Menu::default(),
             path: None,
+            anordnung: Default::default(),
+            anordnung_laden: false,
             inspector: None,
             plan_rect: None,
             fit_hoehe: 0.,
@@ -112,7 +116,19 @@ impl Workspace {
                 self.left = mode
             }
         }
+        if let Ok(bytes) = std::fs::read(root.join("Arbeitsplatz.json")) {
+            if let Ok(layout) = serde_json::from_slice(&bytes) {
+                self.anordnung = layout;
+                self.anordnung_laden = true;
+            }
+        }
         self.path = Some(path)
+    }
+    pub(crate) fn anordnung_sichern(&self) -> std::io::Result<bool> {
+        let Some(p) = self.path.as_ref().and_then(|p| p.parent()) else {return Ok(false)};
+        std::fs::create_dir_all(p)?;
+        std::fs::write(p.join("Arbeitsplatz.json"),serde_json::to_vec(&self.anordnung)?)?;
+        Ok(true)
     }
     fn change(&mut self, mode: Menu) -> std::io::Result<()> {
         self.left = mode;
@@ -417,7 +433,7 @@ impl Plan {
     /// Projektbrowser Platz haben. Nur bei „automatisch“; eine Wahl von Hand
     /// gilt weiter. Andere Arbeitsbereiche starten nach Standard aufgeklappt.
     fn grundriss_eingeklappt(&self, c: &Context, mode: Menu) -> bool {
-        self.workspace.left == Menu::Auto && mode == Menu::Text && self.cad_rahmen(c)
+        self.workspace.left == Menu::Auto && mode == Menu::Text && (self.cad_rahmen(c) || self.fachraum())
     }
     fn set_menu(&mut self, c: &Context, m: Menu) {
         if let Err(e) = self.workspace.change(m) {
@@ -593,7 +609,7 @@ impl Plan {
     }
     fn work_header(&mut self, c: &Context) {
         TopBottomPanel::top("system")
-            .exact_height(60.)
+            .exact_height(48.)
             .frame(
                 Frame::new()
                     .fill(WHITE)
@@ -644,12 +660,15 @@ impl Plan {
                     if !small {
                         ui.add_space(12.);
                     }
-                    let w =
-                        (ui.available_width() - if small { 201. } else { 424. }).clamp(78., 300.);
+                    if self.book.house.is_some() && !self.entry.startseite() && !self.special() {
+                        self.fachkopf(ui);
+                    }
+                    let w = (ui.available_width() - if small { 194. } else { 335. }).clamp(48., 300.);
+                    let ungesichert = self.dirty_label();
                     let name = format!(
                         "{}{}",
                         self.title,
-                        if self.dirty_label() { "  •" } else { "" }
+                        if ungesichert { "  •" } else { "" }
                     );
                     if ui
                         .add_sized(
@@ -669,10 +688,21 @@ impl Plan {
                         );
                         ui.label(txt(revision))
                             .on_hover_text("Zuletzt lokal gesicherter Projektstand");
+                        if ui.available_width()>480. {
+                            if self.analysis.pending() {
+                                ui.label(txt("Analyse · Eingaben offen").color(WARNUNG));
+                            } else if self.tragwerk.eingaben() {
+                                ui.label(txt("Tragwerk · Eingaben offen").color(WARNUNG));
+                            } else if self.unsaved_tools() {
+                                ui.label(txt("Entwurf offen").color(WARNUNG));
+                            } else if ungesichert {
+                                ui.label(txt("Ungespeichert").color(WARNUNG));
+                            }
+                        }
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_enabled_ui(self.proposal.is_none(), |ui| {
-                            let offen = self.dirty_label();
+                            let offen = ungesichert;
                             if ui
                                 .add_sized(
                                     vec2(if small { 84. } else { 104. }, 36.),
@@ -712,7 +742,7 @@ impl Plan {
                 // Die CAD-Spalte nimmt die Breite nur, wenn daneben Platz für
                 // den Inspektor bleibt (`crate::rahmen::spaltenbreite`).
                 let width = c.screen_rect().width() - self.menu_mode(c).width();
-                !self.section.panes.enabled && width >= 930.
+                (!self.section.panes.enabled || width >= 1220.) && width >= 930.
                     && (self.sel.is_some()
                         || self.group_active()
                         || self.house_mode()
@@ -720,6 +750,10 @@ impl Plan {
             })
     }
     pub(crate) fn workspace_ui(&mut self, c: &Context) {
+        if self.workspace.anordnung_laden && self.book.house.is_some() && !self.entry.open {
+            self.workspace.anordnung_laden=false;
+            self.anordnen(c,false);
+        }
         self.work_header(c);
         self.left_panel(c);
         self.statuszeile(c);
@@ -728,11 +762,11 @@ impl Plan {
         }
         self.cad_spalte(c);
         crate::bereich::festlegen(c, c.available_rect());
-        if self.tech.open || self.out.open || self.tragwerk.open {
+        if self.tech.open || self.out.open || self.tragwerk.open || self.fachraum() {
             return;
         }
         TopBottomPanel::top("ansichten")
-            .exact_height(46.)
+            .exact_height(40.)
             .frame(
                 Frame::new()
                     .fill(WHITE)
@@ -815,6 +849,9 @@ impl Plan {
                         if let Some(i) = self.sel.and_then(|id| find(self.current(), id)) {
                             ui.label(bold(format!("{}  {:02}", name(i.kind), i.id), 13.).color(TEAL));
                         }
+                    }
+                    if !self.special() && self.proposal.is_none() && !self.ng.agenda && ui.available_width() > 430. {
+                        self.cae_leiste(ui);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         // UX-06: Agent und Eigenschaften teilen sich die rechte

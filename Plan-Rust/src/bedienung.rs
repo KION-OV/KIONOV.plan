@@ -185,6 +185,7 @@ impl Plan {
             || self.help_open
             || self.voice.open
             || self.analysis.open
+            || self.gebaeudehuelle.fenster
             || self.office.open
             || self.regeln.open // EUR-03
             || self.entwaesserung.open // REG-01
@@ -268,6 +269,16 @@ impl Plan {
         }
         if c.wants_keyboard_input() {
             return;
+        }
+        if self.proposal.is_none() && !self.section.open && !self.st.open && !self.out.open && !self.tech.open && !self.ng.open {
+            if c.input_mut(|i|i.consume_key(Modifiers::ALT,Key::ArrowLeft)){
+                self.letzte_auswahl();
+                return;
+            }
+            if c.input_mut(|i|i.consume_key(Modifiers::COMMAND | Modifiers::ALT,Key::T)){
+                self.rahmen.cae.daten=Some(!self.daten_sichtbar(c));
+                return;
+            }
         }
         let hit = |k| c.input(|i| i.key_pressed(k));
         if hit(Key::F1) && self.proposal.is_none() {
@@ -470,7 +481,7 @@ impl Plan {
     }
     fn header(&mut self, c: &Context) {
         self.workspace_ui(c);
-        if self.tech.open
+        if self.fachraum() || self.tech.open
             || self.tragwerk.open // STR-12
             || self.out.open
             || self.st.open
@@ -486,13 +497,11 @@ impl Plan {
         self.infoleiste(c, c.screen_rect().height() < 760.);
     }
     fn side(&mut self, c: &Context) {
+        let breite = c.screen_rect().width();
         SidePanel::right("detail")
-            .resizable(false)
-            .exact_width(if c.screen_rect().width() < 920. {
-                300.
-            } else {
-                340.
-            })
+            .resizable(true)
+            .default_width(if breite < 1200. { 300. } else { 340. })
+            .width_range(286. ..= (breite * 0.35).clamp(300., 580.))
             .frame(
                 Frame::new()
                     .fill(WHITE)
@@ -600,6 +609,7 @@ impl Plan {
             self.ng.open = false;
         }
         self.poll(c);
+        crate::inspektor::eingabe_abbrechen(c);
         self.mitrechnung_takt(c); // LIVE-01
         self.agentenlauf_takt(Some(c)); // KI-15
         self.entscheidungen_takt(Some(c)); // LIVE-04
@@ -640,7 +650,9 @@ impl Plan {
                     .show(c, |ui| self.preparation_row(ui));
             }
         }
-        if self.tragwerk.open {
+        if self.fachraum() {
+            CentralPanel::default().frame(Frame::new().fill(PAPER)).show(c, |_| {});
+        } else if self.tragwerk.open {
             self.tragwerk_ui(c) // STR-12
         } else if self.tech.open {
             self.technik_ui(c)
@@ -668,6 +680,7 @@ impl Plan {
                 self.side(c);
             }
             self.kennzahlenzeilen(c); // LIVE-01
+            self.auswertung(c);
             CentralPanel::default()
                 .frame(Frame::new().fill(PAPER))
                 .show(c, |ui| {
@@ -716,6 +729,7 @@ impl Plan {
         self.dachsicherheit_ui(c); // BIM-26
         self.lastabtrag_ui(c); // STR-09
         self.stabmodell_ui(c); // STR-02, STR-05
+        self.huelle_fenster(c); // ENE-02, ENE-03
         self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
@@ -869,7 +883,6 @@ impl Plan {
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
             self.zonen_fenster(c); // ENE-01, KUE-01
-            self.huelle_fenster(c); // ENE-02, ENE-03
             self.listen_fenster(c); // PLN-08
             self.leistungen_fenster(c); // PLN-09
             self.fortschreibung_fenster(c); // PLN-10

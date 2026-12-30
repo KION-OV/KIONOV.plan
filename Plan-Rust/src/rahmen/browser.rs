@@ -64,18 +64,8 @@ impl Plan {
     pub(super) fn projektbrowser(&mut self, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 1.;
         let frei = self.proposal.is_none() && self.job.is_none();
-        if self.browsergruppe(ui, "GESCHOSSE") {
-            if let Some(h) = &self.book.house {
-                let aktiv = h.active;
-                let mut wahl = None;
-                for (j, name, hoehe) in geschosse(h) {
-                    if zeile(ui, &name, &hoehe, j == aktiv, false) {
-                        wahl = Some(j);
-                    }
-                }
-                if let Some(j) = wahl.filter(|j| *j != aktiv && frei) {
-                    self.switch_floor(j);
-                }
+        if self.browsergruppe(ui, "GEBÄUDE") {
+            if self.book.house.is_some() {
                 // BIM-11: Teilgeschosse des aktiven Geschosses und Einstieg für Lufträume.
                 self.teilgeschoss_browser(ui, frei);
                 self.brandschutz_browser(ui, frei); // BRA-01

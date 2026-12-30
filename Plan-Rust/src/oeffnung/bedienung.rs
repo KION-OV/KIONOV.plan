@@ -511,8 +511,14 @@ impl Plan {
             vorlage(&a.vorlage).map_or_else(|| a.vorlage.clone(), |v| v.titel.to_owned())
         });
         ui.horizontal(|ui| {
+            let schmal = ui.available_width() < 292.;
+            let kurz = if schmal && titel.chars().count() > 15 {
+                format!("{}…", titel.chars().take(14).collect::<String>())
+            } else {
+                titel.clone()
+            };
             ComboBox::from_id_salt(("oeffnung-eigenschaft-bauart", id))
-                .selected_text(titel)
+                .selected_text(kurz)
                 .width((ui.available_width() - 82.).max(90.))
                 .truncate()
                 .show_ui(ui, |ui| {
@@ -525,7 +531,7 @@ impl Plan {
                             auftraege.push(Auftrag::Bauart { id, bauart: v.id.into() });
                         }
                     }
-                });
+                }).response.on_hover_text(titel);
             // BIM-27: Das Menü hält die Eigenschaften so hoch wie bisher.
             let r = ui.menu_button("Reihe …", |ui| self.reihe_eigenschaften(ui, &item, &wand)).response;
             #[cfg(test)]

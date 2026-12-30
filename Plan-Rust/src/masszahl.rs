@@ -528,13 +528,17 @@ impl Plan {
             }
             _ => return,
         };
+        // Die Öffnungsbreite hat Vorrang. Erst die Kapseln platzieren,
+        // danach über alle Maßlinien zeichnen. Trefferflächen folgen dem Text.
+        teile.sort_by_key(|(_,_,m)| !matches!(m, Mass::Breite(_)));
+        let mut schilder = Vec::new();
         for (a, b, m) in teile {
             let Some(v) = wert(&self.doc, m) else {
                 continue;
             };
             let (s, e) = (map(a), map(b));
             let l = s.distance(e);
-            if l < 24. && !matches!(m, Mass::Breite(_)) {
+            if l < 1. && !matches!(m, Mass::Breite(_)) {
                 continue;
             }
             let u = if l > 0.01 { (e - s) / l } else { vec2(1., 0.) };
@@ -547,7 +551,34 @@ impl Plan {
                 p.line_segment([q - t, q + t], strich);
             }
             let g = p.layout_no_wrap(format!("{} m", komma(v)), sem(12.5), TEAL);
-            let feld = Rect::from_center_size(s + (e - s) * 0.5, g.size() + vec2(12., 7.));
+            let mitte = s + (e - s) * 0.5;
+            let groesse = g.size() + vec2(12., 7.);
+            let rand = p.clip_rect().shrink2(groesse * 0.5 + vec2(2.,2.));
+            if !rand.is_positive() || !p.clip_rect().intersects(Rect::from_two_pos(s,e).expand(1.)) {
+                continue;
+            }
+            let quer = n.normalized();
+            let schritt = groesse.y + 4.;
+            let verschub = match m { Mass::Vorne(_) => -1., Mass::Hinten(_) => 1., _ => 0. };
+            let mut frei = None;
+            'suche: for reihe in [0.,1.,-1.,2.,-2.,3.,-3.] {
+                for versatz in [0., 12., 24., 40., 64., 88.] {
+                    let punkt = mitte + u * (verschub * versatz) + quer * (reihe * schritt);
+                    let feld = Rect::from_center_size(rand.clamp(punkt), groesse);
+                    if !self.masse.ziele.iter().any(|(r,_)| r.expand(3.).intersects(feld)) {
+                        frei = Some(feld);
+                        break 'suche;
+                    }
+                }
+            }
+            let Some(feld) = frei else { continue };
+            if !feld.contains(mitte) {
+                p.line_segment([mitte, feld.clamp(mitte)], strich);
+            }
+            self.masse.ziele.push((feld, m));
+            schilder.push((feld,g));
+        }
+        for (feld,g) in schilder {
             let nah = feld.contains(zeiger);
             p.rect(
                 feld,
@@ -557,7 +588,6 @@ impl Plan {
                 StrokeKind::Inside,
             );
             p.galley(feld.center() - g.size() * 0.5, g, TEAL);
-            self.masse.ziele.push((feld, m));
         }
     }
     pub(crate) fn masszahl_bei(&self, pos: Pos2) -> Option<Mass> {

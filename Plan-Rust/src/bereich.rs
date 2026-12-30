@@ -33,6 +33,10 @@ pub(crate) fn feld(c: &Context) -> Rect {
 pub(crate) fn breite(c: &Context, min: f32) -> f32 {
     (feld(c).width() - 2. * RAND.x).min(1560.).max(min)
 }
+/// Für parallele Ansichten ohne die Breitenbegrenzung eines Formulars.
+pub(crate) fn arbeitsbreite(c:&Context, min:f32)->f32 {
+    (feld(c).width()-2.*RAND.x).max(min)
+}
 /// Gesamte Innenfläche für Bereiche, die Kopf und Fuß selbst einteilen.
 pub(crate) fn innen(c: &Context, id: Id, min: Vec2) -> Vec2 {
     vec2(breite(c, min.x), hoehe(c, id, 0., min.y))
