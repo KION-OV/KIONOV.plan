@@ -626,11 +626,16 @@ fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
             .ok_or_else(|| format!("{} · Raum fehlt", r.name))?;
         if !ids.insert(&r.id)
             || z.floor != r.geschoss
+            || !z.area.is_finite()
             || z.area <= 0.
+            || !z.volume.is_finite()
             || z.volume <= 0.
+            || !r.volumen.is_finite()
+            || !r.flaeche.is_finite()
+            || (z.volume - r.volumen).abs() > 1e-5
             || (z.area - r.flaeche).abs() > 1e-5
         {
-            return Err(format!("{} · Raumbezug oder Fläche prüfen.", r.name));
+            return Err(format!("{} · Raumbezug, Bodenfläche und Luftvolumen prüfen.", r.name));
         }
         let gruppe = u
             .inhalt
@@ -687,6 +692,33 @@ mod tests {
     }
     fn nah(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-5, "{a} statt {b}");
+    }
+
+    #[test]
+    fn luft_ueber_treppe_bleibt_ohne_zusaetzliche_bodenflaeche() -> R<()> {
+        let p = bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
+        let d = Daten::laden(&p)?;
+        let m = &d.studie.case().model;
+        let (f, _) = m.opening(13).expect("F13 im Wohnhaus");
+        let z = &m.zones[f.from];
+        assert!(z.name.ends_with("R 04"), "{}", z.name);
+        // 2,73 m lichte Höhe. Das Raumbuch schneidet die Treppenöffnung
+        // heraus, das Luftvolumen reicht über die gesamte Raumkontur.
+        nah(z.height, 2.73);
+        assert!((z.area * z.height - 93.8394).abs() < 0.0001);
+        assert!((z.volume - 104.3799).abs() < 0.0001);
+        let mut u = d.zonen.ok_or("Zonen fehlen")?;
+        let r = u.inhalt.raeume.iter_mut().find(|r| r.id == z.id).unwrap();
+        nah(r.flaeche, z.area);
+        nah(r.volumen, z.volume);
+        // Ein neuer Prüfwert für einen abweichenden Raum darf die
+        // fachliche Zuordnung nicht erzwingen.
+        r.volumen = z.area * z.height;
+        u.pruefsumme = crate::rechnung::pruefsumme(&u.inhalt);
+        let mut projekt = d.studie.project;
+        let fehler = zonen_anwenden(&mut projekt, &u).unwrap_err();
+        assert!(fehler.contains("Luftvolumen"), "{fehler}");
+        Ok(())
     }
 
     #[test]

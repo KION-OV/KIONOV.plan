@@ -356,11 +356,14 @@ fn inspector(ui: &mut Ui, e: &mut Editor) {
                 ui.label(bold(&z.name,16.).color(TEAL));
                 ui.label(txt(format!("{} · Planmodell", z.usage)));
                 ui.label(txt(format!(
-                    "{} m² × {} m = {} m³",
+                    "Boden {} m² · Höhe {} m · Luft {} m³",
                     dec(z.area, 2),
                     dec(z.height, 2),
                     dec(z.volume, 2)
                 )));
+                if (z.volume - z.area * z.height).abs() > 1e-5 {
+                    ui.label(txt("Treppenöffnungen mindern die Bodenfläche. Für das Luftvolumen zählen auch der Raum über der Treppe und die gewählte Dachform."));
+                }
                 for f in e.model.faces.iter().filter(|f| f.from == i) {
                     let to = f.to.map_or("außen", |j| e.model.zones[j].name.as_str());
                     if ui.link(format!("W{} · {to}",f.wall)).on_hover_text("Wand im Modell zeigen").clicked(){

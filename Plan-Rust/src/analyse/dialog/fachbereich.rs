@@ -96,7 +96,7 @@ impl Plan {
                 .iter()
                 .map(|q| o + vec2(q.x as f32, q.y as f32) * skala)
                 .collect();
-            p.add(Shape::closed_line(punkte, Stroke::new(2.5, TEAL)));
+            p.add(Shape::closed_line(punkte, Stroke::new(2.5_f32, TEAL)));
         }
     }
 
@@ -236,7 +236,7 @@ impl Editor {
         };
         let f = self.fach.as_deref().unwrap();
         let info = format!(
-            "{} · {} m² · {} m³",
+            "{} · Boden {} m² · Luft {} m³",
             b.level_name(self.floor),
             dec(z.area, 2),
             dec(z.volume, 2)
@@ -268,7 +268,9 @@ impl Editor {
         });
         ui.add(Label::new(bold(&z.name, 14.).color(TEAL)).truncate())
             .on_hover_text(&z.name);
-        ui.label(txt(info));
+        ui.label(txt(info)).on_hover_text(
+            "Die Bodenfläche schließt Treppenöffnungen aus. Das Luftvolumen berücksichtigt auch die Luft über der Treppe.",
+        );
         let liste = if self.liste_frei {
             0.
         } else {
@@ -326,7 +328,7 @@ impl Editor {
                 EDGE
             };
             ui.painter()
-                .vline(r.center().x, r.y_range(), Stroke::new(1.5, farbe));
+                .vline(r.center().x, r.y_range(), Stroke::new(1.5_f32, farbe));
             if a.double_clicked() {
                 self.fachansicht.anteil = None;
             } else if a.dragged() {

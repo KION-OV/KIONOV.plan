@@ -263,15 +263,9 @@ impl Raumhuelle {
                     name: z.name.clone(),
                     flaeche: z.area,
                     hoehe: z.height,
-                    // Über der Treppenöffnung fehlt der Boden, die Raumluft
-                    // steht dort trotzdem. Die Analyse rechnet mit der
-                    // Bodenfläche, unter einem gedämmten Dach aber bis zur
-                    // Schräge.
-                    volumen: if !z.stair_openings.is_empty() && !unter_dachhuelle(z.floor) {
-                        crate::platte::flaeche(&z.contour) * z.height
-                    } else {
-                        z.volume
-                    },
+                    // Analyse, Bauphysik und Luftwechsel beziehen sich je
+                    // Raum auf dasselbe Volumen, auch über Treppenöffnungen.
+                    volumen: z.volume,
                     mitte: z.center,
                     kontur: z.contour.clone(),
                     teile: vec![],

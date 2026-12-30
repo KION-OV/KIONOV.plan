@@ -82,7 +82,7 @@ pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
         a
     };
     ui.spacing_mut().item_spacing.y = 0.;
-    spalten(ui, ["Raum", "Nutzung", "A [m²]", "V [m³]"], false, true);
+    spalten(ui, ["Raum", "Nutzung", "Boden [m²]", "Luft [m³]"], false, true);
     let mut scroll = ScrollArea::vertical()
         .id_salt("Analyseliste")
         .max_height(hoehe)
@@ -103,7 +103,10 @@ pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
                 i == e.choice,
                 false,
             )
-            .on_hover_text(&z.name)
+            .on_hover_text(format!(
+                "{} · {}\n{} m² Bodenfläche · {} m³ Luftvolumen",
+                z.name, z.usage, dec(z.area, 2), dec(z.volume, 2),
+            ))
             .clicked()
             {
                 gewaehlt = Some(i);

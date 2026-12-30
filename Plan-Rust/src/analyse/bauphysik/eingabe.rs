@@ -28,9 +28,9 @@ pub(super) fn modell(
     }
     ui.heading(&z.name);
     ui.label(format!(
-        "{} · {:.4} m² × {:.3} m · {:.4} m³",
-        z.id, z.area, z.height, z.volume
-    ));
+        "Bodenfläche {:.4} m² · Höhe {:.3} m · Luftvolumen {:.4} m³",
+        z.area, z.height, z.volume
+    )).on_hover_text(&z.id);
     if let Some(u) = &d.zonen {
         if let Some(r) = u.inhalt.raeume.iter().find(|r| r.id == z.id) {
             let name = u

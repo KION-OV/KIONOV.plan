@@ -57,7 +57,10 @@ pub(super) struct Zone {
     pub usage: String,
     pub z: f64,
     pub height: f64,
+    /// Bodenfläche aus dem Raumbuch, ohne Treppenöffnungen und Schornsteine.
     pub area: f64,
+    /// Luftvolumen. Über einer Treppenöffnung steht weiter Raumluft.
+    /// Unter einem gedämmten Dach wird das Volumen bis zur Schräge integriert.
     pub volume: f64,
     pub center: Pt,
     pub contour: Vec<Pt>,
@@ -168,6 +171,7 @@ impl Model {
                     OHNE_ZONE,
                 );
             }
+            let treppen = h.map_or_else(Vec::new, |h| h.loecher(ix));
             for (r, label) in rooms.iter().zip(labels) {
                 let label_text = label.info.label();
                 // BIM-38: Unter dem Glasdach gilt die mittlere Raumhöhe.
@@ -181,6 +185,10 @@ impl Model {
                 } else if !r.innen {
                     m.gap(ix, None, r.mitte, INNENFLAECHE);
                 }
+                // Im Raumbuch wird die Schnittfläche der Treppen von der
+                // Bodenfläche abgezogen. Nur diesen Anteil zurückrechnen.
+                // Die gesamte Kontur würde auch massive Schornsteine füllen.
+                let ueber_treppen = ausgeschnitten(&r.punkte, &treppen);
                 m.zones.push(Zone {
                     id: label.key,
                     floor: ix,
@@ -189,12 +197,12 @@ impl Model {
                     z: h.map_or(0., |h| h.z(ix)),
                     height,
                     area: r.flaeche,
-                    volume: r.flaeche * height,
+                    volume: (r.flaeche + ueber_treppen) * height,
                     center: r.mitte,
                     contour: r.punkte.clone(),
                     axes: r.achsen.clone(),
                     inside: r.innen,
-                    stair_openings: h.map_or(vec![], |h| h.loecher(ix)),
+                    stair_openings: treppen.clone(),
                 });
             }
             if walls.len() > 1000 {
@@ -234,6 +242,11 @@ impl Model {
                 }
                 m.wall(ix, start, &rooms, w, book, plan);
             }
+        }
+        if m.zones.iter().any(|z| (z.volume - z.area * z.height).abs() > EPS) {
+            // Stände mit dem früheren Bezug auf die Bodenfläche müssen nach
+            // dem Öffnen desselben Gebäudes neu berechnet werden.
+            m.fingerprint = hash(&(&m.fingerprint, "Treppenluft/1"));
         }
         m.decks();
         let streifen = m.vorbau_huelle(); // BIM-38
