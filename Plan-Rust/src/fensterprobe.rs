@@ -724,6 +724,9 @@ impl Plan {
             if r.cae && r.index<=1{
                 cae::masse(self,&r.dir,r.index);
             }
+            if r.cae {
+                cae::fachbezug(self, r.index);
+            }
             let file = std::fs::File::create(r.dir.join(format!("{name}.png"))).unwrap();
             let mut out = png::Encoder::new(
                 std::io::BufWriter::new(file),

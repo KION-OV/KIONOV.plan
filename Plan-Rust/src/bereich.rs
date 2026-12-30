@@ -148,6 +148,17 @@ pub(crate) struct Wechsel {
 }
 impl Plan {
     pub(crate) fn gehe_zu(&mut self, c: &Context, action: Action) {
+        // Beide Ansichten teilen denselben Editor. Bei einem internen Wechsel
+        // würde ein Schließen die im Projektbaum gewählte Zone verlieren.
+        if action == Action::Bauphysik
+            && self.analysis.open
+            && self.workspace.wechsel.is_none()
+            && c.data(|d| d.get_temp::<Anzeige>(anzeige_id()))
+                .is_some_and(|a| a.id == Id::new("lokale_studien") && a.pass + 1 >= c.cumulative_pass_nr())
+        {
+            self.open_bauphysik();
+            return;
+        }
         if !offen(c) {
             self.run_entry_action(action);
             return;

@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 8] = [
+pub(super) const NAMEN: [&str; 10] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -12,6 +12,8 @@ pub(super) const NAMEN: [&str; 8] = [
     "Buero-Traeger",
     "Buero-beweglich",
     "Wohnhaus-Anschluesse",
+    "Hotel-Bauphysik",
+    "Hotel-Geschosswechsel",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
@@ -38,7 +40,7 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
             p.rahmen.cae.daten = Some(true);
             p.rahmen.cae.rollen = true;
         }
-        3 => {
+        3 | 8 => {
             hotelbild::screen(p, 3);
             p.open_analysis();
             let (_, id, _) = p
@@ -48,6 +50,9 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
                 .find(|(_, _, info)| info.name.contains("Restaurant"))
                 .expect("Restaurant");
             assert!(p.analysis.raum_waehlen(id));
+            if ix == 8 {
+                p.run_entry_action(crate::einstieg::Action::Bauphysik);
+            }
         }
         4 => {
             buerobild::screen(p, 3);
@@ -68,9 +73,25 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
                 p.gebaeudehuelle.zeigen(1, Some(a.typ.clone()));
             }
         }
+        9 => {
+            let (_, id, _) = p.book.rooms.linked_labels()
+                .find(|(g, _, _)| *g == 1).expect("Hotel · Obergeschoss");
+            assert!(p.analysis.raum_waehlen(id));
+        }
         _ => return,
     }
     p.notice = None;
+}
+
+pub(super) fn fachbezug(p: &Plan, ix: usize) {
+    if matches!(ix, 8 | 9) {
+        let (_, soll, _) = p.book.rooms.linked_labels()
+            .find(|(g, _, info)| if ix == 8 { info.name.contains("Restaurant") } else { *g == 1 })
+            .expect("Raum in der Hotelreferenz");
+        assert!(p.analysis.ist_bauphysik());
+        assert_eq!(p.bauphysik_raum(), Some(soll), "Raum in der Fachrechnung");
+        assert!(p.book.bauphysik.is_none(), "Der Raumwechsel darf keine Studie speichern");
+    }
 }
 
 use eframe::egui::{Context, Event, Id, Key, Modifiers, ViewportClass, ViewportId};

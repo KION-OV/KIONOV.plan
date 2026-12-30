@@ -1,5 +1,7 @@
 use super::*;
 mod auswahl;
+mod fachbereich;
+const BAUPHYSIK: usize = 6;
 use crate::{
     app::{bold, sem, txt, EDGE, NAVY, PAPER, RED, SOFT, SUB, TEAL, WHITE},
     detail_ui::button,
@@ -13,6 +15,7 @@ pub struct Editor {
     pub open: bool,
     pub tab: usize,
     fach: Option<Box<super::bauphysik::Arbeitsplatz>>,
+    fachansicht: fachbereich::Ansicht,
     base: Option<(Doc, Book)>,
     floor: usize,
     choice: usize,
@@ -471,12 +474,12 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
     let scale = ((r.width() - 84.) / bounds.width().max(0.1))
         .min((r.height() - 54.) / bounds.height().max(0.1));
     let tr = |a: Pt| r.center() + (pos2(a.x as f32, a.y as f32) - bounds.center()) * scale;
+    let mut gewaehlt = None;
     if let Some(pos) = response.interact_pointer_pos().filter(|_|scale>0.) {
         let q=bounds.center()+(pos-r.center())/scale;
         let punkt=Pt::new(q.x as f64,q.y as f64);
         if let Some(i)=m.zones.iter().position(|z|z.floor==e.floor && crate::gelaende::contains_path(&z.contour,&[punkt])){
-            e.choice=i;
-            e.suche.clear();
+            gewaehlt = Some(i);
         }
     }
     let sun = if e.tab == 2 {
@@ -517,8 +520,12 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
             Stroke::new((w.thick as f32 * scale).clamp(2., 11.), NAVY),
         );
     }
+    let aktiv = e.fach.as_ref().and_then(|a| a.oeffnung());
+    let zeiger = response.hover_pos().filter(|_| e.ist_bauphysik());
+    let mut treffer = None;
+    let mut abstand = 7.;
     for f in m.faces.iter().filter(|f| m.zones[f.from].floor == e.floor) {
-        if f.from == e.choice && e.tab <= 1 {
+        if f.from == e.choice && (e.tab <= 1 || e.ist_bauphysik()) {
             let offset = vec2(-f.outward.x as f32, -f.outward.y as f32)
                 * (f.thickness as f32 * scale / 2. + 2.);
             p.line_segment(
@@ -527,13 +534,25 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
             );
         }
         for o in &f.openings {
+            let a = tr(o.a);
+            let b = tr(o.b);
+            if let Some(pos) = zeiger {
+                let achse = b - a;
+                let t = (pos - a).dot(achse) / achse.length_sq().max(0.01);
+                let distanz = pos.distance(a + achse * t.clamp(0., 1.));
+                if distanz < abstand || (distanz == abstand && f.from == e.choice) {
+                    treffer = Some((f, o));
+                    abstand = distanz;
+                }
+            }
             let col = match sun {
                 Some(s) if s.windows.iter().any(|v| v.id == o.id && v.site_m2 > 0.) => GOLD,
                 Some(_) => EDGE,
+                None if f.from == e.choice && aktiv == Some(o.id) => GOLD,
                 None => Color32::from_rgb(56, 180, 192),
             };
             p.line_segment(
-                [tr(o.a), tr(o.b)],
+                [a, b],
                 Stroke::new((f.thickness as f32 * scale).clamp(3., 11.), col),
             );
         }
@@ -554,6 +573,27 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
             p.arrow(a, dir.normalized() * 32., Stroke::new(3f32, GOLD));
         }
         p.circle_filled(a, 3., GOLD);
+    }
+    if let Some((f, o)) = treffer {
+        let typ = if o.kind == crate::kern::Kind::Window { "F" } else { "T" };
+        let titel = format!("{typ}{} · W{} · {} × {} m", o.id, f.wall, dec(o.a.dist(o.b), 2), dec(o.height, 2));
+        if response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(titel).clicked() {
+            if let Some(fach) = &mut e.fach {
+                match fach.am_plan(&m.zones[f.from].id, f.wall, o.id, &o.token) {
+                    Ok(()) => {
+                        e.choice = f.from;
+                        e.suche.clear();
+                        e.error.clear();
+                        e.fachansicht.solo = false;
+                    }
+                    Err(grund) => e.error = grund,
+                }
+            }
+        }
+    } else if let Some(i) = gewaehlt {
+        if e.waehle_zone(i) {
+            e.suche.clear();
+        }
     }
 }
 // Ergebnisse
@@ -797,19 +837,22 @@ impl Plan {
     pub fn open_analysis(&mut self) {
         if self.analysis.fach.is_some() {
             self.analysis.open=true;
-            self.analysis.tab=6;
+            self.analysis.tab=BAUPHYSIK;
         } else if !self.analysis.open {
             *self.analysis = Editor::start(&self.doc, &self.book);
             if let Some(id) = self.sel { self.analysis.am_objekt(id); }
         }
     }
     pub fn analysis_ui(&mut self, c: &Context) {
-        let mut e = std::mem::take(&mut self.analysis);
-        if !e.open {
+        if !self.analysis.open {
             return;
         }
+        let mut e = std::mem::take(&mut self.analysis);
         if e.base.is_none() {
             *e = Editor::start(&self.doc, &self.book);
+        }
+        if e.fach.is_some() {
+            e.tab = BAUPHYSIK;
         }
         let mut close = false;
         let mut parts = false;
@@ -820,27 +863,40 @@ impl Plan {
         let h = crate::bereich::hoehe(c, eframe::egui::Id::new("lokale_studien"), 222., 208.);
         let modal=crate::bereich::show(c, eframe::egui::Id::new("lokale_studien"),|ui|{
             ui.set_width(w);
-            crate::rahmen::arbeitsraum::leiste(ui,"Energie · Analyse","Planmodell und Entwurfsrechnung",|ui|{
+            let kopf = if e.ist_bauphysik() { "Bauphysik" } else { "Energie · Analyse" };
+            crate::rahmen::arbeitsraum::leiste(ui,kopf,"Planmodell und Entwurfsrechnung",|ui|{
                 close=crate::bedienung::key(ui,30.,29.,"close","",false,false).clicked();
-                if !c.embed_viewports() && e.tab<=1{
+                if !c.embed_viewports() && (e.tab<=1 || e.ist_bauphysik()){
                     ui.toggle_value(&mut e.liste_frei,"Räume im Zweitfenster");
+                }
+                if e.ist_bauphysik() && e.fach.is_some() {
+                    e.fachansicht.schalter(ui, w);
                 }
             });
             ui.horizontal_wrapped(|ui|{
                 for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse","Bauphysik"].iter().enumerate(){
-                    if ui.add_enabled_ui(e.fach.is_none() || i==6,|ui|ui.selectable_value(&mut e.tab,i,*t)).inner.clicked(){e.error.clear();e.message.clear();}
+                    if ui.add_enabled(e.fach.is_none() || i == BAUPHYSIK, SelectableLabel::new(e.tab == i, *t))
+                        .on_disabled_hover_text("Zuerst die Bauphysik übernehmen oder verwerfen.")
+                        .clicked()
+                    {
+                        e.error.clear();
+                        e.message.clear();
+                        if i == BAUPHYSIK {
+                            e.fach_oeffnen(true);
+                        } else {
+                            e.tab = i;
+                        }
+                    }
                 }
             });
             ui.separator();
-            if e.tab==6 {
+            if e.tab == BAUPHYSIK {
                 if !e.error.is_empty(){note(ui,&e.error);}
                 if e.anderungen() {
                     ui.label("Die Analyse enthält noch Änderungen. Zuerst übernehmen oder verwerfen.");
                     if ui.button("Zurück zu Hülle und Nutzung").clicked(){ e.tab=1; }
                 } else {
-                    let platz=e.fach.get_or_insert_with(Default::default);
-                    if platz.zeigen(self,ui,h) { discard=true; }
-                    if platz.minimieren() { e.open=false; }
+                    discard = e.fach_zeigen(self,ui,w,h);
                 }
                 return;
             }
@@ -944,7 +1000,11 @@ impl Plan {
             if !e.pending() {
                 return;
             }
-            e.error = "Bitte die Vorschau übernehmen oder verwerfen.".into();
+            e.error = if e.fach.is_some() {
+                "Vor dem Wechsel die Bauphysik übernehmen oder ausdrücklich verwerfen."
+            } else {
+                "Bitte die Vorschau übernehmen oder verwerfen."
+            }.into();
         } else if apply {
             match e.apply(self) {
                 Ok(()) => return,

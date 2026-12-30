@@ -93,6 +93,7 @@ pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
             scroll = scroll.vertical_scroll_offset((24. * ix as f32 - hoehe * 0.5 + 12.).max(0.));
         }
     }
+    let mut gewaehlt = None;
     scroll.show_rows(ui, 24., liste.len(), |ui, range| {
         for j in range {
             let (i, z) = liste[j];
@@ -105,11 +106,13 @@ pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
             .on_hover_text(&z.name)
             .clicked()
             {
-                e.floor = z.floor;
-                e.choice = i;
+                gewaehlt = Some(i);
             }
         }
     });
+    if let Some(i) = gewaehlt {
+        e.waehle_zone(i);
+    }
 }
 
 /// Aus der echten Wand- bzw. Öffnungszuordnung den ersten angrenzenden Raum wählen.
@@ -132,18 +135,8 @@ impl Editor {
     }
 
     pub(crate) fn raum_waehlen(&mut self, id: &str) -> bool {
-        if let Some((i, z)) = self
-            .model
-            .zones
-            .iter()
-            .enumerate()
-            .find(|(_, z)| z.id == id)
-        {
-            self.choice = i;
-            self.floor = z.floor;
-            return true;
-        }
-        false
+        self.model.zones.iter().position(|z| z.id == id)
+            .is_some_and(|i| self.waehle_zone(i))
     }
 }
 
@@ -151,6 +144,7 @@ impl Editor {
     pub(crate) fn baum(&mut self, ui: &mut Ui) {
         ui.label(bold("Geschosse und Zonen", 13.));
         let Some((_, book)) = &self.base else { return };
+        let mut gewaehlt = None;
         for g in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {
             let aktiv = self.floor == g;
             CollapsingHeader::new(book.level_name(g))
@@ -168,15 +162,18 @@ impl Editor {
                         if a.on_hover_text(format!("{} · {} m²", z.usage, dec(z.area, 2)))
                             .clicked()
                         {
-                            self.floor = g;
-                            self.choice = i;
-                            self.suche.clear();
-                            if self.tab > 2 {
-                                self.tab = 0;
-                            }
+                            gewaehlt = Some(i);
                         }
                     }
                 });
+        }
+        if let Some(i) = gewaehlt {
+            if self.waehle_zone(i) {
+                self.suche.clear();
+                if self.tab > 2 && !self.ist_bauphysik() {
+                    self.tab = 0;
+                }
+            }
         }
     }
 }

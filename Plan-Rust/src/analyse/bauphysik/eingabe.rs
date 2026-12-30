@@ -13,6 +13,7 @@ pub(super) fn modell(
     breite: &mut Option<(u32, f64)>,
     vorschau: bool,
 ) -> Option<(u32, f64)> {
+    let offen = super::fenster::breite_offen(d, *breite);
     let s = &mut d.studie;
     let m = &s.project.cases[s.selected].model;
     let z = &m.zones[s.zone];
@@ -101,7 +102,8 @@ pub(super) fn modell(
                     o.area
                 );
                 if ui
-                    .selectable_label(s.opening == Some(o.id), titel)
+                    .add_enabled(!offen, egui::SelectableLabel::new(s.opening == Some(o.id), titel))
+                    .on_disabled_hover_text("Die geänderte Breite zuerst prüfen oder zurücksetzen.")
                     .clicked()
                 {
                     s.opening = Some(o.id);

@@ -1,4 +1,6 @@
 use super::{daten::Daten, eingabe, ergebnis, Book, Doc, Plan};
+mod planraum;
+pub(super) use planraum::breite_offen;
 use bp::{
     engine::{joint_hygro, Cancel},
     model::Lang,
@@ -37,6 +39,7 @@ pub(in crate::analyse) struct Arbeitsplatz {
     auswahl: eingabe::Auswahl,
     linie: usize,
     breite: Option<(u32, f64)>,
+    vorwahl: Option<String>,
     schnitt: usize,
     zeit: usize,
     vorlage: Option<std::path::PathBuf>,
@@ -255,29 +258,14 @@ impl Arbeitsplatz {
                 self.seite = 2;
             }
         }
-        let s = &mut d.studie;
-        ui.horizontal_wrapped(|ui| {
-            ui.strong(&s.project.name);
-            ui.label(format!(
-                "{} · Index {} · Eingabe {} · Datei {}",
-                s.project.sheet,
-                s.case().model.revision,
-                d.revision,
-                d.datei
-                    .map_or("ungespeichert".to_owned(), |v| v.to_string())
-            ));
-            for i in 0..2 {
-                ui.selectable_value(&mut s.selected, i, &s.project.cases[i].name);
+        if let Some(id) = self.vorwahl.take() {
+            if let Err(grund) = self.waehlen(&id) {
+                self.meldung = grund;
             }
-            let m = &s.project.cases[s.selected].model;
-            ComboBox::from_id_salt("bp_raum")
-                .selected_text(&m.zones[s.zone].name)
-                .show_ui(ui, |ui| {
-                    for (i, z) in m.zones.iter().enumerate() {
-                        ui.selectable_value(&mut s.zone, i, format!("{} · {}", z.id, z.name));
-                    }
-                });
-        });
+        }
+        self.raumkopf(ui);
+        let d = self.daten.as_mut().unwrap();
+        let s = &mut d.studie;
         ui.horizontal_wrapped(|ui| {
             ComboBox::from_id_salt("bp_verfahren")
                 .selected_text(NAMEN[self.verfahren])
@@ -382,6 +370,14 @@ impl Arbeitsplatz {
                     self.lauf = None;
                     self.meldung = "Abgebrochen".into();
                 }
+            } else if breite_offen(d, self.breite) {
+                ui.label("Die eingegebene Breite ist noch nicht geprüft.");
+                if ui.button("Zum Fenster").clicked() {
+                    self.seite = 0;
+                }
+                if ui.button("Breite zurücksetzen").clicked() {
+                    self.breite = None;
+                }
             } else {
                 if ui.button("Berechnen").clicked() {
                     match starten(d, self.verfahren, self.vorlage.clone(), ui.ctx().clone()) {
@@ -447,6 +443,24 @@ fn fachformulare() -> R<()> {
             "{seite}/{verfahren}"
         );
     }
+    // Eine noch ungeprüfte Breite darf beim Wechsel im Baum weder im
+    // Nachbarraum landen noch still verloren gehen.
+    let s = &a.daten.as_ref().unwrap().studie;
+    let m = &s.case().model;
+    let z = m.opening(13).expect("F13").0.from;
+    let raum = m.zones[z].id.clone();
+    let anderer = m.zones.iter().find(|r| r.id != raum).unwrap().id.clone();
+    a.waehlen(&raum)?;
+    a.daten.as_mut().unwrap().studie.opening = Some(13);
+    a.breite = Some((13, 3.));
+    assert!(a.waehlen(&anderer).is_err());
+    assert_eq!(a.raum(&p), Some(raum.as_str()));
+    assert_eq!(a.oeffnung(), Some(13));
+    assert_eq!(a.breite, Some((13, 3.)));
+    a.breite = None;
+    a.waehlen(&anderer)?;
+    assert_eq!(a.raum(&p), Some(anderer.as_str()));
+    assert_eq!(a.oeffnung(), None);
     assert!(p.book.bauphysik.is_none());
     Ok(())
 }

@@ -34,7 +34,7 @@ impl Plan {
     fn fachindex(&self) -> usize {
         if self.stabmodell.open || self.tragwerk.open {
             0
-        } else if self.gebaeudehuelle.fenster {
+        } else if self.gebaeudehuelle.fenster || self.analysis.ist_bauphysik() {
             2
         } else if self.analysis.open {
             3
@@ -54,10 +54,10 @@ impl Plan {
         let ziel = match index {
             0 => Action::Stabmodell,
             1 => Action::Plan,
-            2 => Action::Waermebruecken,
+            2 => Action::Bauphysik,
             _ => Action::Analysis,
         };
-        if index == self.fachindex() && self.fachraum() {
+        if index == self.fachindex() && self.fachraum() && !self.gebaeudehuelle.fenster {
             return;
         }
         self.gehe_zu(c, ziel);

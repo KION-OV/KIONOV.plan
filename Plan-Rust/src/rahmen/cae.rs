@@ -396,7 +396,9 @@ impl Plan {
             if self.objekt_zeigen(ix, None, true) {
                 self.open_analysis();
                 if !self.analysis.raum_waehlen(&id) {
-                    self.analysis = Default::default();
+                    if !self.analysis.pending() {
+                        self.analysis = Default::default();
+                    }
                     self.note(
                         "Raum nicht im aktuellen Zonenmodell. Zuordnung im Raumbuch prüfen.",
                         true,
@@ -457,6 +459,7 @@ impl Plan {
                 ("Stabdiagramme", Action::Stabmodell),
                 ("Thermische Zonen", Action::ThermischeZonen),
                 ("Wärmebrücken", Action::Waermebruecken),
+                ("Bauphysik", Action::Bauphysik),
                 ("Analyse und Varianten", Action::Analysis),
                 ("Raumbuch", Action::Rooms),
                 ("Offene Punkte", Action::Offenliste),

@@ -268,6 +268,7 @@ pub(crate) enum Action {
     Voice,
     Account,
     Analysis,
+    Bauphysik,
     Office,
     /// EUR-03 · Regelprofile und eingefrorene Regelstände.
     Regeln,
@@ -572,6 +573,13 @@ const ACTIONS: &[Cmd<'static>] = &[
         "",
         "rect",
         "Hülle, Wärme, Sonnenstand und Strömung prüfen"
+    ),
+    cmd!(
+        Action::Bauphysik,
+        "Bauphysik",
+        "",
+        "rect",
+        "Wärme, Feuchte, Licht, Schall und Raumklima am Modell berechnen und Varianten vergleichen"
     ),
     cmd!(
         Action::Office,
@@ -1543,6 +1551,7 @@ impl Plan {
             Action::Voice => self.open_voice(),
             Action::Account => self.konto.show(),
             Action::Analysis => self.open_analysis(),
+            Action::Bauphysik => self.open_bauphysik(),
             Action::Office => self.open_office(),
             Action::Regeln => self.open_regeln(),
             Action::Costs => self.open_costs(),
