@@ -1,6 +1,7 @@
 use super::*;
 mod auswahl;
 mod fachbereich;
+mod planbild;
 const BAUPHYSIK: usize = 6;
 use crate::{
     app::{bold, sem, txt, EDGE, NAVY, PAPER, RED, SOFT, SUB, TEAL, WHITE},
@@ -23,6 +24,7 @@ pub struct Editor {
     eingaben_klein: bool,
     suche: String,
     sichtbar: Option<usize>,
+    baumwahl: Option<(usize, usize)>,
     zeige: Option<(usize,u32)>,
     joint: usize,
     pub(super) draft: Settings,
@@ -446,7 +448,9 @@ fn inspector(ui: &mut Ui, e: &mut Editor) {
 }
 fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
     let m = &e.model;
-    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
+    let fach = e.ist_bauphysik();
+    let sinn = if fach { Sense::click_and_drag() } else { Sense::click() };
+    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), h), sinn);
     let p = ui.painter_at(r);
     p.rect_filled(r, 8., PAPER);
     let Some((d, b)) = &e.base else {
@@ -474,12 +478,25 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
             bounds.extend_with(pos2(a.x as f32, a.y as f32));
         }
     }
-    let scale = ((r.width() - 84.) / bounds.width().max(0.1))
-        .min((r.height() - 54.) / bounds.height().max(0.1));
-    let tr = |a: Pt| r.center() + (pos2(a.x as f32, a.y as f32) - bounds.center()) * scale;
+    let zone = m.zones.get(e.choice).filter(|z| z.floor == e.floor);
+    let (mitte, scale) = if fach {
+        let wahl = zone.filter(|z| !z.contour.is_empty()).map(|z| {
+            let mut k = Rect::NOTHING;
+            for a in &z.contour {
+                k.extend_with(pos2(a.x as f32, a.y as f32));
+            }
+            (e.floor, e.choice, k)
+        });
+        e.fachansicht.karte.abbildung(&response, bounds, wahl)
+    } else {
+        let scale = ((r.width() - 84.) / bounds.width().max(0.1))
+            .min((r.height() - 54.) / bounds.height().max(0.1));
+        (bounds.center(), scale)
+    };
+    let tr = |a: Pt| r.center() + (pos2(a.x as f32, a.y as f32) - mitte) * scale;
     let mut gewaehlt = None;
-    if let Some(pos) = response.interact_pointer_pos().filter(|_|scale>0.) {
-        let q=bounds.center()+(pos-r.center())/scale;
+    if let Some(pos) = response.interact_pointer_pos().filter(|_|scale>0. && response.clicked() && !response.double_clicked()) {
+        let q=mitte+(pos-r.center())/scale;
         let punkt=Pt::new(q.x as f64,q.y as f64);
         if let Some(i)=m.zones.iter().position(|z|z.floor==e.floor && crate::gelaende::contains_path(&z.contour,&[punkt])){
             gewaehlt = Some(i);
@@ -507,7 +524,21 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
         let a = tr(z.center);
         // Kleine Zonen vollständig lesbar lassen. Das Raumverzeichnis enthält alle Maße.
         let platz = z.contour.iter().map(|q| tr(*q)).fold(Rect::NOTHING, |mut r, q| {r.extend_with(q); r});
-        if (scale > 21. && platz.width() > 68. && platz.height() > 24.) || i==e.choice {
+        if fach && r.shrink(7.).contains(a) && ((platz.width() > 43. && platz.height() > 20.) || i == e.choice) {
+            let kurz = z.name.split(" · ").nth(1).unwrap_or(&z.name);
+            let font = sem(if scale < 33. { 11. } else { 13. });
+            let farbe = if i == e.choice { TEAL } else { SUB };
+            let name = p.layout_no_wrap(kurz.to_owned(), font, farbe);
+            let zwei = platz.width() > 96. && platz.height() > 70.;
+            if name.size().x + 8. <= platz.width() || i == e.choice {
+                let oben = a - name.size() * 0.5 - vec2(0., if zwei { 8. } else { 0. });
+                p.galley(oben, name, farbe);
+                if zwei {
+                    p.text(a + vec2(0., 8.), Align2::CENTER_CENTER,
+                        format!("{} m²", dec(z.area, 2)), FontId::proportional(11.), farbe);
+                }
+            }
+        } else if !fach && ((scale > 21. && platz.width() > 68. && platz.height() > 24.) || i==e.choice) {
             p.text(
                 a,
                 Align2::CENTER_CENTER,
@@ -517,6 +548,11 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
             );
         }
     }
+    if fach {
+        if let Some(z) = zone {
+            planbild::treppen(&p, r, &z.stair_openings, tr);
+        }
+    }
     for w in &walls {
         p.line_segment(
             [tr(w.a), tr(w.b)],
@@ -524,8 +560,9 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
         );
     }
     let aktiv = e.fach.as_ref().and_then(|a| a.oeffnung());
-    let zeiger = response.hover_pos().filter(|_| e.ist_bauphysik());
+    let zeiger = response.hover_pos().filter(|_| fach && !response.dragged());
     let mut treffer = None;
+    let mut mass = None;
     let mut abstand = 7.;
     // Eine Tür hat zwei Raumseiten. Die gewählte Seite wird zuletzt
     // gezeichnet, damit der Nachbar ihre Markierung nicht überdeckt.
@@ -543,6 +580,12 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
         for o in &f.openings {
             let a = tr(o.a);
             let b = tr(o.b);
+            if fach && f.from == e.choice && aktiv == Some(o.id) {
+                let typ = if o.kind == crate::kern::Kind::Window { "F" } else { "T" };
+                let text = format!("{typ}{} · {} m", o.id, dec(o.a.dist(o.b), 3));
+                let n = vec2(f.outward.x as f32, f.outward.y as f32);
+                mass = Some((a, b, n, text));
+            }
             if let Some(pos) = zeiger {
                 let achse = b - a;
                 let t = (pos - a).dot(achse) / achse.length_sq().max(0.01);
@@ -562,6 +605,12 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
                 [a, b],
                 Stroke::new((f.thickness as f32 * scale).clamp(3., 11.), col),
             );
+        }
+    }
+    if fach {
+        planbild::massleiste(&p, r, scale);
+        if let Some((a, b, n, text)) = mass {
+            planbild::oeffnung(&p, r, a, b, n, &text);
         }
     }
     for g in m.gaps.iter().filter(|g| g.floor == e.floor) {
@@ -584,7 +633,7 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
     if let Some((f, o)) = treffer {
         let typ = if o.kind == crate::kern::Kind::Window { "F" } else { "T" };
         let titel = format!("{typ}{} · W{} · {} × {} m", o.id, f.wall, dec(o.a.dist(o.b), 2), dec(o.height, 2));
-        if response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(titel).clicked() {
+        if !response.double_clicked() && response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(titel).clicked() {
             if let Some(fach) = &mut e.fach {
                 match fach.am_plan(&m.zones[f.from].id, f.wall, o.id, &o.token) {
                     Ok(()) => {

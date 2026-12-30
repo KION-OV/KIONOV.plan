@@ -6,6 +6,7 @@ const GETEILT: f32 = 1320.;
 
 #[derive(Default)]
 pub(super) struct Ansicht {
+    pub(super) karte: planbild::Ausschnitt,
     zu: bool,
     pub(super) solo: bool,
     pub(super) im_plan: bool,
@@ -248,6 +249,9 @@ impl Editor {
             "Grundriss"
         };
         crate::rahmen::arbeitsraum::leiste(ui, titel, "", |ui| {
+            self.fachansicht.karte.leiste(ui);
+        });
+        ui.horizontal(|ui| {
             if let Some(id) = f.oeffnung() {
                 if let Some((wand, o)) = self
                     .model
@@ -261,13 +265,13 @@ impl Editor {
                     } else {
                         "T"
                     };
-                    ui.label(bold(format!("{typ}{id} · W{wand}"), 13.).color(GOLD))
+                    ui.label(bold(format!("{typ}{id} · W{wand}"), 13.).color(crate::app::WARNUNG))
                         .on_hover_text(&o.token);
                 }
             }
+            ui.add(Label::new(bold(&z.name, 14.).color(TEAL)).truncate())
+                .on_hover_text(&z.name);
         });
-        ui.add(Label::new(bold(&z.name, 14.).color(TEAL)).truncate())
-            .on_hover_text(&z.name);
         ui.label(txt(info)).on_hover_text(
             "Die Bodenfläche schließt Treppenöffnungen aus. Das Luftvolumen berücksichtigt auch die Luft über der Treppe.",
         );

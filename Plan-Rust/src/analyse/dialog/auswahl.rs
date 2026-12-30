@@ -4,13 +4,16 @@ use super::*;
 pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
     ui.horizontal(|ui| {
         ui.label(bold("Räume", 14.));
-        ui.add(
+        if ui.add(
             TextEdit::singleline(&mut e.suche)
                 .desired_width(175.)
                 .hint_text("Name oder Nutzung"),
-        );
+        ).changed() {
+            e.sichtbar = None;
+        }
         if !e.suche.is_empty() && ui.small_button("×").clicked() {
             e.suche.clear();
+            e.sichtbar = None;
         }
         if ui.available_width() > 200. {
             ui.label(txt("Alle Geschosse · Planmodell"));
@@ -148,11 +151,19 @@ impl Editor {
         ui.label(bold("Geschosse und Zonen", 13.).color(WHITE));
         let Some((_, book)) = &self.base else { return };
         let mut gewaehlt = None;
+        let wahl = (self.floor, self.choice);
+        // Nur beim Wechsel folgen. Danach kann das Geschoss von Hand
+        // geschlossen werden, ohne dass es im nächsten Bild wieder aufgeht.
+        let folgen = self.baumwahl != Some(wahl);
         for g in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {
             let aktiv = self.floor == g;
-            CollapsingHeader::new(book.level_name(g))
-                .id_salt(("Zonen", g))
+            let name = book.level_name(g);
+            let prefix = format!("{name} · ");
+            let farbe = if aktiv { crate::app::AQUA } else { WHITE };
+            let gruppe = CollapsingHeader::new(bold(name, 13.).color(farbe))
+                .id_salt(("Zonen", &book.meta.uid, g))
                 .default_open(aktiv)
+                .open((aktiv && folgen).then_some(true))
                 .show(ui, |ui| {
                     for (i, z) in self
                         .model
@@ -161,14 +172,25 @@ impl Editor {
                         .enumerate()
                         .filter(|(_, z)| z.floor == g)
                     {
-                        let a = ui.add(SelectableLabel::new(aktiv && self.choice == i, &z.name));
-                        if a.on_hover_text(format!("{} · {} m²", z.usage, dec(z.area, 2)))
+                        let an = aktiv && self.choice == i;
+                        let kurz = z.name.strip_prefix(&prefix).unwrap_or(&z.name);
+                        let a = ui.selectable_label(an, kurz);
+                        if an && folgen {
+                            a.scroll_to_me(Some(Align::Center));
+                        }
+                        if a.on_hover_text(format!(
+                            "{} · {}\n{} m² Bodenfläche · {} m³ Luftvolumen",
+                            z.name, z.usage, dec(z.area, 2), dec(z.volume, 2),
+                        ))
                             .clicked()
                         {
                             gewaehlt = Some(i);
                         }
                     }
                 });
+            if aktiv && gruppe.fully_open() {
+                self.baumwahl = Some(wahl);
+            }
         }
         if let Some(i) = gewaehlt {
             if self.waehle_zone(i) {
