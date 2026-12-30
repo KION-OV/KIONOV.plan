@@ -214,24 +214,15 @@ fn schneiden((a, b): Stueck, schnitte: &[(f64, f64)]) -> (Vec<Stueck>, Vec<Stuec
 pub(crate) fn erkennen(lage: &Lage, keys: &[&str], warm: &[bool]) -> Vec<Anschluss> {
     let ist_warm = |i: usize| warm.get(i).copied().unwrap_or(false);
     let linien: Vec<&Line> = lage.linien.iter().filter(|l| l.zones.iter().any(|z| ist_warm(*z))).collect();
-    let schwellen: Vec<&Line> = linien.iter().copied().filter(|l| schwelle(lage, l)).collect();
     let mut out = Vec::new();
     for l in &linien {
         let oben = l.a[2] - lage.raeume[l.zones[0]].unten > KURZ;
         let rand = matches!(l.kind, Kind::Slab | Kind::Balcony) || (l.kind == Kind::Exposed && l.zones.len() > 1);
-        let mut stuecke = vec![(l.a, l.b)];
-        if rand && oben {
-            let schnitte: Vec<_> = (schwellen.iter())
-                .filter(|s| s.floor == l.floor + 1)
-                .filter_map(|s| deckung((l.a, l.b), (ort(s.a), ort(s.b)), QUER))
-                .collect();
-            stuecke = schneiden((l.a, l.b), &schnitte).1;
-        }
         let art = einordnen(lage, l, &ist_warm);
         let ebene = if oben { l.floor + 1 } else { l.floor };
         let mit_platte = rand || matches!(l.kind, Kind::Ground | Kind::Step) || schwelle(lage, l);
-        for s in stuecke {
-            let mut rest = vec![s];
+        {
+            let mut rest = vec![(l.a,l.b)];
             for k in lage.kragplatten.iter().filter(|k| mit_platte && k.ebene == ebene) {
                 if !l.parts.contains(&wall(k.wand, true)) {
                     continue;

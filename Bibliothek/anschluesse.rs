@@ -249,6 +249,52 @@ impl Graph {
     pub fn length(&self) -> f64 {
         self.lines.iter().map(|l| l.metres).sum()
     }
+    fn trim_thresholds(&mut self, rooms: &[Room]) {
+        use Kind::*;
+        const TOL: f64 = 0.001;
+        let mut cuts = BTreeMap::<usize, Vec<(P, P)>>::new();
+        for l in &self.lines {
+            if matches!(l.kind, Sill | Threshold) && (l.a[2] - rooms[l.zones[0]].z).abs() < TOL {
+                cuts.entry(l.floor).or_default().push(([l.a[0], l.a[1]], [l.b[0], l.b[1]]));
+            }
+        }
+        for l in std::mem::take(&mut self.lines) {
+            let edge = matches!(l.kind, Slab | Balcony) || (l.kind == Exposed && l.zones.len() > 1);
+            let above = l.a[2] - rooms[l.zones[0]].z > TOL;
+            let Some(spans) = cuts.get(&(l.floor + 1)).filter(|_| edge && above) else {
+                self.lines.push(l);
+                continue;
+            };
+            let a = [l.a[0], l.a[1]];
+            let u = unit(sub([l.b[0], l.b[1]], a));
+            let mut intervals = Vec::new();
+            for &(p, q) in spans {
+                // PLAN wall axes, at most 5 cm transverse offset.
+                if cross(sub(p, a), u).abs() > 0.05 || cross(sub(p, q), u).abs() > 0.05 {
+                    continue;
+                }
+                let (s, t) = (dot(sub(p, a), u), dot(sub(q, a), u));
+                let (lo, hi) = (s.min(t).max(0.), s.max(t).min(l.metres));
+                if hi - lo > TOL {
+                    intervals.push((lo, hi));
+                }
+            }
+            if intervals.is_empty() {
+                self.lines.push(l);
+                continue;
+            }
+            intervals.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut start = 0.;
+            for (end, next) in intervals.into_iter().chain([(l.metres, l.metres)]) {
+                if end - start > TOL {
+                    self.add(l.kind, l.floor, l.zones.clone(), l.parts.clone(),
+                        xyz(at(a, u, start), l.a[2]), xyz(at(a, u, end), l.a[2]), l.angle);
+                }
+                start = f64::max(start, next);
+            }
+        }
+    }
+
     fn add(
         &mut self,
         kind: Kind,
@@ -713,6 +759,9 @@ impl Geometry {
                 );
             }
         }
+        // The lower room owns the slab edge. Its upper neighbour owns
+        // the threshold. Only the uncovered lengths belong to the edge.
+        g.trim_thresholds(&self.rooms);
         g.lines.sort_by(|a, b| {
             (a.kind, a.floor, &a.parts)
                 .cmp(&(b.kind, b.floor, &b.parts))
@@ -720,4 +769,20 @@ impl Geometry {
         });
         g
     }
+}
+
+#[cfg(test)]
+#[test]
+fn upper_threshold_replaces_slab_edge_once() {
+    let rooms = [0, 1].map(|floor| Room {
+        id: floor.to_string(), floor, z: 3. * floor as f64, h: 2.8, outline: vec![],
+    });
+    let mut g = Graph::default();
+    g.add(Kind::Slab, 0, vec![0, 1], vec![], [0., 0., 2.8], [6., 0., 2.8], None);
+    g.add(Kind::Sill, 1, vec![1], vec![], [4., 0., 3.], [1., 0., 3.], None);
+    g.trim_thresholds(&rooms);
+    let edges: Vec<_> = g.lines.iter().filter(|l| l.kind == Kind::Slab).collect();
+    assert_eq!(edges.len(), 2);
+    assert_eq!((edges[0].b[0], edges[1].a[0]), (1., 4.));
+    assert_eq!(g.length(), 6.);
 }

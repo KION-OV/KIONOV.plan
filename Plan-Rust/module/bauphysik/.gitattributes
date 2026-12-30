@@ -1,0 +1,2 @@
+# Vendored sources are checked byte for byte against Paket.json.
+** -text -whitespace linguist-vendored
