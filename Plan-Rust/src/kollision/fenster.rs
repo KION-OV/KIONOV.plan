@@ -93,7 +93,7 @@ enum Formular {
         masse: [String; 6],
         quelle: Quellform,
     },
-    Ausnahme { befund: String, titel: String, begruendung: String, beleg: Quellform, person: String, datum: String },
+    Ausnahme { befund: String, stand: Vec<Beteiligt>, titel: String, begruendung: String, beleg: Quellform, person: String, datum: String },
 }
 impl Formular {
     fn bereich(id: Option<u32>, w: Option<&Wartungsbereich>, book: &Book) -> Self {
@@ -204,12 +204,24 @@ impl Plan {
                     self.kollision.wahl = Some(k);
                 }
             }
-            Tat::Formular(f) => self.kollision.beginnen(f),
+            Tat::Formular(mut f) => {
+                if let Formular::Ausnahme { befund, stand, .. } = &mut f {
+                    let b = befund_finden(befund, &self.doc, &self.book)?;
+                    *stand = pruefung::beteiligte(&b, &self.doc, &self.book)?;
+                }
+                self.kollision.beginnen(f);
+            }
             Tat::Vorgang(v) => {
                 v.ausfuehren(self)?;
             }
             Tat::Uebernehmen => {
                 let (f, _) = self.kollision.formular.as_ref().ok_or("Es gibt keine Eingabe.")?;
+                if let Formular::Ausnahme { befund, stand, .. } = f {
+                    let b = befund_finden(befund, &self.doc, &self.book)?;
+                    if &pruefung::beteiligte(&b, &self.doc, &self.book)? != stand {
+                        return Err("Der Bezug hat sich geändert. Den aktuellen Befund erneut prüfen.".into());
+                    }
+                }
                 f.gelesen()?.ausfuehren(self)?;
                 self.kollision.formular = None;
                 self.kollision.verwerfen = false;
@@ -303,13 +315,13 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 
     // Der Dienst bleibt während des Zeichnens beiseite, damit die Liste das
     // Ergebnis lesen und der Editor sich trotzdem ändern kann.
     let dienst = std::mem::take(&mut e.dienst);
-    let r = dienst.letztes().unwrap_or(&leer);
+    let r = dienst.aktuell(revision).unwrap_or(&leer);
     ui.horizontal_wrapped(|ui| {
         if let Some(f) = dienst.fehler(revision) {
             ui.label(bold(f, 14.).color(RED));
         } else if dienst.aktuell(revision).is_none() {
             ui.spinner();
-            ui.label(txt("Prüft im Hintergrund. Die Liste zeigt noch den vorigen Stand.").size(13.));
+            ui.label(txt("Die Prüfung läuft im Hintergrund.").size(13.));
         } else if r.strecken == 0 && r.bereiche == 0 {
             ui.label(txt("Im Leitungsnetz gibt es noch keine Strecke und keinen Wartungsbereich.").size(13.));
             if ui.button("Leitungsnetz öffnen").clicked() {
@@ -317,6 +329,9 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 
             }
         } else {
             ui.label(bold(r.text(), 14.));
+            if ui.button("Prüfbericht kopieren").clicked() {
+                c.copy_text(r.bericht(book));
+            }
             ui.label(txt(format!("{} Strecken · {} Wartungsbereiche geprüft", r.strecken, r.bereiche)).size(13.));
         }
     });
@@ -345,7 +360,7 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 
     }
     if flaeche.x < 860. {
         spalte(ui, "befunde", vec2(flaeche.x, flaeche.y * 0.42), |ui| {
-            tat = liste(ui, e, r).or(tat.take());
+            tat = liste(ui, book, e, r).or(tat.take());
         });
         ui.separator();
         spalte(ui, "rechts", vec2(flaeche.x, flaeche.y * 0.52), |ui| {
@@ -354,7 +369,7 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 
     } else {
         ui.horizontal_top(|ui| {
             spalte(ui, "befunde", vec2(flaeche.x * 0.44, flaeche.y), |ui| {
-                tat = liste(ui, e, r).or(tat.take());
+                tat = liste(ui, book, e, r).or(tat.take());
             });
             ui.separator();
             spalte(ui, "rechts", vec2(flaeche.x * 0.52, flaeche.y), |ui| {
@@ -376,7 +391,7 @@ pub(crate) fn spalte(ui: &mut Ui, name: &str, groesse: Vec2, add: impl FnOnce(&m
     });
 }
 
-fn liste(ui: &mut Ui, e: &mut Editor, r: &Ergebnis) -> Option<Tat> {
+fn liste(ui: &mut Ui, book: &Book, e: &mut Editor, r: &Ergebnis) -> Option<Tat> {
     let mut tat = None;
     ui.horizontal_wrapped(|ui| {
         ui.selectable_value(&mut e.art, None, "Alle");
@@ -389,7 +404,7 @@ fn liste(ui: &mut Ui, e: &mut Editor, r: &Ergebnis) -> Option<Tat> {
     let mut leer = true;
     for b in r.befunde.iter().filter(sichtbar) {
         leer = false;
-        let text = txt(format!("{}\n{} · {}", b.titel, b.art.titel(), b.zustand.titel())).size(13.);
+        let text = txt(format!("{}\n{} · {} · {}", b.titel, book.level_name(b.ix), b.art.titel(), b.zustand.titel())).size(13.);
         let gewaehlt = e.wahl.as_ref() == Some(&b.schluessel);
         let farbe = if b.zustand.offen() { INK } else { farbe(&b.zustand) };
         if ui.selectable_label(gewaehlt, text.color(farbe)).clicked() {
@@ -398,6 +413,11 @@ fn liste(ui: &mut Ui, e: &mut Editor, r: &Ergebnis) -> Option<Tat> {
     }
     if leer {
         ui.label(txt("Kein Befund in dieser Auswahl.").size(13.));
+    }
+    if !r.durchgaenge.is_empty() {
+        ui.collapsing(format!("Hergestellte Durchbrüche · {}",r.durchgaenge.len()), |ui| {
+            for t in &r.durchgaenge { ui.label(txt(t).size(13.)); }
+        });
     }
     if !r.luecken.is_empty() {
         ui.add_space(8.);
@@ -414,7 +434,8 @@ fn rechts(ui: &mut Ui, book: &Book, e: &mut Editor, r: &Ergebnis) -> Option<Tat>
         return eingabe(ui, book, e);
     }
     let gewaehlt = r.befunde.iter().find(|b| Some(&b.schluessel) == e.wahl.as_ref());
-    let tat = gewaehlt.and_then(|b| einzelheiten(ui, book, b));
+    let tat = gewaehlt.filter(|b| e.art.is_none_or(|a| a == b.art) && (!e.nur_offene || b.zustand.offen()))
+        .and_then(|b| einzelheiten(ui, book, b));
     vorgaben(ui, book, r).or(tat)
 }
 
@@ -423,8 +444,8 @@ fn einzelheiten(ui: &mut Ui, book: &Book, b: &Befund) -> Option<Tat> {
     ui.label(bold(&b.titel, 16.));
     ui.label(txt(format!("{} · {}", b.art.titel(), b.zustand.titel())).size(13.).color(farbe(&b.zustand)));
     ui.label(txt(&b.text).size(14.).color(INK));
-    let m = |v: f64| format!("{v:.2}").replace('.', ",").replace('-', "−");
-    ui.label(txt(format!("{} · X {} · Y {} · Höhe {} m", book.level_name(b.ix), m(b.p.x), m(b.p.y), m(b.z))).size(13.));
+    ui.label(txt(b.lage(book)).size(13.));
+    ui.label(txt(&b.schluessel).size(12.).color(SUB));
     let ausnahme = book.kollisionen.ausnahmen.get(&b.schluessel);
     if let Some(a) = ausnahme {
         ui.add_space(6.);
@@ -439,6 +460,8 @@ fn einzelheiten(ui: &mut Ui, book: &Book, b: &Befund) -> Option<Tat> {
             }
         } else if b.art == Art::Ueberschneidung
             && !b.teile[1].0.starts_with("route/")
+            && !gesamt::eigener_koerper(&b.teile[1].0)
+            && b.teile[1].0 != book.identity.key("roof-slab")
             && ui.add(knopf("Durchbruch anfragen …", true)).clicked()
         {
             tat = Some(Tat::Anfordern(b.schluessel.clone()));
@@ -452,6 +475,7 @@ fn einzelheiten(ui: &mut Ui, book: &Book, b: &Befund) -> Option<Tat> {
             // deshalb nicht übernommen.
             tat = Some(Tat::Formular(Formular::Ausnahme {
                 befund: b.schluessel.clone(),
+                stand: Vec::new(),
                 titel: b.titel.clone(),
                 begruendung: String::new(),
                 beleg: Default::default(),
@@ -518,7 +542,7 @@ fn vorgaben(ui: &mut Ui, book: &Book, r: &Ergebnis) -> Option<Tat> {
     }
     if !r.erledigt.is_empty() {
         ui.add_space(10.);
-        ui.label(bold("Ausnahmen ohne Befund", 14.));
+        ui.label(bold("Ausnahmen ohne aktuellen Befund · nicht wirksam", 14.));
         for k in r.erledigt.iter().filter(|k| a.ausnahmen.contains_key(*k)) {
             let teile: Vec<&str> = a.ausnahmen[k].teile.iter().map(|t| t.name.as_str()).collect();
             ui.push_id(k, |ui| {

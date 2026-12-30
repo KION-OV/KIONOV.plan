@@ -356,3 +356,49 @@ fn luftraum_ist_frei_und_seine_schraege_begrenzt_die_leitung() {
     assert!(plate_hit(steig(2., 1.5), 0.1, 0.1, &plate, 3., &treppe, &ring).is_none());
     assert!(plate_hit(steig(2., 1.5), 0.1, 0.1, &plate, 3., &treppe, &[]).is_some());
 }
+
+/// Vier Geschosse mit 3 m Abstand. Höhen im Test relativ zum Kellerboden.
+#[test]
+fn trasse_an_rampe_schachtgrube_und_zugende() {
+    use crate::fensterprobe::{erschliessungsbild as haus, schornsteinbild as kamin};
+    let (d, b) = haus::modell();
+    let mut plan = Box::new(Plan::new(&Context::default()));
+    plan.load_project(d, b, "Kollisionsprüfung");
+    for v in [haus::aufzug(), haus::rampe()] {
+        haus::auftrag(&v).ausfuehren(&mut plan).unwrap();
+    }
+    let mut zug = kamin::zug();
+    zug["angabe"]["ort"] = serde_json::json!({"x":17.0,"y":9.0});
+    kamin::tu(&mut plan, &zug);
+    let b = &plan.book;
+    let h = b.house.as_ref().unwrap();
+    let c = Config { size: [100., 100.], tray: 0., part: 0., ..Default::default() };
+    let quer = |x, y: f64, z: f64| {
+        let z = h.z(0) + z;
+        Edge { a: Pt::new(x,y-0.25), b: Pt::new(x,y+0.25), z0: z, z1: z }
+    };
+    let oben = h.top() - h.z(0) + 1.6;
+    for (e, soll) in [
+        (quer(4.,5.,2.8), Some("rampe/1")),
+        (quer(4.,5.,2.64), None),
+        (quer(6.,1.25,1.18), Some("rampe/1")), // Handlauf bei 0,30 + 0,90
+        (quer(9.8,7.9,-1.4), Some("schacht/1")),
+        (quer(9.8,7.9,-1.51), None),
+        (quer(9.8,7.9,7.), Some("schacht/1")),
+        (quer(10.86,7.9,7.), None),
+        (quer(17.,9.,oben-0.01), Some("schornstein/1")),
+        (quer(17.,9.,oben+0.06), None),
+    ] {
+        let hits = findings(e,c,&b.network,&plan.doc,b);
+        assert_eq!(hits.len(),usize::from(soll.is_some()),"{e:?} · {hits:?}");
+        if let Some(key) = soll {
+            assert_eq!(hits[0].key,key);
+            assert!(hits[0].hard && !hits[0].structure);
+        }
+    }
+    let steig = Edge { a: Pt::new(17.,9.), b: Pt::new(17.,9.), z0:h.top()-0.5, z1:h.top()+0.5 };
+    let hits = findings(steig,c,&b.network,&plan.doc,b);
+    assert_eq!(hits.len(),1,"{hits:?}");
+    assert_eq!(hits[0].key,"schornstein/1");
+    assert_eq!(hits[0].geschoss,Some(3));
+}

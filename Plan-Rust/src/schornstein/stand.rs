@@ -142,19 +142,20 @@ impl Zugstand {
         }
         out
     }
-    /// Türchen der Reinigungsöffnungen, 2 cm vor der Außenseite.
-    fn tueren(&self, fussboden: &[f64]) -> Vec<(usize, Stueck)> {
-        let z = &self.angabe;
-        let je = |r: &Reinigung| {
-            let (w, ab) = z.seite(r);
-            let (s, c) = w.to_radians().sin_cos();
-            let mitte = z.ort + Pt::new(c, s) * (ab + 0.01);
-            let unten = fussboden[r.ebene] + r.hoehe;
-            (r.ebene, prisma(&rechteck(mitte, w, 0.01, r.breite * 0.5), unten, unten + r.hoch, Farbe::Deckel))
-        };
-        z.reinigung.iter().map(je).collect()
-    }
 }
+
+/// Türchen der Reinigungsöffnungen, 2 cm vor der Außenseite.
+pub(crate) fn tueren(z: &Zug, fussboden: &[f64]) -> Vec<(usize, Stueck)> {
+    let je = |r: &Reinigung| {
+        let (w, ab) = z.seite(r);
+        let (s, c) = w.to_radians().sin_cos();
+        let mitte = z.ort + Pt::new(c, s) * (ab + 0.01);
+        let unten = fussboden[r.ebene] + r.hoehe;
+        (r.ebene, prisma(&rechteck(mitte, w, 0.01, r.breite * 0.5), unten, unten + r.hoch, Farbe::Deckel))
+    };
+    z.reinigung.iter().map(je).collect()
+}
+
 impl Ofenstand {
     fn stuecke(&self) -> Vec<Stueck> {
         let f = &self.angabe;
@@ -198,7 +199,7 @@ impl Stand {
                     neu(i.min(n - 1), i, z.stuecke(von, bis));
                 }
             }
-            for (ebene, t) in z.tueren(&self.fussboden) {
+            for (ebene, t) in tueren(&z.angabe, &self.fussboden) {
                 neu(ebene, ebene, vec![t]);
             }
         }
@@ -213,7 +214,7 @@ impl Stand {
     pub fn ganz(&self, kennung: &str) -> Vec<Stueck> {
         if let Some(z) = self.zuege.iter().find(|z| zugkennung(z.id) == kennung) {
             let mut out = z.stuecke(z.unten, z.oben);
-            out.extend(z.tueren(&self.fussboden).into_iter().map(|t| t.1));
+            out.extend(tueren(&z.angabe, &self.fussboden).into_iter().map(|t| t.1));
             return out;
         }
         self.oefen.iter().filter(|f| ofenkennung(f.id) == kennung).flat_map(Ofenstand::stuecke).collect()

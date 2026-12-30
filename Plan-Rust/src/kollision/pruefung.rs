@@ -87,6 +87,8 @@ pub(crate) struct Ergebnis {
     pub bereiche: usize,
     /// Fehlende Vorgaben und nicht prüfbare Teile.
     pub luecken: Vec<String>,
+    /// Bestätigte, hergestellte Öffnungen der zugehörigen Strecke.
+    pub durchgaenge: Vec<String>,
     /// Ausnahmen, deren Befund es nicht mehr gibt.
     pub erledigt: Vec<String>,
 }
@@ -100,6 +102,36 @@ impl Ergebnis {
     pub fn text(&self) -> String {
         let teile = Art::ALLE.map(|a| format!("{}: {}", a.titel(), self.zahl(a)));
         format!("{} · offen: {}", teile.join(" · "), self.offen())
+    }
+}
+
+impl Befund {
+    pub fn lage(&self, b: &Book) -> String {
+        let m = |v: f64| format!("{v:.3}").replace('.', ",").replace('-', "−");
+        format!("{} · X {} m · Y {} m · Z {} m über Projekt-Null",
+            b.level_name(self.ix), m(self.p.x), m(self.p.y), m(self.z))
+    }
+}
+
+impl Ergebnis {
+    /// Klartext für die Zwischenablage. Auch die Grenzen der Prüfung
+    /// gehören zur Ausgabe, unabhängig vom gerade gewählten Listenfilter.
+    pub fn bericht(&self, b: &Book) -> String {
+        let mut zeilen = vec!["Kollisionen und Wartungsräume".to_owned(), self.text(),
+            format!("{} Strecken · {} Wartungsbereiche · Maße je Achse", self.strecken, self.bereiche)];
+        for f in &self.befunde {
+            zeilen.push(format!("\n{} · {} · {}", f.art.titel(), f.zustand.titel(), f.schluessel));
+            zeilen.push(f.titel.clone());
+            zeilen.push(f.lage(b));
+            zeilen.push(f.text.clone());
+            if let Some(a) = b.kollisionen.ausnahmen.get(&f.schluessel) {
+                zeilen.push(format!("Ausnahme vom {} · {} · {}", a.datum, a.begruendung, a.beleg.kurz()));
+            }
+        }
+        zeilen.extend(self.durchgaenge.iter().map(|t| format!("Hergestellter Durchbruch · {t}")));
+        zeilen.extend(self.luecken.iter().map(|t| format!("Nicht vollständig geprüft · {t}")));
+        zeilen.extend(self.erledigt.iter().map(|t| format!("Ausnahme ohne aktuellen Befund · {t}")));
+        zeilen.join("\n")
     }
 }
 
@@ -159,6 +191,7 @@ struct Fund<'a> {
     wer: (String, String),
     ix: usize,
     t: Treffer,
+    mass: Option<[f64; 2]>,
     vorgabe: Option<&'a Mindestabstand>,
     zweck: &'a str,
 }
@@ -166,10 +199,14 @@ impl Fund<'_> {
     fn befund(self) -> Befund {
         let t = self.t;
         let abstand = t.abstand.zip(self.vorgabe).map(|(a, v)| [a * 1000., v.mm]);
-        let (titel, text) = match self.art {
+        let (titel, mut text) = match self.art {
             Art::Ueberschneidung => (
                 format!("{} schneidet {}", self.wer.1, t.titel),
-                "Beide belegen denselben Raum. Durchbruch abstimmen oder umlegen.".to_owned(),
+                if t.geschoss.is_some() && gesamt::eigener_koerper(&t.objekt) {
+                    "Die Leitung belegt einen Bauteil- oder Schutzbereich. Leitung umlegen. Hier ist kein Durchbruch möglich.".to_owned()
+                } else {
+                    "Beide belegen denselben Raum. Verlauf prüfen.".to_owned()
+                },
             ),
             Art::Wartung => (
                 format!("{} · {}", self.wer.1, t.titel),
@@ -184,12 +221,17 @@ impl Fund<'_> {
                 )
             }
         };
+        if let Some([breite, hoehe]) = self.mass {
+            if t.geschoss.is_some() {
+                text.push_str(&format!(" Außenmaß {} × {} mm.", zahl(breite), zahl(hoehe)));
+            }
+        }
         Befund {
             schluessel: format!("{}/{}/{}", self.art.kennung(), self.id, t.objekt),
             art: self.art,
             titel,
             text,
-            ix: self.ix,
+            ix: t.geschoss.unwrap_or(self.ix),
             p: t.p,
             z: t.z,
             teile: [self.wer, (t.objekt, t.titel)],
@@ -201,6 +243,7 @@ impl Fund<'_> {
 
 /// Prüft das Modell. `None` nach einem Abbruch.
 pub(crate) fn pruefen(d: &Doc, b: &Book, umfang: Umfang, stop: &AtomicBool) -> Option<Ergebnis> {
+    let modell = gesamt::Modell::neu(b, stop)?;
     let angaben = &b.kollisionen;
     let (strecken, ohne_lage) = gesamt::strecken(b);
     let mut e = Ergebnis { strecken: strecken.len(), bereiche: angaben.bereiche.len(), ..Default::default() };
@@ -214,11 +257,12 @@ pub(crate) fn pruefen(d: &Doc, b: &Book, umfang: Umfang, stop: &AtomicBool) -> O
             continue;
         }
         let vorgabe = angaben.abstand(&s.netz, Gegen::Bauteil);
-        for t in s.gegen_bauteile(vorgabe.map_or(0., |v| v.mm / 1000.), d, b) {
+        for t in s.gegen_bauteile(&modell, vorgabe.map_or(0., |v| v.mm / 1000.), d, b) {
             funde.push(strecke_fund(s, t, vorgabe));
         }
         // Jedes Paar einmal, unter der kleineren Nummer.
         for andere in &strecken[i + 1..] {
+            if stop.load(Ordering::Relaxed) { return None; }
             let vorgabe = [s, andere]
                 .into_iter()
                 .filter_map(|x| angaben.abstand(&x.netz, Gegen::Leitung))
@@ -238,9 +282,9 @@ pub(crate) fn pruefen(d: &Doc, b: &Book, umfang: Umfang, stop: &AtomicBool) -> O
         }
         match raum(w, b) {
             Ok((ix, q)) => {
-                for t in gesamt::im_raum(&q, &strecken, d, b) {
+                for t in gesamt::im_raum(&modell, &q, &strecken, d, b) {
                     let wer = (format!("bereich/{id}"), format!("{} {}", kennung(*id), w.name));
-                    funde.push(Fund { art: Art::Wartung, id: *id, wer, ix, t, vorgabe: None, zweck: w.zweck.trim() });
+                    funde.push(Fund { art: Art::Wartung, id: *id, wer, ix, t, mass: None, vorgabe: None, zweck: w.zweck.trim() });
                 }
             }
             Err(f) => e.luecken.push(format!("Nicht geprüft. {f}")),
@@ -248,6 +292,7 @@ pub(crate) fn pruefen(d: &Doc, b: &Book, umfang: Umfang, stop: &AtomicBool) -> O
     }
     e.befunde = funde.into_iter().map(Fund::befund).collect();
     for f in &mut e.befunde {
+        if stop.load(Ordering::Relaxed) { return None; }
         f.zustand = zustand(f, d, b);
     }
     e.befunde.sort_by(|x, y| {
@@ -255,6 +300,19 @@ pub(crate) fn pruefen(d: &Doc, b: &Book, umfang: Umfang, stop: &AtomicBool) -> O
         rang(x).cmp(&rang(y)).then_with(|| x.titel.cmp(&y.titel))
     });
     if umfang == Umfang::Alles {
+        e.luecken.extend(modell.luecken);
+        for (nr,x) in &b.durchbrueche.0 {
+            if stop.load(Ordering::Relaxed) { return None; }
+            let db = crate::durchbruch::kennung(*nr);
+            if crate::durchbruch::stand(*nr,d,b) == Some(crate::durchbruch::Stand::Hergestellt) {
+                if let Some(a) = b.durchbruchsanfragen.liste.get(nr) {
+                    e.durchgaenge.push(format!("{db} · {} · {} · {} × {} mm",
+                        a.namen[0],a.namen[1],zahl(1000.*x.lage.breite),zahl(1000.*x.lage.hoehe)));
+                }
+            } else {
+                e.luecken.push(format!("{db} · Öffnung vorhanden. Zustimmung und aktuelle Lage erneut prüfen."));
+            }
+        }
         luecken(&mut e, &strecken, &ohne_lage, angaben);
         let da = |k: &str| e.befunde.iter().any(|f| f.schluessel == k);
         e.erledigt = angaben.ausnahmen.keys().filter(|k| !da(k)).cloned().collect();
@@ -267,6 +325,7 @@ fn strecke_fund<'a>(s: &Strecke, t: Treffer, vorgabe: Option<&'a Mindestabstand>
         id: s.id,
         wer: (format!("route/{}", s.id), s.titel.clone()),
         ix: s.ix,
+        mass: Some(s.rohr().halb.map(|v| v * 2000.)),
         t,
         vorgabe,
         zweck: "",
@@ -301,17 +360,27 @@ pub(super) fn beteiligte(f: &Befund, d: &Doc, b: &Book) -> R<Vec<Beteiligt>> {
         out.push(Beteiligt { schluessel: schluessel.clone(), name: name.clone(), stand });
     }
     if let Some([_, gefordert]) = f.abstand {
+        let gegen = if f.teile[1].0.starts_with("route/") { Gegen::Leitung } else { Gegen::Bauteil };
+        let regeln: Vec<_> = f.teile.iter().filter_map(|(key,_)| {
+            let id = key.strip_prefix("route/")?.parse::<u32>().ok()?;
+            let netz = gesamt::netz_der_strecke(b,id)?;
+            b.kollisionen.abstand(&netz,gegen)
+        }).collect();
         out.push(Beteiligt {
             schluessel: "abstand".into(),
             name: "Geforderter Mindestabstand".into(),
-            stand: crate::folgen::checksum(&gefordert)?,
+            stand: crate::folgen::checksum(&(gefordert,regeln))?,
         });
     }
     Ok(out)
 }
 fn stand(schluessel: &str, d: &Doc, b: &Book) -> Option<String> {
     let Some(id) = schluessel.strip_prefix("bereich/") else {
-        return gesamt::fingerabdruck(schluessel, d, b);
+        let stand = gesamt::fingerabdruck(schluessel, d, b)?;
+        // Nur Ausnahmen, nicht die Zustimmung zu ihrem eigenen Durchbruch,
+        // hängen auch von den bereits ausgeführten Öffnungen ab.
+        let offen: Vec<_> = b.durchbrueche.0.iter().filter(|(_,x)| x.bauteil.objekt(b) == schluessel).collect();
+        return if offen.is_empty() { Some(stand) } else { crate::folgen::checksum(&(stand,offen)).ok() };
     };
     let w = b.kollisionen.bereiche.get(&id.parse().ok()?)?;
     let (_, q) = raum(w, b).ok()?;
@@ -323,7 +392,10 @@ fn zustand(f: &Befund, d: &Doc, b: &Book) -> Zustand {
     if let Some(a) = b.kollisionen.ausnahmen.get(&f.schluessel) {
         let heute = beteiligte(f, d, b).unwrap_or_default();
         let gleich = |t: &&Beteiligt| heute.iter().any(|h| h.schluessel == t.schluessel && h.stand == t.stand);
-        let anders: Vec<String> = a.teile.iter().filter(|t| !gleich(t)).map(|t| t.name.clone()).collect();
+        let mut anders: Vec<String> = a.teile.iter().filter(|t| !gleich(t)).map(|t| t.name.clone()).collect();
+        if anders.is_empty() && heute.len() != a.teile.len() {
+            anders.push("Prüfbezug".into());
+        }
         return if anders.is_empty() { Zustand::Ausnahme } else { Zustand::Verfallen(anders) };
     }
     if f.art == Art::Ueberschneidung {

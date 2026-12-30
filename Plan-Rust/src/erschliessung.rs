@@ -464,7 +464,7 @@ impl Erschliessung {
     }
 
     /// Öffnung, die das Bauteil am aktuellen Modell braucht.
-    fn soll(&self, b: Bauteil, book: &Book, h: &Hoehen) -> R<Option<Bereich>> {
+    pub(crate) fn soll(&self, b: Bauteil, book: &Book, h: &Hoehen) -> R<Option<Bereich>> {
         let id = self.bereich(b).unwrap_or(0);
         match b {
             Bauteil::Rampe(r) => {

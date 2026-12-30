@@ -68,6 +68,10 @@ pub(super) fn evaluate(
     d: &Doc,
     b: &Book,
 ) -> Resultat {
+    auswerten(via, axis, c, g, d, b, &koerper::Modell::direkt(b))
+}
+
+fn auswerten(via: &[Pt], axis: Edge, c: Config, g: &Network, d: &Doc, b: &Book, modell: &koerper::Modell) -> Resultat {
     let mut list = vec![axis.a];
     list.extend_from_slice(via);
     list.push(axis.b);
@@ -132,7 +136,7 @@ pub(super) fn evaluate(
             }
         }
         edges.push(e);
-        for hit in findings(e, c, g, d, b) {
+        for hit in befunde(e, c, g, d, b, false, modell) {
             if let Some(old) = res.hits.iter_mut().find(|h| h.key == hit.key) {
                 if hit.hard && !old.hard {
                     *old = hit
@@ -220,8 +224,9 @@ pub(super) fn candidates(c: Config, e: Edge, d: &Doc, b: &Book, g: &Network) -> 
 }
 pub(super) fn paths(c: Config, e: Edge, g: &Network, d: &Doc, b: &Book) -> Vec<Way> {
     let mut valid = vec![];
+    let modell = koerper::Modell::direkt(b);
     for via in candidates(c, e, d, b, g) {
-        let q = evaluate(&via, e, c, g, d, b);
+        let q = auswerten(&via, e, c, g, d, b, &modell);
         if q.free() && q.bends == via.len() {
             let v = normal(direction(e.a, e.b));
             let offset =
@@ -486,6 +491,7 @@ impl Inquiry {
             depth: h.depth,
             tray_mm: c.tray,
             part_mm: c.part,
+            plattenstand: h.plattenstand.clone(),
         })
     }
     pub fn current(&self, g: &Network, d: &Doc, b: &Book) -> bool {
@@ -507,6 +513,7 @@ impl Inquiry {
             h.hard
                 && h.structure
                 && h.key == self.object
+                && h.plattenstand == self.plattenstand
                 && h.p.dist(self.p) < 0.0001
                 && (h.z - self.z).abs() < 0.0001
                 && (h.depth - self.depth).abs() < 0.0001

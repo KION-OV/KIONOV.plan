@@ -39,10 +39,6 @@ impl Dienst {
     pub fn aktuell(&self, revision: [u64; 2]) -> Option<&Ergebnis> {
         self.ergebnis.as_ref().filter(|e| e.0 == revision).map(|e| &e.1)
     }
-    /// Letztes Ergebnis, auch wenn der Plan inzwischen weiter ist.
-    pub fn letztes(&self) -> Option<&Ergebnis> {
-        self.ergebnis.as_ref().map(|e| &e.1)
-    }
     pub fn fehler(&self, revision: [u64; 2]) -> Option<&'static str> {
         (self.fehler == Some(revision)).then_some(ABSTURZ)
     }
@@ -90,7 +86,7 @@ impl Plan {
     /// geöffneten Bereich ruht der Dienst.
     pub(crate) fn kollision_takt(&mut self, c: &eframe::egui::Context) {
         let ohne = self.book.durchbruchsanfragen.leer() && self.book.durchbrueche.leer();
-        if !self.kollision.open && self.book.kollisionen.leer() && ohne {
+        if !self.kollision.open && self.kollision.wahl.is_none() && self.book.kollisionen.leer() && ohne {
             self.kollision.dienst.ruhen();
             return;
         }
