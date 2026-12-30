@@ -638,7 +638,6 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
                 match fach.am_plan(&m.zones[f.from].id, f.wall, o.id, &o.token) {
                     Ok(()) => {
                         e.choice = f.from;
-                        e.suche.clear();
                         e.error.clear();
                         e.fachansicht.solo = false;
                     }
@@ -647,9 +646,7 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
             }
         }
     } else if let Some(i) = gewaehlt {
-        if e.waehle_zone(i) {
-            e.suche.clear();
-        }
+        e.waehle_zone(i);
     }
 }
 // Ergebnisse

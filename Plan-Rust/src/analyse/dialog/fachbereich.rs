@@ -218,7 +218,6 @@ impl Editor {
         if let Some(id) = f.raum(p) {
             if let Some(i) = self.model.zones.iter().position(|z| z.id == id) {
                 if i != self.choice {
-                    self.suche.clear();
                     self.error.clear();
                 }
                 self.choice = i;

@@ -2,11 +2,15 @@
 use super::*;
 
 pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
+    let passt = |name: &str, nutzung: &str, suche: &str| {
+        suche.is_empty() || name.to_lowercase().contains(suche) || nutzung.to_lowercase().contains(suche)
+    };
     ui.horizontal(|ui| {
         ui.label(bold("Räume", 14.));
+        let feldbreite = (ui.available_width() - 115.).clamp(72., 175.);
         if ui.add(
             TextEdit::singleline(&mut e.suche)
-                .desired_width(175.)
+                .desired_width(feldbreite)
                 .hint_text("Name oder Nutzung"),
         ).changed() {
             e.sichtbar = None;
@@ -15,7 +19,16 @@ pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
             e.suche.clear();
             e.sichtbar = None;
         }
-        if ui.available_width() > 200. {
+        let text = e.suche.trim().to_lowercase();
+        if e.model.zones.get(e.choice).is_some_and(|z| !passt(&z.name, &z.usage, &text)) {
+            if ui.small_button(bold("Auswahl", 11.).color(crate::app::WARNUNG))
+                .on_hover_text("Der gewählte Raum liegt außerhalb des Filters. Filter löschen und zur Auswahl springen.")
+                .clicked()
+            {
+                e.suche.clear();
+                e.sichtbar = None;
+            }
+        } else if ui.available_width() > 200. {
             ui.label(txt("Alle Geschosse · Planmodell"));
         }
     });
@@ -25,11 +38,7 @@ pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
         .zones
         .iter()
         .enumerate()
-        .filter(|(_, z)| {
-            text.is_empty()
-                || z.name.to_lowercase().contains(&text)
-                || z.usage.to_lowercase().contains(&text)
-        })
+        .filter(|(_, z)| passt(&z.name, &z.usage, &text))
         .collect();
     if liste.is_empty() {
         ui.label(txt(
@@ -194,7 +203,6 @@ impl Editor {
         }
         if let Some(i) = gewaehlt {
             if self.waehle_zone(i) {
-                self.suche.clear();
                 if self.tab > 2 && !self.ist_bauphysik() {
                     self.tab = 0;
                 }
