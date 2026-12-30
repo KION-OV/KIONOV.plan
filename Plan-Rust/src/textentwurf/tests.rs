@@ -175,6 +175,10 @@ fn derselbe_text_ergibt_zwei_verschiedene_haeuser() {
     // In B liegen alle Aufenthaltsräume im Süden.
     assert!(b.bilanz.licht.iter().all(|l| l.himmel == [Himmel::Sued]));
 
+    // Der Entwurf nennt, was am Dach noch fehlt.
+    assert!(a.entwurf.hinweise.iter().any(|h| h.contains("5,6 m") && h.contains("Pfette")), "{:?}", a.entwurf.hinweise);
+    assert!(!b.entwurf.hinweise.iter().any(|h| h.contains("Pfette")));
+
     // Holz über dem Eingangsgeschoss, Beton im Gelände, Hang um ein Geschoss.
     for f in &alle {
         let h = f.book.house.as_ref().unwrap();

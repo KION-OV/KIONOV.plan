@@ -80,6 +80,18 @@ Entwurfsregel: Fensterfläche mindestens ein Achtel der Bodenfläche, also 0,125
 | Haus 2, Kind, Süden | 1,698 m² | Fenster 2,091 m² | 0,154 |
 | Haus 2, Schlafen, Süden | 2,055 m² | Fenster 2,091 m² | 0,127 |
 
-## 5 Zulässige Abweichung
+## 5 Holzbalkendecke
+
+Größte Stützweite: 6,00 m im Treppenraum. Balken 120 × 280 mm alle 0,625 m, ständige Last 2,3 kN/m², Nutzlast 1,5 kN/m². Das ist eine Entwurfsrechnung für einen einzelnen Balken und kein Nachweis.
+
+- Bemessungslast: (1,35 × 2,3 + 1,5 × 1,5) × 0,625 = 3,35 kN/m
+- Biegemoment: 3,35 × 6,00² / 8 = 15,1 kNm
+- Widerstandsmoment: 0,12 × 0,28² / 6 = 1,568 · 10⁻³ m³
+- Biegespannung: 15,1 / 1,568 = 9,6 N/mm². Mit 14,8 N/mm² zulässig (C24, mittlere Lastdauer) sind das 65 %.
+- Durchbiegung: 5 × 2,375 × 6,00⁴ / (384 × 11 · 10⁶ × 2,195 · 10⁻⁴) = 0,0166 m, also 1/361 der Stützweite
+
+Mit 240 mm Höhe wären es 1/234. Deshalb gelten 280 mm.
+
+## 6 Zulässige Abweichung
 
 Längen und Flächen dürfen um höchstens 0,02 m oder 0,02 m² abweichen, Stückzahlen gar nicht.

@@ -383,6 +383,13 @@ pub(crate) fn entwerfen(typ: Typ, v: &Verstaendnis) -> R<Entwurf> {
             if hoch == 1 { "liegt" } else { "liegen" }
         ));
     }
+    if e.dach != Dachform::Flach {
+        let weit = if e.dach == Dachform::Pult { e.tiefe } else { e.tiefe / 2. };
+        e.hinweise.push(format!(
+            "Die Sparren überbrücken im Grundriss rund {} m. Eine Pfette dazwischen ist noch nicht geplant.",
+            super::zahl(weit, 1)
+        ));
+    }
     if v.werte.gelaende == Gelaende::Hang && e.eingang == 0 {
         e.hinweise.push("Ohne Untergeschoss steht die Südseite über dem Gelände. Wie das Haus dort gegründet wird, ist offen.".into());
     }

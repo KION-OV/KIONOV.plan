@@ -391,7 +391,10 @@ fn zeile(ui: &mut Ui, f: Feld, v: &Verstaendnis, p: &mut Angaben) -> bool {
     ui.push_id((ID, "zeile", f), |ui| {
         ui.horizontal(|ui| {
             ui.set_min_height(36.);
-            ui.add_sized([170., 24.], Label::new(txt(f.titel()).size(13.)).truncate().halign(Align::Min));
+            ui.allocate_ui_with_layout(vec2(170., 24.), Layout::left_to_right(Align::Center), |ui| {
+                ui.set_width(170.);
+                ui.add(Label::new(txt(f.titel()).size(13.)).truncate());
+            });
             neu = match f {
                 Feld::Wohnungen => ganz(ui, w.wohnungen, *WOHNUNGEN.start(), *WOHNUNGEN.end(), &mut p.wohnungen),
                 Feld::Barrierefrei => ganz(ui, w.barrierefrei, 0, w.wohnungen, &mut p.barrierefrei),

@@ -230,10 +230,11 @@ pub(super) fn loecher(p: &mut Plan, g: &Geschoss, ausbau: bool) -> R<()> {
     Ok(())
 }
 
-/// Holzbalkendecke unter dem Geschoss. Sie spannt von Norden nach Süden.
+/// Holzbalkendecke unter dem Geschoss. Sie spannt von Norden nach Süden, im
+/// Treppenraum über 6,00 m. Die Höhe folgt aus `Test/KI-08/Handrechnung.md`.
 fn holzdecke(p: &mut Plan, ix: usize) -> R<()> {
     geschoss(p, ix)?;
-    let lage = Balkenlage { breite: 0.12, hoehe: 0.24, richtung: 90., ..Default::default() };
+    let lage = Balkenlage { breite: 0.12, hoehe: 0.28, richtung: 90., ..Default::default() };
     let h = p.book.house.as_ref().ok_or("Das Gebäude fehlt.")?;
     if h.levels[ix].plate.holz == Some(lage) {
         return Ok(());

@@ -72,8 +72,8 @@ fn grundrisse(f: &Fertig) -> String {
 }
 
 /// Malt ein Bild der Oberfläche ohne Grafikkarte. Genügt zur Sichtprüfung.
-fn malen(c: &Context, p: &mut Plan, groesse: [usize; 2]) -> image::RgbaImage {
-    let mut texturen: HashMap<TextureId, image::RgbaImage> = HashMap::new();
+type Texturen = HashMap<TextureId, image::RgbaImage>;
+fn malen(c: &Context, p: &mut Plan, texturen: &mut Texturen, groesse: [usize; 2]) -> image::RgbaImage {
     let mut letzte = None;
     for _ in 0..4 {
         let eingabe = RawInput {
@@ -167,6 +167,9 @@ fn abbildungen() {
                     for k in &s.werte {
                         let _ = writeln!(blatt, "{kurz};{titel};{};{} {}", k.name, super::zahl(k.wert, 1), k.einheit);
                     }
+                    for m in &s.meldungen {
+                        let _ = writeln!(blatt, "{kurz};{titel};Meldung;{}", m.text);
+                    }
                     for o in &s.offen {
                         let _ = writeln!(blatt, "{kurz};{titel};offen;{o}");
                     }
@@ -181,17 +184,18 @@ fn abbildungen() {
     std::fs::write(ziel.join("Bilanz.csv"), blatt).unwrap();
 
     let c = Context::default();
+    let mut texturen = Texturen::new();
     let mut p = Box::new(Plan::new(&c));
     p.entry.open = false;
     p.konto.ohne_ki();
     p.textentwurf_oeffnen();
     p.textentwurf_schreiben(TEXT);
-    malen(&c, &mut p, [1440, 900]).save(ziel.join("1-Annahmen.png")).unwrap();
+    malen(&c, &mut p, &mut texturen, [1440, 900]).save(ziel.join("1-Annahmen.png")).unwrap();
     p.textentwurf_starten(&c).unwrap();
     p.textentwurf_warten();
-    malen(&c, &mut p, [1440, 900]).save(ziel.join("2-Varianten.png")).unwrap();
-    malen(&c, &mut p, [1280, 720]).save(ziel.join("3-Varianten-1280.png")).unwrap();
-    malen(&c, &mut p, [720, 900]).save(ziel.join("4-Schmal.png")).unwrap();
+    malen(&c, &mut p, &mut texturen, [1440, 900]).save(ziel.join("2-Varianten.png")).unwrap();
+    malen(&c, &mut p, &mut texturen, [1280, 720]).save(ziel.join("3-Varianten-1280.png")).unwrap();
+    malen(&c, &mut p, &mut texturen, [720, 900]).save(ziel.join("4-Schmal.png")).unwrap();
     p.textentwurf_ganz_uebernehmen(0).unwrap();
-    malen(&c, &mut p, [1440, 900]).save(ziel.join("5-Uebernommen.png")).unwrap();
+    malen(&c, &mut p, &mut texturen, [1440, 900]).save(ziel.join("5-Uebernommen.png")).unwrap();
 }
