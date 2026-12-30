@@ -433,3 +433,61 @@ fn skizze_l_form_anbau_und_ruecknahme() {
     let second = r.prepare(&p, None, None).unwrap();
     assert_eq!(second.book.house.unwrap().levels[1].plan.items.len(), 4);
 }
+
+/// Zwei Referenzmaße, die sich bei isotroper Kalibrierung widersprechen.
+/// Türen und Fenster auf unterschiedlichen Achsen brauchen denselben Bezug wie die Wand.
+#[test]
+fn skizze_kontrollmass_bild_wand_oeffnung_und_speichern() {
+    use super::{kontrollmass::Wahl,linien::{Lines,dist},skizze::Sketch};
+    let p=blank();
+    let mut s=Sketch{
+        lines:Lines{
+            ring:vec![[10.,10.],[970.,10.],[970.,670.],[10.,670.]],
+            inside:vec![],
+            cuts:vec![(0,0.5,200.,true),(1,0.5,165.,false)]
+        },
+        reference:vec![[10.,10.],[970.,10.]],
+        kontrollpunkte:vec![[10.,670.],[10.,10.]],
+        length:4.8, querlaenge:3.60, shift:[4.5,-2.5], angle:31.,
+        ..Default::default()
+    };
+    assert!(s.prepare(&p,None,None).is_err());
+    let k=s.vergleich(Wahl::NurBezug).unwrap();
+    assert!((k.skizze(s.scale().unwrap())-3.3).abs()<1e-10);
+    s.wahl=Some(Wahl::NurBezug);
+    let roh=s.prepare(&p,None,None).unwrap();
+    let laenge=|d:&Doc,i:usize|d.items[i].a.dist(d.items[i].b);
+    assert!((laenge(&roh.doc,1)-3.30).abs()<1e-8);
+    let tuer=roh.doc.items.iter().find(|it|it.kind==Kind::Door).unwrap();
+    assert!((tuer.a.dist(tuer.b)-0.825).abs()<1e-8);
+    s.wahl=Some(Wahl::QuerAnpassen);
+    let korr=s.prepare(&p,None,None).unwrap();
+    assert!(p.doc.items.is_empty());
+    assert_eq!(korr.doc.items.len(),6);
+    assert!((laenge(&korr.doc,0)-4.80).abs()<1e-8);
+    assert!((laenge(&korr.doc,1)-3.60).abs()<1e-8);
+    let loch=|art|korr.doc.items.iter().find(|it|it.kind==art).map(|w|w.a.dist(w.b)).unwrap();
+    assert!((loch(Kind::Door)-0.90).abs()<1e-8);
+    assert!((loch(Kind::Window)-1.0).abs()<1e-8);
+    let (_,b)=crate::detail::decode(crate::detail::encode(&korr.doc,&korr.book).as_bytes()).unwrap();
+    let v=&b.skizzen[0];
+    assert_eq!(v.abgleich.unwrap().wahl,Wahl::QuerAnpassen);
+    for (a,w) in s.lines.ring.iter().zip(&korr.doc.items) {
+        assert!(v.world(*a).dist(w.a)<1e-8);
+        assert!(dist(*a,v.bildpunkt(w.a))<1e-8);
+    }
+    let mut bad=v.clone();
+    let alt=bad.abgleich.unwrap().bezug;
+    bad.abgleich.as_mut().unwrap().kontrolle=alt;
+    assert!(Vorlage::validate(&[bad]).is_err());
+    s.kontrollpunkte=vec![[100.,200.],[100.+500.,205.]];
+    assert!(s.prepare(&p,None,None).is_err());
+    s.reference=vec![[400.,100.],[800.,400.]];
+    s.kontrollpunkte=vec![[300.,600.],[180.,760.]];
+    s.length=5.;
+    s.querlaenge=2.2;
+    let v=s.placement().unwrap();
+    let messung=|a:&[XY]|v.world(a[0]).dist(v.world(a[1]));
+    assert!((messung(&s.reference)-5.).abs()<1e-9);
+    assert!((messung(&s.kontrollpunkte)-2.2).abs()<1e-9);
+}

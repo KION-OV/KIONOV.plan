@@ -1,4 +1,5 @@
 //! ENT-03. Aus der Vorschau wird ein einziger, rein ergänzender Modellschritt.
+use super::kontrollmass::{Abgleich, Wahl};
 use super::linien::{dist, Lines};
 use super::*;
 use crate::raumdaten::auftrag::{Angabe, Auftrag, Bezug};
@@ -12,6 +13,8 @@ pub(crate) struct Vorlage {
     pub png: String,
     pub stroke: Vec<XY>,
     pub assumed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) abgleich: Option<Abgleich>,
 }
 impl Vorlage {
     pub fn validate(layers: &[Self]) -> R<()> {
@@ -20,6 +23,9 @@ impl Vorlage {
             return Err("Zu viele Skizzen im Projekt. Kleinere Ausschnitte wählen.".into());
         }
         for layer in layers {
+            if let Some(k) = layer.abgleich {
+                k.pruefen(layer.scale)?;
+            }
             if layer.level >= crate::gebaeude::MAX_LEVELS
                 || !(0.0..=100.).contains(&layer.scale)
                 || layer.scale == 0.
@@ -39,9 +45,22 @@ impl Vorlage {
         }
         Ok(())
     }
-    pub fn world(&self, [x, y]: XY) -> Pt {
+    pub fn world(&self, p: XY) -> Pt {
+        let [x, y] = self
+            .abgleich
+            .map_or(p, |k| k.transform(self.scale, p, false));
         let (s, c) = self.angle.to_radians().sin_cos();
         point(self.origin) + Pt::new(c * x - s * y, s * x + c * y) * self.scale
+    }
+    pub(super) fn bildpunkt(&self, a: Pt) -> XY {
+        let p = a - point(self.origin);
+        let (s, c) = self.angle.to_radians().sin_cos();
+        let q = [
+            (c * p.x + s * p.y) / self.scale,
+            (c * p.y - s * p.x) / self.scale,
+        ];
+        self.abgleich
+            .map_or(q, |k| k.transform(self.scale, q, true))
     }
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +69,9 @@ pub(super) struct Sketch {
     pub stroke: Vec<XY>,
     pub reference: Vec<XY>,
     pub length: f64,
+    pub kontrollpunkte: Vec<XY>,
+    pub querlaenge: f64,
+    pub wahl: Option<Wahl>,
     pub assumed: bool,
     pub labels: Vec<(XY, String)>,
     pub widths: XY,
@@ -67,6 +89,9 @@ impl Default for Sketch {
             stroke: vec![],
             reference: vec![],
             length: 0.,
+            kontrollpunkte: vec![],
+            querlaenge: 0.,
+            wahl: None,
             assumed: false,
             labels: vec![],
             widths: default_widths(),
@@ -84,7 +109,7 @@ impl Sketch {
         let [a, b] = self.reference.as_slice() else {
             return Err("Zwei Punkte für das Bezugsmaß setzen.".into());
         };
-        if dist(*a, *b) < 5. || !(0.01..=500.).contains(&self.length) {
+        if !dist(*a, *b).is_finite() || dist(*a, *b) < 5. || !(0.01..=500.).contains(&self.length) {
             return Err("Längere Strecke wählen und ihre Länge in Metern eingeben.".into());
         }
         Ok(self.length / dist(*a, *b))
@@ -94,6 +119,7 @@ impl Sketch {
             level: self.level,
             origin: [0.; 2],
             scale: self.scale()?,
+            abgleich: self.abgleich()?,
             angle: self.angle,
             png: String::new(),
             stroke: self.stroke.clone(),
@@ -131,8 +157,9 @@ impl Sketch {
                 .edges()
                 .nth(i)
                 .ok_or("Öffnung einer Wand zuordnen.")?;
-            let width = w * view.scale;
-            let length = dist(a, b) * view.scale;
+            let mass = self.wandmass([a, b])?;
+            let width = w * mass;
+            let length = dist(a, b) * mass;
             if !t.is_finite()
                 || t * length < width / 2.
                 || (1. - t) * length < width / 2.
@@ -323,6 +350,16 @@ pub(crate) fn toggle(ui: &mut eframe::egui::Ui, b: &Book) {
     }
     if b.skizzen.iter().any(|v| v.level == b.index() && v.assumed) {
         ui.small("Skizze mit angenommenem Maßstab");
+    }
+    for (i, v) in b
+        .skizzen
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| v.level == b.index())
+    {
+        if let Some(k) = v.abgleich {
+            ui.small(format!("Skizze {} · {}", i + 1, k.hinweis(v.scale)));
+        }
     }
 }
 

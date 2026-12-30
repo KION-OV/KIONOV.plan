@@ -16,6 +16,7 @@ mod dialog;
 mod fassade;
 mod quelle;
 mod linien;
+mod kontrollmass;
 mod skizze;
 pub(crate) use skizze::{Vorlage, overlay, toggle};
 mod raumauftrag;

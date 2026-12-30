@@ -6,6 +6,7 @@ use super::super::{
 use super::*;
 use egui::{Color32, Pos2, Rect, Sense};
 use std::sync::Arc;
+mod masse;
 type State = (Sketch, Option<Arc<Photo>>);
 #[derive(Default, Copy, Clone, PartialEq)]
 enum Tool {
@@ -19,6 +20,7 @@ enum Tool {
     Door,
     Window,
     Measure,
+    Kontrolle,
     Crop,
     Label,
 }
@@ -177,6 +179,9 @@ impl Pad {
             if self.state.0.assumed {
                 ui.colored_label(RED, "Maßstab angenommen");
             }
+            if let (Ok(Some(k)), Ok(f)) = (self.state.0.abgleich(), self.state.0.scale()) {
+                ui.label(k.hinweis(f));
+            }
             if self.state.1.is_some() {
                 ui.label("Der sichtbare Bildausschnitt wird lokal im Projekt gespeichert.");
             }
@@ -297,28 +302,7 @@ impl Pad {
             }
         }
         ui.separator();
-        ui.label(bold("Maßstab", 15.));
-        if ui
-            .add_enabled(
-                !self.state.0.locked,
-                egui::Button::new("Zwei Punkte wählen"),
-            )
-            .clicked()
-        {
-            self.reset_tool(Tool::Measure);
-        }
-        ui.add_enabled_ui(!self.state.0.locked, |ui| {
-            number(ui, "Länge in m", &mut self.state.0.length, 0.0..=500.);
-        });
-        ui.checkbox(&mut self.state.0.assumed, "Länge als Annahme kennzeichnen");
-        match self.state.0.scale() {
-            Ok(s) => {
-                ui.small(format!("{:.2} mm je Bildpunkt", 1000. * s));
-            }
-            Err(e) => {
-                ui.small(e);
-            }
-        }
+        self.masse(ui);
         let sketch = &mut self.state.0;
         ui.checkbox(
             &mut sketch.locked,
@@ -327,7 +311,12 @@ impl Pad {
         if sketch.locked
             && matches!(
                 self.tool,
-                Tool::Corner | Tool::Pen | Tool::Split | Tool::Measure | Tool::Crop
+                Tool::Corner
+                    | Tool::Pen
+                    | Tool::Split
+                    | Tool::Measure
+                    | Tool::Kontrolle
+                    | Tool::Crop
             )
         {
             self.tool = Tool::Wall;
@@ -388,7 +377,11 @@ impl Pad {
                     }
                 });
             self.selected = Some(choice);
-            let scale = sketch.scale().ok();
+            let mass: Vec<_> = sketch
+                .lines
+                .edges()
+                .map(|e| sketch.wandmass(e).ok())
+                .collect();
             let n = sketch.lines.ring.len();
             let max = n + sketch.lines.inside.len();
             let (host, t, w, window) = &mut sketch.lines.cuts[choice];
@@ -406,7 +399,7 @@ impl Pad {
                 );
                 *host = h - 1;
                 ui.add(egui::Slider::new(t, 0.0..=1.).text("Mitte"));
-                if let Some(s) = scale {
+                if let Some(&Some(s)) = mass.get(*host) {
                     let mut width = *w * s;
                     if number(ui, "Breite in m", &mut width, 0.3..=8.) {
                         *w = width / s;
@@ -432,7 +425,7 @@ impl Pad {
                 number(ui, "Ecke 1 · X in m", &mut sketch.shift[0], -1000.0..=1000.);
                 number(ui, "Ecke 1 · Y in m", &mut sketch.shift[1], -1000.0..=1000.);
                 let first = sketch.lines.edges().next();
-                if let Some([a,b]) = first {
+                if let Some([dx,dy]) = first.and_then(|e|sketch.vektor(e).ok()) {
                     let doc = p.book.house.as_ref().filter(|h| sketch.level < h.levels.len())
                         .map_or(&p.doc, |h| h.doc(&p.doc, sketch.level));
                     if sketch.level < levels && !doc.items.is_empty() {
@@ -444,7 +437,7 @@ impl Pad {
                                     for (title,x,y) in [("ab Anfang",w.a,w.b),("ab Ende",w.b,w.a)] {
                                         if ui.button(title).clicked(){
                                             let direction = (y.y-x.y).atan2(y.x-x.x);
-                                            sketch.angle = (direction-(b[1]-a[1]).atan2(b[0]-a[0])).to_degrees();
+                                            sketch.angle = (direction-dy.atan2(dx)).to_degrees();
                                             sketch.shift = [x.x,x.y];
                                         }
                                     }
@@ -470,6 +463,9 @@ impl Pad {
         }
         ui.small(format!("Annahmen · Wände {:.0}/{:.0} cm, Höhe {:.2} m. Nummerierte Achsen und Öffnungen prüfen.",sketch.widths[0]*100.,sketch.widths[1]*100.,sketch.height));
         if primary(ui, "Entwurf prüfen") {
+            if matches!(self.tool, Tool::Measure | Tool::Kontrolle) && !self.pending.is_empty() {
+                return Err("Zweiten Messpunkt setzen oder die Eingabe abbrechen.".into());
+            }
             self.preview = Some(sketch.prepare(p, self.state.1.as_deref(), plot.as_ref())?);
             self.spatial = false;
         }
@@ -541,6 +537,7 @@ impl Pad {
                     Tool::Wall => "Anfang und Ende setzen. Nahe Wände rasten ein.",
                     Tool::Door | Tool::Window => "Beide Laibungen auf derselben Wand anklicken.",
                     Tool::Measure => "Anfang und Ende der bekannten Strecke wählen.",
+                    Tool::Kontrolle => "Zwei Punkte für die zweite bekannte Strecke wählen, möglichst quer zum Bezug.",
                     Tool::Crop => "Ausschnitt ab oben links im Uhrzeigersinn markieren.",
                     Tool::Label => "In den Raum klicken, dann rechts benennen.",
                     Tool::Split => "Auf die Außenkante klicken, um eine Ecke einzufügen.",
@@ -658,14 +655,7 @@ impl Pad {
             );
         };
         if let Ok(v) = s.placement() {
-            let inv = |a: Pt| {
-                let a = a - point(v.origin);
-                let (sn, c) = v.angle.to_radians().sin_cos();
-                pos([
-                    (c * a.x + sn * a.y) / v.scale,
-                    (c * a.y - sn * a.x) / v.scale,
-                ])
-            };
+            let inv = |a: Pt| pos(v.bildpunkt(a));
             if let Some(site) = plot {
                 painter.add(egui::Shape::closed_line(
                     site.ring.iter().copied().map(inv).collect(),
@@ -699,7 +689,7 @@ impl Pad {
             painter.circle_filled(pos(b), 4., color);
             let m = pos(a).lerp(pos(b), 0.5);
             let length = s
-                .scale()
+                .wandmass([a, b])
                 .map(|scale| format!(" · {:.2} m", scale * dist(a, b)))
                 .unwrap_or_default();
             painter.text(
@@ -755,6 +745,13 @@ impl Pad {
                 painter.line_segment([pos(e[0]), pos(e[1])], Stroke::new(1.5_f32, RED));
             }
         }
+        let blau = Color32::from_rgb(35, 83, 164);
+        for (i, &q) in s.kontrollpunkte.iter().enumerate() {
+            label(q, format!("K{}", i + 1), blau);
+        }
+        for k in s.kontrollpunkte.windows(2) {
+            painter.line_segment([pos(k[0]), pos(k[1])], Stroke::new(1.6, blau));
+        }
         if self.tool == Tool::Pen {
             for e in self.stroke.windows(2) {
                 painter.line_segment([pos(e[0]), pos(e[1])], Stroke::new(2_f32, INK));
@@ -791,13 +788,18 @@ impl Pad {
                     self.pending.push(q);
                 }
             }
-            Tool::Measure => {
+            Tool::Measure | Tool::Kontrolle => {
                 if s.locked {
                     return Err("Zuerst die Fixierung lösen.".into());
                 }
                 self.pending.push(q);
                 if self.pending.len() == 2 {
-                    s.reference = std::mem::take(&mut self.pending);
+                    if self.tool == Tool::Kontrolle {
+                        s.kontrollpunkte = std::mem::take(&mut self.pending);
+                    } else {
+                        s.reference = std::mem::take(&mut self.pending);
+                    }
+                    s.wahl = None;
                     self.tool = Tool::Move;
                 }
             }
