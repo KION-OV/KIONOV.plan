@@ -321,6 +321,10 @@ pub struct Model {
     pub fingerprint: String,
     pub zones: Vec<Zone>,
     pub faces: Vec<Face>,
+    /// Free wall segments entirely contained in one closed room. Both
+    /// sides belong to that room. Never add them to the transmission area.
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub partitions:Vec<Face>,
     pub horizontal: Vec<Deck>,
     #[serde(default)]
     pub gaps: Vec<serde_json::Value>,
@@ -397,7 +401,7 @@ impl Model {
         let n = self.zones.len();
         ensure!(
             (1..=20000).contains(&n)
-                && self.faces.len() <= 250000
+                && self.faces.len() + self.partitions.len() <= 250000
                 && self.horizontal.len() <= 250000,
             "Modellgröße / dimensione modello"
         );
@@ -431,10 +435,13 @@ impl Model {
                 .sum();
             ensure!(signed.abs() > 1e-8, "Kontur / contorno {}", z.id);
         }
-        for f in &self.faces {
+        for (partition,f) in self.faces.iter().map(|f|(false,f)).chain(self.partitions.iter().map(|f|(true,f))) {
             ensure!(
                 f.from < n
-                    && f.to.is_none_or(|k| k < n && k != f.from)
+                    && (if partition {
+                        f.to==Some(f.from) && self.zones[f.from].contains((f.a.v()+f.b.v())*0.5)
+                            && (f.gross-f.length()*self.zones[f.from].height).abs()<1e-4
+                    } else {f.to.is_none_or(|k| k < n && k != f.from)})
                     && f.length() > 1e-6
                     && f.gross > 0.
                     && f.opaque >= -1e-6
@@ -696,6 +703,7 @@ impl Model {
             faces,
             horizontal,
             gaps: vec![],
+            partitions: vec![],
             stale: false,
             questions: vec![],
         };
@@ -1223,6 +1231,8 @@ pub struct Case {
     pub scene:crate::engine::scene::Scene,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     pub sound_paths:BTreeMap<String,crate::engine::acoustic::Spectrum>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub bypasses:Vec<crate::engine::acoustic::Bypass>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub kh_static:Option<crate::klimahaus::static137::Settings>,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -1261,7 +1271,7 @@ fn is_hourly(n: &usize) -> bool {
 impl Case {
     pub fn new(name: &str, model: Model) -> Self {
         Self {
-            transfers:Vec::new(), scene:Default::default(), sound_paths:Default::default(),
+            transfers:Vec::new(), scene:Default::default(), sound_paths:Default::default(), bypasses:Vec::new(),
             kh_static:None,
             kh:None,
             ham_details:None,

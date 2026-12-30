@@ -509,7 +509,7 @@ pub(crate) struct ComponentLine {
 pub(crate) fn component_lines(s: &Study, l: Lang) -> Vec<ComponentLine> {
     use crate::library::components::Kind;
     let c = s.case();
-    if c.parts.is_empty() {
+    if c.parts.is_empty() && s.output(Method::Heat).is_none() {
         return Vec::new();
     }
     let deck_labels = c.model.deck_labels();

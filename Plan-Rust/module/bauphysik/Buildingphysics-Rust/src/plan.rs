@@ -82,7 +82,7 @@ pub fn apply(p: &mut Project, bytes: &[u8]) -> Result<()> {
                 point.y = -point.y;
             }
         }
-        for f in &mut c.model.faces {
+        for f in c.model.faces.iter_mut().chain(&mut c.model.partitions) {
             f.a.y = -f.a.y;
             f.b.y = -f.b.y;
             f.outward.y = -f.outward.y;

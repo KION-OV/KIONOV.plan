@@ -26,6 +26,7 @@ impl Surfaces {
                 .and_then(|s| s.surface(first))
                 .unwrap_or(a.absorption);
             walls.push(wall);
+            let count=if f.to==Some(f.from){2.}else{1.};
             let mut opaque = f.gross;
             for o in &f.openings {
                 let id = if o.window() { window(o.id) } else { door(o.id) };
@@ -43,11 +44,11 @@ impl Surfaces {
                 openings.insert(o.id, pane);
                 opaque -= o.area;
                 for k in 0..7 {
-                    absorption[k] += pane[k] * o.area;
+                    absorption[k] += pane[k] * o.area * count;
                 }
             }
             for k in 0..7 {
-                absorption[k] += wall[k] * opaque;
+                absorption[k] += wall[k] * opaque * count;
             }
         }
         // There are contact areas but no overlap polygons in the Plan model.
@@ -160,6 +161,7 @@ impl Paths {
             None => generic,
         };
         for f in &room.sides {
+            if f.to==Some(f.from){continue;}
             let key = crate::library::components::wall(f.wall, f.outside());
             if f.outside() {
                 facade.add(f.opaque, spectrum(key, outside));
@@ -257,6 +259,7 @@ pub(super) fn contacts(c:&Case,zone:usize,room:&Room<'_>,bands:&[super::Band])->
     };
     let a=c.acoustic_input();
     for f in &room.sides{
+        if f.to==Some(f.from){continue;}
         let sender=f.other(zone);
         let generic = a.present[1].then(||a.partition.map(|x|x+a.lining_db));
         let outside = match c.active_wall() {
