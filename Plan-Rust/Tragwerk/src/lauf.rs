@@ -12,6 +12,9 @@ use crate::{
 };
 use std::{collections::BTreeMap, sync::atomic::AtomicBool};
 
+mod vertiefung;
+pub use vertiefung::{Grenzen, Imperfektion, Konvergenz, Netzauftrag, Netzstufe, Spitze, Vergleich};
+
 pub struct Rechnung {
     /// Prüfwert des bestätigten Systems samt Projektstand.
     pub stand: String,
@@ -36,7 +39,10 @@ pub fn rechnen(s: &System, p: &Plan, stop: &AtomicBool) -> R<Rechnung> {
         return Err("Annahmen zuerst prüfen und bestätigen.".into());
     }
     let e = arbeit::mit_abbruch(p, s, stop)?;
-    let schnitte = s.schnitte.is_some()
+    // Ein reiner Toleranzsatz gehört zur Netzfolge. Echte Schnitte weiterhin melden.
+    let schnitte = s.schnitte.as_ref().is_some_and(|x| {
+        s.netzfolge.is_none() || !x.ebenen.is_empty() || !x.linien.is_empty() || !x.wege.is_empty()
+    })
         || !s.auflagerflaechen.is_empty()
         || e.schnitte.shear_recovery.is_some();
     let weitere = [
@@ -188,6 +194,8 @@ pub struct Netzvergleich {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stabilitaet {
+    pub ort_m: Punkt,
+    pub richtung: Punkt,
     pub faktor: f64,
     pub rest: f64,
     pub hinweise: Vec<String>,

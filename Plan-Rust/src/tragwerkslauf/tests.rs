@@ -44,6 +44,27 @@ fn kontrollnetz_am_referenzhaus() {
     let mut a = Annahmen::pruefwerte();
     a.kontrollnetz = true;
     a.knickfall = Some("G".into());
+    a.imperfektion = Some(Box::new(lauf::Imperfektion {
+        start_mm: [-2., 4.],
+        lastfaktor: 1.,
+        quelle: "Synthetische Messwerte".into(),
+    }));
+    let q = lauf::Netzauftrag {
+        paare: 2,
+        begruendung: "Prüfung der örtlichen Änderungen".into(),
+        grenzen: lauf::Grenzen {
+            relativ_prozent: 1.,
+            kraft_kn: 0.01,
+            moment_knm: 0.01,
+            weg_mm: 0.001,
+            kraft_kn_m: 0.01,
+            moment_knm_m: 0.01,
+            quelle: "Synthetische Prüfziele".into(),
+        },
+        ..Default::default()
+    };
+    q.pruefen(a.teilung).unwrap();
+    a.folge = Some(Box::new(q));
     let mut p = plan(&Context::default());
     let mut version = p.book.clone();
     version.tragannahmen = Some(a.clone());
@@ -65,6 +86,14 @@ fn kontrollnetz_am_referenzhaus() {
     // Regression aus dem separaten Lauf der STRUCT-Eingabe, keine fachliche Freigabe.
     let s = g.stabilitaet.as_ref().unwrap().as_ref().unwrap();
     assert!((s.faktor - 111.87368076).abs() < 1e-4 && s.rest < 1e-7);
+    let probe = g.imperfektion.as_ref().unwrap().as_ref().unwrap();
+    assert!((probe.gesamt_mm[0] + 2. / (1. - 1. / s.faktor)).abs() < 1e-10);
+    assert_eq!(probe.zusatz_mm[1], -2. * probe.zusatz_mm[0]);
+    let reihe = e.konvergenz.as_ref().unwrap();
+    assert!(!reihe.erreicht && !reihe.stufen.is_empty());
+    let text = fenster::pruefwerte::bericht(&e);
+    assert!(text.contains("Konvergenz offen") && text.contains("Netzpaar 1"));
+    assert!(text.contains("A · Anfang -2 mm") && text.contains("B · Anfang 4 mm"));
 }
 
 fn plan(c: &Context) -> Box<Plan> {

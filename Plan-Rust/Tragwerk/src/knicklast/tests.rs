@@ -69,6 +69,21 @@ fn euler_gelenke_einspannung_lastumkehr_und_mechanismus() {
     m.lasten = vec![(b, 0, -P, 0), (b, 0, P, 1)];
     let l = fem::rechnen(&m, false).unwrap();
     let mass = E * I / (P * L * L);
+    // PLAN muss das Maximum mitten im Stab finden, obwohl die Knoten nicht ausweichen.
+    let stop = AtomicBool::new(false);
+    let ideal = plan_faktor("Druck", &m, &l, &stop).unwrap();
+    let euler = PI * PI * mass;
+    nah(ideal.faktor, euler, 1e-5);
+    nah(ideal.ort_m[0], L / 2., 1e-9);
+    let i = crate::lauf::Imperfektion {
+        start_mm: [-1., 3.],
+        lastfaktor: 0.75 * euler,
+        quelle: "Synthetische sinusförmige Vorkrümmung".into(),
+    };
+    let v = ideal.vergleichen(&i).unwrap();
+    nah(v.gesamt_mm[0], -4., 5e-5);
+    nah(norm(v.versatz_mm[1]), 12., 5e-5);
+    assert!(plan_faktor("Zug", &m, &l, &stop).is_err());
     let roh = pruefen(&m, &l, 0, 0);
     nah(erster(&roh), 12. * mass, 1e-10);
     let r = pruefen(&m, &l, 0, 6);

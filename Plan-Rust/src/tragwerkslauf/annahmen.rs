@@ -64,6 +64,10 @@ pub(crate) struct Annahmen {
     pub teilung: usize,
     pub kontrollnetz: bool,
     pub knickfall: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folge: Option<Box<tragwerk::lauf::Netzauftrag>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imperfektion: Option<Box<tragwerk::lauf::Imperfektion>>,
 }
 impl Annahmen {
     /// Werte aus dem Softwarevergleich von KIONOV.struct. Keine Vorgabe.
@@ -90,6 +94,8 @@ impl Annahmen {
             teilung: 1,
             kontrollnetz: false,
             knickfall: None,
+            folge: None,
+            imperfektion: None,
         }
     }
     /// Was vor der Rechnung noch fehlt.
@@ -125,6 +131,16 @@ impl Annahmen {
         }
         if self.teilung == 0 {
             aus.push("Netzteilung");
+        }
+        if let Some(q) = &self.folge {
+            if !self.kontrollnetz || q.pruefen(self.teilung).is_err() {
+                aus.push("Netzfolge mit Rechenzielen, Quelle und Begründung");
+            }
+        }
+        if let Some(i) = &self.imperfektion {
+            if self.knickfall.as_ref().is_none_or(|k| k.trim().is_empty()) || i.pruefen().is_err() {
+                aus.push("Imperfektion mit Bezugsfall, zwei Varianten, Lastniveau und Quelle");
+            }
         }
         aus
     }
@@ -187,10 +203,23 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
     if a.kontrollnetz {
         tragwerk::lauf::kontrollnetz(&mut s)?;
     }
+    if let Some(q) = &a.folge {
+        q.anwenden(&mut s)?;
+    }
     s.annahmen = format!(
         "{} Monolithische Anschlüsse, Flächenbettung unter der untersten Platte, waagrechte Führung an zwei Ecken. Treppen ohne Steifigkeit. Volle Belegung aller Geschosse zugleich.",
         a.quelle
     );
+    if let Some(fall) = &a.knickfall {
+        s.annahmen
+            .push_str(&format!(" Elastische Stabilität im Fall {fall}."));
+        if let Some(i) = &a.imperfektion {
+            s.annahmen.push_str(&format!(
+                " Erste positive Eigenform mit {:?} mm bei λ = {}. Quelle {}.",
+                i.start_mm, i.lastfaktor, i.quelle
+            ));
+        }
+    }
     s.norm = Some(einwirkungen(a));
     s.pruefer = a.pruefer.trim().into();
     s.bestaetigt = s.stand(p);

@@ -35,11 +35,13 @@ pub(crate) struct Fall {
     pub reaktion: f64,
     pub vergleich: Option<lauf::Netzvergleich>,
     pub stabilitaet: Option<R<lauf::Stabilitaet>>,
+    pub imperfektion: Option<R<lauf::Vergleich>>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Ergebnis {
     pub annahmen: Annahmen,
     pub stand: String,
+    pub konvergenz: Option<lauf::Konvergenz>,
     pub faelle: Vec<Fall>,
     pub knoten: usize,
     pub elemente: usize,
@@ -86,8 +88,17 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
     if a.knickfall.as_ref().is_some_and(|fall| !r.faelle().contains(fall)) {
         return Err("Der Bezugsfall für die Stabilität fehlt. Lastfall erneut wählen.".into());
     }
+    let konvergenz = r.konvergenz();
+    if a.folge.is_some() != konvergenz.is_some() {
+        return Err("Auftrag und Ergebnis der Netzfolge stimmen nicht überein.".into());
+    }
     let faelle = r.faelle().iter().enumerate().map(|(i, name)| {
         let (last, reaktion, _) = r.bilanz(i).unwrap_or_default();
+        let stabilitaet = (a.knickfall.as_ref()==Some(name)).then(||r.stabilitaet(name,stop));
+        let imperfektion = match (&stabilitaet, &a.imperfektion) {
+            (Some(Ok(s)),Some(i))=>Some(s.vergleichen(i)),
+            _=>None,
+        };
         Fall {
             name: name.clone(),
             werte: r
@@ -98,7 +109,8 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
             last,
             reaktion,
             vergleich: r.netzvergleich(name),
-            stabilitaet: (a.knickfall.as_ref()==Some(name)).then(||r.stabilitaet(name,stop)),
+            stabilitaet,
+            imperfektion,
         }
     });
     let faelle=faelle.collect();
@@ -107,6 +119,7 @@ pub(crate) fn rechnen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -
     }
     Ok(Ergebnis {
         stand: r.stand.clone(),
+        konvergenz,
         annahmen: a.clone(),
         faelle,
         knoten: r.netz().punkte.len(),

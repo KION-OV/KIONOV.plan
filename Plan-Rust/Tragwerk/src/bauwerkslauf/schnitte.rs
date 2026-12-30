@@ -63,7 +63,7 @@ impl Default for Grenzen {
     }
 }
 impl Grenzen {
-    fn pruefen(&self) -> R<()> {
+    pub(crate) fn pruefen(&self) -> R<()> {
         if self.quelle.trim().is_empty()
             || !(0. ..100.).contains(&self.relativ_prozent)
             || [
