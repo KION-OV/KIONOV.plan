@@ -372,6 +372,7 @@ impl Plan {
             || self.vorbau.pending() // BIM-38
             || self.dachsicherheit.pending() // BIM-26
             || self.tragwerksumbau.pending() // STR-09
+            || self.stabmodell.pending() // STR-02, STR-05
             || self.hausgruppe.pending() // BIM-40
             || self.uebergabe.pending() // PLN-12, KOD-07
             || self.erschliessung.pending() // BIM-16

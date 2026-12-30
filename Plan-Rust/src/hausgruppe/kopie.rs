@@ -104,6 +104,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             phases => "Bauphasen",
             renovation => "Umbaustände",
             abfangungen => "Abfangungen",
+            stabmodell => "Angaben zum Stabmodell",
             references => "Referenzmodelle",
             detailauftraege => "Detailaufträge",
             anschlussdetails => "Anschlussdetails",

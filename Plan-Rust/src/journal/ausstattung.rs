@@ -62,6 +62,7 @@ fields! {
     Flachdach(flachdach : crate::flachdach::Flachdaecher) => "Flachdachgefälle", // BIM-25
     Erschliessung(erschliessung : crate::erschliessung::Erschliessung) => "Rampen, Schächte und Aufzüge", // BIM-16
     Abfangungen(abfangungen : crate::tragwerksumbau::Abfangungen) => "Abfangungen", // STR-09
+    Stabmodell(stabmodell : crate::stabmodell::Angaben) => "Stabmodell", // STR-02
     Achsen(achsen : crate::achsen::Achsraster) => "Achsraster", // BIM-33
     Raumtypen(raumtypen : crate::raumtypen::Raumtypen) => "Raum- und Geschosstypen", // BIM-35
     Hallenbau(hallenbau : crate::halle::Hallenbau) => "Hallen und Tiefgaragen", // BIM-42

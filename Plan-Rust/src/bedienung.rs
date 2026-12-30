@@ -197,6 +197,7 @@ impl Plan {
             || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
             || self.tragwerksumbau.open // STR-09
+            || self.stabmodell.open // STR-02, STR-05
             || self.entscheidungen.open // LIVE-04
             || self.erschliessung.open // BIM-16
             || self.raumtypen.open // BIM-35
@@ -709,6 +710,7 @@ impl Plan {
         self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
         self.lastabtrag_ui(c); // STR-09
+        self.stabmodell_ui(c); // STR-02, STR-05
         self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
