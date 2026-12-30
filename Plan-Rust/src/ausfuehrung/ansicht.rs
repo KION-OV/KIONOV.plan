@@ -280,8 +280,8 @@ impl Ansichtsdaten {
         // Das Gelände steht in der Ebene der vordersten Außenwand.
         let vorn = felder.iter().filter(|f| f.oberflaeche.is_some()).map(|f| f.nah).fold(f64::MIN, f64::max);
         let mut gelaende = None;
-        if !book.site.hat_gelaende() {
-            dazu("Gelände: Es sind keine Geländehöhen aufgenommen.".into());
+        if let Some(t) = book.site.gelaende_offen() {
+            dazu(format!("Gelände: {t}")); // LAND-01
         } else if vorn > f64::MIN {
             match book.site.koordination() {
                 Err(e) => dazu(format!("Gelände: {e}")),

@@ -13,7 +13,7 @@ use crate::grundstueck::{
     Lage,
 };
 use std::collections::{BTreeSet, HashMap};
-mod formate;
+pub(super) mod formate; // LAND-01 liest dieselben Rohdaten
 #[cfg(test)]
 mod tests;
 pub(super) use formate::ENDUNGEN;
@@ -29,7 +29,7 @@ type R<T> = Result<T, String>;
 const ORT: f64 = 1e-3;
 /// Rasterpunkte je Gelände. Der Rest bleibt für die Bearbeitung.
 const RASTERPUNKTE: usize = 3000;
-const GROSS: f64 = 1e4;
+pub(super) const GROSS: f64 = 1e4;
 
 pub(super) struct Vorgabe {
     /// Ohne Kataster ist nur der Nullpunkt einer früheren Datei bekannt.
@@ -51,7 +51,10 @@ pub(super) fn text(daten: Vec<u8>) -> String {
 
 pub(super) fn gelaende(name: &str, daten: &str, vorgabe: &Vorgabe) -> R<Ergebnis> {
     let endung = name.rsplit_once('.').map_or("", |v| v.1);
-    let mut roh = formate::lesen(endung, daten)?;
+    aus_roh(name, formate::lesen(endung, daten)?, vorgabe)
+}
+/// LAND-01 · Derselbe Weg für eine gespeicherte Aufnahme.
+pub(super) fn aus_roh(name: &str, mut roh: Roh, vorgabe: &Vorgabe) -> R<Ergebnis> {
     let mut meldungen = std::mem::take(&mut roh.meldungen);
     let format = roh.format;
     let (lage, herkunft) = einpassen(&mut roh, vorgabe, &mut meldungen)?;
@@ -201,8 +204,8 @@ pub(super) fn nullpunkt(quelle: &str) -> Option<Lage> {
 
 /// Punkte ohne Dopplung, mit schneller Suche nach dem Ort.
 #[derive(Default)]
-struct Punkte {
-    v: Vec<(Pt, f64, String)>,
+pub(super) struct Punkte {
+    pub(super) v: Vec<(Pt, f64, String)>,
     zellen: HashMap<(i64, i64), Vec<usize>>,
     /// Stellen mit zwei verschiedenen Höhen.
     widerspruch: usize,
@@ -221,7 +224,7 @@ impl Punkte {
             .filter(|&k| self.v[k].0.dist(p) < ORT)
             .min_by(|&a, &b| self.v[a].0.dist(p).total_cmp(&self.v[b].0.dist(p)))
     }
-    fn setze(&mut self, p: Pt, z: f64, id: String) -> usize {
+    pub(super) fn setze(&mut self, p: Pt, z: f64, id: String) -> usize {
         if let Some(k) = self.finde(p) {
             if (self.v[k].1 - z).abs() > 0.005 {
                 self.widerspruch += 1;
@@ -241,7 +244,7 @@ impl Punkte {
 }
 
 /// Dreiecke mit schneller Höhenabfrage.
-struct Sucher<'a> {
+pub(super) struct Sucher<'a> {
     p: &'a [(Pt, f64)],
     tri: &'a [[usize; 3]],
     lo: Pt,
@@ -250,7 +253,7 @@ struct Sucher<'a> {
     zellen: Vec<Vec<usize>>,
 }
 impl<'a> Sucher<'a> {
-    fn neu(p: &'a [(Pt, f64)], tri: &'a [[usize; 3]]) -> Self {
+    pub(super) fn neu(p: &'a [(Pt, f64)], tri: &'a [[usize; 3]]) -> Self {
         let (lo, hi) = rahmen(tri.iter().flatten().map(|&k| p[k].0));
         let gross = (hi.x - lo.x).max(hi.y - lo.y).max(1e-3);
         let weite = gross / (tri.len() as f64).sqrt().ceil().min(400.);
@@ -278,7 +281,7 @@ impl<'a> Sucher<'a> {
         let k = |x: f64, n: usize| ((x / self.weite).max(0.) as usize).min(n - 1);
         [k(p.x - self.lo.x, self.n[0]), k(p.y - self.lo.y, self.n[1])]
     }
-    fn hoehe(&self, q: Pt) -> Option<f64> {
+    pub(super) fn hoehe(&self, q: Pt) -> Option<f64> {
         let [x, y] = self.zelle(q);
         let mut nah: Option<(f64, f64)> = None;
         for &i in &self.zellen[y * self.n[0] + x] {
@@ -308,7 +311,7 @@ fn rahmen(p: impl Iterator<Item = Pt>) -> (Pt, Pt) {
         },
     )
 }
-fn kreuz(a: Pt, b: Pt, c: Pt) -> f64 {
+pub(super) fn kreuz(a: Pt, b: Pt, c: Pt) -> f64 {
     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 fn abstand(p: Pt, a: Pt, b: Pt) -> f64 {
@@ -329,7 +332,7 @@ fn flaeche(ring: &[Pt]) -> f64 {
     seiten(ring).map(|(a, b)| kreuz(o, a, b)).sum::<f64>() / 2.
 }
 /// Konvexe Hülle. Punkte auf einer Hüllkante sind keine Ecken.
-fn huelle(p: &[(Pt, f64)]) -> Vec<usize> {
+pub(super) fn huelle(p: &[(Pt, f64)]) -> Vec<usize> {
     let mut v = (0..p.len()).collect::<Vec<_>>();
     v.sort_by(|&a, &b| (p[a].0.x.total_cmp(&p[b].0.x)).then(p[a].0.y.total_cmp(&p[b].0.y)));
     let mut out: Vec<usize> = Vec::new();

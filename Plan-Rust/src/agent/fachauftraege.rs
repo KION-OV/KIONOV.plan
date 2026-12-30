@@ -139,6 +139,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::grundstueck::fachauftrag::AUFLAGEN,    // LAND-04
     &crate::grundstueck::lageplan::fachauftrag::FACHAUFTRAG, // LAND-12
     &crate::grundstueck::fachauftrag::GRUNDLAGEN,  // EUR-08
+    &crate::gelaende::aufnahmen::fachauftrag::FACHAUFTRAG, // LAND-01
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUND,     // LAND-06
     &crate::gelaende::erdarbeit::hanghaus::formen::erdauftrag::BAUGRUBE,     // LAND-07
     &crate::gelaende::erdarbeit::hanghaus::formen::garten::fachauftrag::FREIANLAGEN, // LAND-09
