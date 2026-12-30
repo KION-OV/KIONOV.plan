@@ -233,7 +233,7 @@ fn heizflaeche(s: &Raumstand, r: &Raumheizung, v: &Vorgaben, h: &Heizung, z: &Zo
         werte.insert(g, Kennwert { wert, quelle, eingabe });
     };
     // Veraltete Kreise zählen nicht, ihre Fläche bleibt offen.
-    if !s.veraltet() && z.flaeche >= 0.01 {
+    if !s.veraltet() && !s.kreise.iter().any(|k| k.bogenfehler && k.zone == z.zone) && z.flaeche >= 0.01 {
         dazu(Groesse::Heizflaeche, z.flaeche, plan("belegte Fläche"));
     }
     let eigen = if z.zone == Zone::Rand { &r.kennwert_rand } else { &r.kennwert };
@@ -247,7 +247,7 @@ fn heizflaeche(s: &Raumstand, r: &Raumheizung, v: &Vorgaben, h: &Heizung, z: &Zo
         dazu(Groesse::Bodentemperatur, w.wert, aus(&w.beleg));
     }
     let name = if z.zone == Zone::Rand { "Fußbodenheizung am Rand" } else { "Fußbodenheizung" };
-    Heizflaeche { art: Flaechenart::Fussbodenheizung, name: format!("{} · {name}", s.kennung), kreis: gruppe(r, h), werte }
+    Heizflaeche { front: None, art: Flaechenart::Fussbodenheizung, name: format!("{} · {name}", s.kennung), kreis: gruppe(r, h), werte }
 }
 
 /// Leistung und Deckung aller Räume mit Fußbodenheizung.

@@ -21,6 +21,7 @@ mod erschliessung; // BIM-16
 mod halle; // BIM-42
 mod balkon; // BIM-32
 mod aussenleitungen; // LAND-10
+mod fussbodenheizung; // HEI-03
 mod keller; // BIM-37
 mod schornstein; // BIM-37
 mod profilkoerper;
@@ -1647,6 +1648,7 @@ impl File {
         if let Some(s) = self.schornstein.clone() {
             self.schornstein(&s, m, level, i, z, &mut contained); // BIM-37
         }
+        self.heizkreise(doc, book, level, i, z, &mut contained);
         self.solaranlage(m, level, book, i, &mut contained); // BIM-22
         for f in book.volumes.furniture.iter().filter(|f| f.ix(book) == Some(i)) {
             let position = self.place(level.place, 0., 0., 0., None);

@@ -42,6 +42,10 @@ pub(super) fn heizflaechen(
         let name = format!("{}h{nr}", r.kurz);
         let objekt = begrenzt(&format!("{} · {}", f.name, z.name), "Heizfläche");
         let mut offen = vec![];
+        let lage_offen = f.front.as_ref().is_some_and(|x| !x.passt(z));
+        if lage_offen {
+            offen.push("Heizkörperfront nach Raumänderung neu zuordnen".into());
+        }
         let mut s = Schrittbau {
             modell: &mut *modell,
             keys: vec![],
@@ -65,6 +69,8 @@ pub(super) fn heizflaechen(
         }
         for g in f.art.groessen() {
             match f.werte.get(&g) {
+                // Keine Leistung im bisherigen Raum anrechnen. Das Datenblatt bleibt am Objekt.
+                Some(_) if lage_offen && g == Groesse::Normleistung => {}
                 Some(_) if zu_gross && g == Groesse::Heizflaeche => offen.push(format!(
                     "Die Fußbodenheizung belegt {} m², der Raum hat nur {} m²",
                     zahl(belegt, 2),

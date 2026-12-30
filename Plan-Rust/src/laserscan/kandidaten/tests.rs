@@ -500,7 +500,9 @@ fn messflaechen_im_wohnhaus() -> Result<()> {
             .raeume
             .values()
             .flat_map(|r| r.heizflaechen.values())
-            .filter(|f| f.werte.is_empty())
+            .filter(|f| f.werte.is_empty() && f.front.as_ref().is_some_and(|x| {
+                (x.kante[0].dist(x.kante[1]) - 1.2).abs() < 1e-5 && (x.hoehe - 0.6).abs() < 1e-5
+            }))
             .count(),
         1
     );

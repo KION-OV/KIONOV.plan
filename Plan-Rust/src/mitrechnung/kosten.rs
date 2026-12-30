@@ -371,6 +371,8 @@ fn arttitel(art: &str) -> &str {
         "technik/leuchte" => "Leuchte",
         "technik/luftauslass" => "Luftauslass",
         "technik/sanitaerobjekt" => "Sanitärobjekt",
+        "technik/heizrohr" => "Heizrohr der Fußbodenheizung",
+        "technik/heizkreisverteiler" => "Heizkreisverteiler",
         "technik/solar" => "Solaranlage",
         "erdbau/abtrag" => "Aushub und Abtrag",
         "erdbau/auftrag" => "Auftrag",

@@ -59,7 +59,7 @@ pub(crate) fn formen(v: &Verlegung, ebene: usize) -> Vec<Form> {
     for r in hier() {
         for (i, k) in r.kreise.iter().enumerate() {
             let farbe = if k.veraltet { VERALTET } else { KREISE[i % KREISE.len()] };
-            linie(k.rohr.clone(), farbe, k.zone == Zone::Rand, k.veraltet);
+            linie(k.feldweg.as_ref().unwrap_or(&k.rohr).clone(), farbe, k.zone == Zone::Rand, k.veraltet || k.bogenfehler);
             for a in k.anbindung.iter().filter(|a| a.len() > 1) {
                 linie(neben(a, PAAR), farbe, false, k.veraltet);
                 linie(neben(a, -PAAR), farbe, false, k.veraltet);
@@ -80,7 +80,7 @@ pub(crate) fn formen(v: &Verlegung, ebene: usize) -> Vec<Form> {
     for r in hier() {
         for k in &r.kreise {
             let nr = k.nummer.as_ref().unwrap_or(&k.kennung);
-            let text = match k.gesamtlaenge {
+            let text = match k.gesamtlaenge.filter(|_| !k.bogenfehler && !k.veraltet) {
                 Some(l) => format!("{nr} · {} m", zahl(l, 1)),
                 None => format!("{nr} · Länge offen"),
             };
@@ -119,7 +119,7 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book, gap: f64, single: Option<usize>, 
         let unten = r.aufbau.as_ref().map_or_else(|| hoehen(doc, book, r.ebene).ffb, |a| a.unten);
         for k in &r.kreise {
             let farbe = if k.veraltet { ROHR_VERALTET } else { ROHR_3D };
-            stab(&k.rohr, d, unten + versatz, farbe, &mut f);
+            feldkoerper(k.feldweg.as_ref().unwrap_or(&k.rohr), d, unten + versatz, |dreieck| f(dreieck, farbe));
             for a in k.anbindung.iter().filter(|a| a.len() > 1) {
                 stab(&neben(a, PAAR), d, unten + versatz, farbe, &mut f);
                 stab(&neben(a, -PAAR), d, unten + versatz, farbe, &mut f);
@@ -132,6 +132,39 @@ pub(crate) fn flaechen(doc: &Doc, book: &Book, gap: f64, single: Option<usize>, 
         kasten(&x.umriss(), z, z + x.hoehe, [214, 206, 196], &mut f);
     }
 }
+/// Gemeinsame Mantelfläche für das Feld in PLAN und IFC. Auf der Achse
+/// stehen die Ringe senkrecht zur Winkelhalbierenden der Laufrichtungen.
+pub(crate) fn feldkoerper(p: &[Pt], d: f64, unten: f64, mut f: impl FnMut([(Pt, f64); 3])) {
+    const N: usize = 12;
+    let r = d * 0.5;
+    let ring = |i: usize| -> [(Pt, f64); N] {
+        let q = p[i];
+        let vor = lauf(p[i.saturating_sub(1)], q);
+        let nach = lauf(q, p[(i + 1).min(p.len() - 1)]);
+        let t = vor + nach;
+        let l = t.x.hypot(t.y);
+        let u = if l < 1e-9 { vor } else { t * l.recip() };
+        let n = Pt::new(-u.y, u.x);
+        std::array::from_fn(|j| {
+            let (s, c) = (std::f64::consts::TAU * j as f64 / N as f64).sin_cos();
+            (q + n * (r * c), unten + r + r * s)
+        })
+    };
+    if p.len() < 2 {
+        return;
+    }
+    let mut a = ring(0);
+    for i in 1..p.len() {
+        let b = ring(i);
+        for j in 0..N {
+            let k = (j + 1) % N;
+            f([a[j], a[k], b[k]]);
+            f([a[j], b[k], b[j]]);
+        }
+        a = b;
+    }
+}
+
 /// Rohr als vierkantiger Stab. Die Stücke überlappen an den Ecken.
 fn stab(p: &[Pt], d: f64, unten: f64, farbe: [u8; 3], f: &mut impl FnMut([(Pt, f64); 3], [u8; 3])) {
     let r = d * 0.5;
@@ -175,7 +208,7 @@ pub(crate) fn tabelle(doc: &Doc, book: &Book, m: &Meta) -> Option<crate::mengen:
             let t = m.t("Heizrohr", "Tubo riscaldante", "Heating pipe", "Tube chauffant");
             let nr = k.nummer.as_ref().map_or(String::new(), |x| format!(" · {x}"));
             let stoff = r.rohr.as_ref().map_or(offen.to_owned(), |x| x.bezeichnung.trim().to_owned());
-            let menge = k.gesamtlaenge.filter(|_| !k.veraltet).map_or(offen.to_owned(), |l| n(l, 1));
+            let menge = k.gesamtlaenge.filter(|_| !k.veraltet && !k.bogenfehler).map_or(offen.to_owned(), |l| n(l, 1));
             let abstand = m.t("Verlegeabstand", "Interasse", "Spacing", "Espacement");
             rows.push(vec![k.kennung.clone(), format!("{t}{nr}"), stoff, menge, "m".into(), format!("{abstand} {} cm", n(k.abstand * 100., 1))]);
         }

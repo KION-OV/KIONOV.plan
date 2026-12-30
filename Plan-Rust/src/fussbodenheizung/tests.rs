@@ -494,6 +494,95 @@ fn neue_geschossordnung() {
 }
 
 #[test]
+fn bogen_von_der_maske_bis_zum_preis() {
+    use crate::mitrechnung::{
+        kosten::{self, Ansatz, Preis, Zuordnung},
+        mengenliste::{Einheit::Meter, Speicher},
+        Abbruch,
+    };
+    let mut p = voll();
+    let alt = bad(&p);
+    let maske = |p: &Plan, mm: &str| {
+        let b = Bereich::bericht(&p.doc, &p.book);
+        let mut m = b
+            .bauteile
+            .into_iter()
+            .filter_map(|e| e.aendern)
+            .find(|m| m.hat("radius_mm"))
+            .unwrap();
+        m.setzen("radius_mm", mm);
+        Bereich::lesen(&m, &p.doc, &p.book).and_then(|a| a.anwenden(&p.doc, &p.book))
+    };
+    assert!(maske(&p, "1").is_err());
+    let (b, _) = maske(&p, "20").unwrap();
+    p.try_commit_all(p.doc.clone(), b, false).unwrap();
+    let (d, b) = decode(encode(&p.doc, &p.book).as_bytes()).unwrap();
+    assert_eq!(b.fussbodenheizung.vorgaben.rohr.as_ref().unwrap().radius_mm, Some(20.));
+    let r = bad(&p);
+    let k = &r.kreise[0];
+    assert_eq!(k.rohr, alt.kreise[0].rohr);
+    assert!(
+        k.feldweg.is_some() && !k.bogenfehler && k.feldlaenge < alt.feldlaenge(),
+        "{:?}",
+        r.befunde
+    );
+    let mut cache = Speicher::default();
+    let liste = cache.liste(&d, &b, &Abbruch::default()).unwrap();
+    assert_eq!(
+        liste.iter().filter(|z| z.art == "technik/heizkreisverteiler").count(),
+        b.fussbodenheizung.verteiler.len()
+    );
+    let id = "fussbodenheizung/BH-04.1";
+    let z = liste.iter().find(|z| z.kennung == id).unwrap();
+    nah(z.menge_in(Meter).unwrap(), k.gesamtlaenge.unwrap());
+    let mut preise = b.costs.clone();
+    preise.gebaeude.typen.insert(
+        kosten::typ(z),
+        Zuordnung::Positionen {
+            liste: vec![Ansatz {
+                leistung: "Heizrohr".into(),
+                einheit: Meter,
+                aus: Meter,
+                faktor: Some(1.),
+                preis: Preis::Eigen(crate::kosten::Rate {
+                    unit: Some(2.),
+                    currency: "EUR".into(),
+                    date: "2026-12-30".into(),
+                    source: "Synthetisch".into(),
+                    threshold: 0.,
+                }),
+            }],
+        },
+    );
+    let g = kosten::berechnen(liste, &preise, None, None);
+    assert_eq!(
+        g.bauteile.iter().find(|z| z.posten.kennung == id).unwrap().cent(),
+        kosten::cent(k.gesamtlaenge.unwrap() * 2.)
+    );
+    for schema in crate::ifc_schema::Schema::ALLE {
+        let (s, _) = crate::ifc_check::checked_schema(&d, &b, &b.meta, schema).unwrap();
+        assert!(s
+            .lines()
+            .any(|z| z.contains("IFCPIPESEGMENT(") && z.contains("BH-04.1")));
+        assert!(s.contains("FieldLength") && s.contains("MinimumBendRadius") && s.contains("HV-01"));
+    }
+    let (zu_eng, _) = maske(&p, "500").unwrap();
+    p.try_commit_all(p.doc.clone(), zu_eng, false).unwrap();
+    meldet(&p, Stufe::Fehler, "Biegeradius");
+    let (s, _) = crate::ifc_check::checked(&p.doc, &p.book, &p.book.meta).unwrap();
+    assert!(!s
+        .lines()
+        .any(|z| z.contains("IFCPIPESEGMENT(") && z.contains("BH-04.1")));
+    assert!(bad(&p).rohrlaenge().is_none() && leistung(&p, 4).leistung().is_none());
+    let neu = cache.liste(&p.doc, &p.book, &Abbruch::default()).unwrap();
+    assert!(neu.iter().find(|z| z.kennung == id).unwrap().menge_in(Meter).is_none());
+    p.history(false);
+    assert_eq!(bad(&p), r);
+    p.history(false);
+    assert_eq!(bad(&p), alt);
+}
+
+#[test]
 fn mengen_und_zeichnung() {
     let mut p = voll();
     let t = tabelle(&p.doc, &p.book, &p.book.meta).unwrap();

@@ -141,12 +141,12 @@ Prüfbilder: `Fussbodenheizung-Uebersicht`, `-Maske`, `-Grenze`, `-Veraltet`, `-
 - Die Bodentemperatur ist ein Mittelwert je Zone. Direkt über dem Rohr ist der Boden wärmer.
 - Die Wärme nach unten und die Leistung der Anbindungen sind nicht gerechnet.
 - Anbindungen sind einzelne Linien für Vor- und Rücklauf. Sie laufen im Plan über andere Felder und haben untereinander keinen Abstand.
-- Rohrecken sind rechtwinklig gezeichnet. Der Biegeradius fehlt.
+- Im Feld rundet PLAN nach Mindestbiegeradius der Rohrachse aus dem belegten Rohrdatenblatt. Ohne Radius bleibt der Polygonzug eine Schätzung. Die automatische Aufteilung nutzt weiterhin die ursprüngliche Länge. Der Übergang zur gemeinsamen Anschlusstrasse und Kollisionen zwischen Rohren sind nicht nachgewiesen.
 - Einbauten sind im Grundriss Rechtecke.
 - Ein Raum in L-Form erhält an der Innenecke keine automatische Fuge.
 - Der Verteiler muss auf demselben Geschoss stehen.
 - Räume mit Fußbodenheizung lassen sich beim Kopieren eines Hauses nicht spiegeln.
-- IFC und Kosten fehlen. Beim IFC-Export nennt PLAN die Lücke.
+- IFC4 und IFC4.3 enthalten Verteilerschränke sowie aktuelle Feldrohre mit Rohrdaten, Radius und Höhenbezug. Die Anschlusstrasse liefert eine geschätzte Länge. Der Mantel ist keine geschlossene Volumengeometrie. Armaturen und Anschlüsse fehlen. Die Kosten nutzen Rohrmeter und Verteilerstücke mit der bestehenden Preiszuordnung.
 - Hydraulischer Abgleich und Rohrnetz gehören zu HEI-05 und HEI-06.
 
 ## Änderungen an gemeinsamen Dateien
@@ -163,6 +163,7 @@ Alle Zeilen tragen `HEI-03`.
 
 ## Offene Punkte
 
-- Tests ausführen, Prüfbilder aufnehmen und in vier Fensterbreiten lesen.
+- Am 30. Dezember 2026 sind sieben gezielte Prüfungen bestanden. Zwei Viertelkreise teilen sich 100 mm, der größte Radius beträgt 50 mm. Die [Probe](../../src/fussbodenheizung/bogen.rs) mit zwei 1-m-Schenkeln ergibt 1,90 + π × 0,05 = 2,05708 m. Bei 51 mm ist die Stelle zu eng.
+- Im Bad wurden 20 mm und 500 mm über die [Maske](../../src/fussbodenheizung/tests.rs) geprüft. Der erste Fall berücksichtigt die Bogenlänge mit einem synthetischen Preis von 2 €/m. Im zweiten bleiben Menge und Leistung offen. Beide IFC-Schemata wurden intern zurückgelesen, die Rücknahme wurde geprüft. Unabhängige IFC-Prüfung und Fensterbilder stehen aus.
 - Fachliche Gegenprobe mit einem echten Datenblatt und der Norm.
 - Quellen für Grenzwerte über ein Regelprofil bereitstellen.

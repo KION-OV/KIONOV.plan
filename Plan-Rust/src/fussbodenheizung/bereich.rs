@@ -253,6 +253,7 @@ fn vorgabenmaske(x: &Vorgaben, v: &Verlegung) -> Maske {
         .zahl("rohr_aussen", "Außendurchmesser in mm", r.map(|r| r.aussen * 1000.))
         .zahl("rohr_wand", "Wanddicke in mm", r.map(|r| r.wand * 1000.))
         .zahl("rohr_lambda", "Wärmeleitfähigkeit in W/(mK)", r.map(|r| r.lambda))
+        .zahl("radius_mm", "Mindestbiegeradius der Rohrachse im Feld in mm", r.and_then(|r| r.radius_mm))
         .beleg("rohr", r.map(|r| &r.beleg))
         .abschnitt("Wärmeleitfähigkeit der Bodenschichten");
     let stoffe = stoffliste(v, x);
@@ -281,13 +282,14 @@ fn vorgaben_lesen(m: &Maske, alt: &Vorgaben) -> R<Vorgaben> {
     // bisherige Reihenfolge, neue Stoffe stehen am Ende.
     stoffe.sort_by_key(|s| alt.stoffe.iter().position(|a| a.stoff.trim() == s.stoff.trim()).unwrap_or(usize::MAX));
     let beleg = m.beleg_lesen("rohr");
-    let rohr_da = ["rohr", "rohr_aussen", "rohr_wand", "rohr_lambda", "rohr_quelle", "rohr_stand"].iter().any(|k| m.an(k));
+    let rohr_da = ["rohr", "rohr_aussen", "rohr_wand", "rohr_lambda", "radius_mm", "rohr_quelle", "rohr_stand"].iter().any(|k| m.an(k));
     let rohr = if rohr_da {
         Some(Rohr {
             bezeichnung: m.roh("rohr").to_owned(),
             aussen: m.z("rohr_aussen")? / 1000.,
             wand: m.z("rohr_wand")? / 1000.,
             lambda: m.z("rohr_lambda")?,
+            radius_mm: m.zo("radius_mm")?,
             beleg,
         })
     } else {
@@ -497,7 +499,7 @@ fn raumwerte(s: &Raumstand, r: &Raumheizung, l: Option<&Raumleistung>, b: &Book)
         out.push(format!(
             "{}{nr}: {} · {} m² · {}{art}",
             k.kennung,
-            k.gesamtlaenge.map_or_else(|| format!("{} m im Raum, Anbindung offen", zahl(k.feldlaenge, 1)), |l| format!("{} m", zahl(l, 1))),
+            if k.bogenfehler { "Biegeradius nicht möglich".to_owned() } else { k.gesamtlaenge.map_or_else(|| format!("{} m im Raum, Anbindung offen", zahl(k.feldlaenge, 1)), |l| format!("{} m", zahl(l, 1))) },
             zahl(k.flaeche, 2),
             cm(k.abstand)
         ));
@@ -579,6 +581,8 @@ fn bericht(d: &Doc, b: &Book) -> Bericht<Vorgang> {
         }
         if let Some(r) = &f.vorgaben.rohr {
             let masse = format!("{} × {} mm", zahl(r.aussen * 1000., 1), zahl(r.wand * 1000., 1));
+            let radius = oder_offen(r.radius_mm, 2, "mm");
+            werte.push(format!("Feldbögen mit Mindestbiegeradius {radius}. Anbindung als Achslänge, Übergänge separat prüfen."));
             werte.push(format!("Heizrohr {} {masse} · Quelle: {}", r.bezeichnung.trim(), r.beleg.text()));
         }
         for s in &f.vorgaben.stoffe {

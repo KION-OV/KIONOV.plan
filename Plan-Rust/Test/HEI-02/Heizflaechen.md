@@ -109,7 +109,7 @@ Prüfbild: `Heizflaechen` am Ende der Technikbilder, Wohnhaus mit einem Heizkör
 ## Grenzen
 
 - Vorbemessung bis zur Freigabe durch eine Fachperson. Kein Nachweis nach EN 442 oder EN 1264.
-- Heizflächen haben keine Lage im Plan, keine 3D-Darstellung und keinen IFC-Export.
+- Für Heizkörper lässt sich die Vorderkante im Heizflächenformular mit zwei Punkten, Unterkante, Höhe und eigener Quelle angeben. Im Grundriss ist sie während der Heizlastprüfung sichtbar. Tiefe, Rückseite, 3D-Körper und IFC für Heizkörper bleiben offen. Für verlegte Bodenrohre gilt [HEI-03](../HEI-03/Fussbodenheizung.md).
 - Abschläge für Verkleidung, Nische, Anschlussart oder Farbe eines Heizkörpers sind nicht enthalten. Sie gehören in die eingegebene Normleistung.
 - Randzone und Aufenthaltszone der Fußbodenheizung sind zwei getrennte Heizflächen mit eigener Fläche und Grenze.
 - Die Wärmeabgabe der Fußbodenheizung nach unten ist nicht gerechnet. Ein Hinweis am Raum nennt das.
@@ -126,7 +126,8 @@ Prüfbild: `Heizflaechen` am Ende der Technikbilder, Wohnhaus mit einem Heizkör
 
 ## Offene Punkte
 
-- Tests ausführen, Prüfbild aufnehmen und in vier Fensterbreiten lesen.
+- Am 30. Dezember 2026 sind die gezielten Prüfungen zu Lage, Maus- und Tastatureingabe, zwei Temperaturniveaus und älteren Dateien bestanden. Der [Aufmaßtest](../../src/laserscan/kandidaten/tests.rs) liest die gemessene Front mit 1,20 × 0,60 m nach Rücknahme, Wiederholung und Wiederöffnen. Wenn die Front nach einer Raumänderung außerhalb liegt, bleibt die Deckung offen. Die ursprünglichen Leistungsdaten bleiben erhalten.
+- Prüfbild aufnehmen und in vier Fensterbreiten lesen.
 - Unabhängige fachliche Gegenprobe durch eine Person, mit einem echten Datenblatt und den Normen.
 - Kennzahlenleiste (LIVE-03) um „Räume mit zu kleiner Heizfläche“ ergänzen.
 - `Plan::heizlast_json` ist noch nicht mit den Werkzeugen des KI-Agenten verbunden.
