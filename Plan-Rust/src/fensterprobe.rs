@@ -11,6 +11,7 @@ mod lastabtragsbild; // STR-09
 mod tuerbild; // BIM-39
 mod ausbaubild; // BIM-41
 mod hausgruppebild; // BIM-40
+mod cae;
 mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod hotelbild; // BIM-28
@@ -86,7 +87,9 @@ impl Window {
                         w,
                         Some(match p {
                             "100" => 100,
+                            "125" => 125,
                             "150" => 150,
+                            "200" => 200,
                             _ => return None,
                         }),
                     )
@@ -94,6 +97,10 @@ impl Window {
                     (arg, None)
                 };
                 let (width, height) = match width {
+                    "3440" => (3440, 1440),
+                    "3072" => (3072, 1728),
+                    "2560" => (2560, 1440),
+                    "1920" => (1920, 1080),
                     "1440" => (1440, 900),
                     "1280" => (1280, 720),
                     "1024" => (1024, 620),
@@ -135,6 +142,7 @@ fn id() -> egui::Id {
     egui::Id::new("fenster-testlauf")
 }
 struct Run {
+    cae: bool,
     dir: PathBuf,
     index: usize,
     start: Instant,
@@ -282,8 +290,9 @@ fn verdeckt(name: &str, p: &Plan) -> bool {
     p.konto.showing() && !matches!(name, "Konto" | ERSTSTART)
 }
 pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
+    let cae=std::env::args_os().any(|a|a=="--cae-probe");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("Test/Fenster")
+        .join(if cae {"target/CAE"}else{"Test/Fenster"})
         .join(env!("CARGO_PKG_VERSION"))
         .join(
             Window::settings()
@@ -292,10 +301,12 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
         );
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
     startzustand(p);
+    if cae {cae::screen(p,0,width);}
     c.data_mut(|d| {
         d.insert_temp(
             id(),
             Arc::new(Mutex::new(Run {
+                cae,
                 dir,
                 index: 0,
                 start: Instant::now(),
@@ -576,6 +587,12 @@ impl Plan {
         names.extend(stabmodellbild::NAMEN); // STR-02, STR-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
+        if r.cae {
+            names = cae::NAMEN.to_vec();
+            if std::env::args_os().any(|a| a == "--cae-kurz") {
+                names.truncate(2);
+            }
+        }
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
             let _=std::fs::write(r.dir.join("Fehler.txt"),"Die Fensterprobe enthält doppelte Ausgabenamen.");
             return true;
@@ -610,6 +627,7 @@ impl Plan {
                 && (!matches!(
                     name,
                     "Modell"
+                        | "Wohnhaus-F13"
                         | "Wohnhaus"
                         | "Fensterfokus"
                         | "Geschossansicht"
@@ -664,7 +682,7 @@ impl Plan {
                         | "MFH-3D-Suedseite" // BIM-30
                         | "MFH-3D-Nordseite"
                         | "Umgebung-3D" // LAND-13
-                ) || self.view.renderer.settled())
+                ) || (r.cae && !self.section.panes.model_visible()) || self.view.renderer.settled())
             {
                 r.awaiting = true;
                 c.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
@@ -716,6 +734,17 @@ impl Plan {
             }
             r.frames = 0;
             r.index += 1;
+            if r.index>=names.len() {
+                self.allow_exit=true;
+                c.send_viewport_cmd(ViewportCommand::Close);
+                return true;
+            }
+            if r.cae {
+                r.awaiting=false;
+                cae::screen(self,r.index,spec.width);
+                r.start=Instant::now();
+                return true;
+            }
             if r.index == 1 {
                 if let Some(first) = std::env::args_os()
                     .skip(1)
