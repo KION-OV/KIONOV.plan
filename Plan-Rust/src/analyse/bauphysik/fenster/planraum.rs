@@ -2,6 +2,55 @@
 //! aktuellen Variante gültig. Auswahl ändert weder Eingaben noch Rechenstände.
 use super::*;
 
+#[test]
+fn sturz_und_laibung_bleiben_getrennt() -> R<()> {
+    let mut p = crate::zonen::pruefhaus::wohnhaus_mit_keller()?;
+    let s = crate::gebaeudehuelle::stand::auswerten(&p.doc, &p.book)?;
+    let a = s
+        .anschluesse
+        .iter()
+        .find(|a| {
+            a.art == crate::gebaeudehuelle::anschluesse::Anschlussart::Fenstersturz
+                && a.bauteil().is_some_and(|(_, id)| id == 13)
+        })
+        .ok_or("Sturz von F13 fehlt")?;
+    let ids: Vec<_> = a.raeume.iter().map(|&j| s.raeume[j].key.as_str()).collect();
+    let mut falsch = a.clone();
+    falsch.a[2] += 0.01;
+    falsch.b[2] += 0.01;
+    assert!(p.bauphysik_am_anschluss(&falsch, &ids).is_err());
+    assert!(!p.analysis.pending());
+    let mut rueckwaerts = a.clone();
+    std::mem::swap(&mut rueckwaerts.a, &mut rueckwaerts.b);
+    p.bauphysik_am_anschluss(&rueckwaerts, &ids)?;
+    assert_eq!(p.bauphysik_raum(), Some(ids[0]));
+    assert_eq!(p.bauphysik_oeffnung(), Some(13));
+    assert!(
+        p.bauphysik_am_anschluss(a, &ids).is_err(),
+        "Fachentwurf schützen"
+    );
+    assert!(p.book.bauphysik.is_none());
+    let m = crate::analyse::Model::from_plan(&p.doc, &p.book);
+    let l = m
+        .joints
+        .lines
+        .iter()
+        .find(|l| l.kind == crate::library::joints::Kind::Jamb && l.parts == a.bauteile)
+        .ok_or("Laibung von F13 fehlt")?;
+    let fach = Arbeitsplatz::am_anschluss(&p, &m, l, l.zones[0])?;
+    let d = fach.daten.as_ref().unwrap();
+    let inv = d.studie.case().junctions();
+    let b = &inv.graph.lines[fach.linie];
+    assert_eq!(b.kind, bp::library::joints::Kind::Jamb);
+    assert_eq!(
+        d.stand.linie[d.studie.selected],
+        Some(bp::store::fingerprint(b))
+    );
+    assert!((b.a[0] - l.a[0]).abs() < 1e-6 && (b.a[1] - l.a[1]).abs() < 1e-6);
+    assert!(eingabe::schnittgrenze(b).is_some());
+    Ok(())
+}
+
 // Der Fachstand wird erst beim Zeichnen geladen. Die Auswahl der Werkplanung
 // muss so lange erhalten bleiben, einschließlich der Identität des Bauteils.
 pub(super) struct Vorwahl {
@@ -20,6 +69,89 @@ pub(in crate::analyse::bauphysik) fn breite_offen(d: &Daten, breite: Option<(u32
 }
 
 impl Arbeitsplatz {
+    /// Für den Wechsel von der Hülle prüfen wir den Fachstand vor dem
+    /// Schließen der Quelle. Bei einer Abweichung bleibt die Quelle offen.
+    pub(in crate::analyse) fn am_anschluss(
+        p: &Plan,
+        plan: &crate::analyse::Model,
+        l: &crate::library::joints::Line,
+        seite: usize,
+    ) -> R<Self> {
+        let mut d = Daten::laden(p)?;
+        let s = &mut d.studie;
+        let c = s.case();
+        let m = &c.model;
+        if s.project.uid != p.book.meta.uid
+            || m.revision != plan.revision
+            || m.fingerprint != plan.fingerprint
+            || !l.zones.contains(&seite)
+        {
+            return Err("Der Anschluss gehört zu einem anderen Modellstand.".into());
+        }
+        let raum = &plan.zones.get(seite).ok_or("Raum fehlt im Plan.")?.id;
+        let z = m
+            .zones
+            .iter()
+            .position(|q| &q.id == raum)
+            .ok_or("Raum fehlt in der Bauphysik.")?;
+        // Beide Bibliotheken verwenden dasselbe Austauschformat. Die Indizes
+        // von Räumen und Anschlusslinien sind nur in ihrem Modell gültig.
+        let art: bp::library::joints::Kind =
+            serde_json::from_value(serde_json::to_value(l.kind).map_err(|e| e.to_string())?)
+                .map_err(|_| "Unbekannte Anschlussart.")?;
+        let inv = c.junctions();
+        let mut treffer = inv.graph.lines.iter().enumerate().filter(|(_, b)| {
+            b.kind == art
+                && b.floor == l.floor
+                && b.parts == l.parts
+                && b.zones.len() == l.zones.len()
+                && l.zones.iter().all(|&i| {
+                    plan.zones.get(i).is_some_and(|r| {
+                        b.zones
+                            .iter()
+                            .any(|&j| m.zones.get(j).is_some_and(|v| v.id == r.id))
+                    })
+                })
+                && super::super::gleiche_strecke((l.a, l.b, l.metres), (b.a, b.b, b.metres))
+        });
+        let (linie, b) = treffer.next().ok_or(
+            "Keine deckungsgleiche Linie in der Bauphysik. Bauteile und Raumaufteilung prüfen.",
+        )?;
+        if treffer.next().is_some() {
+            return Err(
+                "Die Linie ist im Fachmodell mehrfach vorhanden. Bitte die Zuordnung prüfen."
+                    .into(),
+            );
+        }
+        let oeffnung = if let Some(k) = l
+            .parts
+            .iter()
+            .find(|k| k.starts_with("F-") || k.starts_with("T-"))
+        {
+            let id: u32 = k[2..].parse().map_err(|_| "Ungültige Öffnungsnummer.")?;
+            let token = p.book.identity.part("item", id);
+            if !m
+                .openings()
+                .any(|(f, o)| f.from == z && o.id == id && o.token == token)
+            {
+                return Err("Die Öffnung ist dieser Raumseite nicht mehr zugeordnet.".into());
+            }
+            Some(id)
+        } else {
+            None
+        };
+        d.stand.linie[s.selected] = Some(bp::store::fingerprint(b));
+        s.zone = z;
+        s.opening = oeffnung;
+        Ok(Self {
+            daten: Some(d),
+            linie,
+            verfahren: 11,
+            seite: 1,
+            ..Self::default()
+        })
+    }
+
     pub(in crate::analyse) fn geladen(&self) -> bool {
         self.daten.is_some()
     }

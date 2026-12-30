@@ -216,6 +216,7 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
                         let inventar=c.junctions();
                         let l=inventar.graph.lines.iter().find(|l|Some(bp::store::fingerprint(l))==linie)
                             .ok_or("Anschluss auswählen")?;
+                        if let Some(grund) = eingabe::schnittgrenze(l) { return Err(grund.into()); }
                         let wert=bp::engine::thermal::junction_mesh::estimate(c,l)
                             .ok_or("Für diesen Anschluss fehlen passende Schichten oder ein unterstütztes Schnittmodell.")?;
                         Ausgang::Zusatz(serde_json::json!({"linie":l,"ergebnis":wert}))
@@ -355,6 +356,9 @@ impl Arbeitsplatz {
             .max_height((h - 76.).max(125.))
             .show(ui, |ui| match self.seite {
                 0 => vorschau = eingabe::modell(ui, d, &mut self.breite, self.entwurf.is_some()),
+                1 if self.verfahren == 11 && breite_offen(d, self.breite) => {
+                    ui.label("Vor der Auswahl einer Linie die Fensterbreite prüfen oder zurücksetzen.");
+                }
                 1 => eingabe::formular(
                     ui,
                     d,
@@ -424,7 +428,10 @@ impl Arbeitsplatz {
                     self.breite = None;
                 }
             } else {
-                if probe::knopf(ui.button("Berechnen"),"Rechnen") {
+                let grenze = if self.verfahren == 11 && self.seite == 1 { self.auswahl.grenze_2d } else { None };
+                let rechnen = ui.add_enabled(grenze.is_none(), egui::Button::new("Berechnen"))
+                    .on_disabled_hover_text(grenze.unwrap_or_default());
+                if probe::knopf(rechnen,"Rechnen") && grenze.is_none() {
                     match starten(d,self.verfahren,ui.ctx().clone()) {
                         Ok(l) => {
                             self.lauf = Some(l);

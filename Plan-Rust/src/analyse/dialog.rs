@@ -1,4 +1,5 @@
 use super::*;
+mod anschluss;
 mod auswahl;
 mod fachbereich;
 mod planbild;
@@ -346,8 +347,8 @@ fn differences(ui: &mut Ui, e: &Editor) {
         ui.separator();
     }
 }
-fn inspector(ui: &mut Ui, e: &mut Editor) {
-    if e.tab==5{return junction_inputs(ui,e);}
+fn inspector(ui: &mut Ui, e: &mut Editor, p: &Plan) {
+    if e.tab==5{return junction_inputs(ui,e,p);}
     if e.tab == 4 {
         return proof(ui, e);
     }
@@ -1012,7 +1013,7 @@ impl Plan {
                                     ui.label(txt("Werte und Quelle eintragen, dann berechnen. Übernehmen schreibt den Entwurf ins Projekt."));
                                     ui.separator();
                                 }
-                                inspector(ui,&mut e);
+                                inspector(ui,&mut e,self);
                             }else if e.tab==1 {
                                 let modell=|ui:&mut Ui,e:&mut Editor,hoch:f32|{
                                     if let Some(z)=e.model.zones.get(e.choice).filter(|z|z.floor==e.floor) {
@@ -1037,6 +1038,7 @@ impl Plan {
                     });
                 }
             });
+            if e.tab == BAUPHYSIK { c.request_repaint(); return; }
             ui.separator();
             let (msg,color)=e.hint();
             ui.label(txt(msg).color(color));
@@ -1090,7 +1092,7 @@ impl Plan {
 fn junction_list(ui:&mut Ui,e:&mut Editor){
     let g=&e.model.joints;
     numbers(ui,[("Anschlüsse",g.lines.len().to_string()),("Länge",format!("{} m",dec(g.length(),2))),("Prüfen",(g.issues.len()+e.model.gaps.len()).to_string())]);
-    note(ui,"Wandachsen und lichte Höhen · Kennwerte und Wärmeverluste in KIONOV.buildingphysics");
+    note(ui,"Wandachsen und lichte Höhen · Für Kennwerte die gewählte Linie in der Bauphysik öffnen.");
     for q in &g.issues{ui.colored_label(RED,q);}
     for q in &e.model.gaps{ui.colored_label(RED,&q.reason);}
     ui.separator();
@@ -1104,7 +1106,7 @@ fn junction_list(ui:&mut Ui,e:&mut Editor){
         });
     }
 }
-fn junction_inputs(ui:&mut Ui,e:&mut Editor){
+fn junction_inputs(ui:&mut Ui,e:&mut Editor,p:&Plan){
     let m=&e.model;
     if let Some(l)=m.joints.lines.get(e.joint){
         ui.label(bold(format!("{} · {} m",l.kind.name(false),dec(l.metres,2)),16.).color(NAVY));
@@ -1112,6 +1114,14 @@ fn junction_inputs(ui:&mut Ui,e:&mut Editor){
         for p in [l.a,l.b]{ui.monospace(format!("X {:.2}   Y {:.2}   Z {:.2}",p[0],p[1],p[2]));}
         for &i in &l.zones{ui.label(&m.zones[i].name);}
         for k in &l.parts{if let Some(v)=m.parts.assignments.get(k){ui.label(txt(v));}}
+        if ui.add_enabled(!e.anderungen(), Button::new("In der Bauphysik öffnen"))
+            .on_disabled_hover_text("Die Randbedingungen zuerst übernehmen oder verwerfen.")
+            .on_hover_text("Raum, Bauteile und Lage der Linie im aktuellen Modell prüfen")
+            .clicked()
+        {
+            if let Err(grund) = e.fach_am_anschluss(p) { e.error = grund; }
+            return;
+        }
     }
     ui.separator();
     ui.label(bold("Thermische Hülle",15.).color(NAVY));
@@ -1134,7 +1144,7 @@ fn junction_inputs(ui:&mut Ui,e:&mut Editor){
             if ui.checkbox(&mut active,format!("W-{:02} · {}",f.wall,m.zones[f.from].name)).changed(){if active{b.buried.insert(f.wall);}else{b.buried.remove(&f.wall);}}
         }
     });
-    note(ui,"Raumtemperaturen und Erdkontakt wirken in der dynamischen Energiebilanz von buildingphysics.");
+    note(ui,"Raumtemperaturen und Erdkontakt wirken in der dynamischen Energiebilanz der Bauphysik.");
     if !b.empty()&&ui.button("Randbedingungen löschen").clicked(){*b=Default::default();}
     if *b!=old{
         if let Some((d,prior))=&e.base{

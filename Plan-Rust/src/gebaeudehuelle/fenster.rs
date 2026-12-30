@@ -65,6 +65,7 @@ struct Eingabe {
 struct Folge {
     auftrag: Option<Auftrag>,
     sprung: Option<Ziel>,
+    fachlinie: Option<usize>,
     fehler: Option<String>,
 }
 
@@ -151,19 +152,58 @@ impl Plan {
                     {
                         ui.ctx().copy_text(Uebergabe::aus(s, w).json());
                     }
+                    if e.bereich == Bereich::Anschluesse {
+                        if let Some(j) = e.stelle.filter(|&j| s.anschluesse.get(j).is_some_and(|a| Some(&a.typ) == e.typ.as_ref())) {
+                            let bereit = frei && !e.offen() && !self.analysis.open && !self.analysis.pending();
+                            if ui.add_enabled(bereit, Button::new(txt("In der Bauphysik öffnen")))
+                                .on_hover_text("Den gewählten Anschluss mit Raum, Bauteilen und Endpunkten prüfen")
+                                .on_disabled_hover_text("Zuerst die laufende Bearbeitung abschließen oder offene Eingaben verwerfen.")
+                                .clicked()
+                            {
+                                folge.fachlinie = Some(j);
+                            }
+                        }
+                    }
                 }));
                 ui.label(txt(HINWEIS).size(11.).color(SUB));
             });
         offen &= !antwort.should_close();
-        if (!offen || folge.sprung.is_some()) && e.offen(){
+        if (!offen || folge.sprung.is_some() || folge.fachlinie.is_some()) && e.offen(){
             offen=true;
             folge.sprung=None;
+            folge.fachlinie=None;
             e.fehler="Bitte die offene Eingabe zuerst setzen oder verwerfen.".into();
         }
         self.gebaeudehuelle.fenster = offen;
         self.gebaeudehuelle.eingabe = e;
         if let Some(t) = folge.fehler {
             self.gebaeudehuelle.eingabe.fehler=t;
+        }
+        if offen && folge.auftrag.is_none() && folge.sprung.is_none() {
+            if let (Some(j), Some(s)) = (folge.fachlinie, stand) {
+                let e = &self.gebaeudehuelle.eingabe;
+                let linie = s.anschluesse.get(j).filter(|a| {
+                    self.gebaeudehuelle.hintergrund.zustand(self.modellrevision()) == Zustand::Aktuell
+                        && s.projekt == self.book.meta.uid && s.index == self.book.meta.revision
+                        && e.stelle == Some(j) && e.typ.as_ref() == Some(&a.typ)
+                });
+                let ergebnis = match linie {
+                    Some(a) => {
+                        let ids: Vec<_> = a.raeume.iter().filter_map(|&i| s.raeume.get(i).map(|r| r.key.as_str())).collect();
+                        self.bauphysik_am_anschluss(a, &ids)
+                    }
+                    None => Err("Modell geändert. Bitte die Linie erneut wählen.".into()),
+                };
+                match ergebnis {
+                    Ok(()) => {
+                        self.gebaeudehuelle.eingabe.fehler.clear();
+                        self.gebaeudehuelle.fenster=false;
+                        c.request_repaint();
+                    }
+                    Err(grund) => self.gebaeudehuelle.eingabe.fehler=grund,
+                }
+                return;
+            }
         }
         if let Some(a) = folge.auftrag {
             match a.ausfuehren(self) {

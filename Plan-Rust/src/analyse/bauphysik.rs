@@ -13,6 +13,20 @@ pub(crate) use daten::Stand;
 pub(super) use fenster::Arbeitsplatz;
 use std::io::Write;
 use std::path::Path;
+
+/// Die Richtung einer Linie darf sich beim Neuaufbau ändern. Gleiche
+/// Länge oder gleicher Mittelpunkt allein trennen zwei Laibungen nicht.
+pub(super) fn gleiche_strecke(
+    (a, b, l): ([f64; 3], [f64; 3], f64),
+    (c, d, m): ([f64; 3], [f64; 3], f64),
+) -> bool {
+    let gleich = |p: [f64; 3], q: [f64; 3]| {
+        p.iter().zip(q).all(|(u, v)| (u - v).abs() <= 1e-6)
+    };
+    l > 0. && m > 0. && (l - m).abs() <= 1e-6
+        && ((gleich(a, c) && gleich(b, d)) || (gleich(a, d) && gleich(b, c)))
+}
+
 fn snapshot(path: &Path) -> Result<Vec<u8>, String> {
     let (doc, book, revision) = crate::modellkern::load(path)?;
     projection(&doc, &book, Some(&revision))

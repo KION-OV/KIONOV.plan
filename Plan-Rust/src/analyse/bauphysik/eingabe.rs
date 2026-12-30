@@ -1,7 +1,8 @@
 use super::daten::Daten;
+mod anschluss;
+pub(super) use anschluss::hinweis as schnittgrenze;
 use bp::{
     engine::{hygro, joint_hygro},
-    junctions::Rule,
     model::*,
 };
 use eframe::egui::{self, ComboBox, DragValue, ScrollArea, Ui};
@@ -549,25 +550,7 @@ fn anschluesse(ui: &mut Ui, c: &mut Case, linie: &mut usize) {
             }
         });
     if c.bridges.active {
-        if let Some(key) = inv.keys.get(*linie) {
-            let l = &inv.graph.lines[*linie];
-            ui.label(format!(
-                "{} · Geschoss {} · {} gleichartige Linien",
-                l.label(),
-                l.floor,
-                inv.keys.iter().filter(|k| *k == key).count()
-            ));
-            if let Some(r) = c.bridges.values.get_mut(key) {
-                feld(ui, "ψ [W/(mK)]", &mut r.psi, 0.001);
-                ui.label("Quelle und Maßbezug");
-                ui.text_edit_singleline(&mut r.source);
-                if ui.button("Zuordnung entfernen").clicked() {
-                    c.bridges.values.remove(key);
-                }
-            } else if ui.button("ψ für diesen Typ eingeben").clicked() {
-                c.bridges.values.insert(key.clone(), Rule::default());
-            }
-        }
+        anschluss::kennwert(ui, c, &inv, *linie);
     } else {
         ui.checkbox(&mut c.fabric.edge_auto, "Länge aus Fensterumfang");
         if !c.fabric.edge_auto {
@@ -849,6 +832,7 @@ fn feuchte(ui: &mut Ui, c: &mut Case, anschluss: bool) {
 #[derive(Default)]
 pub(super) struct Auswahl {
     pub land: super::land::Arbeit,
+    pub grenze_2d: Option<&'static str>,
     pub filter: String,
     pub ziele: [std::collections::BTreeSet<String>; 2],
 }
@@ -1062,28 +1046,11 @@ pub(super) fn formular(
         }
         10 => super::schnitt::formular(ui, c, &mut d.stand.fem[i], fehler),
         11 => {
-            ui.label("Einzelner Detailschnitt nach dem zugeordneten Aufbau. Die Berechnung ändert keine Kennwerte der Hülle.");
-            let inv = c.junctions();
-            let sel = &mut d.stand.linie[i];
-            ScrollArea::vertical()
-                .id_salt("detail_liste")
-                .max_height(240.)
-                .show_rows(ui, 22., inv.graph.lines.len(), |ui, range| {
-                    for k in range {
-                        let l = &inv.graph.lines[k];
-                        ui.selectable_value(
-                            sel,
-                            Some(bp::store::fingerprint(l)),
-                            format!(
-                                "{} · {} · {} · {:.3} m",
-                                k + 1,
-                                l.kind.name(false),
-                                l.label(),
-                                l.metres
-                            ),
-                        );
-                    }
-                });
+            if let Some((raum, objekt)) = anschluss::waehlen(ui, c, z, &mut d.stand.linie[i], linie, &mut auswahl.grenze_2d) {
+                s.zone = raum;
+                s.opening = objekt;
+                ui.ctx().request_repaint();
+            }
         }
         13 => d.stand.klima[i].formular(ui, fehler, s.project.site.lat, s.project.site.lon),
         8 | 9 => klimahaus(ui, c, v, &mut d.vorlage, kennwert, fehler),

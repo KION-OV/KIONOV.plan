@@ -1,0 +1,184 @@
+//! Die Simulation und der manuell belegte Wert für einen Anschlusstyp sind
+//! getrennte Arbeitsschritte. Ein Sprung aus der Hülle schaltet keinen davon ein.
+use super::*;
+use bp::junctions::{Inventory, Rule};
+use bp::library::joints::{Kind, Line};
+
+pub(super) fn kennwert(ui: &mut Ui, c: &mut Case, inv: &Inventory, k: usize) {
+    let Some(key) = inv.keys.get(k) else { return };
+    let l = &inv.graph.lines[k];
+    let anzahl = inv.keys.iter().filter(|v| *v == key).count();
+    let laenge: f64 = inv
+        .graph
+        .lines
+        .iter()
+        .zip(&inv.keys)
+        .filter(|(_, v)| *v == key)
+        .map(|(l, _)| l.metres)
+        .sum();
+    let umfang = if anzahl == 1 {
+        "1 Linie".to_owned()
+    } else {
+        format!("{anzahl} Linien")
+    };
+    ui.label(format!(
+        "{} · Geschoss {} · {umfang} · {laenge:.3} m insgesamt",
+        l.label(),
+        l.floor
+    ));
+    if let Some(r) = c.bridges.values.get_mut(key) {
+        feld(ui, "ψ [W/(mK)]", &mut r.psi, 0.001);
+        ui.label("Quelle und Maßbezug");
+        ui.text_edit_singleline(&mut r.source);
+        if r.source.trim().is_empty() {
+            ui.colored_label(
+                crate::app::RED,
+                "Bitte die Quelle und den Maßbezug ergänzen.",
+            );
+        } else {
+            ui.label(format!("Leitwert für den Typ   {:.4} W/K", laenge * r.psi));
+        }
+        if ui.button("Zuordnung entfernen").clicked() {
+            c.bridges.values.remove(key);
+        }
+    } else if ui.button("ψ für diesen Typ eingeben").clicked() {
+        c.bridges.values.insert(key.clone(), Rule::default());
+    }
+}
+
+fn raumbezug(c: &Case, l: &Line, z: usize) -> Option<(usize, Option<u32>)> {
+    let raum = if l.zones.contains(&z) {
+        z
+    } else {
+        *l.zones.first()?
+    };
+    c.model.zones.get(raum)?;
+    let objekt = l.parts.iter().find_map(|k| {
+        let (art, id) = k.split_once('-')?;
+        if !matches!(art, "F" | "T") {
+            return None;
+        }
+        let id = id.parse::<u32>().ok()?;
+        c.model
+            .openings()
+            .any(|(f, o)| f.from == raum && o.id == id)
+            .then_some(id)
+    });
+    Some((raum, objekt))
+}
+
+pub(in crate::analyse::bauphysik) fn hinweis(l: &Line) -> Option<&'static str> {
+    match l.kind {
+        Kind::Corner | Kind::Reentrant | Kind::Partition | Kind::Slab | Kind::Roof => None,
+        Kind::Head | Kind::Jamb | Kind::Sill | Kind::DoorHead | Kind::DoorJamb | Kind::Threshold =>
+            Some("Für den automatischen 2D-Schnitt fehlen die Einbaudetails der Öffnung. Einen belegten ψ-Wert zuordnen oder unter „Temperaturfeld · FEM“ den Schnitt selbst eingeben."),
+        _ => Some("Für diese Anschlussart gibt es keinen automatischen 2D-Schnitt. Einen belegten ψ-Wert zuordnen oder einen eigenen FEM-Schnitt eingeben."),
+    }
+}
+
+pub(super) fn waehlen(
+    ui: &mut Ui,
+    c: &mut Case,
+    z: usize,
+    sel: &mut Option<String>,
+    linie: &mut usize,
+    grenze: &mut Option<&'static str>,
+) -> Option<(usize, Option<u32>)> {
+    let inv = c.junctions();
+    let liste = &inv.graph.lines;
+    let treffer = sel.as_deref().and_then(|id| {
+        let passt = |l: &Line| bp::store::fingerprint(l) == id;
+        if liste.get(*linie).is_some_and(passt) {
+            Some(*linie)
+        } else {
+            liste.iter().position(passt)
+        }
+    });
+    let mut ziel = None;
+    *grenze = Some("Zuerst eine Anschlusslinie auswählen.");
+    if let Some(k) = treffer {
+        *linie = k;
+        let l = &liste[k];
+        *grenze = hinweis(l);
+        ui.strong(format!(
+            "{} · {} · {:.3} m",
+            l.kind.name(false),
+            l.label(),
+            l.metres
+        ));
+        ui.horizontal_wrapped(|ui| {
+            let namen = l
+                .zones
+                .iter()
+                .filter_map(|&j| c.model.zones.get(j).map(|r| r.name.as_str()))
+                .collect::<Vec<_>>()
+                .join(" · ");
+            ui.label(namen);
+            if ui.button("Raum auswählen").clicked() {
+                ziel = raumbezug(c, l, z);
+            }
+        });
+        ui.monospace(format!(
+            "A  {:.3} / {:.3} / {:.3} m\nB  {:.3} / {:.3} / {:.3} m",
+            l.a[0], l.a[1], l.a[2], l.b[0], l.b[1], l.b[2]
+        ));
+        if let Some(t) = *grenze {
+            ui.label(t);
+        } else {
+            ui.label("Der 2D-Schnitt verwendet die zugeordneten Schichten. Die Rechnung ändert keine Kennwerte der Hülle.");
+        }
+        ui.checkbox(
+            &mut c.bridges.active,
+            "Einzelwerte je Anschlusstyp in dieser Variante verwenden",
+        );
+        if c.bridges.active {
+            kennwert(ui, c, &inv, k);
+        } else {
+            ui.small("Aktuell gilt der pauschale Ansatz. Die Umstellung auf Einzelwerte betrifft alle Anschlüsse dieser Variante.");
+        }
+    } else if sel.is_some() {
+        ui.colored_label(
+            crate::app::RED,
+            "Die gespeicherte Linie ist nicht mehr im Modell. Bitte erneut wählen.",
+        );
+    } else {
+        ui.label("Eine Anschlusslinie im Modell auswählen.");
+    }
+    ui.separator();
+    ui.strong(format!("Anschlusslinien ({})", liste.len()));
+    let mut scroll = ScrollArea::vertical()
+        .id_salt("detail_liste")
+        .max_height(202.);
+    let id = ui.id().with("sichtbare_detail_linie");
+    if let Some(k) = treffer {
+        if ui.data_mut(|d| d.get_temp::<usize>(id)) != Some(k) {
+            let schritt = 22. + ui.spacing().item_spacing.y;
+            scroll = scroll.vertical_scroll_offset((k as f32 * schritt - 86.).max(0.));
+            ui.data_mut(|d| d.insert_temp(id, k));
+        }
+    }
+    scroll.show_rows(ui, 22., liste.len(), |ui, range| {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+        for k in range {
+            let l = &liste[k];
+            let t = format!(
+                "{} · {} · {} · {:.3} m",
+                k + 1,
+                l.kind.name(false),
+                l.label(),
+                l.metres
+            );
+            if ui
+                .selectable_label(treffer == Some(k), &t)
+                .on_hover_text(&t)
+                .clicked()
+            {
+                *sel = Some(bp::store::fingerprint(l));
+                *linie = k;
+                *grenze = hinweis(l);
+                ziel = raumbezug(c, l, z);
+            }
+        }
+    });
+    ziel
+}

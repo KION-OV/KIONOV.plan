@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 12] = [
+pub(super) const NAMEN: [&str; 13] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -16,6 +16,7 @@ pub(super) const NAMEN: [&str; 12] = [
     "Hotel-Geschosswechsel",
     "Wohnhaus-F13-Bauphysik",
     "Wohnhaus-F13-Rueckkehr",
+    "Wohnhaus-Sturz-Bauphysik",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
@@ -86,6 +87,17 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
             p.run_entry_action(crate::einstieg::Action::Bauphysik);
         }
         11 => assert!(p.bauphysik_im_modell(), "F13 aus der Bauphysik zeigen"),
+        12 => {
+            super::huellenbild::screen(p, 1);
+            let s = p.gebaeudehuelle.stand().expect("Hüllstand");
+            let a = s.anschluesse.iter().find(|a| {
+                a.art == crate::gebaeudehuelle::anschluesse::Anschlussart::Fenstersturz
+                    && a.bauteil().is_some_and(|(_, id)| id == 13)
+            }).expect("Sturz von F13");
+            let ids: Vec<_> = a.raeume.iter().map(|&j| s.raeume[j].key.as_str()).collect();
+            p.bauphysik_am_anschluss(a, &ids).expect("Sturz aus der Gebäudehülle");
+            p.gebaeudehuelle.fenster = false;
+        }
         _ => return,
     }
     p.notice = None;
@@ -97,7 +109,7 @@ pub(super) fn fachbezug(p: &mut Plan, ix: usize) {
         assert!(!p.analysis.open && p.analysis.pending(), "Fachentwurf erhalten");
         p.run_entry_action(crate::einstieg::Action::Bauphysik);
     }
-    if matches!(ix, 10 | 11) {
+    if matches!(ix, 10 | 11 | 12) {
         assert!(p.analysis.ist_bauphysik());
         assert_eq!(p.bauphysik_oeffnung(), Some(13), "F13 im Bauphysikmodell");
         assert!(p.book.bauphysik.is_none(), "Die Auswahl darf keine Studie speichern");
