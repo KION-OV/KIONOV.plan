@@ -6,6 +6,7 @@ use super::stift::{lesbar, schrift, Stift, ANGABE, TINTE};
 use super::Stil;
 use crate::planblatt::{width, Drawing};
 use crate::planbuch::blattarten;
+use crate::text::anordnung::Spielraum;
 use eframe::egui::{vec2, Pos2};
 use serde::{Deserialize, Serialize};
 
@@ -142,8 +143,10 @@ pub(crate) fn kote(
     let seite = if rechts { 1. } else { -1. };
     let y = if von_oben { -DREIECK * 0.6 } else { DREIECK * 0.6 };
     let von = d.marks.len();
-    schrift(d, spitze + vec2(seite * (DREIECK * 0.58 + 0.9 + b * 0.5), y), t, ANGABE, false, 0.);
+    let weg = seite * (DREIECK * 0.58 + 0.9 + b * 0.5);
+    schrift(d, spitze + vec2(weg, y), t, ANGABE, false, 0.);
     benannt(d, von, schluessel, spitze);
+    d.spielraum(Spielraum::Seiten(vec2(-2. * weg, 0.)));
     b
 }
 

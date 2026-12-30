@@ -49,6 +49,7 @@ Das Referenzhotel enthält keine Sanitärobjekte. Für die Abnahme setzt der Pr�
 | Geändertes Fenster ändert Zeichnung, Stückzahl und Liste | `src/ausfuehrung/werkblatt/tests.rs` |
 | Leeres Bad nennt alles Fehlende, jedes Blatt ist lesbar | `src/ausfuehrung/werkblatt/tests.rs` |
 | Keine zweite Legende, Ketten und Gesamtmaße gehen auf, jedes Pflichtmaß steht in einer Kette | `src/ausfuehrung/werkblatt/tests.rs` |
+| Lesbarkeit der gedruckten Blätter aller Referenzgebäude | `src/planbuch/beschriftungstest.rs` |
 | Anlegen, Rücknahme, Veralten, Nachführen, Speichern, Blattformat | `src/planbuch/werkblatttest.rs` |
 | Fünf Prüfbilder | `src/fensterprobe/werkblattbild.rs` |
 

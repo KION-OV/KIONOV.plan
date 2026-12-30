@@ -2,13 +2,13 @@
 //! geschnittene Flächen liefert der Gebäudeschnitt. Gezeichnet wird mit den
 //! gemeinsamen Funktionen aus PLN-13.
 use super::feder::{enthaelt, vereint, vieleck, Feder, Linie};
-use super::hoehe::{an_linie, Angabe, Stand};
+use super::hoehe::{self, an_linie, Angabe, Stand};
 use super::mass::{self, KETTENABSTAND};
 use super::oeffnung;
 use super::rohbau::schichtstoff;
 use super::schnittdaten::{hoehe_an, Schnittdaten, Treppenschnitt};
 use super::schraffur::Baustoff;
-use super::stift::{Stift, Strichart, ANGABE, PAPIER, RAUMNAME, TINTE};
+use super::stift::{Stift, Strichart, ANGABE, RAUMNAME, TINTE};
 use super::Stil;
 use crate::ausbau::geometrie::{abziehen, Flaeche};
 use crate::detail::Book;
@@ -19,6 +19,7 @@ use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::querschnitt::Axis;
 use crate::schnitt::berechne;
 use crate::schnittbild::ausfuehrung::{schichten, treppen_dahinter, Art, Schicht};
+use crate::text::anordnung::Spielraum;
 use crate::treppe::form::Bauart;
 use eframe::egui::{pos2, vec2, Rect, Vec2};
 use std::collections::BTreeMap;
@@ -74,7 +75,6 @@ pub(super) fn blatt(doc: &Doc, book: &Book, linie: Axis, stil: Stil) -> Result<(
     let p = berechne(doc, linie.a, linie.b);
     let zellen = schichten(doc, book, &p);
     dahinter(&mut f, doc, book, &s);
-    raumnamen_freistellen(&mut f, &s);
     let koerper = bauteile(&mut f, book, &mut s, &zellen);
     fenster(&mut f, doc, book, &s);
     gelaende(&mut f, &s, &koerper);
@@ -341,47 +341,85 @@ fn gelaende(f: &mut Feder, s: &Schnittdaten, haus: &Flaeche) {
         }
     }
 }
-/// Heller Grund unter den Raumnamen. Kanten hinter der Schnittebene laufen
-/// damit nicht durch den Text, geschnittene Bauteile liegen darüber.
-fn raumnamen_freistellen(f: &mut Feder, s: &Schnittdaten) {
-    for (i, r) in s.raeume.iter().enumerate() {
-        let (marken, namen) = (f.d.marks.len(), f.d.namen.len());
-        raumname(f, s, i);
-        let text = crate::planblatt::Drawing { marks: f.d.marks.split_off(marken), ..Default::default() };
-        f.d.namen.truncate(namen);
-        let raum = Rect::from_two_pos(f.at([r.x[0], r.okff]), f.at([r.x[1], r.ukfd]));
-        let t = text.bounds().expand(0.8).intersect(raum);
-        if !text.marks.is_empty() && t.is_positive() {
-            f.d.path([t.left_top(), t.right_top(), t.right_bottom(), t.left_bottom()], PAPIER, 0.);
-        }
+/// Zeile im Raumstempel eines Schnitts.
+#[derive(Clone)]
+struct Stempelzeile {
+    text: String,
+    groesse: f32,
+    fett: bool,
+    /// Maß hinter dem Text, in Millimetern.
+    mass: Option<i64>,
+}
+impl Stempelzeile {
+    fn breite(&self, stil: &Stil) -> f32 {
+        let zahl = self.mass.map_or(0., |n| 0.8 + mass::breite(&mass::schreiben(n, stil), ANGABE));
+        width(&self.text, self.groesse, self.fett) + zahl
     }
 }
-/// Raumname, Nummer und lichte Höhen in der Raummitte.
+/// Raumname, Nummer und lichte Höhen in der Raummitte. Sie bilden einen
+/// Stempel, damit sich keine fremde Angabe dazwischenschiebt. Er bleibt im
+/// Raum. Im schmalen Raum steht er kleiner oder lotrecht, zuletzt ohne die
+/// lichten Höhen.
 fn raumname(f: &mut Feder, s: &Schnittdaten, i: usize) {
     let r = &s.raeume[i];
     let g = &s.geschosse[r.geschoss];
-    let breit = f.stil.mm(r.x[1] - r.x[0]);
-    let m = r.decke.map_or((r.x[0] + r.x[1]) * 0.5, |d| (d[0] + d[1]) * 0.5);
-    let p = f.at([m, r.okff + (r.ukfd - r.okff) * 0.55]);
-    let key = |t: &str| format!("raum:{}:{i}:{t}", r.geschoss);
-    let mut y = -4.;
-    if breit > 12. {
-        let name = if r.name.is_empty() { &r.nummer } else { &r.name };
-        f.text(p + vec2(0., y), name, RAUMNAME, true, 0., &key("name"), p);
-        y += 4.6;
-        if !r.name.is_empty() && !r.nummer.is_empty() {
-            f.text(p + vec2(0., y), &r.nummer, ANGABE, false, 0., &key("nummer"), p);
-            y += 3.9;
+    let stil = f.stil;
+    let raum = Rect::from_two_pos(f.at([r.x[0], r.okff]), f.at([r.x[1], r.ukfd]));
+    let mitte = r.decke.map_or((r.x[0] + r.x[1]) * 0.5, |d| (d[0] + d[1]) * 0.5);
+    let p = f.at([mitte, r.okff + (r.ukfd - r.okff) * 0.55]);
+    let namen: Vec<Stempelzeile> = [&r.name, &r.nummer]
+        .into_iter()
+        .filter(|t| !t.is_empty())
+        .enumerate()
+        .map(|(i, t)| Stempelzeile { text: t.clone(), groesse: if i == 0 { RAUMNAME } else { ANGABE }, fett: i == 0, mass: None })
+        .collect();
+    let mut hoehen = Vec::new();
+    if r.decke.is_some() {
+        let lh = Angabe::LichteHoehe.kuerzel(stil.sprachraum);
+        for (text, z) in [(lh.to_owned(), r.licht()), (format!("{lh} roh"), g.licht_roh())] {
+            hoehen.push(Stempelzeile { text, groesse: ANGABE, fett: false, mass: Some(mass::mm(z)) });
         }
     }
-    if r.decke.is_some() && breit > 8. {
+    let klein = |z: &[Stempelzeile]| z.iter().map(|z| Stempelzeile { groesse: ANGABE, ..z.clone() }).collect::<Vec<_>>();
+    let alles = [&namen[..], &hoehen[..]].concat();
+    let kurz = [&namen[..namen.len().min(1)], &hoehen[..]].concat();
+    let wahl = [
+        (alles.clone(), false),
+        (klein(&alles), false),
+        (alles.clone(), true),
+        (klein(&alles), true),
+        (klein(&kurz), true),
+        (klein(&namen), false),
+        (klein(&namen), true),
+        (klein(&namen[..namen.len().min(1)]), true),
+    ];
+    let schritt = |a: &Stempelzeile| if a.groesse > ANGABE { 4.6 } else { 3.9 };
+    let hoch = |z: &[Stempelzeile]| z.iter().take(z.len().saturating_sub(1)).map(schritt).sum::<f32>();
+    let passt = |(z, dreht): &(Vec<Stempelzeile>, bool)| {
+        let lang = z.iter().map(|z| z.breite(&stil)).fold(0., f32::max);
+        let feld = if *dreht { vec2(hoch(z) + 3.5, lang) } else { vec2(lang, hoch(z) + 3.5) };
+        !z.is_empty() && feld.x + 1.6 <= raum.width() && feld.y + 1.6 <= raum.height()
+    };
+    let Some((zeilen, dreht)) = wahl.into_iter().find(passt) else { return };
+    if zeilen.iter().any(|z| z.mass.is_some()) {
         f.kuerzel.insert(Angabe::LichteHoehe);
-        let lh = Angabe::LichteHoehe.kuerzel(f.stil.sprachraum);
-        let stil = f.stil;
-        mass::angabe(&mut f.d, &stil, p + vec2(0., y), lh, mass::mm(r.licht()), 0., &key("licht"), p);
-        y += 3.9;
-        mass::angabe(&mut f.d, &stil, p + vec2(0., y), &format!("{lh} roh"), mass::mm(g.licht_roh()), 0., &key("roh"), p);
     }
+    let (winkel, unten) = if dreht { (-std::f32::consts::FRAC_PI_2, vec2(1., 0.)) } else { (0., vec2(0., 1.)) };
+    let (von, benannt) = (f.d.marks.len(), f.d.namen.len());
+    let start = if dreht { -hoch(&zeilen) * 0.5 } else { -4. };
+    let mut ort = p + unten * start;
+    for z in &zeilen {
+        match z.mass {
+            Some(n) => {
+                mass::angabe(&mut f.d, &stil, ort, &z.text, n, winkel, "", p);
+            }
+            None => super::stift::schrift(&mut f.d, ort, z.text.as_str(), z.groesse, z.fett, winkel),
+        }
+        ort += unten * schritt(z);
+    }
+    f.d.namen.truncate(benannt);
+    mass::benannt(&mut f.d, von, format!("raum:{}:{i}", r.geschoss), p);
+    f.d.spielraum(Spielraum::Raum(raum.shrink(0.8)));
 }
 /// Beschriftung der Räume und Kürzel der Aufbauten.
 fn raeume(f: &mut Feder, s: &Schnittdaten) {
@@ -394,13 +432,20 @@ fn raeume(f: &mut Feder, s: &Schnittdaten) {
         // Aufbauten stehen an ihrem Bauteil.
         if breit > 10. {
             if let Some(k) = &r.boden {
-                let p = f.at([m, r.okff]);
+                let [von, bis] = r.fussboden.unwrap_or(r.x);
+                // Bei gleicher Länge stehen Boden und Decke untereinander.
+                let mitte = if (von..=bis).contains(&m) { m } else { (von + bis) * 0.5 };
+                let p = f.at([mitte, r.okff]);
                 f.text(p + vec2(0., -2.6), k, ANGABE, false, 0., &key("boden"), p);
+                let lang = f.stil.mm((mitte - von).min(bis - mitte) * 2.);
+                f.d.gleiten(vec2(1., 0.), lang, width(k, ANGABE, false));
             }
             let oben: Vec<&str> = [&r.bekleidung, &r.rohdecke].into_iter().flatten().map(String::as_str).collect();
             if r.decke.is_some() && !oben.is_empty() {
                 let p = f.at([m, r.ukfd]);
-                f.text(p + vec2(0., 2.8), &oben.join(" · "), ANGABE, false, 0., &key("decke"), p);
+                let text = oben.join(" · ");
+                f.text(p + vec2(0., 2.8), &text, ANGABE, false, 0., &key("decke"), p);
+                f.d.gleiten(vec2(1., 0.), breit, width(&text, ANGABE, false));
             }
         }
         // Abhängung und eigener Fußboden bekommen eine Kette im Raum.
@@ -413,11 +458,20 @@ fn raeume(f: &mut Feder, s: &Schnittdaten) {
             }
         }
     }
+    let mut schon: Vec<(usize, &str, f32)> = Vec::new();
     for w in s.waende.iter().filter(|w| !w.laengs) {
         let Some(k) = &w.kuerzel else { continue };
         let g = &s.geschosse[w.geschoss];
         let p = f.at([w.x[1], g.okff + 0.42]) + vec2(2.4, 0.);
+        // Zwei Wandstücke übereinander tragen ein Kürzel.
+        if schon.iter().any(|(ix, t, x)| *ix == w.geschoss && t == k && (x - p.x).abs() < 6.) {
+            continue;
+        }
+        schon.push((w.geschoss, k, p.x));
         f.text(p, k, ANGABE, false, -std::f32::consts::FRAC_PI_2, &format!("wand:{}:{}", w.geschoss, w.wand), p);
+        // Das Kürzel bleibt an seiner Wand und rückt höchstens an ihr entlang.
+        let an_der_wand = Rect::from_two_pos(f.at([w.x[1], g.okff]) + vec2(0.7, -0.8), f.at([w.x[1], g.ukd]) + vec2(4.1, 0.8));
+        f.d.spielraum(Spielraum::Raum(an_der_wand));
     }
 }
 
@@ -431,7 +485,10 @@ fn oeffnungen(f: &mut Feder, s: &Schnittdaten) {
         let kante = if rechts { o.x[1] } else { o.x[0] };
         let key = |t: &str| format!("oeffnung:{}:{t}", o.o.id);
         let m = f.at([kante, (o.unten + o.oben) * 0.5]);
-        f.text(m + vec2(seite * 13., 0.), &o.o.nummer, ANGABE, true, 0., &key("nummer"), m);
+        let am_rand = [true, false].iter().any(|&l| aussen(s, o.geschoss, l).is_some_and(|q| q.o.id == o.o.id));
+        // Neben der eigenen Kette rückt die Nummer weiter ab.
+        let ab = if o.aussen || !am_rand { 13. } else { 7. };
+        f.text(m + vec2(seite * ab, 0.), &o.o.nummer, ANGABE, true, 0., &key("nummer"), m);
         if o.aussen {
             let p = f.at([kante, o.oben]) + vec2(seite * 5., 0.);
             f.kote(p, o.oben, Stand::Roh, Some(Angabe::SturzUnten), "", false, rechts, &key("sturz"));
@@ -445,7 +502,6 @@ fn oeffnungen(f: &mut Feder, s: &Schnittdaten) {
         }
         // Die Ketten am Rand nennen nur die äußersten Wände. Alle übrigen
         // Öffnungen haben ihre eigene Kette im Raum.
-        let am_rand = [true, false].iter().any(|&l| aussen(s, o.geschoss, l).is_some_and(|q| q.o.id == o.o.id));
         if !am_rand {
             let x = m.x + seite * if o.aussen { 28. } else { 6. };
             f.hoehenkette(x, &[g.okff, o.unten, o.oben, g.ukd], 0., &key("kette"));
@@ -460,13 +516,13 @@ fn treppen(f: &mut Feder, s: &Schnittdaten) {
         if let Some((a, b)) = lauf(t) {
             let (a, b) = (f.at(a), f.at(b));
             let text = format!(
-                "{} · {} Stg {} / {}",
-                t.name,
+                "{} Stg {} / {}",
                 t.steigungen,
                 mass::klartext(mass::mm(t.steigung), &f.stil),
                 mass::klartext(mass::mm(t.auftritt), &f.stil)
             );
             let von = f.d.marks.len();
+            an_linie(&mut f.d, a, b, t.name.as_str(), 10.1);
             an_linie(&mut f.d, a, b, text, 6.5);
             let mitte = a + (b - a) * 0.5;
             mass::benannt(&mut f.d, von, key("text"), mitte);
@@ -476,13 +532,19 @@ fn treppen(f: &mut Feder, s: &Schnittdaten) {
             mass::benannt(&mut f.d, von, key("platte"), mitte);
         }
         for (n, p) in t.podeste().enumerate() {
-            let m = f.at([(p.x[0] + p.x[1]) * 0.5, p.oben]);
+            // Auf dem Podest beginnt die Kote links, damit sie nicht in die Wand
+            // läuft.
+            let text = format!("{} Podest", hoehe::text(p.oben, &f.stil));
+            let passt = f.stil.mm(p.x[1] - p.x[0]) > width(&text, ANGABE, false) + 7.;
+            let mitte = f.at([(p.x[0] + p.x[1]) * 0.5, p.oben]);
+            let m = if passt { f.at([p.x[0], p.oben]) + vec2(2.5, 0.) } else { mitte };
             f.kote(m, p.oben, Stand::Fertig, None, "Podest", true, true, &key(&format!("podest:{n}")));
         }
         if let Some(d) = t.durchgang {
             let p = f.at([d.x, (d.von + d.bis) * 0.5]);
             f.hoehenkette(p.x, &[d.von, d.bis], 0., &key("durchgang"));
             f.text(p + vec2(2.4, 0.), "Durchgang", ANGABE, false, -std::f32::consts::FRAC_PI_2, &key("durchgang:text"), p);
+            f.d.gleiten(vec2(0., 1.), f.stil.mm(d.bis - d.von), width("Durchgang", ANGABE, false));
         }
     }
 }

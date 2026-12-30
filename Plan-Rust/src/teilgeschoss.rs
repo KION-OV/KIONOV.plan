@@ -146,7 +146,7 @@ impl Art {
             Self::Rampe => "Rampenöffnung",
         }
     }
-    fn kurz(self) -> &'static str {
+    pub fn kurz(self) -> &'static str {
         match self {
             Self::Luftraum => "L",
             Self::Ruecksprung => "R",

@@ -14,9 +14,10 @@ use crate::erschliessung::ansicht::{formen_drucken, Form};
 use crate::fussbodenheizung::stand::{Kreis, Raumstand};
 use crate::kern::Pt;
 use crate::netze::installation::{Medium, Rolle};
-use crate::planblatt::{lage, platz, unterlage, width, Drawing, Mark};
+use crate::planblatt::{contains, lage, platz, unterlage, width, Drawing, Mark};
 use crate::planbuch::blattangaben::{self, Bereich, Blattangaben, Grundriss, Gruppe, Legende, Messstelle};
 use crate::planbuch::blattarten::{zahl, Vorlage};
+use crate::text::anordnung::Spielraum;
 use crate::text::schild::Abbildung;
 use eframe::egui::{pos2, vec2, Pos2, Rect, Vec2};
 use std::collections::{BTreeMap, BTreeSet};
@@ -79,13 +80,13 @@ pub(crate) fn zeichnen(v: &Vorlage<'_>, ix: usize, g: Gewerk) -> Result<Blattbil
         symbole::punkt(&mut d, e, o.mitte, o.n);
         d.freihalten(Rect::from_center_size(o.mitte, Vec2::splat(symbole::halb(e.rolle) * 2.)));
     }
-    raumnamen(&mut d, v, ix, &at, &orte);
+    let raeume = raumnamen(&mut d, v, ix, &at, &orte);
     for l in &daten.leitungen {
         leitungstext(&mut d, l, at(l.von), at(l.nach), l.breite.map_or(0., |b| stil.mm(b) * 0.5));
     }
     for (i, (e, o)) in daten.elemente.iter().zip(&orte).enumerate() {
         let tiefe = einmessung.tiefen.get(&(i as u32)).map(|t| format!("T {}", klartext(mm(*t), &stil)));
-        schild(&mut d, e, o, tiefe);
+        schild(&mut d, e, o, tiefe, &raeume);
     }
 
     let mut offen = daten.offen.clone();
@@ -295,23 +296,26 @@ fn masse(d: &mut Drawing, stil: &Stil, daten: &Blattdaten, e: &Einmessung, at: &
     out
 }
 
-fn raumnamen(d: &mut Drawing, v: &Vorlage<'_>, ix: usize, at: &impl Fn(Pt) -> Pos2, orte: &[Zeichenort]) {
+/// Schreibt die Raumnamen und liefert die Umrisse der Räume auf dem Papier.
+fn raumnamen(d: &mut Drawing, v: &Vorlage<'_>, ix: usize, at: &impl Fn(Pt) -> Pos2, orte: &[Zeichenort]) -> Vec<Vec<Pos2>> {
     let plan = v.book.house.as_ref().map_or(v.doc, |h| h.doc(v.doc, ix));
     let raeume = crate::teilgeschoss::raeume(plan, v.book, ix);
     let stempel = crate::raumdaten::stamps(v.book, ix, &raeume);
     let belegt: Vec<Rect> = orte.iter().map(|o| Rect::from_center_size(o.mitte, Vec2::splat(4.))).collect();
-    for (r, s) in raeume.iter().zip(stempel) {
+    let umrisse: Vec<Vec<Pos2>> = raeume.iter().map(|r| r.punkte.iter().map(|p| at(*p)).collect()).collect();
+    for ((r, s), poly) in raeume.iter().zip(stempel).zip(&umrisse) {
         let name = s.info.label();
-        let poly: Vec<Pos2> = r.punkte.iter().map(|p| at(*p)).collect();
         let mitte = at(r.mitte);
-        let ort = platz(&poly, mitte, vec2(width(&name, RAUMNAME, true) + 1., 4.6), &belegt).unwrap_or(mitte);
+        let ort = platz(poly, mitte, vec2(width(&name, RAUMNAME, true) + 1., 4.6), &belegt).unwrap_or(mitte);
         let von = d.marks.len();
         d.text(ort.x, ort.y, name, RAUMNAME, GRAU, true, 0);
         benannt(d, von, format!("raum:{}", s.key), mitte);
+        d.spielraum(Spielraum::Raum(Rect::from_points(poly).shrink(1.)));
     }
+    umrisse
 }
 
-/// Maß und Höhe einer Leitung, eine Zeile über, die nächste unter der Achse.
+/// Maß und Höhe einer Leitung, alle Zeilen auf einer Seite der Achse.
 fn leitungstext(d: &mut Drawing, l: &Leitung, a: Pos2, b: Pos2, halb: f32) {
     let mitte = a + (b - a) * 0.5;
     let kurz = symbole::kurz(l.medium, l.warm);
@@ -319,23 +323,25 @@ fn leitungstext(d: &mut Drawing, l: &Leitung, a: Pos2, b: Pos2, halb: f32) {
     let von = d.marks.len();
     for (i, t) in l.zeilen.iter().enumerate() {
         let t = if i == 0 && !kurz.is_empty() { format!("{kurz} {t}") } else { t.clone() };
-        let weit = halb + 2.1 + ZEILE * (i / 2) as f32;
-        let seite = if i % 2 == 0 { weit } else { -weit };
-        schrift(d, mitte + oben(u) * seite, t, ANGABE, false, u.angle());
+        // Alle Zeilen auf einer Seite, dann liegt die Leitung nicht im Text.
+        let weit = halb + 2.1 + ZEILE * (l.zeilen.len() - 1 - i) as f32;
+        schrift(d, mitte + oben(u) * weit, t, ANGABE, false, u.angle());
     }
     if d.marks.len() > von {
         benannt(d, von, format!("leitung:{}", l.id), mitte);
+        let breit = l.zeilen.iter().map(|t| width(t, ANGABE, false)).fold(0., f32::max) + width(kurz, ANGABE, false) + 0.7;
+        d.gleiten(u, a.distance(b), breit);
     }
 }
 /// Angaben neben dem Zeichen, an einer Wand auf der Raumseite.
-fn schild(d: &mut Drawing, e: &Element, o: &Zeichenort, tiefe: Option<String>) {
+fn schild(d: &mut Drawing, e: &Element, o: &Zeichenort, tiefe: Option<String>, raeume: &[Vec<Pos2>]) {
     let zeilen: Vec<&String> = e.zeilen.iter().chain(&tiefe).collect();
     if zeilen.is_empty() {
         return;
     }
     let r = symbole::halb(e.rolle);
     let hoch = (zeilen.len() - 1) as f32 * ZEILE;
-    let (x, y, seite) = if o.wand && o.n.x.abs() > o.n.y.abs() {
+    let (mut x, mut y, mut seite) = if o.wand && o.n.x.abs() > o.n.y.abs() {
         let s = o.n.x.signum();
         (o.mitte.x + s * (r + 1.2), o.mitte.y - hoch * 0.5, -s as i8)
     } else if o.wand && o.n.y > 0. {
@@ -343,6 +349,18 @@ fn schild(d: &mut Drawing, e: &Element, o: &Zeichenort, tiefe: Option<String>) {
     } else {
         (o.mitte.x + r + 1., o.mitte.y - hoch, -1)
     };
+    // Vor der Wand im Raum: nicht auf der Wand, in einer Ecke auf der freien Seite.
+    let davor = o.mitte + o.n * 4.;
+    if let Some(raum) = raeume.iter().filter(|_| o.wand).find(|p| contains(p, davor)).map(|p| Rect::from_points(p)) {
+        let breit = zeilen.iter().map(|t| width(t, ANGABE, false)).fold(0., f32::max) + 1.;
+        if seite < 0 && x + breit > raum.right() && o.mitte.x - r - 1. - breit > raum.left() {
+            (x, seite) = (o.mitte.x - r - 1., 1);
+        }
+        let (oben, unten) = (raum.top() + 2., raum.bottom() - 2. - hoch);
+        if oben <= unten {
+            y = y.clamp(oben, unten);
+        }
+    }
     let von = d.marks.len();
     for (i, t) in zeilen.into_iter().enumerate() {
         d.text(x, y + i as f32 * ZEILE, t.clone(), ANGABE, TINTE, false, seite);

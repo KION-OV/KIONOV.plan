@@ -138,13 +138,18 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
         }
     }
     // Nummer der Steigung an ihrer Vorderkante, neben der Lauflinie.
-    let neben = |k: (Pt, Pt), vor: Pt| ort(k.0 + (k.1 - k.0) * 0.22) + vec2(vor.x as f32, vor.y as f32) * 2.2;
+    // Maßgebend ist die Kante selbst, auf einem Podest liegen Antritt und
+    // Austritt oft nebeneinander.
+    let neben = |k: (Pt, Pt), innen: Pt, seite: f64| {
+        let n = einheit(Pt::new(k.0.y - k.1.y, k.1.x - k.0.x));
+        let n = n * (if dot(n, innen - k.0) < 0. { -seite } else { seite });
+        ort(k.0 + (k.1 - k.0) * 0.22) + vec2(n.x as f32, n.y as f32) * 2.2
+    };
     for (i, a) in abschnitte.iter().enumerate() {
-        let vor = (a.hinten.0 + a.hinten.1 - a.vorne.0 - a.vorne.1) * 0.5;
-        let l = Pt::default().dist(vor).max(1e-9);
-        b.fest(neben(a.vorne, vor * l.recip()), (i + 1).to_string());
+        let innen = a.ecken.iter().fold(Pt::default(), |s, p| s + *p) * (1. / a.ecken.len().max(1) as f64);
+        b.fest(neben(a.vorne, innen, 1.), (i + 1).to_string());
         if i + 1 == abschnitte.len() {
-            b.fest(neben(a.hinten, vor * l.recip()), (i + 2).to_string());
+            b.fest(neben(a.hinten, innen, -1.), (i + 2).to_string());
         }
     }
     let mass = b.stift(Stift::Mass);
@@ -208,8 +213,13 @@ fn grundriss(b: &mut Blatt, s: &Stair, t: &Treppendaten, rohbau: &Rohbau) -> (f3
             let naechste = spanne(&ecken, null, q)[1 - i];
             let hilfe = papier(q) * (weg * -(9. + k * (seite - naechste).abs() as f32 - 1.5));
             b.kette(&Kette::neu(fuss, papier(r), stationen, format!("treppe:{name}:{i}")).hilfslinien(vec![hilfe]));
-            let ende = fuss + papier(r) * (k * stationen.iter().copied().fold(f64::NEG_INFINITY, f64::max) as f32);
-            let platz = if papier(r).x.abs() > 0.5 { vec2(3., 0.) } else { vec2(-width(wort, ANGABE, false) * 0.5, 4.) };
+            // Das Wort steht am rechten oder unteren Ende auf dem Papier, auch
+            // wenn der Lauf nach links oder oben führt.
+            let quer = papier(r).x.abs() > 0.5;
+            let vorwaerts = if quer { papier(r).x > 0. } else { papier(r).y > 0. };
+            let letzte = if vorwaerts { stationen.iter().copied().fold(f64::NEG_INFINITY, f64::max) } else { stationen.iter().copied().fold(f64::INFINITY, f64::min) };
+            let ende = fuss + papier(r) * (k * letzte as f32);
+            let platz = if quer { vec2(3., 0.) } else { vec2(-width(wort, ANGABE, false) * 0.5, 4.) };
             b.text(ende + platz, wort, ANGABE, false);
             rand[0] = rand[0].max(fuss.y + 4.);
             rand[1] = rand[1].max(ende.x + 16.).max(fuss.x + 6.);
