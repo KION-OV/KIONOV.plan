@@ -40,9 +40,9 @@ impl Method {
         [
             "HT-1.2",
             "FVM-1.3",
-            "RC-1.4",
-            "DAY-1.1",
-            "AC-1.3",
+            "RC-1.5",
+            "DAY-1.2",
+            "AC-1.4",
             "HAM-adapter-1.0",
         ][self.index()]
     }
@@ -94,7 +94,7 @@ impl Method {
                 &f.layers, &f.strip, f.rsi, f.rse, f.inside, f.outside, &c.detail,
             )),
             Self::Energy => fingerprint(&(
-                c.energy_steps,
+                (c.energy_steps,&c.transfers,c.scene.solar_key()),
                 &c.model,
                 &c.usage,
                 &c.per_zone,
@@ -122,7 +122,7 @@ impl Method {
             Self::Light => fingerprint(&(
                 &c.model,
                 z,
-                c.optical_input(),
+                (c.optical_input(),c.scene.light_key(c.model.zones.get(z))),
                 c.finish().map(|q| &q.source),
                 c.model.zones.get(z).map(|zone| c.usage_for(zone).shade),
                 p.site.north,
@@ -159,6 +159,7 @@ impl Method {
                     .unwrap_or_else(|| Solver::local().digest),
             )),
         };
+        let content=if self==Self::Sound{fingerprint(&(content,&c.sound_paths))}else{content};
         let content = if matches!(self, Self::Energy | Self::Heat) && c.bridges.active {
             // Slab lengths exclude upper-storey thresholds from this version on.
             let current = fingerprint(&("threshold/2", content, &c.bridges, &c.parts));

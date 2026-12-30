@@ -40,6 +40,8 @@ pub struct Band {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Sound {
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub contacts:Vec<Contact>,
     pub bands: Vec<Band>,
     pub paths: Vec<Reflection>,
     pub map: Map,
@@ -320,7 +322,9 @@ pub fn calculate(c: &Case, zone: usize, stop: &Cancel) -> Result<Sound> {
             })
         })
         .collect();
+    let contacts=assemblies::contacts(c,zone,&room,&bands)?;
     Ok(Sound {
+        contacts,
         bands,
         paths,
         map: Map { cols, rows, values },
@@ -333,4 +337,17 @@ pub fn calculate(c: &Case, zone: usize, stop: &Cancel) -> Result<Sound> {
         window_area: windows,
         facade_area: area,
     })
+}
+
+/// Direct airborne transmission for one receiving room and one actual separating element.
+/// The total and the four flanking paths in Band are separate estimates.
+#[derive(Clone,Debug,Serialize,Deserialize,Default)]
+pub struct Spectrum { pub source:String, pub r_db:[f64;7] }
+#[derive(Clone,Debug,Serialize,Deserialize)]
+pub struct Contact {
+    pub key:String, pub source:String, pub sender:Option<String>,pub receiver:String,
+    pub vertical:bool, pub area:f64, pub r_db:Option<[f64;7]>,pub difference_db:Option<[f64;7]>,
+}
+pub fn contacts(c:&Case,zone:usize)->Result<Vec<Contact>>{
+    assemblies::contacts(c,zone,&Room::new(c,zone)?,&[])
 }

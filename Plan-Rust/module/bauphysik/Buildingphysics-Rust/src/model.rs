@@ -1217,6 +1217,12 @@ impl Default for Moisture {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Case {
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub transfers: Vec<crate::engine::energy::Transfer>,
+    #[serde(default,skip_serializing_if="crate::engine::scene::Scene::empty")]
+    pub scene:crate::engine::scene::Scene,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub sound_paths:BTreeMap<String,crate::engine::acoustic::Spectrum>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub kh_static:Option<crate::klimahaus::static137::Settings>,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -1255,6 +1261,7 @@ fn is_hourly(n: &usize) -> bool {
 impl Case {
     pub fn new(name: &str, model: Model) -> Self {
         Self {
+            transfers:Vec::new(), scene:Default::default(), sound_paths:Default::default(),
             kh_static:None,
             kh:None,
             ham_details:None,

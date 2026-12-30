@@ -28,6 +28,10 @@ impl Map {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Light {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub direct_area_m2:Option<f64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub electric:Option<super::scene::Electric>,
     pub total: Map,
     pub direct: Map,
     pub diffuse: Map,
@@ -145,7 +149,10 @@ fn solve(p: &Project, c: &Case, z: usize, stop: &Cancel, overcast: bool) -> Resu
             *hi = hi.max(t);
         }
     }
+    c.scene.validate(c)?;
     let sun_factor = 1. - c.usage_for(room.zone).shade;
+    ensure!(!c.scene.geometric || sun_factor==1.,"Pauschale Verschattung bei geometrischer Berechnung ausschalten");
+    let clear=|o:DVec3,d:DVec3|room.visible_sky(o,d) && !c.scene.solar_key().is_some_and(|screens|screens.iter().any(|b|b.blocks(o+DVec3::Z*room.zone.z,d)));
     let tau = |h: &Hit| {
         let Some((w, axis, lo, hi, sill, head)) = h.opening.and_then(|id| panes.get(&id)) else {
             return l.transmittance * sun_factor;
@@ -168,6 +175,7 @@ fn solve(p: &Project, c: &Case, z: usize, stop: &Cancel, overcast: bool) -> Resu
         values: vec![None; points.len()],
     };
     let mut r = Light {
+        electric:None,direct_area_m2:None,
         total: empty.clone(),
         direct: empty.clone(),
         diffuse: empty.clone(),
@@ -181,13 +189,13 @@ fn solve(p: &Project, c: &Case, z: usize, stop: &Cancel, overcast: bool) -> Resu
         let q = n.dot(sun);
         if beam > 0. && q > 0. {
             room.cast(at, sun)
-                .filter(|h| h.kind == Surface::Glass && room.visible_sky(h.point, sun))
+                .filter(|h| h.kind == Surface::Glass && clear(h.point, sun))
                 .map_or(0., |h| tau(&h) * beam * q)
         } else {
             0.
         }
     };
-    for (i, pt) in points.into_iter().enumerate() {
+    for (i, pt) in points.iter().copied().enumerate() {
         stop.check()?;
         let Some(point) = pt else { continue };
         r.points += 1;
@@ -209,7 +217,7 @@ fn solve(p: &Project, c: &Case, z: usize, stop: &Cancel, overcast: bool) -> Resu
             for k in 0..=l.bounces {
                 let Some(h) = room.cast(at, d) else { break };
                 if h.kind == Surface::Glass {
-                    if room.visible_sky(h.point, d) {
+                    if clear(h.point, d) {
                         let exterior = if d.z < 0. {
                             ground
                         } else if overcast {
@@ -246,6 +254,12 @@ fn solve(p: &Project, c: &Case, z: usize, stop: &Cancel, overcast: bool) -> Resu
         r.total.values[i] = Some(ds + diffuse + reflected)
     }
     ensure!(r.points > 0, "Kein Messpunkt / Nessun punto");
+    if !overcast {
+        r.direct_area_m2=Some(room.zone.area*r.direct.values.iter().flatten().filter(|v|**v>0.).count() as f64/r.points as f64);
+        if let Some(lighting)=c.scene.lighting.get(&room.zone.id){
+            r.electric=Some(lighting.solve(&room,&points,&r.total)?);
+        }
+    }
     Ok(r)
 }
 

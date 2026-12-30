@@ -5,6 +5,7 @@ pub mod hygro;
 pub mod joint_hygro;
 pub mod light;
 pub mod room;
+pub mod scene;
 pub mod thermal;
 use anyhow::{Result, ensure};
 use std::sync::{

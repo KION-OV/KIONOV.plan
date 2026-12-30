@@ -46,8 +46,9 @@ pub struct Energy {
     pub solar_available: bool,
     pub heating_area: f64,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Window {
+    rays: Vec<glam::DVec3>,
     a: f64,
     g: Option<f64>,
     angle: f64,
@@ -59,6 +60,8 @@ struct Node {
     area: f64,
     windows: Vec<Window>,
     links: Vec<(usize, f64)>,
+    incoming:Vec<(usize,f64)>,
+    screens:Vec<super::scene::Screen>,
 }
 #[derive(Default, Clone, Copy)]
 struct Row {
@@ -68,6 +71,47 @@ struct Row {
     people: f64,
     solar: f64,
     active: bool,
+}
+/// Directed, prescribed volume flow. Outdoor supply and extract remain
+/// separate. The receiver displaces an equal volume of its well-mixed air.
+#[derive(Clone,Debug,Serialize,Deserialize)]
+pub struct Transfer{
+    pub from:String,pub to:String,pub m3_h:f64,pub source:String,
+}
+fn connect(c:&Case,nodes:&mut [Node])->Result<()> {
+    for flow in &c.transfers {
+        let find=|id:&str|c.model.zones.iter().position(|z|z.id==id).ok_or_else(||anyhow::anyhow!("Überströmung · Raum {id} fehlt"));
+        let i=find(&flow.from)?;
+        let j=find(&flow.to)?;
+        ensure!(i!=j && flow.m3_h.is_finite() && flow.m3_h>=0. && !flow.source.trim().is_empty(),"Überströmung · Quelle, Richtung oder Menge prüfen");
+        if flow.m3_h>0. {
+            nodes[j].incoming.push((i,flow.m3_h));
+            nodes[j].links.push((i,0.335*flow.m3_h));
+        }
+    }
+    Ok(())
+}
+/// Fully implicit upwind balance for humidity and carbon dioxide. Previous
+/// concentrations remain fixed during the solve, even for cyclic networks.
+fn transport(c:&Case,nodes:&[Node],rows:&[Row],old:&[f64],outdoor:f64,emission:f64,dt:f64,saturation:Option<&[f64]>)->Result<(Vec<f64>,Vec<f64>)>{
+    let mut next=old.to_vec();
+    let mut excess=vec![0.;old.len()];
+    for _ in 0..400 {
+        let mut err=0_f64;
+        for (i,z) in c.model.zones.iter().enumerate(){
+            let q=rows[i].ach*z.volume;
+            let mut diag=z.volume/dt+q;
+            let mut rhs=old[i]*z.volume/dt+q*outdoor+rows[i].people*emission;
+            for &(j,v) in &nodes[i].incoming{diag+=v;rhs+=v*next[j];}
+            let free=rhs/diag;
+            let x=saturation.map_or(free,|s|free.min(s[i]));
+            excess[i]=(rhs-x*diag).max(0.)*dt;
+            err=err.max((x-next[i]).abs());
+            next[i]=x;
+        }
+        if err<1e-8{return Ok((next,excess))}
+    }
+    anyhow::bail!("Überströmung ohne Konvergenz")
 }
 pub fn saturation_g(t: f64) -> f64 {
     let es = if t >= 0. {
@@ -102,7 +146,9 @@ fn demand(u: &Usage, diag: f64, rhs: f64) -> f64 {
     )
 }
 pub(crate) fn controlled(c: &Case, z: &Zone) -> bool {
-    z.inside && !c.usage_for(z).free_floating && !c.model.shell.boundary.unheated.contains(&z.id)
+    let u=c.usage_for(z);
+    z.inside && !u.free_floating && (!c.model.shell.boundary.unheated.contains(&z.id)
+        || (u.max_heat_w==Some(0.) && u.max_cool_w!=Some(0.)))
 }
 pub(crate) fn ventilation(volume: f64, ach: f64, recovery: f64) -> f64 {
     0.335 * volume * ach * (1. - recovery)
@@ -138,7 +184,14 @@ fn row(hour: &Hour, n: &Node, z: &Zone, u: &Usage, site: &Site, temperature: f64
         .windows
         .iter()
         .map(|w| {
-            hour.solar_vertical(sun, w.angle) * w.a * w.g.unwrap_or(u.gain_factor) * (1. - shade)
+            let mut incident=hour.solar_vertical(sun,w.angle);
+            if !w.rays.is_empty() && sun.z>0. {
+                let ray=super::scene::rotate(sun,site.north);
+                let shadow=w.rays.iter().filter(|o|n.screens.iter().any(|b|b.blocks(**o,ray))).count() as f64/w.rays.len() as f64;
+                let direct=(incident-0.5*(hour.dhi.unwrap_or(0.)+0.2*hour.ghi.unwrap_or(0.))).max(0.);
+                incident-=direct*shadow;
+            }
+            incident * w.a * w.g.unwrap_or(u.gain_factor) * (1. - shade)
         })
         .sum();
     let intern = if active { internal_gain(u, z.area) } else { 0. };
@@ -205,6 +258,17 @@ pub fn calculate(p: &Project, c: &Case, stop: &Cancel) -> Result<Energy> {
         "Zeitfenster oder Zonenzahl reduzieren / Ridurre ore o zone"
     );
     let mut nodes: Vec<Node> = (0..n).map(|_| Node::default()).collect();
+    connect(c,&mut nodes)?;
+    c.scene.validate(c)?;
+    if c.scene.geometric{
+        let screens=c.scene.screens(c);
+        for (i,z) in model.zones.iter().enumerate(){
+            ensure!(c.usage_for(z).shade==0.,"{} · geometrische und pauschale Verschattung gleichzeitig",z.name);
+            if model.faces.iter().any(|f| f.from==i && f.outside() && f.openings.iter().any(Opening::window)){
+                nodes[i].screens=screens.clone();
+            }
+        }
+    }
     let mut unique = BTreeSet::new();
     for face in &model.faces {
         let i = face.from;
@@ -257,6 +321,7 @@ pub fn calculate(p: &Project, c: &Case, stop: &Cancel) -> Result<Energy> {
                     let pane = panes.get(&op.id);
                     nodes[i].h_air += op.area * pane.map_or(f.uw, |p| p.uw);
                     nodes[i].windows.push(Window {
+                        rays:if c.scene.geometric{super::scene::samples(op,model.zones[i].z)}else{Vec::new()},
                         a: op.area * pane.map_or(1., |p| p.glass_share),
                         g: c.parts
                             .get(&crate::library::components::window(op.id))
@@ -393,6 +458,12 @@ pub fn calculate(p: &Project, c: &Case, stop: &Cancel) -> Result<Energy> {
                 err < 1e-7,
                 "Zonen ohne Konvergenz / Zone senza convergenza · {k}"
             );
+            let mixed=if c.transfers.is_empty(){None}else{
+                let sat=t.iter().copied().map(saturation_g).collect::<Vec<_>>();
+                let (carbon,_)=transport(c,&nodes,&rows,&co2,420.,18000.,dt,None)?;
+                let (water,cond)=transport(c,&nodes,&rows,&vapor,saturation_g(hour.t)*hour.rh/100.,50.,dt,Some(&sat))?;
+                Some((carbon,water,cond))
+            };
             let mut heating = 0.;
             let mut cooling = 0.;
             for i in 0..n {
@@ -432,6 +503,8 @@ pub fn calculate(p: &Project, c: &Case, stop: &Cancel) -> Result<Energy> {
                     outdoor + (vapor[i] - outdoor) * mixing + r.people * 50. / z.volume * add;
                 let sat = saturation_g(t[i]);
                 vapor[i] = humidity.min(sat);
+                let mut condensed=(humidity-vapor[i]).max(0.)*z.volume;
+                if let Some((carbon,water,cond))=&mixed{co2[i]=carbon[i];vapor[i]=water[i];condensed=cond[i];}
                 if last && !regulated[i] {
                     out.free_zone_hours += 1
                 }
@@ -447,7 +520,7 @@ pub fn calculate(p: &Project, c: &Case, stop: &Cancel) -> Result<Energy> {
                 result.heat += ht * dt;
                 result.cool += cl * dt;
                 result.solar += r.solar * dt / 1000.;
-                result.condensate_g += (humidity - vapor[i]).max(0.) * z.volume;
+                result.condensate_g += condensed;
                 ensure!(
                     [t[i], operative, result.rh, result.co2, load]
                         .iter()
@@ -496,6 +569,7 @@ mod seasonal_tests {
         site.utc_offset = 1.;
         let mut n = Node::default();
         n.windows.push(Window {
+            rays: Vec::new(),
             a: 2.,
             g: Some(0.5),
             angle: 0.,
@@ -557,4 +631,23 @@ fn split_shift_and_limited_sensible_load() {
     // Free 15 °C, 100 W/K, target 20 °C. Only 300 W available, hence 18 °C.
     assert_eq!((1500. + demand(&u, 100., 1500.)) / 100., 18.);
     assert_eq!(demand(&u, 100., 3200.), 0.);
+}
+
+#[test]
+fn directed_air_reference_and_cooling_only() -> Result<()> {
+    let mut p=Project::sample();
+    let c=&mut p.cases[0];
+    let n=c.model.zones.len();
+    let mut nodes:Vec<_>=(0..n).map(|_|Node::default()).collect();
+    let z=&c.model.zones;
+    c.transfers.push(Transfer{from:z[0].id.clone(),to:z[1].id.clone(),m3_h:z[1].volume,source:"Handfall".into()});
+    connect(c,&mut nodes)?;
+    let mut values=vec![420.;n];values[0]=1420.;
+    let (mix,_)=transport(c,&nodes,&vec![Row::default();n],&values,420.,0.,1.,None)?;
+    assert!((mix[1]-920.).abs()<1e-8);
+    assert!((mix[0]-1420.).abs()<1e-8);
+    let u=Usage{heat:20.,cool:26.,max_heat_w:Some(0.),max_cool_w:None,..Default::default()};
+    assert_eq!(demand(&u,100.,1200.),0.);
+    assert_eq!(demand(&u,100.,3000.),-400.);
+    Ok(())
 }
