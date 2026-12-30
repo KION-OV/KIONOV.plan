@@ -512,6 +512,7 @@ impl Plan {
         }
         if items != self.book.volumes.furniture {
             let mut book = self.book.clone();
+            super::sanitaer::anschluesse(&mut book, &items)?;
             book.volumes.furniture = items;
             self.try_commit_all(self.doc.clone(), book, false)?;
         }

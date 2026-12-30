@@ -40,6 +40,7 @@ struct Panel {
     zoom: f32,
     pan: Vec2,
     width: u16,
+    wege: Option<(u64, String)>,
     compare: Option<Box<planung::varianten::Comparison>>,
     pending: Option<LayoutJob>,
 }
@@ -214,6 +215,18 @@ impl Panel {
             return;
         }
         self.poll(p);
+        if self.wege.as_ref().is_some_and(|(stand,_)|*stand!=p.revision.epoch()) {
+            self.wege=None;
+        }
+        if let Some((_,bericht))=&self.wege {
+            let mut offen=true;
+            Window::new("Wege im Gebäude").open(&mut offen).resizable(true).default_width(510.).show(ui.ctx(),|ui|{
+                ScrollArea::both().max_height(size.y*0.65).show(ui,|ui|{
+                    for zeile in bericht.lines(){ui.label(zeile);}
+                });
+            });
+            if !offen { self.wege=None; }
+        }
         let spaces = planung::spaces(&p.doc, &p.book);
         let ix = p.book.index();
         let label = self
@@ -296,6 +309,14 @@ impl Panel {
                         p.history(redo);
                         self.clear();
                         self.report.clear();
+                    }
+                }
+                if let Some(key)=self.scope.as_deref() {
+                    if self.width==0 {self.width=60}
+                    ui.add(DragValue::new(&mut self.width).range(30..=300).suffix(" cm"));
+                    if ui.button("Gebäudewege prüfen").on_hover_text("Vom gewählten Raum durch Türen und über Treppen zu allen Räumen").clicked(){
+                        let bericht=planung::wege::pruefen(&p.doc,&p.book,key,self.width).unwrap_or_else(|e|e);
+                        self.wege=Some((p.revision.epoch(),bericht));
                     }
                 }
                 if ui

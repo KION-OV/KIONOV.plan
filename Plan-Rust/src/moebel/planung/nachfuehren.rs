@@ -141,8 +141,13 @@ impl Reflow {
                 })?;
             edits.push((index, new));
         }
-        for (index, f) in edits {
-            b.volumes.furniture[index] = f.clone()
+        if !edits.is_empty() {
+            let mut neu = b.volumes.furniture.clone();
+            for (index, f) in edits {
+                neu[index] = f.clone();
+            }
+            crate::moebel::sanitaer::anschluesse(b, &neu)?;
+            b.volumes.furniture = neu;
         }
         Ok(())
     }
