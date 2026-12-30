@@ -142,7 +142,7 @@ impl Editor {
 
 impl Editor {
     pub(crate) fn baum(&mut self, ui: &mut Ui) {
-        ui.label(bold("Geschosse und Zonen", 13.));
+        ui.label(bold("Geschosse und Zonen", 13.).color(WHITE));
         let Some((_, book)) = &self.base else { return };
         let mut gewaehlt = None;
         for g in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {

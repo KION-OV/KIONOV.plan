@@ -113,3 +113,172 @@ pub(super) fn schnitt(ui: &mut Ui, book: &Book, i: &Item, w: &Item, a: &Ausstatt
     )));
     ui.label(txt(format!("Quelle · Wandform und Öffnung {}", a.vorlage)).color(SUB));
 }
+
+/// Dieselbe wirksame Zeichnung wie im Detailstudio. Ein nicht zugewiesener
+/// Aufbau darf im Dock nicht versehentlich als bestätigter Schnitt erscheinen.
+pub(super) fn detail(
+    ui: &mut Ui,
+    doc: &crate::kern::Doc,
+    book: &Book,
+    i: &Item,
+    wahl: &mut Option<crate::detail::Cut>,
+) -> Option<crate::detail::Cut> {
+    use crate::detail::{Basis, Cut};
+    let mut basis = Basis::read(doc, i.id)?;
+    book.locate(&mut basis);
+    let menue = book.menus(&basis);
+    let mut cut = (*wahl)
+        .filter(|c| menue.contains(c) && c.opening() == basis.window())
+        .unwrap_or(if basis.window() {
+            Cut::Jamb
+        } else {
+            *menue.first()?
+        });
+    let mut bearbeiten = false;
+    ui.horizontal_wrapped(|ui| {
+        for &c in &menue {
+            if c.opening() == basis.window() && ui.selectable_value(&mut cut, c, c.name()).clicked()
+            {
+                *wahl = Some(c);
+            }
+        }
+        bearbeiten = ui
+            .button("Detail bearbeiten")
+            .on_hover_text("Ausgewählten Schnitt im Detailstudio öffnen")
+            .clicked();
+    });
+    let stand = book.spec(&basis);
+    let (wirksam, _) = crate::anschlusskante::gezeichnet(cut, &stand, &basis, book);
+    let aufgebaut = book.walls.contains_key(&basis.wall);
+    // Der editierbare Aufbau und das Profil aus dem Fenstertyp haben
+    // verschiedene Eingabebereiche. Sperrmaße wie im Detailstudio zeichnen.
+    let daten = basis
+        .window()
+        .then(|| crate::anschlusskante::ableiten(doc, book, i.id));
+    let gueltig = aufgebaut
+        && (wirksam.total() - basis.thickness).abs() < 0.05
+        && stand.validate(&basis).is_ok()
+        && !matches!(&daten, Some(Err(_)));
+    if gueltig {
+        let quelle = if !basis.window() {
+            "Wandaufbau"
+        } else if book.windows.contains_key(&basis.id) {
+            "Wand- und Fensteraufbau"
+        } else {
+            "Wandaufbau · Fensterdetail nicht separat bestätigt"
+        };
+        ui.label(txt(format!(
+            "D{} · {} · {}",
+            cut.code(),
+            book.level_name(book.index()),
+            quelle
+        )));
+        let bild = crate::anschlusskante::bild(cut, &stand, &basis, book);
+        // Vollständiger Maßtext auch in einem verkleinerten Dock.
+        let breite = ui.available_width();
+        let key = ui.id().with("Detailzoom");
+        let faktor = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(1.);
+        let w = breite * faktor;
+        let h = (w * 0.66).min((ui.ctx().screen_rect().height() * 0.57).max(228.));
+        ScrollArea::both()
+            .id_salt(("Anschlussbild", i.id, cut.code()))
+            .max_height(h)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(w, w * 0.66), Sense::hover());
+                bild.paint(&ui.painter_at(r), r, false);
+            });
+        let mut zoom = faktor;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(bold("Maße [mm]", 13.));
+            if ui.small_button("−").clicked() {
+                zoom = (zoom - 0.25).max(0.75);
+            }
+            if ui.small_button("Einpassen").clicked() {
+                zoom = 1.;
+            }
+            if ui.small_button("+").clicked() {
+                zoom = (zoom + 0.25).min(3.);
+            }
+        });
+        if zoom != faktor {
+            ui.data_mut(|d| d.insert_temp(key, zoom));
+        }
+        if let (Some(Ok(d)), Some(art)) = (&daten, crate::anschlusskante::fensteranschluss(cut)) {
+            if let Some(t) = d.schnitt(art) {
+                for f in &t.befunde {
+                    ui.label(txt(&f.text).color(WARNUNG));
+                }
+            }
+            ui.label(txt(format!(
+                "Rohbau {} × {} · Stock {} × {} mm",
+                crate::anschlusskante::zahl(d.rohbau[0]),
+                crate::anschlusskante::zahl(d.rohbau[1]),
+                crate::anschlusskante::zahl(d.stock[0]),
+                crate::anschlusskante::zahl(d.stock[1])
+            )));
+            Grid::new("Einbau")
+                .striped(true)
+                .spacing([14., 4.])
+                .show(ui, |ui| {
+                    if let Some((fuge, anschlag)) = d.einbau.am(art) {
+                        for (n, v) in [
+                            ("Einrückung", Some(d.einbau.einbautiefe)),
+                            ("Rahmentiefe", Some(d.einbau.rahmentiefe)),
+                            ("Fuge", Some(fuge)),
+                            ("Anschlag", anschlag),
+                        ] {
+                            if let Some(v) = v {
+                                ui.label(n);
+                                ui.label(crate::anschlusskante::zahl(v.mm));
+                                ui.label(txt(v.herkunft.titel()));
+                                ui.end_row();
+                            }
+                        }
+                    }
+                });
+        }
+        ui.separator();
+        ui.label(bold("Wandaufbau · außen nach innen [mm]", 13.));
+        Grid::new("Detailschichten")
+            .striped(true)
+            .spacing([18., 4.])
+            .show(ui, |ui| {
+                for (name, d) in [
+                    (
+                        if wirksam.partition() {
+                            "Innenputz"
+                        } else {
+                            "Außenputz"
+                        },
+                        wirksam.outside,
+                    ),
+                    (wirksam.insulation_name(), wirksam.insulation),
+                    (wirksam.core_name(), wirksam.core),
+                    ("Innenputz", wirksam.inside),
+                ] {
+                    if d > 0. {
+                        ui.label(name);
+                        ui.label(mm(d as f64 / 1000.));
+                        ui.end_row();
+                    }
+                }
+            });
+    } else {
+        let text = if !aufgebaut {
+            "Wandaufbau offen.".to_owned()
+        } else if let Some(Err(t)) = daten {
+            t
+        } else {
+            stand
+                .validate(&basis)
+                .err()
+                .unwrap_or_else(|| "Wanddicke und Aufbau stimmen nicht überein.".into())
+        };
+        ui.label(txt(text).color(WARNUNG));
+        if let (Some(w), Some(a)) = (find(doc, i.host), book.oeffnungen.zu(i.id)) {
+            schnitt(ui, book, i, w, a);
+        }
+    }
+    bearbeiten.then_some(cut)
+}

@@ -239,6 +239,7 @@ impl Plan {
         }
         let eingabe=|ui:&mut Ui|{
             crate::rahmen::arbeitsraum::leiste(ui,"Eigenschaften",&kennung(bauteil),|ui|{ui.label(self.book.level_name(m.geschoss));});
+            system::profil(ui,&self.book,bauteil);
             let tat=angaben(ui,m,bauteil,&self.book);
             stelle::vergleich(ui,m,bauteil,e.fall);
             ui.add_space(10.);
@@ -559,7 +560,7 @@ fn eingaben(ui: &mut Ui, m: &Modell) {
         }
         ui.end_row();
         for (quelle, [g, q]) in summen {
-            ui.label(txt(quelle));
+            ui.add_sized([220.,19.],Label::new(txt(quelle)).truncate()).on_hover_text(quelle);
             ui.label(txt(zahl(g + 0., 1)));
             ui.label(txt(zahl(q + 0., 1)));
             ui.end_row();

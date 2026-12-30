@@ -142,7 +142,7 @@ impl Plan {
                     });
                 });
                 ui.separator();
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.horizontal(|ui|ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let fertig = zustand == Zustand::Aktuell && !s.flaechen.is_empty();
                     if ui
                         .add_enabled(fertig, Button::new(txt("Übergabe kopieren")))
@@ -151,7 +151,7 @@ impl Plan {
                     {
                         ui.ctx().copy_text(Uebergabe::aus(s, w).json());
                     }
-                });
+                }));
                 ui.label(txt(HINWEIS).size(11.).color(SUB));
             });
         offen &= !antwort.should_close();

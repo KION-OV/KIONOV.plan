@@ -138,3 +138,128 @@ pub(super) fn system(ui: &mut Ui, m: &Modell, teil: &str, wahl: &mut String, hoe
         }
     }
 }
+
+pub(super) fn profil(ui: &mut Ui, book: &Book, teil: &str) {
+    use crate::stuetze::Querschnitt;
+    let Some((art, n)) = teil.split_once('/') else {
+        return;
+    };
+    let Ok(n) = n.parse::<u32>() else { return };
+    let (q, stoff, typ, lage) = match art {
+        "stuetze" => {
+            let Some(s) = book.tragwerk.stuetzen.get(&n) else {
+                return;
+            };
+            (
+                &s.querschnitt,
+                &s.stoff,
+                &s.typ,
+                format!(
+                    "Fuß X {} · Y {} m · {}°",
+                    zahl(s.fuss.x, 2),
+                    zahl(s.fuss.y, 2),
+                    zahl(s.drehung, 1)
+                ),
+            )
+        }
+        "traeger" => {
+            let Some(t) = book.tragwerk.traeger.get(&n) else {
+                return;
+            };
+            (
+                &t.querschnitt,
+                &t.stoff,
+                &t.typ,
+                format!(
+                    "L {} m · {} mm unter Decke",
+                    zahl(t.laenge(), 3),
+                    zahl(t.unter_decke * 1000., 1)
+                ),
+            )
+        }
+        _ => return,
+    };
+    let (b, h) = (q.breite() as f32, q.tiefe() as f32);
+    if b <= 0. || h <= 0. {
+        return;
+    }
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(144., 124.), Sense::hover());
+        let p = ui.painter_at(r);
+        let k = (88. / b).min(88. / h);
+        let f = Rect::from_center_size(r.center() - vec2(15., 10.), vec2(b * k, h * k));
+        let farbe = Color32::from_rgb(125, 160, 179);
+        if matches!(q, Querschnitt::Rund { .. }) {
+            p.circle_filled(f.center(), f.width() / 2., farbe);
+        } else if let Some([_, _, s, t]) = q.profil() {
+            for y in [f.top(), f.bottom() - k * t as f32] {
+                p.rect_filled(
+                    Rect::from_min_size(pos2(f.left(), y), vec2(f.width(), k * t as f32)),
+                    0,
+                    farbe,
+                );
+            }
+            p.rect_filled(
+                Rect::from_center_size(f.center(), vec2(k * s as f32, f.height())),
+                0,
+                farbe,
+            );
+        } else {
+            p.rect_filled(f, 0, farbe);
+        }
+        let st = Stroke::new(1f32, TEAL);
+        p.hline(f.x_range(), f.bottom() + 5., st);
+        p.vline(f.right() + 5., f.y_range(), st);
+        p.text(
+            f.center_bottom() + vec2(0., 8.),
+            Align2::CENTER_TOP,
+            format!("{:.0}", b * 1000.),
+            sem(12.),
+            TEAL,
+        );
+        p.text(
+            f.right_center() + vec2(8., 0.),
+            Align2::LEFT_CENTER,
+            format!("{:.0}", h * 1000.),
+            sem(12.),
+            TEAL,
+        );
+        ui.vertical(|ui| {
+            ui.label(bold(format!("{} · {}", kennung(teil), q.text()), 14.));
+            ui.label(txt(
+                crate::stuetze::stoff(stoff).map_or_else(|| "Baustoff offen".into(), |s| s.name)
+            ));
+            ui.label(txt(lage));
+            ui.label(txt(format!("Planmodell · {} · Maße in mm", typ)));
+        });
+    });
+}
+
+/// Szenario des Referenzbüros. Die beiden ausgewiesenen Stationen an
+/// der Einzellast bleiben mit demselben Lastfall vergleichbar.
+impl Editor {
+    pub(crate) fn sprung_vergleichen(&self, c: &Context, x: f64) -> bool {
+        let Some((_, Ok(Some(modelle)))) = &self.stand else {
+            return false;
+        };
+        let teil = self.bauteil.as_str();
+        for m in modelle {
+            let Some(v) = m.werte().and_then(|w| w.verlaeufe.get(teil)) else {
+                continue;
+            };
+            if let Some(j) = v
+                .stationen
+                .windows(2)
+                .position(|s| s[0].x == s[1].x && (s[0].x - x).abs() < 1e-6)
+            {
+                let key = stelle::id(m, teil);
+                c.data_mut(|d| {
+                    d.insert_temp(key, j);
+                    d.insert_temp(key.with("Vergleich"), (j + 1, self.fall));
+                });
+                return true;
+            }
+        }
+        false
+    }
+}

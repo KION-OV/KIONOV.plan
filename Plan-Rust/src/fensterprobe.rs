@@ -627,6 +627,9 @@ impl Plan {
         }
         if !r.awaiting {
             r.frames += 1;
+            if r.cae && matches!(r.index,3|5) && r.frames==4{
+                self.fenster_zurueck();
+            }
             if r.cae && r.index==0 && std::env::args_os().any(|a|a=="--cae-fenster"){
                 if cae::fenster(self,c,r.frames,&r.dir){return true}
             }
@@ -756,6 +759,11 @@ impl Plan {
             if r.cae {
                 r.awaiting=false;
                 cae::screen(self,r.index,spec.width);
+                if r.index==5{assert!(self.stabmodell.sprung_vergleichen(c,3.),"Lastsprung an T-01");}
+                if std::env::args_os().any(|a|a=="--cae-fenster"){
+                    self.analysis.liste_frei=r.index==3;
+                    self.stabmodell.separat=r.index==5;
+                }
                 r.start=Instant::now();
                 return true;
             }

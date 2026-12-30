@@ -13,6 +13,7 @@ pub(crate) struct Arbeitsplatz {
     pub detail: bool,
     pub detail_frei: bool,
     pub innenansicht: bool,
+    pub schnitt: Option<crate::detail::Cut>,
     pub funktionen: bool,
     pub separat: bool,
     pub rollen: bool,
@@ -556,7 +557,10 @@ impl Plan {
                 let mut offen = true;
                 Window::new("Öffnungsdetail")
                     .open(&mut offen)
-                    .default_size([310., 252.])
+                    .default_size([
+                        c.screen_rect().width().min(1050.) * 0.55,
+                        (c.screen_rect().height() - 224.).clamp(252., 630.),
+                    ])
                     .min_size([220., 170.])
                     .show(c, |ui| self.oeffnungsdetail(ui, false));
                 self.rahmen.cae.detail &= offen;
@@ -565,8 +569,16 @@ impl Plan {
     }
     fn oeffnungsdetail(&mut self, ui: &mut Ui, angedockt: bool) {
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.rahmen.cae.innenansicht, false, "Schnitt");
-            ui.selectable_value(&mut self.rahmen.cae.innenansicht, true, "Innenansicht");
+            if self
+                .sel
+                .and_then(|id| find(&self.doc, id))
+                .is_some_and(|i| i.kind.is_opening())
+            {
+                ui.selectable_value(&mut self.rahmen.cae.innenansicht, false, "Schnitt");
+                ui.selectable_value(&mut self.rahmen.cae.innenansicht, true, "Innenansicht");
+            } else {
+                ui.label(bold("Wanddetail", 13.));
+            }
             if !ui.ctx().embed_viewports()
                 && ui
                     .small_button(if self.rahmen.cae.detail_frei {
@@ -586,13 +598,53 @@ impl Plan {
         let Some(i) = self
             .sel
             .and_then(|id| find(&self.doc, id))
-            .filter(|i| i.kind.is_opening())
+            .filter(|i| i.kind.is_opening() || i.kind == Kind::Wall)
         else {
             ui.label(txt(
-                "Im Modell oder in der Tabelle ein Fenster oder eine Tür wählen.",
+                "Im Modell oder in der Tabelle eine Wand, ein Fenster oder eine Tür wählen.",
             ));
             return;
         };
+        if i.kind == Kind::Wall || (i.kind == Kind::Window && !self.rahmen.cae.innenansicht) {
+            let id = i.id;
+            let info = if i.kind == Kind::Wall {
+                format!(
+                    "W{} · {} m · Dicke {} m",
+                    id,
+                    zahl(i.a.dist(i.b)),
+                    zahl(i.thick)
+                )
+            } else {
+                format!(
+                    "F{} · W{} · {} × {} m",
+                    id,
+                    i.host,
+                    zahl(i.a.dist(i.b)),
+                    zahl(i.height)
+                )
+            };
+            ui.label(bold(info, 13.).color(TEAL));
+            let bearbeiten = ScrollArea::vertical()
+                .id_salt(("Schnitt", id))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    super::anschluss::detail(
+                        ui,
+                        &self.doc,
+                        &self.book,
+                        i,
+                        &mut self.rahmen.cae.schnitt,
+                    )
+                })
+                .inner;
+            if let Some(cut) = bearbeiten {
+                self.open_detail(id);
+                if self.ng.open && self.ng.id == id {
+                    self.ng.view(cut);
+                }
+            }
+            return;
+        }
         let (Some(w), Some(a)) = (find(&self.doc, i.host), self.book.oeffnungen.zu(i.id)) else {
             ui.label(txt("Für die Ansicht fehlen Wand oder Bauart."));
             return;

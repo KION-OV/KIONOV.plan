@@ -26,9 +26,35 @@ impl Eingabe {
     }
 }
 
+fn objekte(ids: &[String]) -> String {
+    ids.iter()
+        .map(|id| {
+            if let Some((art, n)) = id.split_once('-') {
+                if matches!(art, "W" | "F" | "T") && n.parse::<u32>().is_ok() {
+                    return format!("{art}{n}");
+                }
+                if n.starts_with("room/") {
+                    return match art {
+                        "B" => "Boden",
+                        "D" => "Decke",
+                        "R" => "Dach",
+                        _ => "Raumgrenze",
+                    }
+                    .into();
+                }
+            }
+            id.to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 impl Werkzeug {
+    pub(crate) fn anschluss_zeigen(&mut self, ix: usize, id: u32) {
+        self.eingabe.ziel = Some((ix, id));
+    }
     pub(crate) fn baum(&mut self, ui: &mut Ui, revision: [u64; 2]) {
-        ui.label(bold("Gebäudehülle", 14.));
+        ui.label(bold("Gebäudehülle", 14.).color(WHITE));
         if self.hintergrund.zustand(revision) != Zustand::Aktuell {
             return;
         }
@@ -45,7 +71,7 @@ impl Werkzeug {
             format!("Offene Punkte ({})", s.offen()),
         );
         ui.separator();
-        ui.label(bold("Anschlusstypen", 13.));
+        ui.label(bold("Anschlusstypen", 13.).color(WHITE));
         for (ix, t) in s.typen.iter().enumerate() {
             let aktiv = e.typ.as_ref() == Some(&t.kennung) && e.bereich == Bereich::Anschluesse;
             let name = format!(
@@ -144,7 +170,7 @@ fn linien(ui: &mut Ui, s: &Huellstand, e: &mut Eingabe, h: f32) {
                 "{} · {} m · {}",
                 a.art.titel(),
                 zahl(a.laenge, 3),
-                a.bauteile.join(", ")
+                objekte(&a.bauteile)
             )
         },
     );
@@ -236,7 +262,7 @@ pub(super) fn zeigen(
                 "{} · {} · {}",
                 book.level_name(a.ix),
                 a.art.titel(),
-                a.bauteile.join(", ")
+                objekte(&a.bauteile)
             );
             ui.horizontal(|ui| {
                 if ui
@@ -285,6 +311,53 @@ fn formular(ui: &mut Ui, book: &Book, s: &Huellstand, e: &mut Eingabe, folge: &m
                     ),
                     13.,
                 ));
+                if let Some(a) = e.stelle.and_then(|j| s.anschluesse.get(j)) {
+                    let nr = objekte(&a.bauteile);
+                    let orte = a
+                        .raeume
+                        .iter()
+                        .map(|r| s.raeume[*r].name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    ui.separator();
+                    ui.label(
+                        bold(
+                            format!(
+                                "{} · {} · {} m",
+                                book.level_name(a.ix),
+                                nr,
+                                zahl(a.laenge, 3)
+                            ),
+                            14.,
+                        )
+                        .color(TEAL),
+                    )
+                    .on_hover_text(a.bauteile.join(", "));
+                    ui.label(txt(orte));
+                    Grid::new("Endpunkte")
+                        .striped(true)
+                        .spacing([20., 5.])
+                        .show(ui, |ui| {
+                            for titel in ["Planmodell", "X [m]", "Y [m]", "Z [m]"] {
+                                ui.label(bold(titel, 12.));
+                            }
+                            ui.end_row();
+                            for (name, q) in [("Anfang", a.a), ("Ende", a.b)] {
+                                ui.label(name);
+                                for x in q {
+                                    ui.label(zahl(x, 3));
+                                }
+                                ui.end_row();
+                            }
+                        });
+                    ui.separator();
+                }
+                let status = match Kennwert::von(t, &book.waermebruecken) {
+                    Kennwert::Nutzbar(p) => format!("ψ {} W/(mK) · {}", zahl(p.wert, 3), p.stand()),
+                    Kennwert::AndererBezug(p) => format!("ψ nicht anwendbar · {}", p.bezug.titel()),
+                    Kennwert::Offen => "ψ offen · Wert und Quelle ergänzen".into(),
+                };
+                ui.label(bold(status, 13.));
                 ui.label(txt("Der Kennwert gilt für alle Stellen desselben Typs.").color(SUB));
                 maske(
                     ui,
