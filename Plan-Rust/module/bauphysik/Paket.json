@@ -216,6 +216,7 @@
     "Buildingphysics-Rust/assets/Montserrat-SemiBold.ttf": "9c4db3814875410e7d64fdc8e69676c3b84968bb15bf3ace8b3944c59fbc56b6",
     "Buildingphysics-Rust/build.rs": "d644a5c917b8b07624dc711d1fd2b3b959408c18ef7c51d0aa9a4beb3273ab2b",
     "Buildingphysics-Rust/examples/support/dach.rs": "14099c8dd2fb57cb994df93f19e214339d78765da55bcb9a891d5828c4209670",
+    "Buildingphysics-Rust/examples/support/planung.json": "4d3ed5a20fdc1b065565963a9bd69a451713d9237e38d7a611dcde692bbc01fe",
     "Buildingphysics-Rust/examples/support/planung.rs": "41535caa73af3ee03db6f278f8313f688c1deec50cd5ce058b9b547a879f1711",
     "Buildingphysics-Rust/examples/support/wohnen.rs": "e231bdc516c627cc772d1d92befc90b5c928d16baf7f5314b539a11f87bc6ef4",
     "Buildingphysics-Rust/fixtures/Bozen-24h.csv": "bb72fbdbc9b31888c7be46796d24816ccd700f878b2a674c7d20b6a947da0368",
@@ -704,6 +705,6 @@
     "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
     "THIRD_PARTY_NOTICES.md": "c3d05349a4b51afa8ef61f2c76a3bf80d0014b08ebd6c6a1459762616337801a"
   },
-  "revision": "4ad00e06dcfffc23aab4d78e5173dd70bed82235",
+  "revision": "22fda45350aa00af005e7fbd5276fff8219276c6",
   "source": "https://github.com/KION-OV/KIONOV.buildingphysics"
 }
