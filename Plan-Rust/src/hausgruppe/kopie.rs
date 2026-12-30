@@ -117,6 +117,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             kollisionen => "Kollisionsprüfung",
             durchbruchsanfragen => "Durchbruchsanfragen",
             durchbrueche => "Durchbrüche",
+            skizzen => "Handskizzen",
             papierplaene => "Papierpläne",
             fachbauteile => "Angaben aus IFC-Dateien",
             history => "Detailverlauf",;

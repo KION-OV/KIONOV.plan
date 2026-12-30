@@ -17,6 +17,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod bild;
 mod entzerren;
+pub(crate) use bild::Grau;
+pub(crate) use entzerren::{Entzerrung, Format};
 mod erkennung;
 mod fachauftrag;
 mod fenster;

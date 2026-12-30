@@ -65,6 +65,7 @@ impl Plan {
         ui.spacing_mut().item_spacing.y = 1.;
         let frei = self.proposal.is_none() && self.job.is_none();
         if self.browsergruppe(ui, "GESCHOSSE") {
+            crate::entwurf::toggle(ui, &self.book);
             if let Some(h) = &self.book.house {
                 let aktiv = h.active;
                 let mut wahl = None;

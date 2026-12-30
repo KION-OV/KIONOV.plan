@@ -1,6 +1,7 @@
 use super::*;
 mod zugang;
 mod planer;
+mod skizzenfeld;
 use crate::{
     app::{bold, INK, NAVY, PAPER, RED, SUB, TEAL, WHITE},
     konto::bild::{Approval, Flight},
@@ -29,6 +30,8 @@ impl Mode {
 pub(crate) struct Studio {
     pub open: bool,
     mode: Mode,
+    pad: skizzenfeld::Pad,
+    classic: bool,
     brief: String,
     voice: Option<std::sync::mpsc::Receiver<R<String>>>,
     transcript: Option<String>,
@@ -590,6 +593,7 @@ impl Studio {
             });
         egui::TopBottomPanel::bottom("Konzeptstatus").min_height(34.).frame(egui::Frame::NONE.fill(WHITE).inner_margin(8.)).show(c,|ui|{
         if !self.error.is_empty(){ui.colored_label(RED,&self.error);}
+        else if self.mode==Mode::Sketch&&!self.classic{ui.colored_label(SUB,"Handskizze · lokale Vorschau · erst die Übernahme ändert das Projekt");}
         else if !p.doc.items.is_empty(){ui.colored_label(RED,"Vorschau möglich. Für die Übernahme zuerst ein leeres Blatt öffnen.");}
         else if self.flight.is_some(){ui.label("Der KI-Agent bearbeitet die freigegebenen Daten …");}
         else{ui.colored_label(SUB,"Achsen in m   ·   Vorentwurf ohne Fachnachweis   ·   Übernahme als ein rücknehmbarer Schritt");}
@@ -666,17 +670,22 @@ impl Studio {
             ui.horizontal_wrapped(|ui|{
                 for mode in [Mode::Text,Mode::Sketch,Mode::Scan]{
                     if ui.selectable_label(self.mode==mode,bold(mode.title(),14.)).clicked()&&self.mode!=mode{
-                        self.invalidate();self.mode=mode;self.photo=None;self.image=None;self.source_view=false;
+                        self.invalidate();self.classic=false;self.mode=mode;self.photo=None;self.image=None;self.source_view=false;
                         self.brief=match mode{Mode::Text=>varianten::EXAMPLE,Mode::Sketch=>"Übernimm den Umriss und entwirf innen Wohnen, Küche und Bad.",Mode::Scan=>"Nur sichtbare Bauteile übernehmen und unklare Stellen nennen."}.into();
                     }
                 }
             });
+            if self.mode==Mode::Sketch&&ui.selectable_label(self.classic,"Varianten und KI-Agent").clicked(){
+                    self.invalidate();self.classic=!self.classic;self.view.pick(None);self.source_view=self.photo.is_some();
+                }
             if self.photo.is_some()&&self.floor.is_some(){ui.horizontal(|ui|{
                 ui.selectable_value(&mut self.source_view,true,"Original");ui.selectable_value(&mut self.source_view,false,"Modell");
             });}
         });
         ui.separator();
-        if self.source_view&&self.image.is_some(){
+        if self.mode==Mode::Sketch&&!self.classic{
+            if let Err(e)=self.pad.canvas(ui,p,&mut self.view,self.plot.as_ref()){self.error=e;}
+        }else if self.source_view&&self.image.is_some(){
             let img=self.image.as_ref().unwrap();
             let size=ui.available_size();
             let s=img.size_vec2();ui.image((img.id(),s*(size.x/s.x).min(size.y/s.y).max(0.01)));
@@ -743,6 +752,11 @@ impl Studio {
         }
     }
     fn controls(&mut self, p: &mut Plan, c: &Context, ui: &mut Ui) -> R<()> {
+        if self.mode==Mode::Sketch&&!self.classic{
+            if ui.input(|i|i.pointer.any_pressed()){self.error.clear();}
+            if self.pad.controls(ui,p,&mut self.plot)? {self.open=false;}
+            return Ok(())
+        }
         if self.edit {
             ui.label(bold("Geometrie korrigieren", 17.));
             ui.label("Koordinaten in Metern. Öffnungen als Wandnummer, Abstand zur Mitte und Breite. Zuerst Außenwände, dann Innenwände.");
