@@ -4,7 +4,7 @@
 //! nur die Zonen brauchen: der Ort jeder offenen Stelle, der erdberührte Teil
 //! der Außenwände und offene Treppen zwischen zwei Räumen. Gelände und
 //! Geländehöhe kommen aus denselben Quellen wie bei der Kellerabdichtung.
-use super::super::huelle::Model;
+use super::super::huelle::{Model, Treppenauge};
 use super::*;
 use crate::keller::stand::{felder, gelaendehoehen, summe, Feldloch};
 use std::collections::BTreeSet;
@@ -17,13 +17,6 @@ pub(crate) struct Luecke {
     /// `None`, wenn die Meldung das ganze Modell betrifft.
     pub ort: Option<Pt>,
     pub grund: String,
-}
-/// Offene Treppe zwischen zwei Räumen übereinander. Dort liegt kein Bauteil.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Treppenauge {
-    pub unten: usize,
-    pub oben: usize,
-    pub flaeche: f64,
 }
 pub(crate) struct Zonenbasis {
     pub huelle: Raumhuelle,
@@ -80,7 +73,7 @@ impl Raumhuelle {
             gelaende_fehler: None,
             erde: BTreeMap::new(),
             luecken,
-            treppen: treppen(&m, book),
+            treppen: m.treppen.clone(),
             lage: Lage::lesen(&m, doc, book),
             huelle,
         };
@@ -117,26 +110,4 @@ impl Zonenbasis {
             }
         }
     }
-}
-
-fn treppen(m: &Model, book: &Book) -> Vec<Treppenauge> {
-    let mut out: Vec<Treppenauge> = Vec::new();
-    let Some(h) = &book.house else { return out };
-    for ix in 1..h.levels.len() {
-        for loch in h.loecher(ix) {
-            for (unten, u) in m.zones.iter().enumerate().filter(|(_, z)| z.floor + 1 == ix) {
-                for (oben, o) in m.zones.iter().enumerate().filter(|(_, z)| z.floor == ix) {
-                    let flaeche = room_cut(&u.contour, loch).min(room_cut(&o.contour, loch));
-                    if flaeche <= KLEIN {
-                        continue;
-                    }
-                    match out.iter_mut().find(|t| t.unten == unten && t.oben == oben) {
-                        Some(t) => t.flaeche += flaeche,
-                        None => out.push(Treppenauge { unten, oben, flaeche }),
-                    }
-                }
-            }
-        }
-    }
-    out
 }

@@ -363,6 +363,42 @@ impl Editor {
         ui.label(txt(info)).on_hover_text(
             "Die Bodenfläche schließt Treppenöffnungen aus. Das Luftvolumen berücksichtigt auch die Luft über der Treppe.",
         );
+        let vorher = ui.cursor().top();
+        let mut ziel = None;
+        if self
+            .model
+            .treppen
+            .iter()
+            .any(|t| t.unten == self.choice || t.oben == self.choice)
+        {
+            ui.menu_button("Offene Treppe · Nachbarraum", |ui| {
+                ui.set_max_width(380.);
+                ui.label(txt(
+                    "Gemeinsame Öffnung der beiden Räume. Der Luftstrom ist gesondert anzugeben.",
+                ));
+                ui.separator();
+                for t in &self.model.treppen {
+                    let (seite, i) = if t.unten == self.choice {
+                        ("Oben", t.oben)
+                    } else if t.oben == self.choice {
+                        ("Unten", t.unten)
+                    } else {
+                        continue;
+                    };
+                    let ort = &self.model.zones[i];
+                    let text = format!("{seite} · {} · {} m²", ort.name, dec(t.flaeche, 3));
+                    if ui
+                        .add_enabled(f.sperre().is_none(), Button::new(text))
+                        .on_disabled_hover_text(f.sperre().unwrap_or_default())
+                        .clicked()
+                    {
+                        ziel = Some(i);
+                        ui.close_menu();
+                    }
+                }
+            });
+        }
+        let h = h - (ui.cursor().top() - vorher);
         let liste = if self.liste_frei {
             0.
         } else {
@@ -377,6 +413,11 @@ impl Editor {
         if !self.liste_frei {
             ui.separator();
             auswahl::raumliste(ui, self, liste);
+        }
+        if let Some(i) = ziel {
+            if self.waehle_zone(i) {
+                ui.ctx().request_repaint();
+            }
         }
     }
 

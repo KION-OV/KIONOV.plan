@@ -25,10 +25,19 @@ pub(super) struct Model {
     #[serde(skip)]
     pub(super) teilwaende: Vec<Face>,
     pub horizontal: Vec<Deck>,
+    /// Schnitt der beiden Raumkonturen mit den Treppenöffnungen derselben Platte.
+    #[serde(skip)]
+    pub treppen: Vec<Treppenauge>,
     pub gaps: Vec<Gap>,
     /// BIM-38: Zonen unter dem Glasdach eines Wintergartens.
     #[serde(skip)]
     pub vorbau: std::collections::BTreeMap<usize, crate::vorbau::Raumform>,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Treppenauge {
+    pub unten: usize,
+    pub oben: usize,
+    pub flaeche: f64,
 }
 #[derive(Serialize)]
 pub(super) struct Gap {
@@ -511,7 +520,10 @@ impl Model {
                     return;
                 };
                 budget = next;
-                let area = intersect(&tris[i], &tris[j], &s.stair_openings);
+                let (area, offen) = deckenanteile(&tris[i], &tris[j], &s.stair_openings);
+                if offen > EPS {
+                    self.treppen.push(Treppenauge { unten: i, oben: j, flaeche: offen });
+                }
                 // Eine anders gesetzte Trennwand über dem Raum ist kein Dach.
                 covered_above[i] += intersect(&tris[i], &axes[j], &s.stair_openings);
                 covered_below[j] += intersect(&axes[i], &tris[j], &s.stair_openings);
@@ -577,9 +589,17 @@ impl Model {
 fn ausgeschnitten(kontur: &[Pt], loecher: &[(Pt, Pt)]) -> f64 {
     loecher.iter().map(|l| crate::mengen::room_cut(kontur, *l)).sum()
 }
-// Sutherland-Hodgman auf disjunkten Dreiecken auch für konkave Raumkonturen.
 pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], loecher: &[(Pt, Pt)]) -> f64 {
+    deckenanteile(left, right, loecher).0
+}
+
+/// Erst die Räume miteinander schneiden. Zwei gleich große Teilflächen im
+/// selben Treppenloch können auf gegenüberliegenden Seiten liegen. Die
+/// kleinere Einzelfläche ist dann keine gemeinsame Öffnung.
+fn deckenanteile(left: &[[Pt; 3]], right: &[[Pt; 3]], loecher: &[(Pt, Pt)]) -> (f64, f64) {
+    // Sutherland-Hodgman auf disjunkten Dreiecken auch für konkave Raumkonturen.
     let mut total = 0.;
+    let mut offen = 0.;
     for a in left {
         for b in right {
             let mut p = a.to_vec();
@@ -602,9 +622,40 @@ pub(super) fn intersect(left: &[[Pt; 3]], right: &[[Pt; 3]], loecher: &[(Pt, Pt)
                 }
             }
             if p.len() >= 3 {
-                total += (platte::flaeche(&p) - ausgeschnitten(&p, loecher)).max(0.);
+                let brutto = platte::flaeche(&p);
+                let anteil = ausgeschnitten(&p, loecher).min(brutto);
+                total += brutto - anteil;
+                offen += anteil;
             }
         }
     }
-    total
+    (total, offen)
+}
+
+#[test]
+fn treppenloch_nur_bei_ueberdeckung() {
+    let feld = |a, b| {
+        platte::dreiecke(&[Pt::new(a, 0.), Pt::new(b, 0.), Pt::new(b, 4.), Pt::new(a, 4.)])
+    };
+    let loch = [(Pt::new(1., 1.), Pt::new(3., 3.))];
+    let links = feld(0., 2.);
+    let rechts = feld(2., 4.);
+    let (decke, oeffnung) = deckenanteile(&links, &rechts, &loch);
+    assert!(oeffnung.abs() < EPS && decke.abs() < EPS);
+    // Die Trennwand oben ist um einen halben Meter versetzt. Lediglich
+    // 0,50 m × 2 m verbinden links unten und rechts oben.
+    let rechts_oben = feld(1.5, 4.);
+    let links_oben = feld(0., 1.5);
+    let (decke, oeffnung) = deckenanteile(&links, &rechts_oben, &loch);
+    assert!((decke - 1.).abs() < EPS && (oeffnung - 1.).abs() < EPS);
+    let mut boden = 0.;
+    let mut luft = 0.;
+    for unten in [&links, &rechts] {
+        for oben in [&links_oben, &rechts_oben] {
+            let (fest, frei) = deckenanteile(unten, oben, &loch);
+            boden += fest;
+            luft += frei;
+        }
+    }
+    assert!((boden - 12.).abs() < EPS && (luft - 4.).abs() < EPS);
 }
