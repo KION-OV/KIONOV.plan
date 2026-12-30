@@ -1,8 +1,7 @@
 //! AUF-15: Bauteilkandidaten aus dem Scan im Projekt. Der Messbefund bleibt
 //! nach der Bestätigung unverändert stehen. Aus einer Stütze oder einem
 //! Unterzug entsteht dabei ein gewöhnliches Bauteil über die Aufträge des
-//! Tragwerks, das danach frei änderbar ist. Eine Leitung bleibt bestätigter
-//! Bestand, ihre verdeckten Abschnitte bleiben Annahmen.
+//! Tragwerks. Weitere Fachmodelle werden über die manuelle Übernahme verknüpft.
 use super::{Frame, Register};
 use crate::{
     detail::Book,
@@ -17,8 +16,10 @@ use std::collections::{BTreeMap, BTreeSet};
 mod fachauftrag; // KI-10
 #[cfg(test)]
 mod tests;
+mod uebernahme;
 mod vorgang;
 pub(crate) use fachauftrag::FACHAUFTRAG;
+pub(crate) use uebernahme::{Angabe, Ziel};
 pub(crate) use vorgang::Vorgang;
 
 const HOECHSTENS: usize = 2000;
@@ -29,7 +30,7 @@ pub(crate) enum Stand {
     #[default]
     Offen,
     Bestaetigt {
-        /// Das daraus angelegte Bauteil. Leitungen haben keines.
+        /// Tragwerksteil. Die übrigen Fachmodelle sind über Eintrag::ziel verknüpft.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         teil: Option<Teil>,
     },
@@ -49,6 +50,8 @@ pub(crate) struct Eintrag {
     pub kandidat: Kandidat,
     #[serde(default)]
     pub stand: Stand,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ziel: Option<Ziel>,
 }
 impl Eintrag {
     pub fn kennung(&self) -> String {
@@ -172,7 +175,7 @@ impl Kandidaten {
                 (Stand::Verworfen { grund }, _) => grund_gueltig(grund),
                 _ => true,
             };
-            if !passt {
+            if !passt || !Ziel::passt(e) {
                 return fehler("Stand und Klasse passen nicht zusammen.");
             }
         }

@@ -1,10 +1,11 @@
-//! AUF-15: Stützen, Unterzüge und Leitungen aus den ermittelten Flächen suchen
+//! AUF-15: Bauteile und Anlagen aus den ermittelten Flächen suchen
 //! und einzeln prüfen. Gemessene Abschnitte erscheinen durchgezogen, verdeckte
 //! gestrichelt. Jede Übernahme zeigt vorher ihre Wirkung und ist ein
 //! zurücknehmbarer Schritt.
 use super::super::befund::Study;
-use super::super::kandidaten::{unbekannt, Eintrag, Stand, Vorgang};
+use super::super::kandidaten::{unbekannt, Angabe, Eintrag, Stand, Vorgang};
 use super::*;
+use crate::netze::Service;
 use crate::{
     app::{bold, txt, RED, SUB, TEAL},
     detail_ui::button,
@@ -47,8 +48,9 @@ pub(super) struct Bauteile {
     /// Punktnummer des letzten Klicks in der Ansicht.
     klick: Option<u64>,
     typ: Option<String>,
+    eingabe: Fachwahl,
     grund: String,
-    vorschau: Option<(Vorgang, String)>,
+    vorschau: Option<(Vorgang, u64)>,
     auftrag: Option<Vorgang>,
     note: String,
     bad: bool,
@@ -74,6 +76,7 @@ impl Bauteile {
         if self.gewaehlt != id {
             self.gewaehlt = id;
             self.typ = None;
+            self.eingabe = Fachwahl::default();
             self.grund.clear();
             self.vorschau = None;
             self.note.clear();
@@ -244,7 +247,7 @@ impl Bauteile {
             self.pruefung(ui, e, plan);
         } else {
             ui.label(
-                txt("Durchgezogene Achsen sind gemessen, gestrichelte angenommen. Zum Prüfen zuerst vormerken.")
+                txt("Durchgezogene Achsen beruhen auf Messpunkten, gestrichelte sind angenommen. Zum Prüfen zuerst vormerken.")
                     .size(13.)
                     .color(SUB),
             );
@@ -271,7 +274,7 @@ impl Bauteile {
         if let Some(j) = &self.job {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(bold("Stützen, Unterzüge und Leitungen suchen", 14.));
+                ui.label(bold("Bauteile und sichtbare Leitungen suchen", 14.));
                 if ui.button("Stoppen").clicked() {
                     j.pr.stop()
                 }
@@ -349,6 +352,12 @@ impl Bauteile {
         let mut hinweis = vec![stand(e)];
         hinweis.extend(e.abweichung(&plan.book.tragwerk));
         hinweis.extend(k.hinweise.iter().cloned());
+        if let Some(z) = &e.ziel {
+            hinweis.push(z.text());
+            if !z.vollstaendig(&plan.book) {
+                hinweis.push("Mindestens ein zugehöriges Fachobjekt fehlt im Modell.".into());
+            }
+        }
         if !k.alternativen.is_empty() {
             let namen = k.alternativen.iter().map(|k| k.name()).collect::<Vec<_>>();
             hinweis.push(format!("Auch möglich: {}.", namen.join(", ")));
@@ -365,7 +374,7 @@ impl Bauteile {
             let art = match k.klasse {
                 Klasse::Stuetze => Some(Art::Stuetze),
                 Klasse::Unterzug => Some(Art::Traeger),
-                Klasse::Leitung => None,
+                _ => None,
             };
             if let Some(art) = art {
                 // Ohne Vorauswahl, denn der Baustoff ist nicht gemessen.
@@ -386,21 +395,35 @@ impl Bauteile {
                     .response
                     .on_hover_text("Der Querschnitt kommt aus der Messung.");
             }
-            let v = Vorgang::Bestaetigen {
-                kandidat: e.id,
-                typ: self.typ.clone(),
+            let eingabe = self.eingabe.zeigen(ui, k.klasse);
+            let v = match eingabe {
+                Some(angabe) => Vorgang::Uebernehmen {
+                    kandidat: e.id,
+                    angabe,
+                },
+                None => Vorgang::Bestaetigen {
+                    kandidat: e.id,
+                    typ: self.typ.clone(),
+                },
             };
-            let bereit = self.vorschau.as_ref().is_some_and(|(alt, _)| *alt == v);
-            let waehlbar = art.is_none() || self.typ.is_some();
+            let bereit = self
+                .vorschau
+                .as_ref()
+                .is_some_and(|(alt, stand)| *alt == v && *stand == plan.revision.epoch());
+            let waehlbar = match k.klasse {
+                Klasse::Front => !self.eingabe.nutzung.is_empty(),
+                Klasse::Leitung => !self.eingabe.netz || self.eingabe.medium.is_some(),
+                _ => art.is_none() || self.typ.is_some(),
+            };
             if !bereit {
                 let pruefen = ui
                     .add_enabled_ui(waehlbar, |ui| button(ui, 90., "Prüfen", true))
                     .inner;
                 if pruefen.clicked() {
-                    match v.anwenden(&plan.book) {
+                    match v.mit_zeichnung(&plan.book, Some(&plan.doc)) {
                         Ok((_, text, _)) => {
                             self.melden(Ok(format!("Vorschau: {text}")));
-                            self.vorschau = Some((v, text));
+                            self.vorschau = Some((v, plan.revision.epoch()));
                         }
                         Err(t) => self.melden(Err(t)),
                     }
@@ -432,5 +455,96 @@ fn stand(e: &Eintrag) -> String {
         Stand::Bestaetigt { teil: Some(t) } => format!("bestätigt als {}", t.kennung()),
         Stand::Bestaetigt { teil: None } => "bestätigt".into(),
         Stand::Verworfen { grund } => format!("verworfen: {grund}"),
+    }
+}
+
+#[derive(Default)]
+struct Fachwahl {
+    netz: bool,
+    medium: Option<Service>,
+    strang: u16,
+    dn: u16,
+    mass_mm: f64,
+    umkehren: bool,
+    nutzung: String,
+    ueberdeckt: usize,
+}
+
+impl Fachwahl {
+    fn zeigen(&mut self, ui: &mut Ui, klasse: Klasse) -> Option<Angabe> {
+        let mass = |ui: &mut Ui, mm: &mut f64, name: &str| {
+            ui.label(name);
+            ui.add(egui::DragValue::new(mm).speed(1.).suffix(" mm"));
+            *mm / 1000.
+        };
+        match klasse {
+            Klasse::Leitung => {
+                ui.checkbox(&mut self.netz, "Ins Netz übernehmen")
+                    .on_hover_text(
+                    "Ohne Haken nur als Bestand bestätigen. Verdeckte Abschnitte bleiben offen.",
+                );
+                if !self.netz {
+                    return None;
+                }
+                use Service::*;
+                egui::ComboBox::from_id_salt("scan_medium")
+                    .selected_text(self.medium.map_or("Medium wählen", Service::title))
+                    .show_ui(ui, |ui| {
+                        for m in [Heat, Return, Cold, CoolingReturn, Water, Drain] {
+                            ui.selectable_value(&mut self.medium, Some(m), m.title());
+                        }
+                    });
+                ui.add(egui::DragValue::new(&mut self.strang).prefix("Strang "));
+                ui.add(egui::DragValue::new(&mut self.dn).prefix("DN "));
+                mass(ui, &mut self.mass_mm, "Rohr außen");
+                ui.checkbox(&mut self.umkehren, "Richtung umkehren");
+                Some(Angabe::Leitung {
+                    medium: self.medium?,
+                    strang: self.strang,
+                    dn: self.dn,
+                    aussen_mm: self.mass_mm,
+                    umkehren: self.umkehren,
+                })
+            }
+            Klasse::Front => {
+                let titel = if self.nutzung.is_empty() {
+                    "Nutzung wählen"
+                } else {
+                    &self.nutzung
+                };
+                egui::ComboBox::from_id_salt("scan_nutzung")
+                    .selected_text(titel)
+                    .show_ui(ui, |ui| {
+                        for name in ["Heizkörper", "Waschtisch", "WC", "Dusche"] {
+                            ui.selectable_value(&mut self.nutzung, name.into(), name);
+                        }
+                    });
+                match self.nutzung.as_str() {
+                    "" => None,
+                    "Heizkörper" => Some(Angabe::Heizkoerper),
+                    _ => {
+                        let tiefe = mass(ui, &mut self.mass_mm, "Tiefe");
+                        ui.checkbox(&mut self.umkehren, "Rückseite wechseln");
+                        Some(Angabe::Sanitaer {
+                            art: self.nutzung.clone(),
+                            tiefe,
+                            umkehren: self.umkehren,
+                        })
+                    }
+                }
+            }
+            Klasse::Dach => Some(Angabe::Dach {
+                dicke: mass(ui, &mut self.mass_mm, "Dachstärke"),
+            }),
+            Klasse::Treppe => {
+                let rand = mass(ui, &mut self.mass_mm, "Öffnungsrand");
+                ui.add(egui::DragValue::new(&mut self.ueberdeckt).suffix(" Stufen überdeckt"));
+                Some(Angabe::Treppe {
+                    rand,
+                    ueberdeckt: self.ueberdeckt,
+                })
+            }
+            _ => None,
+        }
     }
 }

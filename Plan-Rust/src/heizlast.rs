@@ -456,3 +456,39 @@ fn knapp(v: f64) -> String {
 fn watt(v: f64) -> String {
     zahl(v, 1)
 }
+
+/// AUF-15 · Die Messung belegt eine Front. Leistung und Systemtemperaturen
+/// bleiben bis zur Eingabe aus dem Datenblatt offen.
+pub(crate) fn scan_heizkoerper(
+    b: &mut crate::detail::Book,
+    d: &crate::kern::Doc,
+    mitte: crate::kern::Pt,
+    name: String,
+) -> R<(String, u32, String)> {
+    let m = crate::analyse::raumhuelle::Raumhuelle::lesen(d, b);
+    let mut passend = m.zonen.iter().filter(|z| {
+        z.ix == b.index() && crate::platte::decke::werkzeug::innen(&z.kontur, mitte)
+    });
+    let z = passend.next().ok_or("Die Front liegt in keinem Raum. Geschoss und Lage prüfen.")?;
+    if passend.next().is_some() || b.heizung.unbeheizt(&z.key) {
+        return Err("Raumzuordnung oder Nutzung als beheizter Raum klären.".into());
+    }
+    let auftrag = auftrag::Auftrag::Heizflaeche {
+        raum: z.key.clone(),
+        nr: None,
+        heizflaeche: heizflaeche::Flaechenangabe {
+            art: Flaechenart::Heizkoerper,
+            name,
+            kreis: None,
+            werte: BTreeMap::new(),
+            quelle: None,
+        },
+    };
+    let (neu, texte) = auftrag::anwenden(&[auftrag], &m, &b.heizung)?;
+    let nr = *neu.raeume[&z.key].heizflaechen.keys().next_back().ok_or("Heizfläche fehlt.")?;
+    if nr >= AUS_VERLEGUNG {
+        return Err("Heizflächennummer überschneidet sich mit der Verlegung.".into());
+    }
+    b.heizung = neu;
+    Ok((z.key.clone(), nr, format!("{} · Heizkreis und Leistungsdaten offen", texte.join(" · "))))
+}

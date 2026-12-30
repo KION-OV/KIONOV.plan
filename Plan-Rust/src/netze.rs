@@ -15,6 +15,7 @@ use std::fmt::Write as _;
 pub(crate) mod analyse;
 mod beispiel;
 mod rohr;
+mod scan;
 mod dialog;
 mod elektro; // ELT-04
 pub(crate) mod schnitt;
@@ -40,7 +41,7 @@ mod tests;
 type Id = u32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Service {
+pub(crate) enum Service {
     #[default]
     Power,
     Supply,
@@ -67,7 +68,11 @@ const SYSTEMS: [Service; 10] = [
     Drain,
 ];
 impl Service {
-    fn title(self) -> &'static str {
+    pub(crate) fn scan_rohr(self) -> bool {
+        matches!(self, Heat | Return | Cold | CoolingReturn | Water | Drain)
+    }
+
+    pub(crate) fn title(self) -> &'static str {
         match self {
             Power => "Elektro",
             Supply => "Zuluft",

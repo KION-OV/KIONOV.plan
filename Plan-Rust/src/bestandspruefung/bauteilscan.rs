@@ -1,4 +1,4 @@
-//! Stützen, Unterzüge und Leitungen aus dem Laserscan (AUF-15).
+//! Bauteil- und Anlagenkandidaten aus dem Laserscan (AUF-15).
 //!
 //! Klasse, Querschnitt und Stand werden in ihrer gespeicherten JSON-Form
 //! gelesen. Eine Klasse, die hier noch unbekannt ist, bleibt deshalb als
@@ -26,6 +26,7 @@ pub(super) enum Klasse {
     Stuetze,
     Unterzug,
     Leitung,
+    Fachobjekt(&'static str),
     Unbekannt(String),
 }
 impl Klasse {
@@ -34,6 +35,11 @@ impl Klasse {
             Some("stuetze") => Self::Stuetze,
             Some("unterzug") => Self::Unterzug,
             Some("leitung") => Self::Leitung,
+            Some("treppe") => Self::Fachobjekt("Treppe"),
+            Some("dach") => Self::Fachobjekt("Dach"),
+            Some("front") => Self::Fachobjekt("Front"),
+            Some("heizkoerper") => Self::Fachobjekt("Heizkörper"),
+            Some("sanitaer") => Self::Fachobjekt("Sanitärobjekt"),
             Some(s) => Self::Unbekannt(s.chars().take(40).collect()),
             None => Self::Unbekannt("ohne lesbare Angabe".into()),
         }
@@ -43,6 +49,7 @@ impl Klasse {
             Self::Stuetze => "Stütze",
             Self::Unterzug => "Unterzug",
             Self::Leitung => "Leitung",
+            Self::Fachobjekt(name) => name,
             Self::Unbekannt(_) => "Kandidat",
         }
     }
@@ -141,7 +148,7 @@ pub(super) fn aus_werten(
         ],
         Klasse::Unterzug => &[("breite", Merkmal::Breite), ("tiefe", Merkmal::Hoehe)],
         Klasse::Leitung => &[("durchmesser", Merkmal::Durchmesser)],
-        Klasse::Unbekannt(_) => &[],
+        Klasse::Unbekannt(_) | Klasse::Fachobjekt(_) => &[],
     };
     let masse = felder
         .iter()
@@ -237,7 +244,17 @@ pub(super) fn am_kandidaten(b: &Book, k: &Messkandidat, out: &mut Vec<Vorschlag>
         out.push(v);
         Ok(())
     };
-    let (u, danach) = einordnung(k, modell.is_some());
+    let (mut u, mut danach) = einordnung(k, modell.is_some());
+    if let Some(z) = b.kandidaten.eintraege.get(&k.id).and_then(|e| e.ziel.as_ref()) {
+        let vorhanden = z.vollstaendig(b);
+        u.stand = if vorhanden { Stand::Gestuetzt } else { Stand::Unklar };
+        u.grund = if vorhanden {
+            format!("{} · Übernahme bestätigt. Maße und fachliche Ergänzungen separat prüfen.", z.text())
+        } else {
+            format!("{} · Verknüpfung nach einer Modelländerung unvollständig.", z.text())
+        };
+        danach = "Lage und Abmessungen mit dem Scan und einer Kontrollmessung vergleichen.".into();
+    }
     dazu(Merkmal::Einordnung, None, u, danach)?;
     for s in &k.masse {
         let plan = modell.map(|(q, _)| (modellmass(q, s.merkmal), q.text()));

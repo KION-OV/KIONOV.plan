@@ -17,7 +17,7 @@ pub(super) fn tragwerk(pr: &Progress) -> Result<Scene> {
     let szene = aufmasskern::kandidaten::beispiel::Szene::default();
     sample("Technikraum.ply", szene.punkte(), pr)
 }
-fn sample(name: &str, points: Vec<Point>, pr: &Progress) -> Result<Scene> {
+pub(super) fn sample(name: &str, points: Vec<Point>, pr: &Progress) -> Result<Scene> {
     let mut bytes=format!("ply\nformat binary_little_endian 1.0\nelement vertex {}\nproperty double x\nproperty double y\nproperty double z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n",points.len()).into_bytes();
     for p in points {
         for x in p.xyz {
@@ -42,6 +42,7 @@ pub(super) struct Study {
     pub original: u64,
     pub tol: f64,
     pub seeds: Option<[u64; 3]>,
+    ergaenzt: BTreeMap<usize, [u64; 3]>,
 }
 impl Study {
     pub(super) fn make(
@@ -70,7 +71,42 @@ impl Study {
             original,
             tol,
             seeds,
+            ergaenzt: BTreeMap::new(),
         })
+    }
+    /// Auf derselben Prüfmenge eine weitere Fläche bestimmen. Ein Messpunkt
+    /// darf nur eine Fläche stützen. Bei Abbruch bleibt die bisherige Auswahl.
+    pub(super) fn ergaenzen(mut self, seed: [u64; 3], pr: &Progress) -> Result<Self> {
+        pr.check()?;
+        if self.found.len() >= 24 {
+            return Err("Für mehr als 24 Flächen einen eigenen Ausschnitt wählen.".into());
+        }
+        let belegt = self
+            .found
+            .iter()
+            .flat_map(|f| f.rows.iter().copied())
+            .collect::<BTreeSet<_>>();
+        if seed.iter().any(|id| belegt.contains(id)) {
+            return Err("Punkte außerhalb bereits bestimmter Flächen wählen.".into());
+        }
+        let frei = self
+            .sample
+            .iter()
+            .filter(|p| !belegt.contains(&p.row))
+            .copied()
+            .collect::<Vec<_>>();
+        if seed.iter().any(|id| !frei.iter().any(|p| p.row == *id)) {
+            return Err(
+                "Die Punkte fehlen in der Prüfmenge. Mit einem kleineren Ausschnitt neu beginnen."
+                    .into(),
+            );
+        }
+        let f = plane::from_three(&frei, seed, self.tol)?;
+        pr.check()?;
+        self.found.push(f);
+        self.ergaenzt.insert(self.found.len(), seed);
+        self.junctions = plane::junctions(&self.found, &self.sample)?;
+        Ok(self)
     }
     pub(super) fn kept<'a>(
         &'a self,
@@ -173,7 +209,7 @@ impl Study {
         }
         let result = serde_json::json!({
           "version":1,"quelle":self.source,"ausschnitt":self.span,"pruefmenge":self.original,"ausgewertet":self.sample.len(),
-          "toleranz_m":self.tol,"ausgangspunkte":self.seeds,"ausgeschlossen":ignored.iter().map(|i|i+1).collect::<Vec<_>>(),
+          "toleranz_m":self.tol,"ausgangspunkte":self.seeds,"ergaenzte_flaechen":self.ergaenzt,"ausgeschlossen":ignored.iter().map(|i|i+1).collect::<Vec<_>>(),
           "flaechen":faces,"schnittkanten":edges,"eckpunkte":corners
         });
         Ok(vec![

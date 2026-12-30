@@ -51,6 +51,7 @@ fn eintrag(
         })
         .collect();
     Eintrag {
+        ziel: None,
         id,
         scan: "abcdef0123456789".into(),
         bezug: Frame::Local {
@@ -225,7 +226,7 @@ fn unbekannte_klasse_bleibt_nicht_eingeordnet() {
         out
     };
     for (klasse, text) in [
-        (json!("treppe"), "treppe"),
+        (json!("wendeltreppe"), "wendeltreppe"),
         (json!({"heizkoerper": 11}), "ohne lesbare Angabe"),
         (json!(null), "ohne lesbare Angabe"),
     ] {
@@ -237,6 +238,9 @@ fn unbekannte_klasse_bleibt_nicht_eingeordnet() {
             assert!(v[0].grund.contains(text), "{}", v[0].grund);
         }
     }
+    let v = lauf(json!("treppe"), json!({"stand": "offen"}));
+    assert_eq!(v[0].stand, Stand::Unklar);
+    assert!(v[0].grund.contains("Treppe") && v[0].grund.contains("Dach"));
     // Bekannte Klasse mit unbekanntem Bearbeitungsstand.
     let v = lauf(json!("unterzug"), json!({"stand": "zurueckgestellt"}));
     assert_eq!(v[0].stand, Stand::Unklar);

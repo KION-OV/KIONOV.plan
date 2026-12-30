@@ -30,6 +30,10 @@ pub(crate) enum Vorgang {
         #[serde(default)]
         typ: Option<String>,
     },
+    Uebernehmen {
+        kandidat: u32,
+        angabe: Angabe,
+    },
     Verwerfen {
         kandidat: u32,
         grund: String,
@@ -48,7 +52,7 @@ impl Vorgang {
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn aus_json(text: &str) -> Result<Self> {
         match serde_json::from_str(text) {
-            Ok(Self::Vormerken { .. }) => {
+            Ok(Self::Vormerken { .. } | Self::Uebernehmen { .. }) => {
                 Err("Kandidaten entstehen nur bei der Suche im Scan.".into())
             }
             Ok(v) => Ok(v),
@@ -57,6 +61,9 @@ impl Vorgang {
     }
     /// Reine Fachoperation ohne Seiteneffekt, zugleich die Vorschau.
     pub fn anwenden(&self, alt: &Book) -> Result<Ergebnis> {
+        self.mit_zeichnung(alt, None)
+    }
+    pub fn mit_zeichnung(&self, alt: &Book, doc: Option<&crate::kern::Doc>) -> Result<Ergebnis> {
         let mut neu = alt.clone();
         let (text, teil) = match self {
             Self::Vormerken {
@@ -77,6 +84,7 @@ impl Vorgang {
                     Klasse::Leitung => (leitung(e), None),
                     Klasse::Stuetze => stuetze_anlegen(&mut neu, e, typ.as_deref())?,
                     Klasse::Unterzug => traeger_anlegen(&mut neu, e, typ.as_deref())?,
+                    _ => return Err("Die Fachangaben im Scan ergänzen.".into()),
                 };
                 for v in neu.kandidaten.eintraege.values_mut() {
                     // Eine Bauteilnummer kann nach dem Löschen neu vergeben sein.
@@ -86,6 +94,14 @@ impl Vorgang {
                 }
                 setze(&mut neu, *kandidat, Stand::Bestaetigt { teil })?;
                 (text, teil)
+            }
+            Self::Uebernehmen { kandidat, angabe } => {
+                let e = offen(alt, *kandidat)?;
+                let (ziel, text) =
+                    angabe.uebernehmen(&mut neu, doc.ok_or("Zeichnung fehlt.")?, e)?;
+                setze(&mut neu, *kandidat, Stand::Bestaetigt { teil: None })?;
+                neu.kandidaten.eintraege.get_mut(kandidat).unwrap().ziel = Some(ziel);
+                (text, None)
             }
             Self::Verwerfen { kandidat, grund } => {
                 let e = offen(alt, *kandidat)?;
@@ -111,7 +127,11 @@ impl Vorgang {
                         ));
                     }
                 }
+                if e.ziel.as_ref().is_some_and(|z| z.vorhanden(alt)) {
+                    return Err("Zuerst die verknüpften Fachobjekte entfernen.".into());
+                }
                 setze(&mut neu, *kandidat, Stand::Offen)?;
+                neu.kandidaten.eintraege.get_mut(kandidat).unwrap().ziel = None;
                 (format!("{} wieder offen", e.kennung()), None)
             }
         };
@@ -120,8 +140,12 @@ impl Vorgang {
     }
     /// Übernimmt den Auftrag als einen zurücknehmbaren Schritt.
     pub fn ausfuehren(&self, p: &mut crate::app::Plan) -> Result<String> {
-        let (book, text, teil) = self.anwenden(&p.book)?;
-        p.install_ready(p.doc.clone(), book, false);
+        let (book, text, teil) = self.mit_zeichnung(&p.book, Some(&p.doc))?;
+        if matches!(self, Self::Uebernehmen { .. }) {
+            p.try_commit_all(p.doc.clone(), book, false)?;
+        } else {
+            p.install_ready(p.doc.clone(), book, false);
+        }
         if teil.is_some() {
             p.sel = None;
             p.decke.gewaehlt = None;
@@ -196,6 +220,7 @@ fn vormerken(
             toleranz,
             kandidat: k.clone(),
             stand: Stand::Offen,
+            ziel: None,
         };
         b.kandidaten.eintraege.insert(id, e);
         id += 1;
@@ -220,7 +245,7 @@ fn leitung(e: &Eintrag) -> String {
 
 /// Messkoordinate im Zeichenmaß. Ein übernommener Raum desselben Scans geht
 /// vor, weil die Wände dort bereits im Plan liegen.
-fn im_plan(b: &Book, e: &Eintrag, p: Xyz) -> Result<Xyz> {
+pub(super) fn im_plan(b: &Book, e: &Eintrag, p: Xyz) -> Result<Xyz> {
     if let Frame::Grid {
         code,
         height,
