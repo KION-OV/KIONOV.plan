@@ -4,7 +4,7 @@
 use super::technikbild;
 use crate::{app::Plan, grundstueck::dialog::Ansicht};
 
-pub(super) const NAMEN: [&str; 19] = [
+pub(super) const NAMEN: [&str; 17] = [
     "Flurstuecke-Kataster",
     "Flurstuecke-Verbunden",
     "Flurstuecke-Geteilt",
@@ -22,8 +22,6 @@ pub(super) const NAMEN: [&str; 19] = [
     "Lageplan-Veraltet", // LAND-12
     "Grundlagen-Uebersicht", // EUR-08
     "Grundlagen-Ausnahme", // EUR-08
-    "Aufnahmen-Vergleich", // LAND-01
-    "Aufnahmen-Fehler", // LAND-01
 ];
 
 /// LAND-13 · Umgebung in der 3D-Ansicht, ohne Arbeitsbereich.
@@ -34,9 +32,6 @@ const ABSTAND: usize = 9;
 const LAGEPLAN: usize = 11;
 /// EUR-08 · Ab hier stehen zwei Häuser auf zwei Flurstücken.
 const GEMEINDE: usize = 15;
-/// LAND-01 · Zwei Aufnahmen, zuerst passend, dann mit vertauschten Achsen und
-/// Höhenversatz.
-const AUFNAHMEN: usize = 17;
 
 pub(super) fn screen(p: &mut Plan, ix: usize) {
     technikbild::schliessen(p);
@@ -49,8 +44,6 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.book = Default::default();
     if ix < ABSTAND {
         p.grundstueck_beispiel().expect("Prüffall Grundstück");
-    } else if ix >= AUFNAHMEN {
-        p.aufnahmen_beispiel(ix > AUFNAHMEN).expect("Prüffall Aufnahmen");
     } else if ix >= GEMEINDE {
         p.gemeinde_beispiel(true).expect("Prüffall Gemeinde");
     } else if ix >= LAGEPLAN {

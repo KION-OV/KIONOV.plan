@@ -18,8 +18,7 @@ use crate::{
     kern::{Doc, Pt},
     planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung},
 };
-use crate::text::anordnung::Spielraum;
-use eframe::egui::{vec2, Rect};
+use eframe::egui::vec2;
 
 pub(crate) static BLATTART: Blattart = Blattart {
     name: "aussparungsplan",
@@ -116,9 +115,6 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     let anker = b.p(mitte(unten));
     let roh = b.hoehe(Angabe::Rohdecke, h.z(ix) - h.levels[ix].plate.finish);
     b.schild(anker, &[v.book.level_name(ix), roh], 0., "geschoss", anker);
-    // Die Angabe gilt für das ganze Geschoss und steht, wo Platz ist.
-    let rand = unten.iter().fold(Rect::NOTHING, |r, p| r.union(Rect::from_pos(b.p(*p))));
-    b.z.bild.spielraum(Spielraum::Raum(rand.shrink(6.)));
 
     let zeilen: Vec<Vec<String>> = hier.iter().map(|a| zeile(&b, a)).collect();
     let ort = b.unten() + vec2(0., 8.);

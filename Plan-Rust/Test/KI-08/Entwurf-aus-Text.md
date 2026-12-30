@@ -1,6 +1,6 @@
 # KI-08 · Entwurf aus Text
 
-**Stand 29. Dezember 2026: @@STAND@@**
+**Stand 30. Dezember 2026: Umgesetzt und mit den eigenen Tests geprüft. Der volle Testlauf, der Versuch mit einem echten KI-Agenten und die Abnahme durch Menschen stehen aus.**
 
 ## Was dazukommt
 
@@ -15,7 +15,31 @@
 
 > Mehrfamilienhaus mit sechs Wohnungen, zwei davon barrierefrei, Hanglage, Holzbau
 
-@@GEBAEUDE@@
+| | Kompaktes Haus mit Treppenraum | Südriegel mit Flur |
+| --- | ---: | ---: |
+| Maße in den Achsen | 18,10 × 11,20 m | 39,40 × 9,40 m |
+| Geschosse | 4, davon 1 Untergeschoss | 2, davon 1 im Hang |
+| Dach | Satteldach | Flachdach |
+| Wohnungen, davon barrierefrei geplant | 6, davon 2 | 6, davon 2 |
+| Wohnfläche | 450,4 m² | 449,4 m² |
+| Abweichung vom Raumprogramm | +0,4 m² | −0,6 m² |
+| Nebenräume | 132,8 m² | 31,9 m² |
+| Flure und Treppen | 139,4 m² | 171,7 m² |
+| Wände und Bauteile | 135,8 m² | 127,1 m² |
+| Bruttofläche | 858,4 m² | 780,1 m² |
+| Aufenthaltsräume mit genug Fensterfläche | 18 von 18 | 18 von 18 |
+| Kleinster Fensteranteil | 13,9 % | 12,7 % |
+| Aufenthaltsräume mit Südfenster | 12 von 18 | 18 von 18 |
+| Statik, höchste Auslastung der Decken | 84,9 % | 81,6 % |
+| Statik, Auslastung der Sparren | **261,7 %** | keine Sparren |
+| Energie, Wärmeverlust je Grad | 393,5 W/K | 370,6 W/K |
+| Kosten | offen, kein Preisverzeichnis geladen | offen, kein Preisverzeichnis geladen |
+
+Statik und Energie sind Überschläge mit angenommenen Werten und keine Nachweise. Grundrisse aller Geschosse: [kompaktes Haus](Kompaktes-Haus.svg), [Südriegel](Suedriegel.svg).
+
+![Beide Varianten neben den Angaben](Varianten.png)
+
+![Übernommenes kompaktes Haus im Grundriss](Uebernommen.png)
 
 Die Sollwerte stehen in der [Handrechnung](Handrechnung.md). Sie wurden vor dem ersten Vergleich festgelegt.
 
@@ -46,11 +70,14 @@ Der Entwurf rechnet zuerst nur Achsen, Öffnungen und Raumpunkte. Gebaut wird au
 | Ganz übernehmen, von Hand ändern, zurücknehmen | `ablegen_ganz_uebernehmen_und_zurueck` |
 | Teile in ein leeres Projekt und in ein vorhandenes Haus | `teile_in_ein_leeres_projekt`, `teile_in_ein_vorhandenes_haus` |
 | Kosten, Statik, Energie und Raumluft antworten für beide Varianten | `vergleich_rechnet_kosten_statik_und_energie` |
+| Decken bis 100 % ausgelastet in drei Bauweisen, zu schwache Sparren genannt | `decken_halten_den_ueberschlag` |
 | Fachauftrag mit Vorschau, veraltetem Stand, Übernahme und Rücknahme | `agent_entwirft_im_gemeinsamen_ablauf` |
 | Ohne Verbindung und bei fehlerhaften Antworten | `ohne_verbindung_und_bei_fehlern_bleibt_das_projekt` |
 | Bereich in drei Fenstergrößen | `bereich_zeigt_annahmen_und_uebernimmt` |
 
 Dazu kommen drei Tests des Textlesers in `src/textentwurf/lesen.rs`. Alle Antworten des KI-Agenten sind erfunden. Kein Test ruft einen Dienst auf.
+
+Letzter Lauf mit den Tests der berührten Bereiche: 97 bestanden, 0 fehlgeschlagen, 1 ausgelassen. Ausgelassen ist nur der Test, der die Abbildungen schreibt. Er lief danach einzeln und bestand. Die Anwendung lässt sich unter Linux fehlerfrei prüfen (`cargo check`). Unter Windows ist sie nicht übersetzt.
 
 ## Grenzen
 
@@ -58,7 +85,13 @@ Dazu kommen drei Tests des Textlesers in `src/textentwurf/lesen.rs`. Alle Antwor
 - Der Hang fällt immer nach Süden um ein Geschoss. Das Gelände ist angenommen und ersetzt keine Vermessung.
 - „Barrierefrei geplant“ heißt: Lage am Eingang, breitere Türen und Bewegungsflächen von 1,50 × 1,50 m in Flur, Bad und Schlafzimmer. Das ist kein Nachweis.
 - Der Fensteranteil von einem Achtel ist eine Entwurfsregel und kein Tageslichtnachweis.
-- Auch beim Holzbau besteht das Dach aus der vorhandenen Dachplatte, weil PLAN dafür noch keine Holzbalken kennt. Treppenraum und Geschosse im Gelände sind aus Stahlbeton.
+- Beim Holzbau sind die Wände aus Brettsperrholz und die Decken aus Stahlbeton angenommen. Die Variante sagt das. Ein Versuch mit Holzbalkendecken ergab überlastete Balken unter gemauerten leichten Wänden und neben der Treppe. Leichte Ständerwände innen, doppelte Balken und Massivholzdecken kennt PLAN noch nicht. Treppenraum und Außenwände im Gelände sind aus Stahlbeton.
 - Lasten der Balkone bleiben offen, weil der Text dazu nichts sagt. Die Statik weist darauf hin.
 - Der Textleser versteht Deutsch. Für andere Sprachen ist der Weg über den KI-Agenten vorgesehen, geprüft ist er nur mit erfundenen Antworten.
-@@OFFEN@@
+
+## Offen
+
+- **Bewegungsflächen:** Im Flur der beiden barrierefrei geplanten Wohnungen des kompakten Hauses überschneiden Türflügel die Bewegungsfläche. PLAN zeigt das nach der Übernahme rot an. Der Entwurf muss die Türen dort noch anders anordnen.
+- **Sparren:** Dem Satteldach fehlt eine Pfette. Die Sparren sind deshalb mit 262 % überlastet, die Variante weist darauf hin.
+- **Kosten:** Der Vergleich ist angeschlossen, aber nur ohne Preisverzeichnis geprüft.
+- **Praxis:** Ein Versuch mit einem verbundenen KI-Agenten und die Bedienung durch Menschen ohne Fachwissen stehen aus.

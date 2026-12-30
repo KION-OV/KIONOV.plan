@@ -11,7 +11,6 @@ use crate::ausbau::{Art, Ausbau, Ort};
 use crate::ausfuehrung::kennung::Bauteil;
 use crate::ausfuehrung::stift::RAUMNAME;
 use crate::listen::{self, Bezug, Sicht, Spalte};
-use crate::text::anordnung::Spielraum;
 
 pub(super) struct Raumbild {
     /// Schlüssel aus dem Raumbuch.
@@ -241,12 +240,6 @@ impl Feder<'_> {
             }
         }
         mass::benannt(&mut self.d, von, format!("raum:{}", r.schluessel), anker);
-        // Im rechteckigen Raum darf der Stempel überall stehen.
-        let rahmen = Rect::from_points(&poly);
-        let voll = f64::from(rahmen.area()) * (f64::from(self.stil.massstab) / 1000.).powi(2);
-        if inhalt(&aus_kontur(&r.kontur)) > voll * 0.98 {
-            self.d.spielraum(Spielraum::Raum(rahmen.shrink(0.8)));
-        }
         self.belegt.push(Rect::from_center_size(mitte, g).expand(0.5));
     }
 }

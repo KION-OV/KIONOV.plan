@@ -175,7 +175,7 @@ fn zeichnen(v: &Vorlage<'_>) -> Result<Zeichnung, String> {
     }
 
     // Verweise auf Ansichten und Schnitt stehen rund um das Haus.
-    z.verweise = layout::schnittmarken(&mut z.bild, b, &at, None);
+    z.verweise = layout::schnittmarken(&mut z.bild, b, &at);
     let r = Rect::from_min_max(at(haus[0]), at(haus[1]));
     let r = z.verweise.iter().fold(r, |r, v| r.union(layout::zeichenplatz(v))).expand(9.);
     z.verweise.extend(layout::ansichtsmarken(r, v.meta.lang));

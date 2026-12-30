@@ -30,7 +30,6 @@ impl Abdruck {
         rest.achsen = Default::default();
         rest.einheiten = Default::default();
         rest.zonen = Default::default(); // ENE-01, KUE-01
-        rest.waermebruecken = Default::default(); // ENE-03
         // Aufnahmen, Protokolle und Ausgaben enthalten keine Bauteilmengen.
         rest.media = Default::default();
         rest.images = Default::default();
@@ -45,7 +44,6 @@ impl Abdruck {
         rest.field = Default::default();
         rest.agent = Default::default();
         rest.durchbruchsanfragen = Default::default(); // KOD-06
-        rest.uebergaben = Default::default(); // PLN-12, KOD-07
         rest.blender = Default::default();
         rest.history = Vec::new();
         rest.releases = Vec::new();

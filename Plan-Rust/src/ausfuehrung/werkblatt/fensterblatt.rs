@@ -199,7 +199,7 @@ pub(super) fn zeichnung(v: &Vorlage<'_>, art: Art) -> Result<Blatt, String> {
     let erstes = muster.first().ok_or("Der Typ hat keinen Einbauort.")?;
 
     let ansicht = Bild { x: 0., y: 0., k };
-    let kopf = muster.iter().map(|m| ansicht.auf(0., m.hoehe()[1]).y).fold(0., f32::min) - 9.;
+    let kopf = muster.iter().map(|m| ansicht.auf(0., m.hoehe()[1]).y).fold(0., f32::min) - 6.;
     let nr = &typ.orte[0].nummer;
     let von = if erstes.seiten[1] == "außen" { "Ansicht von außen".into() } else { format!("Ansicht aus {}", erstes.seiten[1]) };
     let links = ansichtsbild(&mut b, erstes, ansicht, &typ);

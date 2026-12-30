@@ -163,8 +163,6 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
             let wahl = |c: &Costs| c.gebaeude.ohne_stufe.map(|w| w.zustand().titel().to_owned());
             v.aenderungen.push(zeile("Bestand oder Neubau", wahl(&p.book.costs), wahl(&neu)));
         }
-        // Nur der Preis-Agent im Bereich „Baukosten“ füllt Lücken so.
-        Auftrag::Fuellen { .. } => return Err("Lücken im Bereich „Baukosten“ füllen.".into()),
     }
     v.aenderungen.push(zeile("Baukosten netto", Some(geld(alt.netto)), Some(geld(g.netto))));
     if alt.gesamt() != alt.netto || g.gesamt() != g.netto {
@@ -172,9 +170,6 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     }
     if g.offen > 0 {
         v.unsicher.push(format!("{} von {} Bauteilen haben noch keinen vollständigen Preis.", g.offen, g.gezaehlt));
-    }
-    if g.agent > 0 {
-        v.unsicher.push(format!("{} Bauteile rechnen mit einem unbestätigten Preis des KI-Agenten.", g.agent));
     }
     if g.vorschlaege > 0 {
         v.unsicher.push(format!("{} Bauteile rechnen mit einem unbestätigten Vorschlag der App.", g.vorschlaege));

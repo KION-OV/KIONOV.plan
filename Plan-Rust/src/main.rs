@@ -137,10 +137,8 @@ mod dacheinbau; // BIM-24
 mod vorbau; // BIM-38
 mod dachsicherheit; // BIM-26
 mod tragwerksumbau; // STR-09
-mod stabmodell; // STR-02, STR-05
 mod einheiten; // BIM-34
 mod zonen; // ENE-01, KUE-01
-mod gebaeudehuelle; // ENE-02, ENE-03
 mod hausgruppe; // BIM-40
 mod erschliessung; // BIM-16
 mod raumtypen; // BIM-35
@@ -150,7 +148,6 @@ mod balkon; // BIM-32
 mod aussenleitungen; // LAND-10
 mod kollision; // KOD-05
 mod durchbruch; // KOD-06
-mod uebergabe; // PLN-12, KOD-07
 mod papierplan; // ENT-04
 mod keller; // BIM-37
 mod schornstein; // BIM-37

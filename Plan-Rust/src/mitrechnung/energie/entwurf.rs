@@ -131,8 +131,6 @@ pub(crate) struct Entwurf {
     pub huelle: f64,
     /// Lüftungsverlust des Gebäudes.
     pub lueftung: f64,
-    /// ENE-03: Wärmebrücken. In `summe` nicht enthalten.
-    pub bruecken: super::bruecken::Bruecken,
     pub daemmung: Vec<Daemmung>,
     pub wirkung: Option<Wirkung>,
     pub mengen: Mengen,
@@ -144,10 +142,6 @@ pub(crate) struct Entwurf {
 impl Entwurf {
     pub fn summe(&self) -> f64 {
         self.huelle + self.lueftung
-    }
-    /// ENE-03: Hülle, Lüftung und Wärmebrücken.
-    pub fn gesamt(&self) -> f64 {
-        self.summe() + self.bruecken.verlust
     }
 }
 
@@ -207,7 +201,6 @@ fn schluessel(m: &Modellstand) -> String {
         (&b.walls, &b.windows, &b.volumes, &b.rooms, &b.teilebenen),
         (&b.physics, &b.analysis, &b.heizung, &b.lueftung),
         b.zonen.beheizte_raeume(), // ENE-01
-        (&b.waermebruecken, &b.balkone), // ENE-03
     ))
 }
 
@@ -274,7 +267,6 @@ fn rechne(
         return Ok(None);
     }
     auswerten(&u, &h, &bilanz, &angenommen, &aufbauten, &mut e);
-    super::bruecken::auswerten(&u, &h, &m.book.waermebruecken, &mut e); // ENE-03
     if let Some(nord) = m.book.analysis.nordwinkel() {
         e.azimut = u.richtung.iter().map(|(k, w)| (k.clone(), (w - nord).rem_euclid(360.))).collect();
     }

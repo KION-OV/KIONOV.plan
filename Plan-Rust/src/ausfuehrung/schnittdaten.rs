@@ -66,8 +66,6 @@ pub(crate) struct Raumfeld {
     pub versatz: f64,
     /// Breitester Bereich mit Decke darüber. Ohne ihn gibt es keine lichte Höhe.
     pub decke: Option<[f64; 2]>,
-    /// Längster Abschnitt mit Fußboden. Über einem Treppenloch ist keiner.
-    pub fussboden: Option<[f64; 2]>,
     /// Kürzel der Aufbauten.
     pub boden: Option<String>,
     pub rohdecke: Option<String>,
@@ -397,24 +395,14 @@ impl Schnittdaten {
         } else {
             platte::strecken(&platte.outline, a, b)
         };
-        let boeden = match ix {
-            0 => Vec::new(),
-            _ => {
-                let ganz = platte::schnitt_mit_loechern(&h.levels[ix].plate.outline, &h.loecher(ix), a, b);
-                crate::teilgeschoss::platte::strecken(book, ix, ganz, a, b)
-            }
-        };
         let rohdecke = if ix + 1 < h.levels.len() { Bauteil::Decke(ix + 1) } else { Bauteil::Dachdecke };
         for z in self.profile[ix].rooms.iter().filter(|r| r.innen && r.x1 - r.x0 > 0.05) {
             let x = [z.x0, z.x1];
-            let laengster = |strecken: &[(f64, f64)]| {
-                strecken
-                    .iter()
-                    .map(|d| [d.0.max(x[0]), d.1.min(x[1])])
-                    .filter(|d| d[1] - d[0] > 0.05)
-                    .max_by(|p, q| (p[1] - p[0]).total_cmp(&(q[1] - q[0])))
-            };
-            let decke = laengster(&decken);
+            let decke = decken
+                .iter()
+                .map(|d| [d.0.max(x[0]), d.1.min(x[1])])
+                .filter(|d| d[1] - d[0] > 0.05)
+                .max_by(|p, q| (p[1] - p[0]).total_cmp(&(q[1] - q[0])));
             let m = decke.map_or((x[0] + x[1]) * 0.5, |d| (d[0] + d[1]) * 0.5);
             let r = raumbau::raumhoehe(&lagen, hoehen, a + (b - a) * (m / self.laenge));
             let an = |art: crate::ausbau::Art| {
@@ -436,7 +424,6 @@ impl Schnittdaten {
                 abhaengung: hoehen.decke - r.ukfd,
                 versatz: r.versatz,
                 decke,
-                fussboden: laengster(&boeden),
                 boden: kuerzel(boden),
                 rohdecke: kuerzel(self.aufbauten.zu(&rohdecke)),
                 bekleidung: kuerzel(an(crate::ausbau::Art::Decke).and_then(|l| self.aufbauten.ausbau(l.id))),
@@ -626,9 +613,8 @@ impl Schnittdaten {
     }
 
     fn gelaende_lesen(&mut self, book: &Book) {
-        // LAND-01 · Dieselbe Aussage wie in den Ansichten.
-        if let Some(t) = book.site.gelaende_offen() {
-            dazu(&mut self.offen, format!("Gelände: {t}"));
+        if !book.site.hat_gelaende() {
+            dazu(&mut self.offen, "Gelände: Es sind keine Geländehöhen aufgenommen.");
             return;
         }
         let k = match book.site.koordination() {

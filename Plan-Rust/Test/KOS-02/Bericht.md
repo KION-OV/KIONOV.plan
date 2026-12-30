@@ -42,7 +42,7 @@ Es gilt der Reihe nach:
 2. Wahl für den Bauteiltyp aus Bauteilart, Baustoff und Dicke
 3. Vorschlag der App, als solcher gekennzeichnet
 
-Eine Wahl gilt für alle gleichen Bauteile. Ein Bauteil kann mehrere Positionen haben, etwa Putz und Anstrich. Vorschläge gibt es nur, wenn Baustoff und Dicke zu einer Position passen. Fehlt eine Mauerdicke im Verzeichnis, gilt die nächste bis 30 mm darüber, und der Text sagt das. Ohne passenden Preis bleibt der Betrag offen und zählt nie als null. Das gilt auch für fremde Währungen und Mengen, die sich nicht bestimmen lassen. Stahlgehalt und Sparrenholz rechnen seit [KOS-04](../KOS-04/Bericht.md) mit gekennzeichneten Annahmen.
+Eine Wahl gilt für alle gleichen Bauteile. Ein Bauteil kann mehrere Positionen haben, etwa Putz und Anstrich. Vorschläge gibt es nur, wenn Baustoff und Dicke zu einer Position passen. Fehlt eine Mauerdicke im Verzeichnis, gilt die nächste bis 30 mm darüber, und der Text sagt das. Ohne passenden Preis bleibt der Betrag offen und zählt nie als null. Das gilt auch für den Stahlgehalt im Beton, fremde Währungen und Mengen, die sich nicht bestimmen lassen.
 
 Beträge werden je Bauteil und Position auf Cent gerundet und in ganzen Cent addiert. Nebenkosten und Mehrwertsteuer erscheinen nur nach ausdrücklicher Wahl.
 
@@ -76,11 +76,11 @@ Die Laufzeit ist noch nicht gemessen.
 - **Mehrere Häuser.** Gerechnet ist das Haus in der Zeichnung. Der Bereich nennt es und sagt, dass die übrigen Häuser und die Fugen dazwischen nicht mitzählen.
 - **Keller und Schornstein.** Abdichtung, Drainage, Lichtschächte, Schornsteine und Feuerstätten (BIM-37) fehlen noch. Das Modul gibt diese Mengen bisher nur als Tabellentext aus.
 - **Außenanlagen.** Freianlagen und Außenleitungen (LAND-09, LAND-10) sind nicht in den Baukosten.
-- **Neuere Module ohne Vorschlag.** Stand vor [KOS-04](../KOS-04/Bericht.md). Vorbauten, Hallen, Glastrennwände, Glastüren, Türen mit Feuer- oder Rauchschutz, Sparrenholz, Shedverglasung, Doppel- und Hohlböden, Rasterdecken und Revisionsöffnungen erscheinen offen, bis jemand eine Position wählt. Vorschläge gibt es dort nur für Platte und Geländer des Balkons und für keramische Sockelleisten.
+- **Neuere Module ohne Vorschlag.** Vorbauten, Hallen, Glastrennwände, Glastüren, Türen mit Feuer- oder Rauchschutz, Sparrenholz, Shedverglasung, Doppel- und Hohlböden, Rasterdecken und Revisionsöffnungen erscheinen offen, bis jemand eine Position wählt. Vorschläge gibt es dort nur für Platte und Geländer des Balkons und für keramische Sockelleisten.
 - **Sockelleisten aus Holz.** Das Verzeichnis 2026 führt sie nach Metern, aber ohne Preis. Sie bleiben offen.
 - **Doppelboden.** Das Verzeichnis 2026 nennt auch dafür keinen Preis. Die Positionen beschreiben zudem Holzspanplatten mit PVC-Belag und passen nicht zum Aufbau in der App.
 - **Balkon.** Rinne und Ablauf sind dort nur eine Angabe und haben keine Menge.
-- **Positionen ohne Preis.** Im Südtiroler Verzeichnis 2026 hat rund ein Viertel der Positionen keinen Preis, darunter Putz, Holzbau, Dämmung im Erdreich, Trittschalldämmung, Parkett und Abbruch. Sie erscheinen als offen, solange die [Vorausgabe](../KOS-04/Bericht.md) nicht geladen ist.
+- **Positionen ohne Preis.** Im Südtiroler Verzeichnis 2026 hat rund ein Viertel der Positionen keinen Preis, darunter Putz, Holzbau, Dämmung im Erdreich, Trittschalldämmung, Parkett und Abbruch. Sie erscheinen als offen.
 - **Keine Position gefunden.** Für Erdarbeiten, Sanitär, Elektro, Heizung und Lüftung schlägt die App nichts vor. Ein eigener Preis ist möglich.
 - **Gliederung.** Die Bauteilgruppen folgen dem Modell. Eine Gliederung nach DIN 276 oder einer italienischen Norm fehlt, weil die Zuordnung noch nicht belegt ist.
 - **Dämmsystem.** Das Verzeichnis führt die Aufpreise nur für gerade Zentimeter ab 10 cm. Andere Dicken rechnen mit dem nächsten geraden Zentimeter darüber, und der Text sagt das. Unter 10 cm bleibt der Preis offen. Die Position gilt laut Verzeichnis auf Mauerwerk. Auf anderem Untergrund den Vorschlag prüfen.

@@ -197,12 +197,10 @@ impl Plan {
             || self.vorbau.open // BIM-38
             || self.dachsicherheit.open // BIM-26
             || self.tragwerksumbau.open // STR-09
-            || self.stabmodell.open // STR-02, STR-05
             || self.entscheidungen.open // LIVE-04
             || self.erschliessung.open // BIM-16
             || self.raumtypen.open // BIM-35
             || self.hausgruppe.open // BIM-40
-            || self.uebergabe.open // PLN-12, KOD-07
             || self.halle.open // BIM-42
             || self.balkone.open // BIM-32
             || self.aussenleitungen.open // LAND-10
@@ -602,7 +600,6 @@ impl Plan {
         self.entscheidungen_takt(Some(c)); // LIVE-04
         self.kollision_takt(c); // KOD-05
         self.zonen_takt(c); // ENE-01, KUE-01
-        self.huelle_takt(c); // ENE-02, ENE-03
         self.agent_beobachten();
         self.watch_output(c);
         self.watch_stair(c);
@@ -711,12 +708,10 @@ impl Plan {
         self.vorbau_ui(c); // BIM-38
         self.dachsicherheit_ui(c); // BIM-26
         self.lastabtrag_ui(c); // STR-09
-        self.stabmodell_ui(c); // STR-02, STR-05
         self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
         self.hausgruppe_ui(c); // BIM-40
-        self.uebergabe_ui(c); // PLN-12, KOD-07
         self.halle_ui(c); // BIM-42
         self.balkone_ui(c); // BIM-32
         self.aussenleitungen_ui(c); // LAND-10
@@ -862,7 +857,6 @@ impl Plan {
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
             self.zonen_fenster(c); // ENE-01, KUE-01
-            self.huelle_fenster(c); // ENE-02, ENE-03
             self.listen_fenster(c); // PLN-08
             self.leistungen_fenster(c); // PLN-09
             self.fortschreibung_fenster(c); // PLN-10

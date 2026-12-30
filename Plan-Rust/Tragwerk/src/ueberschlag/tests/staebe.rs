@@ -186,7 +186,6 @@ fn stab_haelt_das_gleichgewicht() {
         lager: vec![1., 4., 6.],
         strecken: vec![([0., 7.], [2., 1.])],
         einzeln: vec![(4., [10., 0.]), (6.5, [0., 3.])],
-        ..Default::default()
     };
     let r = s.reaktionen().unwrap();
     assert_eq!(r.len(), 3);

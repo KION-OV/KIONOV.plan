@@ -21,7 +21,6 @@ Die Sollwerte stehen in der [Handrechnung](Handrechnung.md) und maschinenlesbar 
 | Gründung | Breite und Tiefe jedes Fundaments, Sohle als Kote, UK Bodenplatte |
 | Dach | Neigung, Traufe, First, Attika, Kürzel des Aufbaus, Kniestock als Maß oder als Hinweis „kein Kniestock“ |
 | Gelände | Planung voll, Bestand gestrichelt, Erdreich nur außerhalb des Hauses, Anschlusshöhen an beiden Außenflächen |
-| Texte | Name, Nummer und lichte Höhen eines Raums stehen als ein Block und bleiben im Raum. Türnummer und Wandkürzel stehen neben ihrem Bauteil. Über Stufen und Kanten hinter der Schnittebene liegt weißer Grund |
 | Waagerecht | Rohbaukette der tragenden Kerne und Kette der fertigen Wanddicken je Geschoss, gleiche Ketten nur einmal mit allen Geschossen, für die sie gelten |
 | Detailverweise | Sturz und Sohlbank an Außenfenstern, Sockel und Deckenrand an Außenwänden |
 
@@ -69,7 +68,6 @@ Was das Modell nicht festlegt, bleibt ohne Schraffur oder ohne Maß und steht al
 | Fallrohr | unteres Ende ±0,00 | `fallrohr_steht_in_der_suedansicht` |
 | Jede Kette ergibt ihr Gesamtmaß | in Baumaß und in Millimetern | `ketten_gehen_auf_und_koten_stehen_auf_dem_blatt` |
 | Volle Schnitte an allen fünf Referenzgebäuden | jede Treppe, beide Richtungen, ein zweiter Lauf ändert nichts | `jedes_referenzgebaeude_bekommt_volle_schnitte` in `src/ausfuehrung/schnittlinien.rs` |
-| Lesbarkeit aller Blätter | Texte auf Texten, auf Maßlinien und unter Linien höchstens bis zur Obergrenze je Gebäude und je Blatt | `…_ist_lesbar` in [`beschriftungstest.rs`](../../src/planbuch/beschriftungstest.rs) |
 | Linien und Blätter in einem Schritt | gemeinsam zurückgenommen | `ausfuehrungssatz_legt_linien_und_blaetter_an` in `src/planbuch/ausfuehrungstest.rs` |
 
 ## Prüfbilder
@@ -86,4 +84,4 @@ Vorbereitet in `src/fensterprobe/ausfuehrungsschnittbild.rs`: Schnitt quer und d
 - Die Attikahöhe am Hotel ist nicht von Hand nachgerechnet.
 - Die Ansicht nennt Breite, Höhe und Brüstung an jeder Öffnung. Eine Höhenkette haben nur die Öffnungen am linken und rechten Rand.
 - Volle Schnitte sind gerade Linien. Ein versetzter Schnitt durch zwei Gebäudeteile ist nicht möglich.
-- In schmalen Räumen mit einer Höhenkette kreuzt die Maßlinie die Raumangaben. Sie stehen dort auf weißem Grund.
+- Türnummern und Wandkürzel können noch über Stufen liegen, die hinter der Schnittebene stehen.

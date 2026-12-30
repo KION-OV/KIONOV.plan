@@ -18,7 +18,6 @@ use crate::baukoerper::wandform::schichtung::geformt;
 use crate::detail::Book;
 use crate::gelaende::erdarbeit::hanghaus::formen::koordination::Oberflaeche;
 use crate::kern::{Doc, Item, Kind, Pt};
-use crate::planblatt::width;
 use crate::planbuch::blattangaben::Bereich;
 use crate::planbuch::blattarten::{Angebot, Blattart, Vorlage, Zeichnung};
 use crate::planbuch::{dachbild, hoehen::dachhoehen};
@@ -281,8 +280,8 @@ impl Ansichtsdaten {
         // Das Gelände steht in der Ebene der vordersten Außenwand.
         let vorn = felder.iter().filter(|f| f.oberflaeche.is_some()).map(|f| f.nah).fold(f64::MIN, f64::max);
         let mut gelaende = None;
-        if let Some(t) = book.site.gelaende_offen() {
-            dazu(format!("Gelände: {t}")); // LAND-01
+        if !book.site.hat_gelaende() {
+            dazu("Gelände: Es sind keine Geländehöhen aufgenommen.".into());
         } else if vorn > f64::MIN {
             match book.site.koordination() {
                 Err(e) => dazu(format!("Gelände: {e}")),
@@ -538,23 +537,13 @@ fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachb
         let key = |t: &str| format!("oeffnung:{}:{t}", o.o.id);
         f.text(p + vec2(0., -3.9), &o.o.nummer, ANGABE, true, 0., &key("nummer"), p);
         let stil = f.stil;
-        let [breite, hoehe] = [o.o.breite, o.o.hoehe].map(|m| mass::klartext(mass::mm(m), &stil));
-        let mut gross = format!("{breite} / {hoehe}");
-        // In einer schmalen Öffnung steht die gemeinsame Einheit einmal.
-        if width(&gross, ANGABE, false) + 4. > stil.mm(o.s[1] - o.s[0]) {
-            if let (Some((zahl, e)), Some((_, einheit))) = (breite.rsplit_once(' '), hoehe.rsplit_once(' ')) {
-                if e == einheit {
-                    gross = format!("{zahl} / {hoehe}");
-                }
-            }
-        }
+        let gross = format!("{} / {}", mass::klartext(mass::mm(o.o.breite), &stil), mass::klartext(mass::mm(o.o.hoehe), &stil));
         f.text(p, &gross, ANGABE, false, 0., &key("masse"), p);
         if !o.o.bodentief() {
             f.kuerzel.insert(Angabe::Bruestung);
             oeffnung::bruestung(&mut f.d, &stil, &o.o, false, p + vec2(0., 3.9), 0., p);
         }
     }
-    let mut sockel: BTreeMap<i64, (f64, usize)> = BTreeMap::new();
     // Eine Oberfläche steht einmal je Fläche, neben den Öffnungen.
     for (i, feld) in a.felder.iter().enumerate() {
         let Some(t) = &feld.oberflaeche else { continue };
@@ -572,17 +561,10 @@ fn beschriften(f: &mut Feder, book: &Book, a: &Ansichtsdaten, sichtbare: &[dachb
             let r = punkte.fold(f64::MIN, |r, p| r.max(p[0]));
             let ueber = a.gelaende.as_ref().and_then(|g| hoehe_an(g.massgebend(), r - 0.6)).is_none_or(|h| z > h);
             if ueber && vorn([r - 0.6, z]) {
-                let ort = sockel.entry(mass::mm(z)).or_insert((r, i));
-                if r > ort.0 {
-                    *ort = (r, i);
-                }
+                let p = f.at([r - 0.6, z]);
+                f.kote(p, z, Stand::Fertig, None, "UK Außenputz, Sockel", true, false, &format!("sockel:{i}"));
             }
         }
-    }
-    // Gleiche Höhe an mehreren Wandflächen steht einmal, am weitesten rechts.
-    for (z, (r, i)) in sockel {
-        let z = z as f64 / 1000.;
-        f.kote(f.at([r - 0.6, z]), z, Stand::Fertig, None, "UK Außenputz, Sockel", true, false, &format!("sockel:{i}"));
     }
     for d in daecher(book) {
         let sichtbar = sichtbare.iter().filter(|k| !k.hinten && d.flaechen.contains(&k.id));

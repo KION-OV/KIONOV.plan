@@ -10,7 +10,6 @@ use std::io::Read;
 use std::path::Path;
 
 mod auflagen; // LAND-04
-mod aufnahmen; // LAND-01
 mod austausch; // LAND-15
 mod flurstuecke; // LAND-03
 mod lageplan; // LAND-12
@@ -33,7 +32,6 @@ enum Werkzeug {
 enum Reiter {
     #[default]
     Kataster,
-    Aufnahmen, // LAND-01
     Flurstuecke,
     Umgebung,
     Grundlagen, // EUR-08
@@ -80,7 +78,6 @@ pub(crate) struct Ansicht {
     /// LAND-12
     plan: lageplan::Eingabe,
     grund: grundlagen::Eingabe, // EUR-08
-    aufn: aufnahmen::Eingabe,   // LAND-01
     /// LAND-15 · Format der Austauschdatei.
     ausgabe: Option<Format>,
     /// LAND-13 · Ordner der Projektdatei, dort liegen Luftbilder.
@@ -160,7 +157,6 @@ impl Ansicht {
             // EUR-08
             15 => a.grundlagen_zeigen(),
             16 => a.hauslage_zeigen(super::auflagen::gemeinde::HAUS_WEST, false),
-            17 | 18 => a.aufnahmen_probe(), // LAND-01
             // LAND-15
             _ => {
                 a.reiter = Reiter::Flurstuecke;
@@ -481,7 +477,6 @@ impl Ansicht {
                 let vorher = self.reiter;
                 for (r, t) in [
                     (Reiter::Kataster, "Kataster und Kontext"),
-                    (Reiter::Aufnahmen, "Aufnahmen"),
                     (Reiter::Flurstuecke, "Flurstücke"),
                     (Reiter::Umgebung, "Umgebung"),
                     (Reiter::Grundlagen, "Was gilt hier"),
@@ -500,8 +495,6 @@ impl Ansicht {
             ui.separator();
             if self.reiter == Reiter::Lageplan {
                 self.lageplan_leiste(ui, plan);
-            } else if self.reiter == Reiter::Aufnahmen {
-                self.aufnahmen_leiste(ui, plan);
             } else {
                 self.werkzeugleiste(ui, plan);
             }
@@ -511,8 +504,6 @@ impl Ansicht {
                         self.schnitt_zeichnen(ui, h);
                     } else if self.reiter == Reiter::Lageplan {
                         self.lageplan_zeichnen(ui, h);
-                    } else if self.reiter == Reiter::Aufnahmen {
-                        self.aufnahmen_zeichnen(ui, h);
                     } else {
                         self.karte_zeichnen(ui, h, &umrisse, &garten, &meldungen);
                     }
@@ -527,14 +518,13 @@ impl Ansicht {
                             Reiter::Grundlagen => self.grundlagen_seite(ui, plan),
                             Reiter::Baufenster => self.auflagen_seite(ui, plan),
                             Reiter::Lageplan => self.lageplan_seite(ui, plan),
-                            Reiter::Aufnahmen => self.aufnahmen_seite(ui, plan),
                         }
                     });
                 });
             });
             ui.separator();
-            // LAND-12 und LAND-01 zeigen ihre offenen Angaben selbst.
-            let meldungen = if matches!(self.reiter, Reiter::Lageplan | Reiter::Aufnahmen) { &[][..] } else { &meldungen[..] };
+            // LAND-12 zeigt seine offenen Angaben selbst.
+            let meldungen = if self.reiter == Reiter::Lageplan { &[][..] } else { &meldungen[..] };
             for meldung in meldungen.iter().take(8) {
                 let farbe = match meldung.stufe {
                     Stufe::Fehler => RED,
@@ -572,9 +562,8 @@ impl Ansicht {
             }
         }
         self.lageplan_ausfuehren(p); // LAND-12
-        self.aufnahmen_ausfuehren(p); // LAND-01
         // Nach einem gespeicherten Schritt beginnt der Standort mit dem neuen Stand.
-        let zurueck = if self.plan.gespeichert || self.aufn.gespeichert { Ende::Uebernommen } else { Ende::Schliessen };
+        let zurueck = if self.plan.gespeichert { Ende::Uebernommen } else { Ende::Schliessen };
         self.grundlagen_ausfuehren(p);
         if verwerfen {
             return zurueck;

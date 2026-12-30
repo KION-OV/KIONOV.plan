@@ -238,64 +238,6 @@ fn einrichten_legt_je_ausgabe_eine_datei_ab() {
     assert!(ablage::lesen(b"").is_err());
 }
 
-/// KOS-04 · Die Dateien neben dem Programm werden einmal eingelesen, je
-/// Ausgabe ein Ordner. Alles andere dort stört nicht.
-#[test]
-fn beilage_wird_einmal_eingelesen() {
-    let o = Ordner::neu("beilage");
-    let (beilage, ablage) = (o.0.join("Richtpreise"), o.0.join("Konto"));
-    let schreiben = |ordner: PathBuf, jahr| {
-        std::fs::create_dir_all(&ordner).unwrap();
-        for (s, name) in ["de", "it"].iter().enumerate() {
-            let inhalt = xml(jahr, s, &zeilen());
-            std::fs::write(ordner.join(format!("{name}.ZIP")), zip("x.xml", inhalt.as_bytes())).unwrap();
-        }
-    };
-    assert!(beilage::einlesen(&beilage, &ablage, &[]).is_empty());
-    schreiben(beilage.clone(), 2026);
-    schreiben(beilage.join("2027"), 2027);
-    std::fs::write(beilage.join("Quelle.txt"), "erfunden").unwrap();
-    std::fs::create_dir_all(beilage.join("leer")).unwrap();
-    let neu: Vec<_> = beilage::einlesen(&beilage, &ablage, &[]).into_iter().map(|k| Arc::new(k.unwrap())).collect();
-    assert_eq!(neu.iter().map(|k| k.kopf.ausgabe.jahr).collect::<Vec<_>>(), [2026, 2027]);
-    assert_eq!(ablage::liste(&ablage).len(), 2);
-    // Beim zweiten Start ist nichts mehr zu tun, eine geänderte Datei zählt neu.
-    assert!(beilage::einlesen(&beilage, &ablage, &neu).is_empty());
-    let mut z = zeilen();
-    z[1].cent += 100;
-    for (s, name) in ["de.ZIP", "it.ZIP"].iter().enumerate() {
-        std::fs::write(beilage.join(name), zip("x.xml", xml(2026, s, &z).as_bytes())).unwrap();
-    }
-    assert_eq!(beilage::einlesen(&beilage, &ablage, &neu).len(), 1);
-    // Drei Dateien in einem Ordner sind nicht eindeutig.
-    std::fs::write(beilage.join("alt.zip"), "x").unwrap();
-    assert_eq!(beilage::paare(&beilage).len(), 1);
-}
-
-/// KOS-04 · Fehlt der Preis, gilt die Vorausgabe mit Zuschlag. Der Preis dort
-/// ist 187,33 EUR je m³, mit 1,75 % gerundet 190,61 EUR.
-#[test]
-fn fehlender_preis_aus_der_vorausgabe() {
-    let mut z = zeilen();
-    z[2].cent = 18_733;
-    let (neu, alt) = (katalog(), bauen(2025, &z).unwrap());
-    let p = neu.position("02.01.01.01.B").unwrap();
-    assert_eq!(p.preis, Preis::Fehlt);
-    let e = vorausgabe::aus(&alt, &neu, p, (Einheit::Kubikmeter, None), 1.75).unwrap();
-    assert_eq!((e.euro, e.quelle.as_str(), e.hinweis), (190.61, "2025 zuzüglich 1,75 %", None));
-    // Bei 20 cm Dicke je m² ein Fünftel davon.
-    let e = vorausgabe::aus(&alt, &neu, p, (Einheit::Quadratmeter, Some(0.2)), 1.75).unwrap();
-    assert!((e.euro - 38.122).abs() < 1e-9);
-    z[2].lang[0] = "Früher anders beschrieben";
-    let anders = bauen(2025, &z).unwrap();
-    assert!(vorausgabe::aus(&anders, &neu, p, (Einheit::Kubikmeter, None), 1.75).unwrap().hinweis.is_some());
-    // Auch in der Vorausgabe ohne Preis bleibt die Position offen, ebenso in
-    // einem Land ohne solche Regel.
-    let ohne = bauen(2025, &zeilen()).unwrap();
-    assert_eq!(vorausgabe::aus(&ohne, &neu, p, (Einheit::Kubikmeter, None), 1.75), None);
-    assert_eq!(vorausgabe::ersatz(&neu, p, Einheit::Kubikmeter, None), None);
-}
-
 #[test]
 fn gueltigkeit_mit_uebergang() {
     let g = Ausgabe { land: "BOL".into(), jahr: 2026, fassung: 0 }.gueltigkeit();

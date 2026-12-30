@@ -34,7 +34,7 @@ mod dachtests; // LAND-14
 #[cfg(test)]
 mod gemeindetests; // EUR-08
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;
 
 const MAX_AUFLAGEN: usize = 60;
 

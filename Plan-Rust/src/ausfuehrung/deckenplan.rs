@@ -288,13 +288,13 @@ fn block(b: &mut Blatt, f: &Flaeche, mitte: Pt, z: &[Zeile], fertig: Option<f64>
         .into_iter()
         .filter_map(|(st, a, h)| Some((st, a, h?)))
         .collect();
+    let text: f32 = z.iter().map(|z| z.groesse * 1.4).sum();
     let unten = 3.6 * koten.len() as f32 + 0.8;
     let texte: Vec<String> = koten.iter().map(|(_, a, h)| format!("{} {}", a.kuerzel(s), b.v.kote(*h))).collect();
-    let mindest = texte.iter().map(|t| width(t, ANGABE, false) + 4.).fold(12., f32::max);
-    let (z, ort, breit) = b.einpassen(f, mitte, z.to_vec(), mindest, unten);
-    let text: f32 = z.iter().map(|z| z.groesse * 1.4).sum();
+    let breit = z.iter().map(|z| width(&z.text, z.groesse, z.fett)).chain(texte.iter().map(|t| width(t, ANGABE, false) + 4.)).fold(20., f32::max);
+    let ort = b.stelle(f, mitte, vec2(breit, text + unten));
     let oben = ort.y - (text + unten) * 0.5;
-    b.fest(pos2(ort.x, oben + text * 0.5), &z);
+    b.fest(pos2(ort.x, oben + text * 0.5), z);
     let von = b.bild.marks.len();
     let stil: Stil = b.stil;
     for (i, ((stand, a, _), t)) in koten.iter().zip(&texte).enumerate() {

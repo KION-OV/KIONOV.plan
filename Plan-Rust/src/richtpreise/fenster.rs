@@ -254,12 +254,6 @@ fn fuss(ui: &mut Ui, k: &Katalog, projekt: &Projektstand, laeuft: bool) -> Optio
 fn leer(ui: &mut Ui, laeuft: bool) -> Option<Tat> {
     let mut tat = None;
     ui.add_space(12.);
-    if bestand::liest_beilage() {
-        ui.label(bold("Das Richtpreisverzeichnis wird eingerichtet", 18.));
-        ui.label("PLAN liest die mitgelieferten amtlichen Dateien ein. Das geschieht nur einmal und dauert etwa zehn Sekunden.");
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
-        return None;
-    }
     ui.label(bold("Noch kein Preisverzeichnis geladen", 18.));
     ui.label("Das Land Südtirol veröffentlicht sein Richtpreisverzeichnis kostenlos. PLAN lädt es nicht von selbst herunter.");
     ui.add_space(8.);

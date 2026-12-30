@@ -31,7 +31,6 @@ mod planbild; // PLN-05
 mod ausfuehrungsschnittbild; // PLN-14
 mod listenbild; // PLN-08
 mod ausgabebild; // IFC-13
-mod stabmodellbild; // STR-02, STR-05
 mod entwaesserungsbild; // REG-04
 mod tragwerksbild; // LIVE-05
 mod fachbild;
@@ -60,7 +59,6 @@ pub(crate) mod flaechenbild; // PLN-17
 mod leistungsbild; // PLN-09
 pub(crate) mod kostenstandbild; // PLN-10
 mod zonenbild; // ENE-01, KUE-01
-mod huellenbild; // ENE-02, ENE-03
 mod papierplanbild; // ENT-04
 mod fachbauteilbild; // IFC-10
 use crate::app::Plan;
@@ -254,16 +252,12 @@ const KOSTENSTANDBILD: usize = LEISTUNGSBILD + leistungsbild::NAMEN.len();
 const LASTABTRAGSBILD: usize = KOSTENSTANDBILD + kostenstandbild::NAMEN.len();
 /// ENE-01, KUE-01: Erstes Bild der thermischen Zonen.
 const ZONENBILD: usize = LASTABTRAGSBILD + lastabtragsbild::NAMEN.len();
-/// ENE-02, ENE-03: Erstes Bild der Hüllflächen und Wärmebrücken.
-const HUELLENBILD: usize = ZONENBILD + zonenbild::NAMEN.len();
 /// ENT-04: Erstes Bild zum Papierplan.
-const PAPIERPLANBILD: usize = HUELLENBILD + huellenbild::NAMEN.len();
+const PAPIERPLANBILD: usize = ZONENBILD + zonenbild::NAMEN.len();
 /// IFC-10: Erstes Bild der Bauteile aus IFC.
 const FACHBAUTEILBILD: usize = PAPIERPLANBILD + papierplanbild::NAMEN.len();
 /// IFC-13: Erstes Bild zum Fenster „Ausgeben“.
 const AUSGABEBILD: usize = FACHBAUTEILBILD + fachbauteilbild::NAMEN.len();
-/// STR-02, STR-05: Erstes Bild zum Stabmodell.
-const STABMODELLBILD: usize = AUSGABEBILD + ausgabebild::NAMEN.len();
 /// Erstes Fachbild.
 const FACHBILD: usize =
     bedienbild::START + bedienbild::NAMEN.len() + crate::detailauftrag::probe::NAMEN.len();
@@ -569,11 +563,9 @@ impl Plan {
         names.extend(kostenstandbild::NAMEN); // PLN-10
         names.extend(lastabtragsbild::NAMEN); // STR-09
         names.extend(zonenbild::NAMEN); // ENE-01, KUE-01
-        names.extend(huellenbild::NAMEN); // ENE-02, ENE-03
         names.extend(papierplanbild::NAMEN); // ENT-04
         names.extend(fachbauteilbild::NAMEN); // IFC-10
         names.extend(ausgabebild::NAMEN); // IFC-13
-        names.extend(stabmodellbild::NAMEN); // STR-02, STR-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.index==0 && names.iter().copied().collect::<std::collections::BTreeSet<_>>().len()!=names.len(){
@@ -783,11 +775,9 @@ impl Plan {
                             || *n == KOSTENSTANDBILD // PLN-10
                             || *n == LASTABTRAGSBILD // STR-09
                             || *n == ZONENBILD // ENE-01, KUE-01
-                            || *n == HUELLENBILD // ENE-02, ENE-03
                             || *n == PAPIERPLANBILD // ENT-04
                             || *n == FACHBAUTEILBILD // IFC-10
                             || *n == AUSGABEBILD // IFC-13
-                            || *n == STABMODELLBILD // STR-02, STR-05
                     })
                 {
                     r.index = first;
@@ -900,11 +890,9 @@ impl Plan {
                     startzustand(self);
                     self.konto.erststart_ansicht();
                 }
-                n if n >= STABMODELLBILD => stabmodellbild::screen(self, n - STABMODELLBILD), // STR-02, STR-05
                 n if n >= AUSGABEBILD => ausgabebild::screen(self, n - AUSGABEBILD), // IFC-13
                 n if n >= FACHBAUTEILBILD => fachbauteilbild::screen(self, n - FACHBAUTEILBILD), // IFC-10
                 n if n >= PAPIERPLANBILD => papierplanbild::screen(self, n - PAPIERPLANBILD), // ENT-04
-                n if n >= HUELLENBILD => huellenbild::screen(self, n - HUELLENBILD), // ENE-02, ENE-03
                 n if n >= ZONENBILD => zonenbild::screen(self, n - ZONENBILD), // ENE-01, KUE-01
                 n if n >= LASTABTRAGSBILD => lastabtragsbild::screen(self, n - LASTABTRAGSBILD), // STR-09
                 n if n >= KOSTENSTANDBILD => kostenstandbild::screen(self, n - KOSTENSTANDBILD), // PLN-10

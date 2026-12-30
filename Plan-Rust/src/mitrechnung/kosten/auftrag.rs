@@ -10,7 +10,7 @@ use crate::{
     mitrechnung::{mengenliste::Speicher, Abbruch},
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "vorgang", rename_all = "snake_case", deny_unknown_fields)]
@@ -33,21 +33,6 @@ pub(crate) enum Auftrag {
         #[serde(default)]
         wahl: Option<OhneStufe>,
     },
-    /// KOS-05 · Geprüfte Ergebnisse des Preis-Agenten für mehrere Bauteiltypen
-    /// mit Begründung. Eine eigene Wahl bleibt bestehen. Als Antwort eines
-    /// Sprachmodells ist dieser Vorgang nicht lesbar.
-    #[serde(skip)]
-    Fuellen { positionen: BTreeMap<String, Vec<Ansatz>>, gruende: BTreeMap<String, String> },
-}
-/// Kodexe aus Vorschlägen als Bezug, der eine neue Ausgabe übersteht.
-fn mit_bezug(positionen: &[Ansatz], k: Option<&Katalog>) -> Result<Vec<Ansatz>, String> {
-    let mut liste = positionen.to_vec();
-    for a in &mut liste {
-        if let Preis::Kodex(kodex) = &a.preis {
-            a.preis = Preis::Position(katalog::bezug(k, kodex)?);
-        }
-    }
-    Ok(liste)
 }
 
 impl Auftrag {
@@ -64,17 +49,19 @@ impl Auftrag {
         match self {
             Self::Zuordnen { bauteiltyp, positionen } => {
                 bekannt(bauteiltyp)?;
-                let liste = mit_bezug(positionen, k)?;
-                neu.agent.remove(bauteiltyp);
+                let mut liste = positionen.clone();
+                for a in &mut liste {
+                    if let Preis::Kodex(kodex) = &a.preis {
+                        a.preis = Preis::Position(katalog::bezug(k, kodex)?);
+                    }
+                }
                 neu.typen.insert(bauteiltyp.clone(), Zuordnung::Positionen { liste });
             }
             Self::OhnePreis { bauteiltyp, grund } => {
                 bekannt(bauteiltyp)?;
-                neu.agent.remove(bauteiltyp);
                 neu.typen.insert(bauteiltyp.clone(), Zuordnung::Ohne { grund: grund.trim().into() });
             }
             Self::Zuruecksetzen { bauteiltyp } => {
-                neu.agent.remove(bauteiltyp);
                 if neu.typen.remove(bauteiltyp).is_none() {
                     return Err(format!("Für „{}“ gibt es keine eigene Wahl.", typtitel(bauteiltyp)));
                 }
@@ -83,21 +70,6 @@ impl Auftrag {
                 (neu.nebenkosten, neu.mwst) = (*nebenkosten, *mehrwertsteuer);
             }
             Self::OhneStufe { wahl } => neu.ohne_stufe = *wahl,
-            Self::Fuellen { positionen, gruende } => {
-                let mut gefuellt = false;
-                for (t, liste) in positionen {
-                    // In der Zwischenzeit selbst gewählt oder gelöscht.
-                    if neu.typen.contains_key(t) || !typen.contains(t) {
-                        continue;
-                    }
-                    neu.typen.insert(t.clone(), Zuordnung::Positionen { liste: mit_bezug(liste, k)? });
-                    neu.agent.insert(t.clone(), gruende.get(t).cloned().unwrap_or_default());
-                    gefuellt = true;
-                }
-                if !gefuellt {
-                    return Err("Alle Lücken sind inzwischen anders gefüllt.".into());
-                }
-            }
         }
         neu.pruefe()?;
         c.gebaeude = neu;
@@ -110,7 +82,6 @@ impl Auftrag {
             Self::Zuruecksetzen { bauteiltyp } => format!("Eigene Wahl für „{}“ gelöscht.", typtitel(bauteiltyp)),
             Self::Aufschlaege { .. } => "Aufschläge geändert.".into(),
             Self::OhneStufe { .. } => "Bestand oder Neubau gewählt.".into(),
-            Self::Fuellen { positionen, .. } => format!("KI-Agent: Preise für {} Bauteiltypen.", positionen.len()),
         }
     }
 }

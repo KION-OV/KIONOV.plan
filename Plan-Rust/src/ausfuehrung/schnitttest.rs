@@ -247,40 +247,6 @@ fn gelaende_abhaengung_und_unterzug() {
     }
 }
 
-/// LAND-01 · Sollwerte aus `Test/LAND-01/Handrechnung.md`: Das Gelände liegt
-/// bei x = 1,80 von −0,28 bis −0,52 m unter ±0,00.
-#[test]
-fn gelaende_aus_vermessung_in_schnitt_und_ansicht() {
-    use crate::gelaende::aufnahmen::{beispiel, Vorgang};
-    let mut p = wohnhaus();
-    let offen = |p: &Plan, text: &str| {
-        let s = daten(p, quer());
-        assert!(s.gelaende.is_none() && s.offen.iter().any(|t| t.contains(text)), "{:?}", s.offen);
-        let a = Ansichtsdaten::lesen(&p.doc, &p.book, 0).unwrap();
-        assert!(a.gelaende.is_none() && a.offen.iter().any(|t| t.contains(text)), "{:?}", a.offen);
-    };
-    offen(&p, "keine Geländehöhen aufgenommen");
-    p.book.site = beispiel::standort(false).unwrap();
-    offen(&p, "noch nicht als Gelände übernommen");
-    let v = |projektnull| Vorgang::Uebernehmen { name: "Tachymeter".into(), grenze_behalten: true, begruendung: String::new(), projektnull };
-    p.aufnahme_anwenden(&v(None)).unwrap();
-    offen(&p, "±0,00 ist nicht festgelegt");
-    p.aufnahme_anwenden(&v(Some(641.3))).unwrap();
-    let s = daten(&p, quer());
-    let g = s.gelaende.as_ref().unwrap();
-    for (x, soll) in [(0., -0.28), (12., -0.52)] {
-        let ist = hoehe_an(g.massgebend(), x).unwrap();
-        assert!((ist - soll).abs() < 1e-6, "{ist} statt {soll}");
-    }
-    let (f, _) = schnitt::blatt(&p.doc, &p.book, quer(), stil(&p)).unwrap();
-    assert!(hat(&f, "Gelände Bestand"));
-    // Die Südansicht läuft entlang der X-Achse mit 5 % Gefälle.
-    let a = Ansichtsdaten::lesen(&p.doc, &p.book, 0).unwrap();
-    let zug = &a.gelaende.as_ref().unwrap().bestand[0];
-    let (von, bis) = (zug[0], zug[zug.len() - 1]);
-    assert!((((bis[1] - von[1]) / (bis[0] - von[0])).abs() - 0.05).abs() < 1e-6, "{von:?} {bis:?}");
-}
-
 /// Zeichnung über die Blattart, wie sie das Planbuch bekommt.
 fn ueber_blattart(p: &Plan, name: &str, objekt: &str) -> Zeichnung {
     let v = Vorlage { doc: &p.doc, book: &p.book, objekt, massstab: 50, meta: &p.book.meta, zahlen: 0 };

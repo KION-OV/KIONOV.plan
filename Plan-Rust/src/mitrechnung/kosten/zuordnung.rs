@@ -25,10 +25,6 @@ pub(crate) struct Ansaetze {
     /// Bauteile ohne eigene Stufe in Geschossen, die schon im Bestand stehen.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ohne_stufe: Option<OhneStufe>,
-    /// KOS-05 · Bauteiltypen mit einem noch nicht bestätigten Preis des
-    /// KI-Agenten und seine Begründung.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub agent: BTreeMap<String, String>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -76,21 +72,6 @@ pub(crate) enum Preis {
     /// Eigener Preis mit Quelle und Datum.
     Eigen(Rate),
 }
-/// Trennt die Leistung von einem Umrechnungswert, den die App annimmt.
-pub(super) const ANGENOMMEN: &str = ", angenommen ";
-/// Leistung und angenommener Wert, etwa „Betonstahl“ und „80 kg je m³“.
-pub(crate) fn annahme(leistung: &str) -> Option<(&str, &str)> {
-    leistung.split_once(ANGENOMMEN)
-}
-impl Ansatz {
-    /// Setzt einen eigenen Umrechnungswert. Er ist keine Annahme der App mehr.
-    pub fn eigener_wert(&mut self, faktor: f64) {
-        self.faktor = Some(faktor).filter(|f| *f > 0.);
-        if let Some((name, _)) = annahme(&self.leistung) {
-            self.leistung = name.to_owned();
-        }
-    }
-}
 impl Preis {
     /// Kodex der Position ohne Jahrespräfix.
     pub fn stamm(&self) -> Option<&str> {
@@ -115,11 +96,6 @@ impl Ansaetze {
                 return Err("Die Zuordnung nennt einen unbekannten Bauteiltyp.".into());
             }
             z.pruefe()?;
-        }
-        for (typ, grund) in &self.agent {
-            if !self.typen.contains_key(typ) || grund.chars().count() > 400 || grund.chars().any(char::is_control) {
-                return Err("Eine Begründung des KI-Agenten gehört zu keinem Preis.".into());
-            }
         }
         for (v, name) in [(self.nebenkosten, "Nebenkosten"), (self.mwst, "Mehrwertsteuer")] {
             if v.is_some_and(|v| !(0.0..=100.).contains(&v)) {
@@ -191,37 +167,11 @@ fn kodex(leistung: &str, kodex: &str, einheit: Einheit, aus: Einheit, faktor: f6
 fn eins(leistung: &str, k: &str, einheit: Einheit) -> Vec<Ansatz> {
     vec![kodex(leistung, k, einheit, einheit, 1.)]
 }
-/// KOS-04 · Position mit angenommenem Umrechnungswert. Der Wert steht im Text
-/// und lässt sich im Bereich „Baukosten“ überschreiben.
-fn angenommen(leistung: &str, wert: &str, k: &str, einheit: Einheit, aus: Einheit, faktor: f64) -> Ansatz {
-    let text = format!("{leistung}{ANGENOMMEN}{wert} {} je {}", einheit.kurz(), aus.kurz());
-    kodex(&text, k, einheit, aus, faktor)
+/// Der Stahlgehalt folgt aus der Statik. Ohne Eingabe bleibt er offen.
+fn bewehrung() -> Ansatz {
+    let a = kodex("Betonstahl, Gehalt in kg je m³ Beton angeben", "02.05.01.01.A", Kilogramm, Kubikmeter, 1.);
+    Ansatz { faktor: None, ..a }
 }
-/// Position für eine Ausführung, die im Modell noch fehlt. Die Annahme steht
-/// im Text und gilt, bis jemand eine andere Position wählt.
-fn vermutet(leistung: &str, wahl: &str, k: &str, einheit: Einheit) -> Vec<Ansatz> {
-    eins(&format!("{leistung}{ANGENOMMEN}{wahl}"), k, einheit)
-}
-/// Zahl für einen Text mit Komma.
-fn komma(v: f64, stellen: usize) -> String {
-    format!("{v:.stellen$}").replace('.', ",")
-}
-/// Betonstahl mit angenommenem Gehalt je m³ Beton. Den genauen Gehalt liefert
-/// die Statik. Die Werte sind eigene Ansätze für den Überschlag.
-fn bewehrung(kg: f64) -> Ansatz {
-    angenommen("Betonstahl", &format!("{kg:.0}"), "02.05.01.01.A", Kilogramm, Kubikmeter, kg)
-}
-const STAHL_WAND: f64 = 70.;
-const STAHL_DECKE: f64 = 100.;
-const STAHL_BODENPLATTE: f64 = 80.;
-const STAHL_STREIFEN: f64 = 50.;
-const STAHL_EINZEL: f64 = 80.;
-const STAHL_TREPPE: f64 = 120.;
-const STAHL_STUETZE: f64 = 150.;
-const STAHL_BALKON: f64 = 130.;
-/// Übliche Sparren im Überschlag: 8 cm breit, 70 cm Abstand, 20 cm hoch, wenn
-/// die Höhe nicht aus der Dämmlage folgt.
-const SPARREN: (f64, f64, f64) = (0.08, 0.70, 0.20);
 fn beton(gruendung: bool) -> Ansatz {
     let k = if gruendung { "02.04.80.15.E" } else { "02.04.80.15.D" };
     kodex("Beton C25/30", k, Kubikmeter, Kubikmeter, 1.)
@@ -264,9 +214,6 @@ fn mauerwerk_genau(mm: f64) -> Option<Vec<Ansatz>> {
         eins("Mauerwerk aus Planziegeln, 42,5 cm", "02.07.01.09.D", Kubikmeter)
     } else if passt(490.) {
         eins("Mauerwerk aus Planziegeln, 49 cm", "02.07.01.09.E", Kubikmeter)
-    } else if bereich(491., 520.) {
-        // Abgerechnet wird das Volumen, die Dicke ändert den Preis kaum.
-        eins("Mauerwerk aus Planziegeln wie 49 cm", "02.07.01.09.E", Kubikmeter)
     } else {
         return None;
     })
@@ -342,79 +289,6 @@ fn schutztuer(p: &Posten, stoff: &str, mm: f64) -> Option<Vec<Ansatz>> {
     let text = format!("Brandschutztür aus Stahl, {klasse} Minuten, {b:.0} mm breit{genau}");
     Some(eins(&text, &format!("03.06.03.01.{k}"), Stueck))
 }
-/// Druckfeste Mineralfaser auf dem Flachdach. Eine Gefälledämmung zählt mit der
-/// mittleren Dicke, über 20 cm liegt sie in zwei Lagen.
-fn druckfest(mm: f64) -> Option<Vec<Ansatz>> {
-    const REIHE: [(f64, &str); 8] =
-        [(60., "F"), (80., "G"), (100., "H"), (120., "I"), (140., "J"), (160., "K"), (180., "L"), (200., "M")];
-    let lage = |mm: f64| {
-        let (d, k) = REIHE.iter().find(|r| (mm - 0.5..=mm + 20.5).contains(&r.0))?;
-        let genau = if (d - mm).abs() < 0.5 { String::new() } else { format!(" ({NAECHSTE})") };
-        let text = format!("Druckfeste Mineralfaserdämmung, {d:.0} mm{genau}");
-        Some(eins(&text, &format!("07.01.04.02.{k}"), Quadratmeter))
-    };
-    if mm <= 200.5 {
-        return lage(mm);
-    }
-    let mut l = lage(160.)?;
-    l.extend(lage(mm - 160.)?);
-    l.extend(eins("Dämmung, Aufpreis für zwei Lagen", "07.01.04.02.N", Quadratmeter));
-    Some(l)
-}
-/// Flexible Holzfaser zwischen den Sparren, über 16 cm in zwei gleichen Lagen.
-fn holzfaser_im_sparren(mm: f64) -> Option<Vec<Ansatz>> {
-    const REIHE: [(f64, &str); 7] =
-        [(40., "A"), (60., "B"), (80., "C"), (100., "D"), (120., "E"), (140., "F"), (160., "G")];
-    let name = "Holzfaserdämmung zwischen den Sparren";
-    if mm <= 160.5 {
-        return nach_dicke(name, "07.01.04.11", mm, &REIHE);
-    }
-    let mut l = nach_dicke(&format!("{name}, zwei Lagen"), "07.01.04.11", mm / 2., &REIHE)?;
-    l[0].faktor = Some(2.);
-    Some(l)
-}
-/// Sparrenholz je m² Dach. Die Dämmlage ist so hoch wie der Sparren.
-fn sparrenholz(mm: f64) -> Ansatz {
-    let holz = mm / 1000. * SPARREN.0 / SPARREN.1;
-    angenommen("Sparrenholz", &komma(holz, 3), "07.01.02.02.A", Kubikmeter, Quadratmeter, holz)
-}
-/// Trittschalldämmung nach der Dicke ohne Last.
-fn trittschall(stoff: &str, mm: f64) -> Option<Vec<Ansatz>> {
-    let (d, k) = [(20., "A"), (30., "B")].into_iter().find(|r| (r.0 - 0.5..=r.0 + 5.5).contains(&mm))?;
-    let k = format!("02.12.02.09.{k}");
-    Some(if stoff.is_empty() {
-        vermutet("Trittschalldämmung", &format!("Mineralwolle {d:.0} mm"), &k, Quadratmeter)
-    } else {
-        eins(&format!("Trittschalldämmung aus Mineralwolle, {d:.0} mm"), &k, Quadratmeter)
-    })
-}
-/// Rechteckige Stütze aus Stahlbeton. Der Umfang folgt aus Volumen und Länge,
-/// genau stimmt er beim Quadrat.
-fn betonstuetze(p: &Posten) -> Option<Vec<Ansatz>> {
-    let (v, l) = (p.menge_in(Kubikmeter)?, p.menge_in(Meter).filter(|l| *l > 0.)?);
-    let umfang = 4. * (v / l).sqrt();
-    Some(vec![
-        beton(false),
-        angenommen("Schalung der Stütze", &komma(umfang, 2), "02.04.75.01.A", Quadratmeter, Meter, umfang),
-        bewehrung(STAHL_STUETZE),
-    ])
-}
-/// Wandstück in der Höhe des Bodenaufbaus. Das Modell nennt dort nur das
-/// Volumen je Baustoff.
-fn wandfuss(stoff: &str) -> Option<Vec<Ansatz>> {
-    Some(match stoff {
-        "Mauerwerk" => vermutet("Mauerwerk am Wandfuß", "Hochlochziegel 24 cm", "02.07.01.08.E", Kubikmeter),
-        // Zwei Seiten einer Wand von 20 cm.
-        "Stahlbeton" => vec![
-            beton(false),
-            angenommen("Schalung am Wandfuß", "10", "02.04.72.02.B", Quadratmeter, Kubikmeter, 10.),
-            bewehrung(STAHL_WAND),
-        ],
-        // Putz von 15 mm Dicke.
-        "Innenputz" => vec![angenommen("Innenputz am Wandfuß", "67", "02.09.01.03.A", Quadratmeter, Kubikmeter, 67.)],
-        _ => return None,
-    })
-}
 /// Runder Zug aus Schamotte, Mineralfaser und Mantelstein.
 fn zug(klein: &str, mm: f64) -> Option<Vec<Ansatz>> {
     if !klein.starts_with("rund") || !["innenrohr schamott", "mineral", "mantelstein"].iter().all(|t| klein.contains(t)) {
@@ -437,7 +311,7 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
         "wand/kern" | "wand/schliessung" | "gruendung/kellerwand" | "schacht/wand" if stoff == "Stahlbeton" => vec![
             beton(false),
             kodex("Schalung auf beiden Seiten", "02.04.72.02.B", Quadratmeter, Quadratmeter, 2.),
-            bewehrung(STAHL_WAND),
+            bewehrung(),
         ],
         "wand/kern" if stoff == "Brettsperrholz" => nach_dicke(
             "Wand aus Brettsperrholz",
@@ -447,7 +321,7 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
         )?,
         // Am Deckenrand läuft das Dämmsystem der Wand durch.
         "wand/daemmung" | "wand/randdaemmung" => daemmsystem(stoff, mm)?,
-        "decke/rand" if stoff == "Stahlbeton" => vec![beton(false), bewehrung(STAHL_DECKE)],
+        "decke/rand" if stoff == "Stahlbeton" => vec![beton(false), bewehrung()],
         "wand/aussenputz" if im_daemmsystem => {
             return Some(Zuordnung::Ohne { grund: "Im Dämmsystem enthalten".into() });
         }
@@ -466,22 +340,21 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             beton(true),
             // Randfläche aus Umfang mal Plattendicke.
             kodex("Schalung am Plattenrand", "02.04.71.01.A", Quadratmeter, Meter, mm / 1000.),
-            bewehrung(STAHL_BODENPLATTE),
+            bewehrung(),
         ],
         // Bis 30 cm Dicke wie eine Geschossdecke, nach der Fläche geschalt.
         "balkon/platte" if mm <= 300.5 => vec![
             beton(false),
             kodex("Schalung der Balkonplatte", "02.04.73.01.A", Quadratmeter, Quadratmeter, 1.),
-            bewehrung(STAHL_BALKON),
+            bewehrung(),
         ],
-        "gruendung/streifenfundament" => vec![beton(true), bewehrung(STAHL_STREIFEN)],
-        "gruendung/einzelfundament" => vec![beton(true), bewehrung(STAHL_EINZEL)],
+        "gruendung/streifenfundament" | "gruendung/einzelfundament" => vec![beton(true), bewehrung()],
         "decke/platte" | "dach/platte" | "dach/tragschicht" if stoff == "Stahlbeton" => {
             let mut l = vec![beton(false)];
             if mm <= 300.5 {
                 l.push(kodex("Schalung der Decke", "02.04.73.01.A", Quadratmeter, Quadratmeter, 1.));
             }
-            l.push(bewehrung(STAHL_DECKE));
+            l.push(bewehrung());
             l
         }
         "decke/platte" | "dach/tragschicht" if stoff == "Brettsperrholz" => nach_dicke(
@@ -512,13 +385,6 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             }
             l
         }
-        "boden/trittschall" if stoff.is_empty() || hat("mineralwolle") => trittschall(stoff, mm)?,
-        "boden/belag" if stoff.is_empty() => {
-            vermutet("Bodenbelag", "Fliesen 30 × 30 cm", "05.10.01.01.B", Quadratmeter)
-        }
-        "boden/belag" if hat("teppich") => {
-            vermutet("Textiler Bodenbelag", "Webteppich 4 bis 5 mm", "06.02.05.02.A", Quadratmeter)
-        }
         // Teppichfliesen sind keine Keramik.
         "boden/belag" if hat("feinsteinzeug") || (hat("fliesen") && !hat("teppich")) => {
             eins("Bodenfliesen 30 × 30 cm", "05.10.01.01.B", Quadratmeter)
@@ -539,46 +405,14 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             eins("Zweilagige Dachabdichtung, wurzelfest", "02.11.20.03.D", Quadratmeter)
         }
         "dach/abdichtung" => eins("Zweilagige Dachabdichtung", "02.11.20.03.A", Quadratmeter),
-        "dach/daemmung" if hat("gefälle") || hat("mineral") => druckfest(mm)?,
-        "dach/daemmung" if hat("holzfaserunterdeck") => nach_dicke(
-            "Holzfaserplatte mit Nut und Feder",
-            "07.01.04.07",
+        // Gefälledämmung und Mineralwolle auf dem Flachdach. Für Holzfaser
+        // nennt das Verzeichnis keinen Preis.
+        "dach/daemmung" if hat("gefälle") || hat("mineral") => nach_dicke(
+            "Druckfeste Mineralfaserdämmung",
+            "07.01.04.02",
             mm,
-            &[(40., "I"), (60., "J"), (80., "A"), (100., "B"), (120., "C")],
+            &[(60., "F"), (80., "G"), (100., "H"), (120., "I"), (140., "J"), (160., "K"), (180., "L"), (200., "M")],
         )?,
-        "dach/daemmung" if hat("holzfaser") => nach_dicke(
-            "Holzfaserdämmplatte",
-            "07.01.04.06",
-            mm,
-            &[
-                (40., "A"),
-                (60., "B"),
-                (80., "C"),
-                (100., "D"),
-                (120., "E"),
-                (140., "F"),
-                (160., "G"),
-                (180., "H"),
-                (200., "I"),
-                (220., "K"),
-                (240., "J"),
-            ],
-        )?,
-        "dach/lattung" if hat("lattung und konterlattung") => {
-            eins("Lattung und Konterlattung", "07.01.03.13A.13", Quadratmeter)
-        }
-        "dach/begruenung" if hat("dränmatte") || (hat("dränschicht") && hat("extensiv")) => {
-            eins("Unterbau der extensiven Begrünung mit Schutzlage", "02.17.07.02.B", Quadratmeter)
-        }
-        "dach/begruenung" if hat("schutzlage") && hat("extensiv") => {
-            return Some(Zuordnung::Ohne { grund: "Im Unterbau der Begrünung enthalten".into() });
-        }
-        "dach/begruenung" if stoff == "Substrat" || (hat("substrat") && hat("extensiv")) => {
-            let mut l = nach_dicke("Substrat für extensive Begrünung", "02.17.07.04", mm, &[(80., "A"), (120., "B")])?;
-            l.extend(eins("Ansaat der extensiven Begrünung", "02.17.07.05.F", Quadratmeter));
-            l
-        }
-        "dach/abdeckung" => vermutet("Attikaabdeckung, verzinkt", "Zuschnitt 670 mm", "08.21.13.02.A", Meter),
         "dach/sparren" if hat("mineralwolle") => {
             let mut l = nach_dicke(
                 "Mineralfaserdämmung zwischen den Sparren",
@@ -595,16 +429,10 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
                     (240., "H"),
                 ],
             )?;
-            l.push(sparrenholz(mm));
+            // Der Holzbedarf folgt aus Abstand und Querschnitt der Sparren.
+            let holz = kodex("Sparren, Holz in m³ je m² Dach angeben", "07.01.02.02.A", Kubikmeter, Quadratmeter, 1.);
+            l.push(Ansatz { faktor: None, ..holz });
             l
-        }
-        "dach/sparren" if hat("holzfaser") => {
-            let mut l = holzfaser_im_sparren(mm)?;
-            l.push(sparrenholz(mm));
-            l
-        }
-        "dach/rinne" if stoff == "Halbrund" && mm == 0. => {
-            vermutet("Halbrunde Dachrinne, verzinkt", "Zuschnitt 330 mm", "08.20.01.02.A", Meter)
         }
         "dach/rinne" => {
             let (name, stamm) = match stoff {
@@ -630,46 +458,13 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
             beton(false),
             // Breite je Stufe, wie das Verzeichnis Treppenplatten abrechnet.
             kodex("Schalung der Treppe mit Stufen", "02.04.73.03.A", Meter, Meter, 1.),
-            bewehrung(STAHL_TREPPE),
+            bewehrung(),
         ],
-        // Trittflächen im Grundriss, bei 29 cm Auftritt 3,4 m Stufe je m².
-        "treppe/belag" if stoff.is_empty() => vec![angenommen(
-            "Stufenbelag aus Feinsteinzeug mit Setzstufe",
-            "3,4",
-            "05.10.03.02.A",
-            Meter,
-            Quadratmeter,
-            3.4,
-        )],
         "treppe/gelaender" | "rampe/gelaender" | "balkon/gelaender" => eins("Stahlgeländer", "03.03.02.01.A", Meter),
         "rampe/handlauf" => eins("Handlauf aus Stahl", "03.03.01.01.A", Meter),
         "tragwerk/stuetze" | "tragwerk/traeger" if stoff == "Stahl" => {
             eins("Stahlbau aus Walzprofilen", "03.01.01.01.N", Kilogramm)
         }
-        "tragwerk/stuetze" if stoff == "Stahlbeton" => betonstuetze(p)?,
-        "wand/fuss" => wandfuss(stoff)?,
-        "balkon/trennung" => {
-            vermutet("Tragendes Wärmedämmelement am Balkon", "Auskragung bis 1,50 m", "02.05.04.01.A", Meter)
-        }
-        "balkon/abdichtung" => vermutet("Abdichtung des Balkons", "PVC-Bahn 1,8 mm", "02.11.40.01.A", Quadratmeter),
-        "decke/beplankung" if hat("holzwerkstoff") => {
-            vermutet("Beplankung der Decke", "OSB-Platte 22 mm", "07.01.03.14.C", Quadratmeter)
-        }
-        "rueckbau/fenster" => {
-            vec![angenommen("Fenster ausbauen", "1,8", "54.02.02.02A.02", Quadratmeter, Stueck, 1.8)]
-        }
-        "rueckbau/tuer" => vec![angenommen("Tür ausbauen", "2,0", "54.02.02.02A.02", Quadratmeter, Stueck, 2.)],
-        "rueckbau/wand" => vermutet("Wand abbrechen", "Teilabbruch in Mauerwerk", "54.02.01.02.B", Kubikmeter),
-        "schacht/aufzug" => {
-            vermutet("Personenaufzug ohne Maschinenraum", "630 kg mit 6 Haltestellen", "16.01.01.03A.03", Stueck)
-        }
-        // Unterkonstruktion und Wechselrichter richten sich nach der Leistung.
-        "technik/solar" if stoff == "Photovoltaik" => vermutet(
-            "Photovoltaikmodul ohne Unterkonstruktion und Wechselrichter",
-            "370 bis 400 Wp",
-            "15.32.04.01.G",
-            Stueck,
-        ),
         // KOS-03 · Baugrube. Boden ohne Klasse, Abfuhr und Verbau bleiben offen.
         "erdbau/aushub" => match stoff {
             "Oberboden" => eins("Oberboden abtragen", "54.01.01.03.A", Kubikmeter),
@@ -712,9 +507,8 @@ pub(crate) fn vorschlag(p: &Posten, im_daemmsystem: bool) -> Option<Zuordnung> {
         }
         "dach/sparrenholz" => {
             // Die Lage kennt nur Längen, der Querschnitt fehlt als Zahl.
-            let holz = SPARREN.0 * SPARREN.2;
-            let wert = komma(holz, 3);
-            vec![angenommen("Sparrenholz", &wert, "07.01.02.02.A", Kubikmeter, Meter, holz)]
+            let holz = kodex("Sparrenholz, Querschnitt in m³ je m angeben", "07.01.02.02.A", Kubikmeter, Meter, 1.);
+            vec![Ansatz { faktor: None, ..holz }]
         }
         "oeffnung/schutztuer" => schutztuer(p, stoff, mm)?,
         "oeffnung/fenster" => eins("Fenster aus Aluminium", "03.05.02.01.A", Quadratmeter),

@@ -178,7 +178,6 @@ Beim Schreiben heißt „vollständig“, dass Kennung, Zuordnung und Maße wie 
 | Offene Bauteile aus IFC | teilweise | teilweise | Unverändert mit Originalkörper, Kennung und externen Angaben; im Zielschema unbekannte Klassen als IFCBUILDINGELEMENTPROXY |
 | Nutzungseinheiten | teilweise | teilweise | IfcZone mit innenliegenden Räumen und Flächen; Balkone als Summe, Einstufungen und eigene Rechenregeln fehlen |
 | Thermische Zonen | nicht | nicht | Zonen, Sollwerte und innere Lasten fehlen, die Räume werden geschrieben |
-| Wärmebrücken | nicht | nicht | Kennwerte und pauschaler Zuschlag fehlen |
 | Gefälledämmung und Notentwässerung | nicht | nicht | Dachkörper mit gleichmäßiger Dicke, Notwege fehlen |
 | Bestandsbefund und Schäden | nicht | nicht | Befundangaben fehlen, die Wände werden geschrieben |
 | Umbauphasen | nicht | nicht | Bestand, Abbruch und Neubau werden nicht unterschieden |

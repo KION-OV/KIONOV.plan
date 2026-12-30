@@ -152,9 +152,6 @@ impl Plan {
             if zeile(ui, "Planbuch …", "", self.sheets.open, false) && frei {
                 self.run_entry_action(Action::Sheets);
             }
-            if zeile(ui, "Übergabepakete …", "", self.uebergabe.open, false) && frei {
-                self.run_entry_action(Action::Uebergabe); // PLN-12, KOD-07
-            }
             if zeile(ui, "PDF, IFC und Listen …", "P", false, false) && frei {
                 self.run_entry_action(Action::Output);
             }

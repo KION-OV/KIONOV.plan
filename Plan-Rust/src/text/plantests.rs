@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 // ---- Felder noch die Trennachsen der Anordnung.
 
 /// Ecken des Schriftkörpers: Versalhöhe mit Unterlänge, ohne Durchschuss.
-pub(crate) fn koerper(m: &Mark) -> Option<(&str, [Pos2; 4])> {
+fn koerper(m: &Mark) -> Option<(&str, [Pos2; 4])> {
     let Mark::Text(p, t, fs, _, fett, w) = m else { return None };
     if t.trim().is_empty() {
         return None;

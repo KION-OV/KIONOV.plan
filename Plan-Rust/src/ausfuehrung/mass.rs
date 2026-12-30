@@ -233,7 +233,6 @@ impl Kette {
         let u = lesbar(self.richtung);
         let hoch = oben(u);
         d.line(self.ort(stil, erste), self.ort(stil, letzte), Stift::Mass.mm(stil.massstab), TINTE);
-        d.masslinien.push([self.ort(stil, erste), self.ort(stil, letzte)]);
         for (i, &s) in self.stationen.iter().enumerate() {
             let p = self.ort(stil, s);
             let alle = if self.hilfslinien.len() == 1 { self.hilfslinien.first() } else { None };
@@ -256,7 +255,6 @@ impl Kette {
             self.grund(d, mitte, &zahlen[i], u);
             zahl_zeichnen(d, mitte, &zahlen[i], ANGABE, u.angle());
             benannt(d, von, format!("{}:{i}", self.schluessel), anker);
-            self.gleiten(d, i, &zahlen[i], stil);
         }
         let hoehen: Vec<Option<Zahl>> =
             (0..zahlen.len()).map(|i| self.hoehen.get(i).copied().flatten().map(|n| schreiben(n, stil))).collect();
@@ -267,7 +265,6 @@ impl Kette {
             self.grund(d, anker - hoch * UEBER, z, u);
             zahl_zeichnen(d, anker - hoch * UEBER, z, ANGABE, u.angle());
             benannt(d, von, format!("{}:{i}:hoehe", self.schluessel), anker);
-            self.gleiten(d, i, z, stil);
         }
         Some(Geschrieben { schluessel: self.schluessel.clone(), zahlen, hoehen })
     }
@@ -276,12 +273,6 @@ impl Kette {
             let (x, y) = (u * (breite(z, ANGABE) * 0.53 + 0.2), oben(u) * (ANGABE * 0.5 + 0.15));
             d.path([mitte - x - y, mitte + x - y, mitte + x + y, mitte - x + y], PAPIER, 0.);
         }
-    }
-    /// Die zuletzt benannte Zahl darf in ihrem Abschnitt gleiten, aber nie über
-    /// seine Enden hinaus.
-    fn gleiten(&self, d: &mut Drawing, i: usize, z: &Zahl, stil: &Stil) {
-        let lang = stil.mm(self.stationen[i + 1] - self.stationen[i]);
-        d.gleiten(self.richtung, lang, breite(z, ANGABE));
     }
     fn mitte(&self, stil: &Stil, i: usize) -> Pos2 {
         self.ort(stil, (self.stationen[i] + self.stationen[i + 1]) * 0.5)

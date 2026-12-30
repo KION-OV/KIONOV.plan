@@ -198,35 +198,6 @@ impl Grundlage {
     }
 }
 
-/// PLN-12: Freigaben von Anschlussdetails, die nach einer Änderung nicht mehr
-/// gelten, mit der Nummer der Öffnung.
-pub(crate) fn veraltete(doc: &Doc, book: &Book) -> Vec<(u32, String)> {
-    let mut out = Vec::new();
-    for (id, d) in &book.anschlussdetails.0 {
-        if d.freigabe_abdichtung.is_empty() && d.freigabe_befestigung.is_empty() {
-            continue;
-        }
-        let g = match Grundlage::neu(doc, book, *id) {
-            Ok(g) => g,
-            Err(e) => {
-                out.push((*id, format!("Öffnung {id:02} · {e}")));
-                continue;
-            }
-        };
-        for a in ANSCHLUESSE {
-            for (was, stand) in [
-                ("Abdichtung", verlauf::ableiten(&g, &d.abdichtung, a).freigabe(Some(d))),
-                ("Befestigung", befestigung::ableiten(&g, &d.abdichtung, &d.befestigung, a).freigabe(Some(d))),
-            ] {
-                if matches!(stand, Freigabestand::Veraltet(_)) {
-                    out.push((*id, format!("{} · {} · Die Freigabe der {was} gilt nach einer Änderung nicht mehr", g.kennung(), g.name(a))));
-                }
-            }
-        }
-    }
-    out
-}
-
 fn kurzhash(text: &str) -> String {
     crate::aufnahme::depot::digest(text.as_bytes())[..16].to_string()
 }

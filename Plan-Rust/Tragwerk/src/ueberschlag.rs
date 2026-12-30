@@ -20,7 +20,7 @@ use std::{
     },
 };
 
-pub(crate) mod bauteile;
+mod bauteile;
 mod dachwind; // LIVE-06
 mod holzlage;
 mod raster;
@@ -41,7 +41,7 @@ pub const GAMMA: P2 = [1.35, 1.5];
 /// Zeichenbereich von PLAN für Stahlbetondecken in cm.
 const DICKEN_CM: std::ops::RangeInclusive<u32> = 12..=35;
 /// So weit neben der Achse in m gilt eine Stütze oder Wand noch als darunter.
-pub(crate) const NAH: f64 = 0.35;
+const NAH: f64 = 0.35;
 const DECKE: &str = "Decke";
 const MERKEN: usize = 128;
 
@@ -224,10 +224,6 @@ pub struct Ergebnis {
     pub schnee: bool,
     /// Zahl der Decken, deren Lösung aus einem früheren Lauf stammt.
     pub wiederverwendet: usize,
-    /// STR-02 · Lasten geneigter Dächer auf Pfetten nach ihrer Stelle.
-    pub dachkraefte: Vec<Lagerkraft>,
-    /// STR-05 · Dauer der veränderlichen Last je Geschoss.
-    pub(crate) dauer: BTreeMap<usize, Dauerlast>,
 }
 
 /// Lösung je Decke für drei Einheitsfälle: 1 kN/m² auf der ganzen Fläche,
@@ -489,7 +485,6 @@ fn laufen(
             e.decken.push(d);
         }
 
-        e.dauer.insert(unten, dauer);
         // Träger geben ihre Last an Stützen und Wände ab.
         let mut fest: Vec<[P2; 2]> = stuetzen.iter().map(|s| linie(s)).collect();
         let mut wand_nr = vec![];
@@ -582,7 +577,6 @@ fn daecher(
             } else {
                 let ziel = traegerlast.entry(fest[nr].token.clone()).or_default();
                 ziel.push((ort, f));
-                e.dachkraefte.push(Lagerkraft { token: fest[nr].token.clone(), ort, kraft: f });
             }
         }
         e.daecher.push(lage);
@@ -603,7 +597,7 @@ fn stab<'a>(p: &'a Plan, art: &str, geschoss: usize) -> Vec<&'a Bauteil> {
         .filter(|t| t.art == art && t.geschoss == geschoss)
         .collect()
 }
-pub(crate) fn linie(t: &Bauteil) -> [P2; 2] {
+fn linie(t: &Bauteil) -> [P2; 2] {
     [[t.a.x, t.a.y], [t.b.x, t.b.y]]
 }
 fn achse(p: &Plan, token: &str) -> Option<[P2; 2]> {

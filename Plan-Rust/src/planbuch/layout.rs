@@ -479,10 +479,8 @@ pub(super) fn detail(
     Ok(d)
 }
 /// PLN-05: Schnittlinien mit Verweis an beiden Enden, für Grundriss und
-/// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei. Mit `frei`
-/// rücken die Zeichen in Richtung der Schnittlinie aus diesem Rechteck, etwa
-/// vor die äußerste Maßkette des Ausführungsgrundrisses.
-pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2, frei: Option<Rect>) -> Vec<Verweis> {
+/// Lageplan. Gezeichnet sind nur die Enden, das Haus bleibt frei.
+pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2) -> Vec<Verweis> {
     let ebene = b.house.as_ref().map_or(0, |h| h.datum.ground);
     let mut linien = Vec::new();
     if let Some(a) = b.section {
@@ -497,17 +495,11 @@ pub(crate) fn schnittmarken(d: &mut Drawing, b: &Book, at: &dyn Fn(Pt) -> Pos2, 
         let (von, bis) = (at(a.a), at(a.b));
         let u = (bis - von).normalized();
         for (p, u) in [(von, u), (bis, -u)] {
-            let p = frei.map_or(p, |r| p - u * hinaus(p, -u, r.expand(12.5)));
             d.line(p + u * 5., p + u * 12., 0.5, BLACK);
             out.push(Verweis { ort: p, ziel: ziel.clone(), marke: Some(marke.clone()) });
         }
     }
     out
-}
-/// Weg von `p` in Richtung `u` bis zum Rand des Rechtecks, außerhalb null.
-fn hinaus(p: Pos2, u: Vec2, r: Rect) -> f32 {
-    let weg = |p: f32, u: f32, von: f32, bis: f32| if u.abs() < 1e-4 { f32::INFINITY } else { ((if u > 0. { bis } else { von }) - p) / u };
-    weg(p.x, u.x, r.left(), r.right()).min(weg(p.y, u.y, r.top(), r.bottom())).max(0.)
 }
 /// Verweise auf die vier Ansichten außen an einem Rechteck.
 pub(crate) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
@@ -524,7 +516,7 @@ pub(crate) fn ansichtsmarken(r: Rect, lang: usize) -> Vec<Verweis> {
 fn grundrissverweise(doc: &Doc, b: &Book, ix: usize, m: &Meta, s: &Sheets, d: &mut Drawing) -> Vec<Verweis> {
     let model = b.house.as_ref().map_or(doc, |h| h.doc(doc, ix));
     let at = crate::planblatt::lage(model, m.scale);
-    let mut out = schnittmarken(d, b, &at, None);
+    let mut out = schnittmarken(d, b, &at);
     let r = out.iter().fold(d.bounds(), |r, v| r.union(zeichenplatz(v))).expand(8.);
     out.extend(ansichtsmarken(r, m.lang));
     let platziert = s.pages.iter().flat_map(|p| &p.views).filter_map(|v| match &v.source {
@@ -639,12 +631,7 @@ fn zeichnen(
                 texte: &b.texte,
                 abbildung: g.abbildung,
             });
-            let ausfuehrung = matches!(&v.source, Source::Fach(art, _) if blattarten::finden(art).is_some_and(|a| a.ausfuehrung));
-            if ausfuehrung {
-                crate::text::papierbild::ordnen_ausfuehrung(&mut d, hand.as_ref())
-            } else {
-                crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None)
-            }
+            crate::text::papierbild::ordnen(&mut d, hand.as_ref(), None)
         }
     }
     Ok((d, links, angaben))
@@ -1133,7 +1120,6 @@ pub(super) fn compose_mit(doc: &Doc, b: &Book, s: &Sheets, ix: usize, marken: &M
         }
         d.translate(offset);
         drawing.marks.append(&mut d.marks);
-        drawing.masslinien.append(&mut d.masslinien);
         for pin in &mut pins {
             pin.ort += offset;
             if modell.is_some() {

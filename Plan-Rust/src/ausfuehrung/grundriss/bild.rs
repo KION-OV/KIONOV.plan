@@ -352,14 +352,7 @@ impl Feder<'_> {
                 self.linie(b, d, Strichart::Voll, Stift::Fein, TINTE);
             }
             let anker = self.at(mitte(&b.kontur));
-            // Im Schacht ist wenig Platz: Das Kürzel erklärt die Legende.
-            let text = if b.art == crate::teilgeschoss::Art::Schacht {
-                self.kuerzel.insert(b.art.kurz().into(), b.art.label().into());
-                b.kennung()
-            } else {
-                b.oeffnung()
-            };
-            self.text(anker, text, 0., format!("bereich:{}", b.id), anker);
+            self.text(anker, b.oeffnung(), 0., format!("bereich:{}", b.id), anker);
         }
         let null = self.fussboden();
         for t in self.book.teilebenen.teile_auf(ix) {
@@ -409,9 +402,7 @@ impl Feder<'_> {
             let u = stift::lesbar(self.richtung(t.b - t.a).normalized());
             let anker = self.at((t.a + t.b) * 0.5);
             let ort = anker + stift::oben(u) * (self.stil.mm(t.querschnitt.breite() * 0.5) + 2.);
-            let breit = width(&text, ANGABE, false);
             self.text(ort, text, u.angle(), format!("unterzug:{}", t.id), anker);
-            self.d.gleiten(u, self.stil.mm(t.laenge()), breit);
         }
     }
 
@@ -436,24 +427,18 @@ impl Feder<'_> {
                 Some(d) => format!("Ø {}", mass(d)),
                 None => format!("{} × {}", mass(a.breite), mass(a.hoehe)),
             };
-            // Kurze Zeilen passen neben den Durchbruch, eine lange läuft in die Wände.
-            let mut zeilen = vec![format!("{} · {groesse}", a.nr)];
+            let mut text = format!("{} · {groesse}", a.nr);
             // Ohne Höhe über der Rohdecke liegt die Aussparung in einer Decke.
-            zeilen.push(match a.ueber_rohdecke.map(mass) {
-                Some(z) => format!("UK {z} über {}", self.kurz(Angabe::Rohdecke)),
-                None => a.bauteil_name.clone(),
-            });
+            match a.ueber_rohdecke.map(mass) {
+                Some(z) => text.push_str(&format!(" · UK {z} über {}", self.kurz(Angabe::Rohdecke))),
+                None => text.push_str(&format!(" · {}", a.bauteil_name)),
+            }
             if !fest {
-                zeilen.push(a.stand.titel());
+                text.push_str(&format!(" · {}", a.stand.titel()));
                 self.fehlt(Befundart::Angabe, format!("{}: {}.", a.nr, a.stand.titel()), Some(a.mitte), None);
             }
             let anker = self.at(a.mitte);
-            let von = self.d.marks.len();
-            let oben = Rect::from_points(&ring).top() - 2. - 3.3 * (zeilen.len() - 1) as f32;
-            for (i, t) in zeilen.into_iter().enumerate() {
-                schrift(&mut self.d, pos2(anker.x, oben + 3.3 * i as f32), t, ANGABE, i == 0, 0.);
-            }
-            mass::benannt(&mut self.d, von, format!("aussparung:{}", a.nr), anker);
+            self.text(anker + vec2(0., -5.), text, 0., format!("aussparung:{}", a.nr), anker);
         }
     }
 
@@ -592,22 +577,15 @@ impl Feder<'_> {
             };
             let wahl = [0.5, 0.35, 0.65, 0.2, 0.8].into_iter().flat_map(|k| [1., -1.].map(|s| (von + (bis - von) * k, s)));
             let mut best = (stelle(self, (von + bis) * 0.5, 1.), f32::INFINITY);
-            let mut bei = (von + bis) * 0.5;
             for (x, seite) in wahl {
                 let s = stelle(self, x, seite);
                 let last = stoert(self, s.1);
                 if last < best.1 - 0.05 {
                     best = (s, last);
-                    bei = x;
                 }
             }
             let (anker, ort) = best.0;
             self.text(ort, t, lies.angle(), format!("wand:{}:aufbau", w.id), anker);
-            if w.gerade() {
-                // Bis zur nächsten Öffnung oder zum Wandende.
-                let lang = self.stil.mm((bei - von).min(bis - bei)) * 2.;
-                self.d.gleiten(lies, lang, halb * 2.);
-            }
         }
     }
     /// Abstand der gebogenen Wandachse von ihrer Sehne.

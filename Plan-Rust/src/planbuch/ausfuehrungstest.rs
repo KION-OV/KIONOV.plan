@@ -113,7 +113,7 @@ fn offen(id: u32, kind: Kind, host: u32, a: [f64; 2], b: [f64; 2]) -> Item {
     Item { id, kind, host, height, sill, a: Pt::new(a[0], a[1]), b: Pt::new(b[0], b[1]), ..Default::default() }
 }
 /// Ein Raum, zwei Fenster und eine Tür. Alle Angaben im Plankopf sind da.
-pub(super) fn haus() -> Plan {
+fn haus() -> Plan {
     let mut p = Plan::new(&Context::default());
     p.doc = Doc {
         items: vec![
@@ -143,7 +143,7 @@ pub(super) fn haus() -> Plan {
     p
 }
 /// Ein Blatt A1 mit der Probe.
-pub(super) fn blatt(objekt: &str) -> Sheet {
+fn blatt(objekt: &str) -> Sheet {
     let views = vec![View::new(Source::Fach(PROBE.name.into(), objekt.into()), &Book::default(), 100., 100., 50)];
     let papier = Papier { format: 2, laenger: 0 };
     Sheet { nr: "X-01".into(), name: "Probe".into(), index: "A".into(), views, ausfuehrung: Some(Ausfuehrung { papier, freigabe: None }), ..Default::default() }

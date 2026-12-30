@@ -56,7 +56,7 @@ Verglichen wurden die XML-Dateien beider Sprachen untereinander und mit den CSV-
 
 Die Aufpreise für Bäume unter 01.04.14.09.A bis D stehen im Verzeichnis mit 375,71 bis 751,41 %. Das wirkt wie eine falsche Einheit in der Quelle. PLAN zeigt die Angabe unverändert und rechnet nicht damit.
 
-Für Positionen ohne Preis lässt das Rundschreiben Nr. 2 der AOV vom 9. Juli 2026 vorläufig den Preis der Ausgabe 2025/1 mit einem Zuschlag von 1,75 % im Hochbau oder 1,14 % bei Infrastrukturen zu. Ist die Vorausgabe geladen, rechnet PLAN seit [KOS-04](../KOS-04/Bericht.md) im Hochbau damit und nennt Ausgabe und Zuschlag am Preis.
+Für Positionen ohne Preis lässt das Rundschreiben Nr. 2 der AOV vom 9. Juli 2026 vorläufig den Preis der Ausgabe 2025/1 mit einem Zuschlag von 1,75 % im Hochbau oder 1,14 % bei Infrastrukturen zu. PLAN wendet das nicht von selbst an.
 
 ## Projekt und Wechsel der Ausgabe
 
@@ -82,8 +82,6 @@ plan.richtpreise.antwort(&zweck);                  // Option<Bezug>, einmalig
 ## Der Katalog beim ersten Start
 
 Umgesetzt: Das leere Fenster erklärt den Weg in zwei Schritten. „Seite des Landes öffnen“ führt im Browser zu den Dateien, „Dateien wählen“ liest beide Archive ein. Für die Ausgabe 2026 vergleicht PLAN die Prüfsummen mit dem geprüften Stand. PLAN lädt nichts aus dem Netz.
-
-Seit [KOS-04](../KOS-04/Bericht.md) liest PLAN auch Dateien ein, die im Ordner `Richtpreise` neben dem Programm liegen.
 
 Zu entscheiden: Bequemer wäre eine Schaltfläche, die beide Dateien nach ausdrücklicher Zustimmung direkt beim Land lädt, mit Anzeige von Adresse, Größe und Lizenz. Leser und Prüfsummen sind dafür vorhanden. Eine Beilage im Installationspaket wäre nach der Lizenz mit Quellenangabe möglich, veraltet aber mit jeder Ausgabe.
 

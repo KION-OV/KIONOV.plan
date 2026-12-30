@@ -47,7 +47,6 @@ teile! {
     flachdach: crate::flachdach::Flachdaecher,
     erschliessung: crate::erschliessung::Erschliessung,
     abfangungen: crate::tragwerksumbau::Abfangungen,
-    stabmodell: crate::stabmodell::Angaben,
 }
 
 /// Eintrag der Variantenliste.

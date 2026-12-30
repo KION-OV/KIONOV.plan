@@ -19,9 +19,6 @@ pub(crate) struct Stab {
     pub strecken: Vec<([f64; 2], P2)>,
     /// Einzellasten in kN.
     pub einzeln: Vec<(f64, P2)>,
-    /// STR-05 · Momentensprung am ersten und am letzten Auflager in kNm, Zug
-    /// unten positiv. Bei gelenkiger Lagerung null.
-    pub rand: [P2; 2],
 }
 /// Abschnitt mit gleichmäßiger Last. V verläuft linear, M als Parabel.
 /// Zug unten ist positiv, V ist die Ableitung von M.
@@ -71,7 +68,7 @@ impl Stab {
     /// Dasselbe Feld ohne die entlastende Wirkung der Überstände.
     pub fn ohne_ueberstand(&self) -> Stab {
         match self.lager[..] {
-            [a, .., b] => Stab { rand: self.rand, ..self.ausschnitt(a, b, [a, b], true) },
+            [a, .., b] => self.ausschnitt(a, b, [a, b], true),
             _ => self.clone(),
         }
     }
@@ -92,7 +89,6 @@ impl Stab {
                 .filter(|(x, _)| *x >= von && (*x < bis || mit_ende && *x <= bis))
                 .map(|(x, p)| (x - von, *p))
                 .collect(),
-            rand: [[0.; 2]; 2],
         }
     }
     /// Auflagerkräfte je Auflager. `None`, wenn der Stab nicht sicher liegt.
@@ -113,7 +109,7 @@ impl Stab {
     fn paar(&self) -> [P2; 2] {
         let (x0, l) = (self.lager[0], self.lager[1] - self.lager[0]);
         let summe = self.last();
-        let mut moment: P2 = std::array::from_fn(|i| self.rand[0][i] - self.rand[1][i]);
+        let mut moment = [0.; 2];
         for ([a, b], w) in &self.strecken {
             (0..2).for_each(|i| moment[i] += w[i] * (b - a) * ((a + b) / 2. - x0));
         }
@@ -151,8 +147,6 @@ impl Stab {
                 let hier = |x: f64| (x - w[0]).abs() < GLEICH;
                 v += (0..2).filter(|&i| hier(self.lager[i])).map(|i| mal(r[i])).sum::<f64>();
                 v -= self.einzeln.iter().filter(|e| hier(e.0)).map(|e| mal(e.1)).sum::<f64>();
-                m += if hier(self.lager[0]) { mal(self.rand[0]) } else { 0. };
-                m -= if hier(self.lager[1]) { mal(self.rand[1]) } else { 0. };
                 let mitte = (w[0] + w[1]) / 2.;
                 let last: f64 = self
                     .strecken
@@ -205,7 +199,6 @@ impl Stab {
                 .map(|([a, b], w)| ([a / cos, b / cos], w.map(|w| w * cos * cos)))
                 .collect(),
             einzeln: self.einzeln.iter().map(|(x, p)| (x / cos, p.map(|p| p * cos))).collect(),
-            rand: self.rand,
         }
     }
 }

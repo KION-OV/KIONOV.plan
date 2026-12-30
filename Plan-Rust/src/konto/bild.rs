@@ -16,7 +16,7 @@ impl Konto {
             return Err("Ein weiterer Kontoauftrag läuft. Später erneut prüfen.".into());
         }
         if !self.remote || !self.profile().is_some_and(|p| p.logged_in) {
-            return Err("Unter „KI und Konto“ beim Planungsassistenten ChatGPT einschalten und den Testauftrag ausführen.".into());
+            return Err("Unter KI und Konto ChatGPT wählen und den Testauftrag ausführen.".into());
         }
         self.verified()
             .ok_or_else(|| "Zuerst ein Kontomodell wählen und mit dem Testauftrag prüfen.".into())

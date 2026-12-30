@@ -35,7 +35,6 @@ Bodenplan, Deckenplan und Dachaufsicht tragen Summentabellen neben der Zeichnung
 | Geneigte Dachfläche mit Hoch- und Tiefpunkt | G1 bis G8 | bestanden |
 | Flache Dachfläche mit Hoch- und Tiefpunkt | F1 bis F12 | bestanden |
 | Aufbautenblatt vollständig | jedes Kürzel genau einmal | bestanden |
-| Stempel, Maße und Zeichen lesbar | `…_ist_lesbar` in [`beschriftungstest.rs`](../../src/planbuch/beschriftungstest.rs) | bestanden |
 | Angaben für Legende und Prüfung | jede Kette beschriftet und in der Summe richtig, jede gemeldete Stelle vermaßt | bestanden |
 
 Die Tests stehen in `src/ausfuehrung/flaechentests.rs`. Die fünf Prüfbilder heißen `Flaechenplan-Boden`, `-Decke`, `-Dachaufsicht`, `-Flachdach` und `-Aufbauten`.
@@ -44,7 +43,7 @@ Raumfläche = Beläge + offene Fläche + Öffnung in der Rohdecke + Grundfläche
 
 ## Am Bild zu prüfen
 
-- Stempel in sehr schmalen Räumen. Sie brechen um, danach wird der Raumname kleiner. Über Linien steht weißer Grund
+- Stempel, Maßketten und Verlegezeichen in kleinen Räumen im Maßstab 1:50 und 1:100
 - Beschriftung der Dachaufsicht, wo Einbauten, Module und Dachlinien dicht liegen
 - Führungslinien im Aufbautenblatt bei vielen dünnen Schichten
 - Tabellen neben der Zeichnung, Legende und Aufbauten in der rechten Spalte.

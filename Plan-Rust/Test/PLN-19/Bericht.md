@@ -57,8 +57,7 @@ Fehlende Angaben stehen am Zeichen („E-?“, „DN offen“, „Luftmenge offe
 - **Dämmung der Kanäle** fehlt im Modell und wird nicht genannt.
 - **Gebogene Wände:** Punkte daran werden nicht eingemessen und als offen gemeldet.
 - **Außerhalb des Gebäudes** liegende Punkte werden gezeichnet, aber nicht eingemessen. Dafür gibt es den Absteckplan.
-- **Durchbrüche** stehen im Aussparungsplan (PLN-15) und im Ausführungsgrundriss (PLN-13).
-- **Dichte Bäder:** Liegen viele Leitungen eng beieinander, rücken Texte in den Nachbarraum oder über eine Wand. Sie stehen dort auf weißem Grund.
+- **Durchbrüche** stehen im Rohbauplan (PLN-15).
 - **Stückliste:** `Blattangaben` hat dafür kein Feld. Sie steht deshalb als Tabelle in der Zeichnung.
 - **Türen, Fenster und Wände** sind hier nicht bemaßt, das leistet der Ausführungsgrundriss. Die Prüfung vor der Ausgabe verlangt auf diesen Blättern nur die Maße der Installationspunkte. Dafür braucht es den endgültigen Stand von PLN-18, die übernommene Basis enthält diese Prüfung noch nicht.
 - **Sprache:** Titel der Blätter gibt es in vier Sprachen, die Angaben auf dem Blatt nur auf Deutsch.
@@ -73,7 +72,6 @@ Fehlende Angaben stehen am Zeichen („E-?“, „DN offen“, „Luftmenge offe
 | Jeder Punkt eingemessen, Anzahl wie im Modell, Kettensummen | `jeder_punkt_ist_eingemessen` | bestanden |
 | Änderungen im Modell, fehlende Angaben | `angaben_folgen_dem_modell` | bestanden |
 | Legende, Schwarzweiß, Schriftgrößen | `legende_nennt_nur_was_vorkommt`, `blatt_bleibt_schwarzweiss_lesbar` | bestanden |
-| Beschriftung an Leitungen und Verteilern lesbar | `…_ist_lesbar` in [`beschriftungstest.rs`](../../src/planbuch/beschriftungstest.rs) | bestanden |
 | Auswahl und Ableitung im Planbuch | `blattarten_im_planbuch` | bestanden |
 | Dämmdicke von Hand und durch den Agenten | `daemmdicke_einer_strecke` | bestanden |
 | Prüfbilder | `Installation-Elektro`, `Installation-Sanitaer`, `Installation-Heizung`, `Installation-Lueftung` | vorbereitet, nicht aufgenommen |

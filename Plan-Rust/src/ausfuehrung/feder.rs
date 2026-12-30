@@ -16,7 +16,6 @@ use crate::planblatt::{width, Drawing, Mark};
 use crate::planbuch::blattangaben::{self as angaben, Bereich, Blattangaben, Gruppe, Legende, Messstelle, Ziel, MUSTERFELD};
 use crate::planbuch::blattarten::Verweis;
 use crate::planbuch::Source;
-use crate::text::anordnung::Spielraum;
 use eframe::egui::{pos2, vec2, Pos2, Vec2};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -167,7 +166,6 @@ impl Feder {
         if let Some(n) = self.d.namen.last_mut() {
             n.bis = self.d.marks.len();
         }
-        self.d.spielraum(Spielraum::Seiten(vec2(-seite * (6.2 + b + w), 0.)));
     }
     /// Lotrechte Höhenkette. `bis` ist der Weg zum Bauteil auf dem Papier.
     pub fn hoehenkette(&mut self, x: f32, stationen: &[f64], bis: f32, schluessel: &str) {

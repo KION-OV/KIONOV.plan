@@ -88,8 +88,6 @@ impl Editor {
         } else {
             let e = einlesen::datei(path, &self.draft.vorgabe(self.behalten))?;
             hinweise = e.meldungen;
-            // LAND-01 · Höhenversatz und vertauschte Achsen vor der Übernahme nennen.
-            hinweise.extend(self.draft.gelaende_vergleichen(&e.land));
             self.draft.land = Some(e.land);
             self.draft.work = None;
             self.draft.show_land = true;

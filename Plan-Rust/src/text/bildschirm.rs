@@ -190,8 +190,8 @@ impl Lauf {
             let (schilder, aenderungen, neu) = {
                 let shapes: Vec<&ClippedShape> = liste.all_entries().skip(von).collect();
                 let teile: Vec<Teil> = shapes.iter().map(|s| teil(s, clip)).collect();
-                let regeln = Regeln { spalt: 2., weite: 140., linie_ab: 9., grenze: self.rand.then(|| clip.shrink(3.)), rand: None, hand_halten: false, meiden: None };
-                let o = schild::ordnen(&teile, &namen, hand.as_ref(), &regeln, Some(clip), || linien(&shapes, clip).into_iter().map(Into::into).collect());
+                let regeln = Regeln { spalt: 2., weite: 140., linie_ab: 9., grenze: self.rand.then(|| clip.shrink(3.)), rand: None, hand_halten: false };
+                let o = schild::ordnen(&teile, &namen, hand.as_ref(), &regeln, Some(clip), || linien(&shapes, clip));
                 let mut aenderungen = Vec::new();
                 let (mut striche, mut oben) = (Vec::new(), Vec::new());
                 for (b, q) in o.bloecke.iter().zip(&o.plaetze) {

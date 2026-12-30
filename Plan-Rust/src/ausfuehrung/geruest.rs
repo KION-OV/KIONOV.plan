@@ -96,19 +96,8 @@ pub(super) fn geschosstitel(art: &str, book: &Book, objekt: &str) -> String {
     }
 }
 pub(super) fn umbrechen(text: &str, groesse: f32, fett: bool, breite: f32) -> Vec<String> {
-    // Eine Einheit bleibt bei ihrer Zahl.
-    let mut worte: Vec<String> = Vec::new();
-    for wort in text.split_whitespace() {
-        match worte.last_mut() {
-            Some(z) if ["m", "cm", "mm", "m²", "%"].contains(&wort) && z.ends_with(|c: char| c.is_ascii_digit()) => {
-                z.push(' ');
-                z.push_str(wort);
-            }
-            _ => worte.push(wort.to_owned()),
-        }
-    }
     let mut out: Vec<String> = Vec::new();
-    for wort in &worte {
+    for wort in text.split_whitespace() {
         match out.last_mut() {
             Some(z) if width(&format!("{z} {wort}"), groesse, fett) <= breite => {
                 z.push(' ');
@@ -124,7 +113,6 @@ pub(super) fn umbrechen(text: &str, groesse: f32, fett: bool, breite: f32) -> Ve
 }
 
 /// Zeile eines Stempels.
-#[derive(Clone)]
 pub(super) struct Zeile {
     pub text: String,
     pub groesse: f32,
@@ -323,55 +311,11 @@ impl<'a> Blatt<'a> {
         self.belegt.push(r);
         r
     }
-    /// Stempel in der Fläche: Zeilen, Mitte und Breite. Lange Zeilen brechen um,
-    /// bis der Text in einen schmalen Raum passt, danach wird der Name kleiner.
-    /// `mindest` ist die kleinste Breite, `unten` die Höhe der Zeichen darunter.
-    pub fn einpassen(&self, f: &Flaeche, mitte: Pt, z: Vec<Zeile>, mindest: f32, unten: f32) -> (Vec<Zeile>, Pos2, f32) {
-        let breite = |z: &[Zeile]| z.iter().map(|z| width(&z.text, z.groesse, z.fett)).fold(mindest, f32::max);
-        let hoch = |z: &[Zeile]| z.iter().map(|z| z.groesse * 1.4).sum::<f32>() + unten;
-        let natur = breite(&z);
-        let raum = self.ringe(f).iter().map(|r| Rect::from_points(r).width() - 2.2).fold(0., f32::max);
-        let umgebrochen = |weit: f32, klein: bool| -> Vec<Zeile> {
-            let mut neu = Vec::new();
-            for z in &z {
-                let groesse = if klein { ANGABE } else { z.groesse };
-                if width(&z.text, groesse, z.fett) <= weit {
-                    neu.push(Zeile { text: z.text.clone(), groesse, fett: z.fett });
-                } else {
-                    let texte = umbrechen(&z.text, groesse, z.fett, weit);
-                    neu.extend(texte.into_iter().map(|text| Zeile { text, groesse, fett: z.fett }));
-                }
-            }
-            neu
-        };
-        for klein in [false, true] {
-            for weit in [natur, raum, raum * 0.75, raum * 0.5] {
-                let neu = umgebrochen(weit.max(1.), klein);
-                let b = breite(&neu);
-                if let Some(ort) = self.frei(f, mitte, vec2(b, hoch(&neu))) {
-                    return (neu, ort, b);
-                }
-            }
-        }
-        // Kein Platz: umgebrochen in der Mitte, die Linien treten zurück.
-        let neu = umgebrochen(raum.max(1.), true);
-        let b = breite(&neu);
-        let ort = self.stelle(f, mitte, vec2(b, hoch(&neu)));
-        (neu, ort, b)
-    }
-    fn ringe(&self, f: &Flaeche) -> Vec<Vec<Pos2>> {
-        f.iter().filter_map(|t| t.first()).map(|r| r.iter().map(|p| self.at(punkt(*p))).collect()).collect()
-    }
     /// Freie Stelle für ein Feld in der Fläche. Reicht der Platz nicht, steht
     /// es möglichst in der Mitte.
     pub fn stelle(&self, f: &Flaeche, mitte: Pt, groesse: Vec2) -> Pos2 {
-        self.frei(f, mitte, groesse).or_else(|| self.frei(f, mitte, groesse * 0.7)).unwrap_or_else(|| {
-            let ringe = self.ringe(f);
-            ringe.iter().max_by(|a, b| flaeche(a).total_cmp(&flaeche(b))).map_or(self.at(mitte), |r| schwerpunkt(r))
-        })
-    }
-    fn frei(&self, f: &Flaeche, mitte: Pt, groesse: Vec2) -> Option<Pos2> {
-        let ringe = self.ringe(f);
+        let ringe: Vec<Vec<Pos2>> =
+            f.iter().filter_map(|t| t.first()).map(|r| r.iter().map(|p| self.at(punkt(*p))).collect()).collect();
         // Löcher im Boden oder in der Decke zählen als belegt.
         let mut frei = self.belegt.clone();
         frei.extend(f.iter().flat_map(|t| t.iter().skip(1)).map(|r| {
@@ -383,7 +327,12 @@ impl<'a> Blatt<'a> {
         let mitte = self.at(mitte);
         let mut gross: Vec<&Vec<Pos2>> = ringe.iter().collect();
         gross.sort_by(|a, b| flaeche(b).total_cmp(&flaeche(a)));
-        gross.iter().find_map(|r| platz(r, mitte, groesse, &frei))
+        gross
+            .iter()
+            .find_map(|r| platz(r, mitte, groesse, &frei))
+            .or_else(|| gross.iter().find_map(|r| platz(r, mitte, groesse * 0.7, &frei)))
+            .or_else(|| gross.first().map(|r| schwerpunkt(r)))
+            .unwrap_or(mitte)
     }
     fn geschrieben(&self, k: &Kette, z: &Zahl, i: usize) -> Option<Mass> {
         let s = k.stationen();

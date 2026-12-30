@@ -54,7 +54,6 @@ pub(super) fn wohnhaus(p: &mut Plan) {
     p.dachsicherheit = Default::default(); // BIM-26
     p.einheiten = Default::default(); // BIM-34
     p.zonen = Default::default(); // ENE-01, KUE-01
-    p.gebaeudehuelle = Default::default(); // ENE-02, ENE-03
     p.hausgruppe = Default::default(); // BIM-40
     p.flachdach = Default::default(); // BIM-25
     p.erschliessung = Default::default(); // BIM-16

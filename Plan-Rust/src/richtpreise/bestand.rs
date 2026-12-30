@@ -1,21 +1,15 @@
 //! Geladene Kataloge für alle Fächer. Ein Katalog wird einmal gelesen und
 //! danach geteilt. Rechnungen im Hintergrund greifen ohne Oberfläche zu.
-use super::{ablage, beilage, Ausgabe, Katalog};
+use super::{ablage, Ausgabe, Katalog};
 use eframe::egui::Context;
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, Ordering},
+    atomic::{AtomicU64, Ordering},
     Arc, Once, RwLock,
 };
 
 static GELADEN: RwLock<Vec<Arc<Katalog>>> = RwLock::new(Vec::new());
 static MELDUNGEN: RwLock<Vec<String>> = RwLock::new(Vec::new());
 static FASSUNG: AtomicU64 = AtomicU64::new(0);
-static LIEST_BEILAGE: AtomicBool = AtomicBool::new(false);
-
-/// Ob gerade die Dateien neben dem Programm eingelesen werden.
-pub(super) fn liest_beilage() -> bool {
-    LIEST_BEILAGE.load(Ordering::Acquire)
-}
 
 /// Katalog genau dieser Ausgabe. `None`, solange er nicht geladen ist.
 pub(crate) fn fuer(ausgabe: &Ausgabe) -> Option<Arc<Katalog>> {
@@ -59,25 +53,16 @@ pub(crate) fn anfordern(c: &Context) {
         let c = c.clone();
         std::thread::spawn(move || {
             let Ok(ordner) = ablage::ordner() else { return };
-            let melden = |text: String| MELDUNGEN.write().unwrap_or_else(|e| e.into_inner()).push(text);
             for pfad in ablage::liste(&ordner) {
                 match ablage::laden(&pfad) {
                     Ok(k) => aufnehmen(Arc::new(k)),
-                    Err(e) => melden(format!("{} · {e}", pfad.display())),
+                    Err(e) => MELDUNGEN
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(format!("{} · {e}", pfad.display())),
                 }
                 c.request_repaint();
             }
-            // KOS-04 · Amtliche Dateien neben dem Programm einmal einlesen.
-            let Some(beilage) = beilage::ordner() else { return };
-            LIEST_BEILAGE.store(true, Ordering::Release);
-            for k in beilage::einlesen(&beilage, &ordner, &alle()) {
-                match k {
-                    Ok(k) => aufnehmen(Arc::new(k)),
-                    Err(e) => melden(format!("{} · {e}", beilage.display())),
-                }
-            }
-            LIEST_BEILAGE.store(false, Ordering::Release);
-            c.request_repaint();
         });
     });
 }

@@ -47,9 +47,9 @@ Fläche 5,78 × 4,78 = 27,6284 m². Volumen × 0,20 = 5,52568 m³. Umfang 21,12 
 | Fenster | 500,00 EUR/m² |
 | Beton der Bodenplatte | 150,00 EUR/m³ |
 | Randschalung | 30,00 EUR/m² |
-| Betonstahl | 2,00 EUR/kg, angenommener Gehalt 80 kg/m³ |
+| Betonstahl | 2,00 EUR/kg, Gehalt 80 kg/m³ erst nach Eingabe |
 
-Der Außenputz gehört zum Dämmsystem und kostet nicht extra. Der Betonstahl rechnet seit [KOS-04](../KOS-04/Bericht.md) mit dem angenommenen Gehalt, bis jemand einen eigenen Wert einträgt.
+Der Außenputz gehört zum Dämmsystem und kostet nicht extra. Ohne Eingabe bleibt der Betonstahl offen.
 
 ## Kosten
 
@@ -65,7 +65,7 @@ Jeder Betrag wird je Bauteil und Position auf Cent gerundet und danach addiert.
 | Wände | 2 × 2.370,06 + 2 × 2.162,73 | 9.065,58 |
 | Fenster | 2 × 1,68 × 500 | 1.680,00 |
 | Bodenplatte ohne Stahl | 828,85 + 126,72 | 955,57 |
-| Netto ohne Betonstahl | | 11.701,15 |
+| Netto, Betonstahl offen | | 11.701,15 |
 | Betonstahl | 5,52568 × 80 × 2 | 884,11 |
 | **Netto vollständig** | | **12.585,26** |
 

@@ -482,11 +482,12 @@ fn stempel(b: &mut Blatt, f: &Feld, ueber: &Flaeche) {
         if let Some(e) = f.keil.as_ref().map(|e| &e.stand.keil) {
             z.push(klein(format!("Dämmung {} bis {} mm", b.v.zahl(e.kleinste * 1000., 0), b.v.zahl(e.groesste * 1000., 0))));
         }
+        let text: f32 = z.iter().map(|z| z.groesse * 1.4).sum();
+        let breit = z.iter().map(|z| width(&z.text, z.groesse, z.fett)).fold(18., f32::max);
         // Den Pfeil trägt bei einer Gefälledämmung jede Teilfläche selbst.
         let unten = if f.keil.is_some() { 0. } else { 14. };
         let mitte = kasten(raender(&sicht).into_iter().map(|k| k.0)).map_or(Pt::default(), |k| (k[0] + k[1]) * 0.5);
-        let (z, ort, _) = b.einpassen(&sicht, mitte, z, 18., unten);
-        let text: f32 = z.iter().map(|z| z.groesse * 1.4).sum();
+        let ort = b.stelle(&sicht, mitte, vec2(breit, text + unten));
         let oben = ort.y - (text + unten) * 0.5;
         b.fest(pos2(ort.x, oben + text * 0.5), &z);
         if unten > 0. {

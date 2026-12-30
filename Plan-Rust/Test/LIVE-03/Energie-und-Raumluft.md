@@ -36,7 +36,6 @@ Freie Wandenden, abweichende Wandhöhen und Wandstücke ohne geschlossenen Raum 
 | Zuluft | gleich groß wie die Abluft, nach Fläche auf Wohn- und Schlafräume verteilt | ohne Beleg |
 | Beheiztes Nachbarhaus | gleich warm, also 20 °C hinter der Haustrennwand | ohne Beleg, nur für den Überschlag |
 | Keller, Garage, Technik, Lager | unbeheizt | ohne Beleg |
-| Wärmebrücken | 0,10 W/(m²K) auf die Hüllfläche, bis alle Anschlüsse belegt sind | EnEV, Anlage 1 Nr. 2.5, siehe [ENE-03](../ENE-03/Waermebruecken.md) |
 
 Keine der genannten Normen lag im Original vor. Vor einer Freigabe sind die Werte dort zu prüfen.
 
@@ -46,8 +45,7 @@ Zwei Räume mit je 5,00 × 4,00 m, 2,50 m Höhe, Außenwänden, Fenster, Dach un
 
 | Größe bei −12 °C | Soll |
 |---|---|
-| Hülle und Lüftung des Gebäudes | 1125,0 W |
-| Wärmeverlust mit pauschalen Wärmebrücken (ENE-03) | 1618,5 W |
+| Wärmeverlust des Gebäudes | 1125,0 W |
 | Heizlast des Raums mit Fenster | 716,6 W |
 | Heizlast des Raums ohne Fenster | 680,4 W |
 | Fenster 1,00 m breiter | +20,9 W |
@@ -64,7 +62,7 @@ Die [Prüffälle](../../src/mitrechnung/energie/tests.rs) decken außerdem ab: f
 ## Grenzen
 
 - Heizwärmebedarf und Überhitzung rechnet PLAN nicht. Beides steht als offen in der Leiste.
-- In der Heizlast je Raum fehlen Wärmebrücken, Aufheizen und innere Gewinne wie in HEI-01. Der Wärmeverlust des Gebäudes enthält Wärmebrücken nach [ENE-03](../ENE-03/Waermebruecken.md).
+- Wärmebrücken, Aufheizen und innere Gewinne fehlen wie in HEI-01.
 - Glasdach, Lichtband, Giebel und Shedverglasung bleiben ohne belegten U-Wert offen. Der Raum darunter fehlt dann in der Summe.
 - Die Raumart folgt Stichwörtern in Name und Nutzung.
 - Für Büros und Gasträume fehlen Luftmengen, weil die Personenzahl fehlt.

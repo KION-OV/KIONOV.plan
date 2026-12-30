@@ -5,16 +5,16 @@ use super::{Bezug, R, XY};
 use std::collections::{BTreeMap, HashMap};
 use xml::reader::{EventReader, ParserConfig, XmlEvent};
 
-pub(in crate::gelaende) type Ort = [f64; 3];
+pub(super) type Ort = [f64; 3];
 #[derive(Debug, Default)]
-pub(in crate::gelaende) struct Linie {
+pub(super) struct Linie {
     pub punkte: Vec<Ort>,
     pub geschlossen: bool,
     /// Alle Punkte auf derselben Höhe, wie bei einer Höhenlinie.
     pub hoehenlinie: bool,
 }
 #[derive(Debug, Default)]
-pub(in crate::gelaende) struct Roh {
+pub(super) struct Roh {
     pub format: &'static str,
     /// Punkte mit ihrer Kennung aus der Datei.
     pub punkte: Vec<(String, Ort)>,
@@ -26,16 +26,10 @@ pub(in crate::gelaende) struct Roh {
     pub raster: Option<Raster>,
     pub bezug: Option<Bezug>,
     pub meldungen: Vec<String>,
-    /// LAND-01 · Vermessungspunkte neben einer Fläche. Sie gehören nicht zum Netz.
-    pub fest: Vec<(String, Ort)>,
-    /// LAND-01 · Höhensystem im Wortlaut der Datei.
-    pub hoehensystem: String,
-    /// LAND-01 · Die Datei nennt keine Einheit.
-    pub ohne_einheit: bool,
 }
 /// Höhen in Zeilen von Süden nach Norden.
 #[derive(Debug, Clone)]
-pub(in crate::gelaende) struct Raster {
+pub(super) struct Raster {
     pub ecke: XY,
     pub weite: f64,
     pub spalten: usize,
@@ -81,7 +75,7 @@ impl Raster {
 }
 
 pub(in crate::gelaende) const ENDUNGEN: [&str; 6] = ["xml", "landxml", "dxf", "xyz", "txt", "asc"];
-pub(in crate::gelaende) fn lesen(endung: &str, text: &str) -> R<Roh> {
+pub(super) fn lesen(endung: &str, text: &str) -> R<Roh> {
     match endung.to_ascii_lowercase().as_str() {
         "xml" | "landxml" => landxml(text),
         "dxf" => dxf(text),
@@ -140,7 +134,6 @@ fn landxml(text: &str) -> R<Roh> {
                     "imperial" => return Err("LandXML in Fuß. Bitte in Metern ausgeben.".into()),
                     "metric" => einheit = a.get("linearunit").cloned(),
                     "coordinatesystem" => {
-                        roh.hoehensystem = a.get("verticaldatum").cloned().unwrap_or_default();
                         let code = a.get("epsgcode").map(|c| format!("EPSG:{}", c.trim()));
                         match code.as_deref().map(Bezug::erkennen) {
                             Some(Ok(b)) => roh.bezug = Some(b.bezug),
@@ -245,11 +238,9 @@ fn landxml(text: &str) -> R<Roh> {
     }
     match einheit.as_deref().map(str::to_ascii_lowercase).as_deref() {
         Some("meter") => {}
-        None => {
-            roh.ohne_einheit = true;
-            roh.meldungen
-                .push("Ohne Einheit in der Datei, als Meter gelesen.".into());
-        }
+        None => roh
+            .meldungen
+            .push("Ohne Einheit in der Datei, als Meter gelesen.".into()),
         Some(u) => {
             return Err(format!(
                 "LandXML in der Einheit {u}. Bitte in Metern ausgeben."
@@ -277,7 +268,7 @@ fn landxml(text: &str) -> R<Roh> {
                 mehrzahl(roh.punkte.len(), "Vermessungspunkt", "Vermessungspunkte")
             ));
         }
-        roh.fest = std::mem::replace(&mut roh.punkte, ecken);
+        roh.punkte = ecken;
         if roh.dreiecke.is_empty() {
             roh.punkte.extend(lose);
         }
@@ -349,7 +340,6 @@ fn dxf(text: &str) -> R<Roh> {
     }
     let m = faktor.unwrap_or(1.);
     if faktor.is_none() {
-        roh.ohne_einheit = true;
         roh.meldungen
             .push("Ohne Einheit in der Datei, als Meter gelesen.".into());
     }
@@ -474,7 +464,6 @@ fn dxf(text: &str) -> R<Roh> {
 fn xyz(text: &str) -> R<Roh> {
     let mut roh = Roh {
         format: "XYZ",
-        ohne_einheit: true,
         ..Default::default()
     };
     let mut kopf = false;
@@ -604,7 +593,6 @@ fn asc(text: &str) -> R<Roh> {
         .collect();
     Ok(Roh {
         format: "ASC-Raster",
-        ohne_einheit: true,
         raster: Some(Raster {
             ecke,
             weite,

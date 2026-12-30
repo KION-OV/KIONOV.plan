@@ -266,9 +266,6 @@ fn bauteile(d: &mut Drawing, stelle: &Papier, p: &[Position], w: Werkstoff) {
             let quer = ring.first().map_or(0., |q| (*q - a).length());
             let ort = mitte + crate::ausfuehrung::stift::oben(u) * (quer + 1.9);
             nummer(d, ort, &pos.nr, u.angle(), schluessel, mitte);
-            // Die Nummer gleitet am Stab entlang und bleibt damit zugeordnet.
-            let rest = 2. * a.distance(mitte).min(b.distance(mitte));
-            d.gleiten(u, rest, width(&pos.nr, ANGABE, true));
         }
     }
 }

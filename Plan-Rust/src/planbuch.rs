@@ -40,7 +40,6 @@ mod revisionsprobe; // PLN-11
 mod schnittlinie; // PLN-05
 mod sprache;
 mod stand; // PLN-05
-pub(crate) mod uebergabe; // PLN-12, KOD-07
 mod uebersicht; // PLN-18
 mod vergleich; // PLN-11
 mod vorpruefung; // PLN-18
@@ -64,8 +63,6 @@ pub(crate) fn pdf(doc: &Doc, book: &Book) -> Result<Vec<u8>, String> {
 mod ableitungstest; // PLN-05
 #[cfg(test)]
 mod ausfuehrungstest; // PLN-18
-#[cfg(test)]
-mod beschriftungstest; // PLN-13 bis PLN-19
 #[cfg(test)]
 mod grundrisstest; // PLN-13
 #[cfg(test)]

@@ -525,11 +525,3 @@ fn punkt_im_loch_liegt_ausserhalb() {
     let drin = |x: f64| enthaelt(&f, Pt::new(x, 2.));
     assert!(drin(0.5) && !drin(2.) && drin(3.5) && !drin(5.));
 }
-
-/// Bei 1 mm Breite steht jedes Wort allein. Zahl und Einheit bleiben zusammen.
-#[test]
-fn einheit_bleibt_beim_umbruch_bei_ihrer_zahl() {
-    let z = |t: &str| super::geruest::umbrechen(t, 2.5, false, 1.);
-    assert_eq!(z("Rohbau licht 2,73 m"), ["Rohbau", "licht", "2,73 m"]);
-    assert_eq!(z("Raum m 1,92 m²"), ["Raum", "m", "1,92 m²"]);
-}
