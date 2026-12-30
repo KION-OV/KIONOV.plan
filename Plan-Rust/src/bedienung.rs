@@ -185,6 +185,7 @@ impl Plan {
             || self.help_open
             || self.voice.open
             || self.analysis.open
+            || self.gebaeudehuelle.fenster
             || self.office.open
             || self.regeln.open // EUR-03
             || self.entwaesserung.open // REG-01
@@ -480,7 +481,7 @@ impl Plan {
     }
     fn header(&mut self, c: &Context) {
         self.workspace_ui(c);
-        if self.tech.open
+        if self.fachraum() || self.tech.open
             || self.tragwerk.open // STR-12
             || self.out.open
             || self.st.open
@@ -649,7 +650,9 @@ impl Plan {
                     .show(c, |ui| self.preparation_row(ui));
             }
         }
-        if self.tragwerk.open {
+        if self.fachraum() {
+            CentralPanel::default().frame(Frame::new().fill(PAPER)).show(c, |_| {});
+        } else if self.tragwerk.open {
             self.tragwerk_ui(c) // STR-12
         } else if self.tech.open {
             self.technik_ui(c)
@@ -726,6 +729,7 @@ impl Plan {
         self.dachsicherheit_ui(c); // BIM-26
         self.lastabtrag_ui(c); // STR-09
         self.stabmodell_ui(c); // STR-02, STR-05
+        self.huelle_fenster(c); // ENE-02, ENE-03
         self.entscheidungen_ui(c); // LIVE-04
         self.erschliessung_ui(c); // BIM-16
         self.raumtypen_ui(c); // BIM-35
@@ -879,7 +883,6 @@ impl Plan {
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
             self.zonen_fenster(c); // ENE-01, KUE-01
-            self.huelle_fenster(c); // ENE-02, ENE-03
             self.listen_fenster(c); // PLN-08
             self.leistungen_fenster(c); // PLN-09
             self.fortschreibung_fenster(c); // PLN-10

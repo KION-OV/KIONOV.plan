@@ -11,7 +11,7 @@ mod lastabtragsbild; // STR-09
 mod tuerbild; // BIM-39
 mod ausbaubild; // BIM-41
 mod hausgruppebild; // BIM-40
-mod cae;
+pub(crate) mod cae;
 mod referenzbild; // BIM-20
 mod umbaubild; // BIM-31
 mod hotelbild; // BIM-28
@@ -290,15 +290,19 @@ fn verdeckt(name: &str, p: &Plan) -> bool {
     p.konto.showing() && !matches!(name, "Konto" | ERSTSTART)
 }
 pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
-    let cae=std::env::args_os().any(|a|a=="--cae-probe");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join(if cae {"target/CAE"}else{"Test/Fenster"})
+        .join("Test/Fenster")
         .join(env!("CARGO_PKG_VERSION"))
         .join(
             Window::settings()
                 .and_then(|w| w.scale)
                 .map_or_else(|| width.to_string(), |s| format!("{width}-{s}")),
         );
+    let cae = std::env::args_os().any(|a| a == "--cae-probe");
+    let dir = if cae {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/CAE")
+            .join(env!("CARGO_PKG_VERSION")).join(dir.file_name().unwrap())
+    } else { dir };
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
     startzustand(p);
     if cae {cae::screen(p,0,width);}
@@ -622,6 +626,9 @@ impl Plan {
         }
         if !r.awaiting {
             r.frames += 1;
+            if r.cae && r.index==0 && std::env::args_os().any(|a|a=="--cae-fenster"){
+                if cae::fenster(self,c,r.frames,&r.dir){return true}
+            }
             if r.frames > if r.index >= bedienbild::START { 24 } else { 5 }
                 && (!matches!(r.index,147..=159|184..=196) || self.studio.settled())
                 && (!matches!(
@@ -713,6 +720,9 @@ impl Plan {
             }
             if matches!(r.index,147..=159|184..=196) {
                 crate::atelier::record(self, r.index, &r.dir).expect("Bildbeleg");
+            }
+            if r.cae && r.index<=1{
+                cae::masse(self,&r.dir,r.index);
             }
             let file = std::fs::File::create(r.dir.join(format!("{name}.png"))).unwrap();
             let mut out = png::Encoder::new(

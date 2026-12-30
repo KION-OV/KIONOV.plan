@@ -146,3 +146,122 @@ impl Editor {
         false
     }
 }
+
+impl Editor {
+    pub(crate) fn baum(&mut self, ui: &mut Ui) {
+        ui.label(bold("Geschosse und Zonen", 13.));
+        let Some((_, book)) = &self.base else { return };
+        for g in 0..book.house.as_ref().map_or(1, |h| h.levels.len()) {
+            let aktiv = self.floor == g;
+            CollapsingHeader::new(book.level_name(g))
+                .id_salt(("Zonen", g))
+                .default_open(aktiv)
+                .show(ui, |ui| {
+                    for (i, z) in self
+                        .model
+                        .zones
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, z)| z.floor == g)
+                    {
+                        let a = ui.add(SelectableLabel::new(aktiv && self.choice == i, &z.name));
+                        if a.on_hover_text(format!("{} · {} m²", z.usage, dec(z.area, 2)))
+                            .clicked()
+                        {
+                            self.floor = g;
+                            self.choice = i;
+                            self.suche.clear();
+                            if self.tab > 2 {
+                                self.tab = 0;
+                            }
+                        }
+                    }
+                });
+        }
+    }
+}
+
+pub(super) fn extrafenster(c: &Context, e: &mut Editor, titel: &str) {
+    if !e.liste_frei {
+        return;
+    }
+    c.show_viewport_immediate(
+        ViewportId::from_hash_of("PLAN-Zonen"),
+        crate::rahmen::arbeitsraum::zweites_fenster(format!("{titel} · Räume"), [820., 610.]),
+        |ctx, klasse| {
+            if klasse == ViewportClass::Embedded || ctx.input(|i| i.viewport().close_requested()) {
+                e.liste_frei = false;
+                return;
+            }
+            CentralPanel::default()
+                .frame(Frame::new().fill(WHITE).inner_margin(10))
+                .show(ctx, |ui| {
+                    crate::rahmen::arbeitsraum::leiste(ui, titel, "Planmodell", |ui| {
+                        if ui.button("Andocken").clicked() {
+                            e.liste_frei = false;
+                        }
+                    });
+                    raumliste(ui, e, (ui.available_height() - 64.).max(80.));
+                });
+        },
+    );
+}
+
+/// Lokale Bezugsflächen bewusst getrennt vom Gebäudevergleich.
+pub(super) fn raumbezug(ui: &mut Ui, e: &mut Editor) {
+    let Some(z) = e.model.zones.get(e.choice).filter(|z| z.floor == e.floor) else {
+        return;
+    };
+    ui.add_space(12.);
+    crate::rahmen::arbeitsraum::leiste(ui, "Bezugsflächen", &z.name, |ui| {
+        if ui.button("Zur Zone").clicked() {
+            e.tab = 0;
+        }
+    });
+    ui.label(
+        bold(
+            format!("{} · {} · {} m²", z.name, z.usage, dec(z.area, 2)),
+            13.,
+        )
+        .color(TEAL),
+    );
+    ui.label(txt("Planmodell · Wandachsen. Die Eingaben rechts gelten für das Gebäude. Bauteile im Plan öffnen, um die Geometrie zu ändern."));
+    let frei = !e.pending();
+    Grid::new("Zone im Vergleich")
+        .striped(true)
+        .min_col_width(56.)
+        .spacing([14., 5.])
+        .show(ui, |ui| {
+            for s in ["Objekt", "Grenze", "Brutto [m²]", "Opak [m²]", "Winkel"] {
+                ui.label(bold(s, 12.));
+            }
+            ui.end_row();
+            for f in e.model.faces.iter().filter(|f| f.from == e.choice) {
+                let mut objekt = |ui: &mut Ui, id, titel: String| {
+                    if ui
+                        .add_enabled(frei, Button::new(titel))
+                        .on_disabled_hover_text("Entwurf zuerst übernehmen oder verwerfen.")
+                        .on_hover_text("Im Modell bearbeiten")
+                        .clicked()
+                    {
+                        e.zeige = Some((z.floor, id));
+                    }
+                };
+                objekt(ui, f.wall, format!("W{}", f.wall));
+                ui.add_sized(
+                    [116., 20.],
+                    Label::new(f.to.map_or("außen", |i| e.model.zones[i].name.as_str())).truncate(),
+                );
+                ui.label(dec(f.gross, 2));
+                ui.label(dec(f.opaque, 2));
+                ui.label(format!("{}°", dec(f.plan_angle_deg, 0)));
+                ui.end_row();
+                for o in &f.openings {
+                    objekt(ui, o.id, format!("{} {}", crate::app::name(o.kind), o.id));
+                    ui.label(format!("in W{}", f.wall));
+                    ui.label(dec(o.area, 2));
+                    ui.end_row();
+                }
+            }
+        });
+}

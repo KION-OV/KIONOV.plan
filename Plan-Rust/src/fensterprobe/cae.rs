@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 7] = [
+pub(super) const NAMEN: [&str; 8] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -11,6 +11,7 @@ pub(super) const NAMEN: [&str; 7] = [
     "Buero-Vergleich",
     "Buero-Traeger",
     "Buero-beweglich",
+    "Wohnhaus-Anschluesse",
 ];
 
 pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
@@ -55,7 +56,133 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
         }
         5 => stabmodellbild::screen(p, 0),
         6 => stabmodellbild::screen(p, 2),
+        7 => {
+            super::huellenbild::screen(p, 1);
+            let stand = p.gebaeudehuelle.stand().expect("Hüllstand");
+            assert!(!stand.anschluesse.is_empty());
+            if let Some(a) = stand
+                .anschluesse
+                .iter()
+                .find(|a| a.bauteil().is_some_and(|(_, id)| id == 13))
+            {
+                p.gebaeudehuelle.zeigen(1, Some(a.typ.clone()));
+            }
+        }
         _ => return,
     }
     p.notice = None;
+}
+
+use eframe::egui::{Context, Event, Id, Key, Modifiers, ViewportClass, ViewportId};
+use std::path::Path;
+
+/// Eframe reicht raw_input_hook nur an das Hauptfenster durch. Für das
+/// unmittelbare Fenster erfolgt die Tasteneingabe daher in dessen eigenem
+/// Ereignisstrom, noch vor der Auswertung durch die Tabelle.
+pub(crate) fn eingabe(c: &Context, klasse: ViewportClass) {
+    let id = Id::new("Fensterprobe.Tabelle");
+    let Some(key) = c.data_mut(|d| {
+        let key = d.get_temp::<Key>(id);
+        if key.is_some() {
+            d.remove::<Key>(id);
+        }
+        key
+    }) else {
+        return;
+    };
+    assert!(klasse == ViewportClass::Immediate);
+    assert_ne!(c.viewport_id(), ViewportId::ROOT);
+    let modifiers = if key == Key::Enter {
+        Modifiers::CTRL
+    } else {
+        Modifiers::NONE
+    };
+    c.input_mut(|i| {
+        i.events.push(Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers,
+        })
+    });
+}
+
+pub(super) fn fenster(p: &mut Plan, c: &Context, n: usize, dir: &Path) -> bool {
+    let id = Id::new("Fensterprobe.Tabelle");
+    let ort = id.with("Kamera");
+    match n {
+        4 => {
+            assert_eq!(p.sel, Some(13));
+            p.anordnung_merke(c);
+            let bytes = serde_json::to_vec(&p.workspace.anordnung).unwrap();
+            std::fs::write(dir.join("Arbeitsplatz.json"), bytes).unwrap();
+            p.rahmen.cae.daten = Some(true);
+            p.rahmen.cae.separat = true;
+        }
+        6 => c.data_mut(|d| d.insert_temp(id, Key::ArrowDown)),
+        8 => {
+            assert!(
+                p.sel.is_some() && p.sel != Some(13),
+                "Auswahl im zweiten Fenster"
+            );
+            c.data_mut(|d| d.insert_temp(id, Key::Enter));
+        }
+        10 => {
+            assert!(!p.rahmen.cae.separat, "Zurück im Hauptfenster");
+            p.letzte_auswahl();
+            assert_eq!(p.sel, Some(13));
+            p.rahmen.cae.separat = true;
+            p.rahmen.cae.detail = true;
+            p.rahmen.cae.detail_frei = true;
+        }
+        13 => {
+            p.fenster_zurueck();
+            assert!(!p.rahmen.cae.separat && !p.rahmen.cae.detail_frei);
+            p.workspace.anordnung = Default::default();
+            p.anordnen(c, true);
+            assert!(!p.rahmen.cae.detail);
+            p.workspace.anordnung =
+                serde_json::from_slice(&std::fs::read(dir.join("Arbeitsplatz.json")).unwrap())
+                    .unwrap();
+            p.anordnen(c, false);
+        }
+        17 => {
+            c.data_mut(|d| d.insert_temp(ort, (p.center, p.scale)));
+            if p.section.panes.anordnung().1 {
+                p.section.panes.maximieren(true);
+            }
+        }
+        20 => {
+            p.section.panes.alle_zeigen();
+        }
+        24 => {
+            let (mitte, skala) = c
+                .data(|d| d.get_temp::<(crate::kern::Pt, f32)>(ort))
+                .unwrap();
+            assert_eq!(p.sel, Some(13));
+            assert!(
+                p.center.dist(mitte) < 0.001 && (skala - p.scale).abs() < 0.01,
+                "Kamera nach Rückkehr"
+            );
+            std::fs::write(dir.join("Fenster.txt"),format!("Viewport Immediate · Auswahl per Pfeiltaste · Strg+Enter · F13 · Rückholen und Layout · Kamera {skala} · Dreiteilung {}",p.section.panes.anordnung().1)).unwrap();
+        }
+        _ => {}
+    }
+    n < 25
+}
+
+pub(super) fn masse(p: &Plan, dir: &Path, ix: usize) {
+    let ziele = &p.masse.ziele;
+    for (j, (r, _)) in ziele.iter().enumerate() {
+        assert!(
+            !ziele[..j].iter().any(|(s, _)| s.intersects(*r)),
+            "Überlappende Maßtexte"
+        );
+    }
+    std::fs::write(
+        dir.join(format!("Masse-{ix}.txt")),
+        format!("{} Maßkapseln ohne Überschneidung", ziele.len()),
+    )
+    .unwrap();
 }

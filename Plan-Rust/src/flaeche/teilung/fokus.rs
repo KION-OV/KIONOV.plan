@@ -45,7 +45,7 @@ impl Plan {
                 .on_hover_text("Zurück zur geteilten Ansicht")
                 .clicked()
             {
-                p.einzeln = Some(false);
+                p.alle_zeigen();
             }
         });
         let flaeche = ui.available_rect_before_wrap();

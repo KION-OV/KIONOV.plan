@@ -120,6 +120,9 @@ impl Plan {
                         self.section.fit()
                     }
                 }
+                if is_model && u.available_width() > 106. && u.button("Maximieren").clicked() {
+                    self.section.panes.maximieren(true);
+                }
                 if !is_model && u.available_width() > 84. && u.button("Vollbild").clicked() {
                     self.open_section();
                 }

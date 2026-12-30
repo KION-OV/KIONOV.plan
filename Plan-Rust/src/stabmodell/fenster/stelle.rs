@@ -93,3 +93,203 @@ pub(super) fn stab(ui: &mut Ui, v: &Verlauf, id: Id, ix: usize, lager: &[f64]) {
     markieren(ui, &a, innen, v, id, ix, y);
     a.on_hover_text("Auf den Stab klicken oder ziehen, um die berechnete Station zu wählen.");
 }
+
+impl Editor {
+    pub(crate) fn baum(&mut self, ui: &mut Ui, book: &Book, revision: [u64; 2]) {
+        ui.label(bold("Stabmodell", 14.));
+        if self.ueberholt(revision) {
+            ui.label("Aktualisierung läuft …");
+            return;
+        }
+        let Some((_, Ok(Some(modelle)))) = &self.stand else {
+            return;
+        };
+        for (ix, m) in modelle.iter().enumerate() {
+            let teile = m.bauteile();
+            CollapsingHeader::new(book.level_name(m.geschoss))
+                .id_salt(("System", ix))
+                .default_open(true)
+                .show(ui, |ui| {
+                    for b in teile {
+                        if ui
+                            .add_enabled(
+                                self.formular.is_none(),
+                                SelectableLabel::new(self.bauteil == b, kennung(b)),
+                            )
+                            .clicked()
+                        {
+                            self.bauteil = b.into();
+                        }
+                    }
+                });
+        }
+    }
+}
+
+fn index(ui: &Ui, key: Id, v: &Verlauf) -> usize {
+    let ende = v.stationen.len().saturating_sub(1);
+    ui.data(|d| d.get_temp::<usize>(key))
+        .unwrap_or(ende / 2)
+        .min(ende)
+}
+
+pub(super) fn tabelle(ui: &mut Ui, m: &Modell, teil: &str, fall: usize, h: f32) {
+    let Some(v) = m
+        .werte()
+        .and_then(|w| w.verlaeufe.get(teil))
+        .filter(|v| !v.stationen.is_empty())
+    else {
+        return;
+    };
+    let key = id(m, teil);
+    let ix = index(ui, key, v);
+    let traeger = m.auflagerstellen.contains_key(teil);
+    let g = if traeger { TRAEGER } else { STUETZE };
+    crate::rahmen::arbeitsraum::leiste(ui, "Stationen", FAELLE[fall], |ui| {
+        if ui
+            .button("Stelle merken")
+            .on_hover_text("Station mit Lastfall für dieses Bauteil merken")
+            .clicked()
+        {
+            ui.data_mut(|d| d.insert_temp(key.with("Vergleich"), (ix, fall)));
+        }
+    });
+    let sprung = ui.data_mut(|d| {
+        let k = key.with("sichtbar");
+        let vorher = d.get_temp::<usize>(k);
+        d.insert_temp(k, ix);
+        vorher != Some(ix)
+    });
+    let hoch = (h - 66.).max(78.);
+    let mut scroll = ScrollArea::vertical()
+        .id_salt("Stationen")
+        .max_height(hoch)
+        .auto_shrink([false, false]);
+    if sprung {
+        scroll = scroll.vertical_scroll_offset((ix as f32 * 23. - hoch * 0.5).max(0.));
+    }
+    let reihe = |ui: &mut Ui, werte: [String; 5], aktiv: bool, kopf: bool| {
+        let (r, a) = ui.allocate_exact_size(
+            vec2(ui.available_width(), 23.),
+            if kopf { Sense::hover() } else { Sense::click() },
+        );
+        let p = ui.painter();
+        if aktiv || kopf || a.hovered() {
+            p.rect_filled(r, 0, if aktiv { SOFT } else { PAPER });
+        }
+        for (j, text) in werte.iter().enumerate() {
+            let x = r.left() + r.width() * (j + 1) as f32 / 5.;
+            let z = Rect::from_min_max(pos2(x - r.width() / 5., r.top()), pos2(x, r.bottom()));
+            p.with_clip_rect(z.intersect(ui.clip_rect())).text(
+                pos2(x - 6., r.center().y),
+                Align2::RIGHT_CENTER,
+                text,
+                if aktiv || kopf {
+                    sem(12.)
+                } else {
+                    FontId::proportional(12.)
+                },
+                if aktiv { TEAL } else { INK },
+            );
+        }
+        a
+    };
+    let namen = if traeger {
+        ["x [m]", "V [kN]", "M [kNm]", "w [mm]", "N [kN]"]
+    } else {
+        ["x [m]", "N [kN]", "M₁ [kNm]", "M₂ [kNm]", "w [mm]"]
+    };
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.;
+        reihe(ui, namen.map(String::from), false, true);
+        scroll.show_rows(ui, 23., v.stationen.len(), |ui, bereich| {
+            for j in bereich {
+                let s = &v.stationen[j];
+                let seite = if j > 0 && s.x == v.stationen[j - 1].x {
+                    "+"
+                } else if v.stationen.get(j + 1).is_some_and(|n| s.x == n.x) {
+                    "−"
+                } else {
+                    ""
+                };
+                let zellen = std::array::from_fn(|k| {
+                    if k == 0 {
+                        format!("{}{seite}", zahl(s.x, 3))
+                    } else {
+                        zahl((g[k - 1].2)(&s.werte[fall]), 2)
+                    }
+                });
+                if reihe(ui, zellen, ix == j, false).clicked() {
+                    ui.data_mut(|d| d.insert_temp(key, j));
+                    ui.ctx().request_repaint();
+                }
+            }
+        });
+    });
+}
+
+pub(super) fn vergleich(ui: &mut Ui, m: &Modell, teil: &str, fall: usize) {
+    let Some(v) = m
+        .werte()
+        .and_then(|w| w.verlaeufe.get(teil))
+        .filter(|v| !v.stationen.is_empty())
+    else {
+        return;
+    };
+    let key = id(m, teil);
+    let ix = index(ui, key, v);
+    let s = &v.stationen[ix];
+    let merk = key.with("Vergleich");
+    let alt = ui
+        .data(|d| d.get_temp::<(usize, usize)>(merk))
+        .filter(|(j, f)| *j < v.stationen.len() && *f < FAELLE.len());
+    ui.separator();
+    ui.horizontal_wrapped(|ui| {
+        ui.label(bold(format!("{} · x = {} m", kennung(teil), zahl(s.x, 3)), 14.).color(TEAL));
+        if ui.button("Stelle merken").clicked() {
+            ui.data_mut(|d| d.insert_temp(merk, (ix, fall)));
+        }
+        if alt.is_some() && ui.small_button("Lösen").clicked() {
+            ui.data_mut(|d| d.remove::<(usize, usize)>(merk));
+        }
+    });
+    ui.label(txt(format!(
+        "{} · L = {} m",
+        FAELLE[fall],
+        zahl(v.laenge(), 3)
+    )));
+    if let Some((j, f)) = alt {
+        ui.label(txt(format!(
+            "Gemerkt · {} · x = {} m",
+            FAELLE[f],
+            zahl(v.stationen[j].x, 3)
+        )));
+    }
+    Grid::new("Stabvergleich")
+        .striped(true)
+        .spacing([14., 4.])
+        .show(ui, |ui| {
+            for s in ["Größe", "Auswahl", "Gemerkt", "Differenz"] {
+                ui.label(bold(s, 12.));
+            }
+            ui.end_row();
+            for (name, einheit, wert, _) in if m.auflagerstellen.contains_key(teil) {
+                TRAEGER
+            } else {
+                STUETZE
+            } {
+                let a = wert(&s.werte[fall]);
+                ui.label(format!("{name} [{einheit}]"));
+                ui.label(zahl(a, 2));
+                if let Some((j, f)) = alt {
+                    let b = wert(&v.stationen[j].werte[f]);
+                    ui.label(zahl(b, 2));
+                    ui.label(zahl(a - b, 2));
+                } else {
+                    ui.label("–");
+                    ui.label("–");
+                }
+                ui.end_row();
+            }
+        });
+}

@@ -11,6 +11,9 @@ pub(crate) struct Arbeitsplatz {
     pub baum: Option<bool>,
     pub daten: Option<bool>,
     pub detail: bool,
+    pub detail_frei: bool,
+    pub innenansicht: bool,
+    pub funktionen: bool,
     pub separat: bool,
     pub rollen: bool,
     pub tragliste: crate::tragangaben::Liste,
@@ -18,6 +21,8 @@ pub(crate) struct Arbeitsplatz {
     art: Option<Kind>,
     vergleich: Option<Merkstand>,
     nur_liste: bool,
+    raumstand: Option<[u64; 2]>,
+    wandraeume: std::collections::HashMap<u32, String>,
     letzte_zeile: Option<u32>,
     letzter_ast: Option<u32>,
     zurueck: Option<(usize, Option<String>, Pt, f32)>,
@@ -84,7 +89,7 @@ fn zeile(ui: &mut Ui, spalten: &[(&str, f32)], aktiv: bool, kopf: bool) -> Respo
     }
     let mut x = r.left();
     for (j, (s, b)) in spalten.iter().enumerate() {
-        let rechts = j >= 3;
+        let rechts = (3..=8).contains(&j);
         let pos = pos2(if rechts { x + b - 9. } else { x + 8. }, r.center().y);
         let zelle = Rect::from_min_size(pos2(x, r.top()), vec2(*b, r.height()));
         p.with_clip_rect(zelle.intersect(ui.clip_rect())).text(
@@ -231,7 +236,7 @@ impl Plan {
     }
     pub(crate) fn objektbaum(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(bold("Projekt", 14.));
+            ui.label(bold("Projekt", 14.).color(WHITE));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
                     .small_button("×")
@@ -325,9 +330,9 @@ impl Plan {
                     };
                     CollapsingHeader::new(
                         bold(format!("{titel}  ·  {hoehe}"), 13.).color(if ix == aktiv {
-                            TEAL
+                            AQUA
                         } else {
-                            INK
+                            WHITE
                         }),
                     )
                     .id_salt(("Geschoss", &self.book.meta.uid, ix))
@@ -385,12 +390,6 @@ impl Plan {
                                 });
                         }
                     });
-                }
-                if filter.is_empty() {
-                    ui.separator();
-                    self.projektbrowser(ui);
-                } else if !self.doc.items.iter().any(|i| treffer(i, &filter)) {
-                    ui.label(txt("Filter leeren für alle Projektfunktionen."));
                 }
             });
         if let Some((ix, id)) = raum {
@@ -482,16 +481,19 @@ impl Plan {
             if self.rahmen.cae.separat {
                 c.show_viewport_immediate(
                     ViewportId::from_hash_of("PLAN-Modellwerte"),
-                    ViewportBuilder::default()
-                        .with_title(format!("{} · Modellwerte", self.title))
-                        .with_inner_size([1080., 560.])
-                        .with_min_inner_size([480., 240.]),
+                    super::arbeitsraum::zweites_fenster(
+                        format!("{} · Modellwerte", self.title),
+                        [1080., 560.],
+                    ),
                     |ctx, klasse| {
                         if klasse == ViewportClass::Embedded {
                             self.rahmen.cae.separat = false;
                             return;
                         }
-                        if ctx.input(|i| i.viewport().close_requested()) {
+                        crate::fensterprobe::cae::eingabe(ctx, klasse);
+                        if ctx.input(|i| i.viewport().close_requested())
+                            || ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::Enter))
+                        {
                             self.rahmen.cae.separat = false;
                         }
                         CentralPanel::default()
@@ -515,7 +517,26 @@ impl Plan {
             }
         }
         if self.rahmen.cae.detail {
-            if c.available_rect().width() > 760. {
+            if self.rahmen.cae.detail_frei {
+                c.show_viewport_immediate(
+                    ViewportId::from_hash_of("PLAN-Detail"),
+                    super::arbeitsraum::zweites_fenster(
+                        format!("{} · Öffnungsdetail", self.title),
+                        [650., 760.],
+                    ),
+                    |ctx, klasse| {
+                        if klasse == ViewportClass::Embedded
+                            || ctx.input(|i| i.viewport().close_requested())
+                        {
+                            self.rahmen.cae.detail_frei = false;
+                            return;
+                        }
+                        CentralPanel::default()
+                            .frame(Frame::new().fill(WHITE).inner_margin(10))
+                            .show(ctx, |ui| self.oeffnungsdetail(ui, false));
+                    },
+                );
+            } else if c.available_rect().width() > 760. {
                 let max = c.available_rect().width() * 0.48;
                 SidePanel::right("Öffnungsdetail")
                     .resizable(true)
@@ -540,15 +561,25 @@ impl Plan {
         }
     }
     fn oeffnungsdetail(&mut self, ui: &mut Ui, angedockt: bool) {
-        if angedockt {
-            ui.horizontal(|ui| {
-                ui.label(bold("Öffnung · Innenansicht", 14.));
-                if ui.small_button("×").clicked() {
-                    self.rahmen.cae.detail = false;
-                }
-            });
-            ui.separator();
-        }
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.rahmen.cae.innenansicht, false, "Schnitt");
+            ui.selectable_value(&mut self.rahmen.cae.innenansicht, true, "Innenansicht");
+            if !ui.ctx().embed_viewports()
+                && ui
+                    .small_button(if self.rahmen.cae.detail_frei {
+                        "Andocken"
+                    } else {
+                        "Zweitfenster"
+                    })
+                    .clicked()
+            {
+                self.rahmen.cae.detail_frei ^= true;
+            }
+            if angedockt && ui.small_button("×").clicked() {
+                self.rahmen.cae.detail = false;
+            }
+        });
+        ui.separator();
         let Some(i) = self
             .sel
             .and_then(|id| find(&self.doc, id))
@@ -576,6 +607,13 @@ impl Plan {
             )
             .color(TEAL),
         );
+        if !self.rahmen.cae.innenansicht {
+            ScrollArea::vertical()
+                .id_salt("Schnitt")
+                .auto_shrink([false, false])
+                .show(ui, |ui| super::anschluss::schnitt(ui, &self.book, i, w, a));
+            return;
+        }
         let (r, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         if r.height() > 90. {
             crate::oeffnung::ansicht::ansicht(&ui.painter_at(r), r, i, w, a);
@@ -693,12 +731,42 @@ impl Plan {
                         } else {
                             "Zweitfenster"
                         })
+                        .on_hover_text(
+                            "Im Zweitfenster mit ↑ und ↓ wählen, mit Strg+Enter andocken",
+                        )
                         .clicked()
                 {
                     self.rahmen.cae.separat ^= true;
                 }
             });
         });
+        // Die erkannten Räume ändern sich nur mit dem Modell. Bei einer
+        // durchlaufenden Wand sind alle angrenzenden Räume aufgeführt.
+        if self.rahmen.cae.raumstand != Some(revision) {
+            let liste = &mut self.rahmen.cae.wandraeume;
+            liste.clear();
+            for ix in 0..self.book.house.as_ref().map_or(1, |h| h.levels.len()) {
+                let doc = self
+                    .book
+                    .house
+                    .as_ref()
+                    .map_or(&self.doc, |h| h.doc(&self.doc, ix));
+                let raeume = crate::raeume::im_projekt(doc, &self.book, ix);
+                for (raum, stempel) in raeume
+                    .iter()
+                    .zip(crate::raumdaten::stamps(&self.book, ix, &raeume))
+                {
+                    for id in &raum.waende {
+                        let text = liste.entry(*id).or_default();
+                        if !text.is_empty() {
+                            text.push_str(" · ");
+                        }
+                        text.push_str(&stempel.info.label());
+                    }
+                }
+            }
+            self.rahmen.cae.raumstand = Some(revision);
+        }
         let mut zeilen = Vec::new();
         let mut ziel = None;
         for g in 0..self.book.house.as_ref().map_or(1, |h| h.levels.len()) {
@@ -721,6 +789,23 @@ impl Plan {
         let sprung = self.rahmen.cae.letzte_zeile != self.sel;
         self.rahmen.cae.letzte_zeile = self.sel;
         let mut wahl = None;
+        if self.rahmen.cae.separat && !ui.ctx().wants_keyboard_input() {
+            let schritt = ui.input_mut(|i| {
+                if i.consume_key(Modifiers::NONE, Key::ArrowDown) {
+                    1
+                } else if i.consume_key(Modifiers::NONE, Key::ArrowUp) {
+                    -1
+                } else {
+                    0
+                }
+            });
+            if schritt != 0 {
+                let j = ziel.map_or(0, |j| j.saturating_add_signed(schritt));
+                if let Some((g, i)) = zeilen.get(j) {
+                    wahl = Some((*g, i.id));
+                }
+            }
+        }
         let mut tabelle = |ui: &mut Ui| {
             ui.spacing_mut().item_spacing.y = 0.;
             if zeilen.is_empty() {
@@ -731,11 +816,14 @@ impl Plan {
                 .id_salt("Spalten")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    let breit = (ui.available_width() - 674.).max(130.);
+                    let breit = (ui.available_width() * 0.13).clamp(130.,230.);
+                    let raum=(ui.available_width()-breit-1150.).clamp(175.,460.);
                     let kopf = [
                         ("Objekt", 82.), ("Geschoss", 98.), ("Bauteil", breit),
                         ("L / B [m]", 94.), ("H [m]", 78.), ("Dicke [m]", 90.),
-                        ("Brüstung [m]", 104.), ("Wand", 62.), ("A¹ [m²]", 66.),
+                        ("Brüstung [m]", 104.), ("Wand", 62.), ("A¹ [m²]", 76.),
+                        ("Räume an Wand",raum), ("Maßbezug",140.), ("Typ / Bauart",200.),
+                        ("Δ L/B [m]",110.), ("Stand",158.),
                     ];
                     zeile(ui, &kopf, false, true).on_hover_text(
                         "¹ Rechteckige Öffnungsfläche aus Rohbreite und Höhe. Bei Wänden steht L für die Achslänge.",
@@ -751,20 +839,30 @@ impl Plan {
                             let (g, i) = zeilen[j];
                             let l = i.a.dist(i.b);
                             let o = i.kind.is_opening();
-                            let typ = self.book.types.label(i.id)
-                                .map(|t| format!("{} · {t}",name(i.kind)))
-                                .unwrap_or_else(|| name(i.kind).into());
+                            let typ=self.book.types.label(i.id).map(|s|s.to_string())
+                                .or_else(||self.book.oeffnungen.zu(i.id).map(|a|a.vorlage.clone())).unwrap_or_else(||"–".into());
+                            let alt=self.rahmen.cae.vergleich.as_ref().filter(|v|v.objekt.kind==i.kind);
+                            let delta=alt.map(|v|zahl(l-v.objekt.a.dist(v.objekt.b))).unwrap_or_else(||"–".into());
                             let werte = [
-                                code(i), self.book.level_name(g), typ, zahl(l), zahl(i.height),
+                                code(i), self.book.level_name(g), name(i.kind).into(), zahl(l), zahl(i.height),
                                 if o { "–".into() } else { zahl(i.thick) },
                                 if o { zahl(i.sill) } else { "–".into() },
                                 if o { format!("W{}", i.host) } else { "–".into() },
                                 if o { zahl(l * i.height) } else { "–".into() },
+                                self.rahmen.cae.wandraeume.get(&if o{i.host}else{i.id}).cloned().unwrap_or_else(||"–".into()),
+                                if o{"Rohbauöffnung".into()}else{"Wandachse".into()},typ,delta,
+                                match alt{
+                                    Some(v) if v.objekt.id!=i.id=>"Anderes Objekt",
+                                    Some(v) if v.revision!=revision=>"Neuer Modellstand",
+                                    Some(_)=>"Gemerkt",
+                                    None if o && self.book.oeffnungen.zu(i.id).is_none()=>"Bauart offen",
+                                    None=>"Planmodell"
+                                }.into(),
                             ];
-                            let zellen: [_; 9] = std::array::from_fn(|n| (werte[n].as_str(), kopf[n].1));
+                            let zellen: [_; 14] = std::array::from_fn(|n| (werte[n].as_str(), kopf[n].1));
                             let a = zeile(ui, &zellen, Some(i.id) == self.sel, false);
                             if a.on_hover_ui(|ui| {
-                                ui.label(&werte[2]);
+                                ui.label(&werte[2]);ui.label(&werte[9]);ui.label(&werte[11]);
                                 ui.label(txt(self.book.identity.key(&format!("item/{}", i.id))));
                             }).clicked() {
                                 wahl = Some((g, i.id));

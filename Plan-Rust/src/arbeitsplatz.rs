@@ -49,6 +49,8 @@ pub(crate) struct Workspace {
     sprites: TextureHandle,
     pub(crate) left: Menu,
     path: Option<PathBuf>,
+    pub(crate) anordnung: crate::rahmen::arbeitsraum::Anordnung,
+    pub(crate) anordnung_laden: bool,
     pub(crate) inspector: Option<bool>,
     pub(crate) plan_rect: Option<(Rect, Vec2)>,
     /// Höhe der Zeichenfläche beim letzten Einpassen.
@@ -99,6 +101,8 @@ impl Workspace {
             ),
             left: Menu::default(),
             path: None,
+            anordnung: Default::default(),
+            anordnung_laden: false,
             inspector: None,
             plan_rect: None,
             fit_hoehe: 0.,
@@ -112,7 +116,19 @@ impl Workspace {
                 self.left = mode
             }
         }
+        if let Ok(bytes) = std::fs::read(root.join("Arbeitsplatz.json")) {
+            if let Ok(layout) = serde_json::from_slice(&bytes) {
+                self.anordnung = layout;
+                self.anordnung_laden = true;
+            }
+        }
         self.path = Some(path)
+    }
+    pub(crate) fn anordnung_sichern(&self) -> std::io::Result<bool> {
+        let Some(p) = self.path.as_ref().and_then(|p| p.parent()) else {return Ok(false)};
+        std::fs::create_dir_all(p)?;
+        std::fs::write(p.join("Arbeitsplatz.json"),serde_json::to_vec(&self.anordnung)?)?;
+        Ok(true)
     }
     fn change(&mut self, mode: Menu) -> std::io::Result<()> {
         self.left = mode;
@@ -417,7 +433,7 @@ impl Plan {
     /// Projektbrowser Platz haben. Nur bei „automatisch“; eine Wahl von Hand
     /// gilt weiter. Andere Arbeitsbereiche starten nach Standard aufgeklappt.
     fn grundriss_eingeklappt(&self, c: &Context, mode: Menu) -> bool {
-        self.workspace.left == Menu::Auto && mode == Menu::Text && self.cad_rahmen(c)
+        self.workspace.left == Menu::Auto && mode == Menu::Text && (self.cad_rahmen(c) || self.fachraum())
     }
     fn set_menu(&mut self, c: &Context, m: Menu) {
         if let Err(e) = self.workspace.change(m) {
@@ -644,8 +660,10 @@ impl Plan {
                     if !small {
                         ui.add_space(12.);
                     }
-                    let w =
-                        (ui.available_width() - if small { 201. } else { 424. }).clamp(78., 300.);
+                    if self.book.house.is_some() && !self.entry.startseite() && !self.special() {
+                        self.fachkopf(ui);
+                    }
+                    let w = (ui.available_width() - if small { 194. } else { 335. }).clamp(48., 300.);
                     let ungesichert = self.dirty_label();
                     let name = format!(
                         "{}{}",
@@ -732,6 +750,10 @@ impl Plan {
             })
     }
     pub(crate) fn workspace_ui(&mut self, c: &Context) {
+        if self.workspace.anordnung_laden && self.book.house.is_some() && !self.entry.open {
+            self.workspace.anordnung_laden=false;
+            self.anordnen(c,false);
+        }
         self.work_header(c);
         self.left_panel(c);
         self.statuszeile(c);
@@ -740,7 +762,7 @@ impl Plan {
         }
         self.cad_spalte(c);
         crate::bereich::festlegen(c, c.available_rect());
-        if self.tech.open || self.out.open || self.tragwerk.open {
+        if self.tech.open || self.out.open || self.tragwerk.open || self.fachraum() {
             return;
         }
         TopBottomPanel::top("ansichten")

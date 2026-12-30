@@ -9,7 +9,9 @@ use eframe::egui::*;
 
 pub(crate) mod agent;
 mod browser;
+pub(crate) mod arbeitsraum;
 mod cae;
+mod anschluss;
 mod infoleiste;
 mod palette;
 mod symbole;
@@ -95,6 +97,9 @@ impl Plan {
     fn cad_spaltenbreite(&self, c: &Context) -> Option<f32> {
         let breite = c.screen_rect().width();
         let nav = self.menu_mode(c).width();
+        if self.fachraum() && self.book.house.is_some() {
+            return (self.rahmen.cae.baum != Some(false) && breite - nav >= 990.).then_some(BREIT);
+        }
         if self.perspective && (self.rahmen.cae.baum == Some(false) || breite-nav < 1200.) {
             return None;
         }
@@ -117,10 +122,10 @@ impl Plan {
                 .resizable(true)
                 .default_width(if c.screen_rect().width() > 2000. { 254. } else { 212. })
                 .width_range(184. ..= (c.screen_rect().width()*0.22).min(410.))
-                .frame(Frame::new().fill(PAPER).stroke(Stroke::new(1.0f32,EDGE)).inner_margin(8))
+                .frame(Frame::new().fill(NAVY).inner_margin(8))
                 .show(c,|ui|{
                     ui.spacing_mut().item_spacing=vec2(4.,3.);
-                    self.objektbaum(ui);
+                    self.projektbaum_fach(ui);
                 });
             return;
         }

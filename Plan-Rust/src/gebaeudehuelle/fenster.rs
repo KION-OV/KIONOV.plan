@@ -1,5 +1,6 @@
 //! Fenster „Hüllflächen und Wärmebrücken“. Jede Eingabe wird ein [`Auftrag`].
 //! Flächen und Längen folgen jeder Zeichenänderung aus dem Hintergrund.
+mod arbeitsraum;
 use super::anschluesse::Typ;
 use super::bilanz::Kennwert;
 use super::flaechen::Flaeche;
@@ -50,6 +51,10 @@ struct Eingabe {
     bereich: Bereich,
     /// Gewählter Anschlusstyp.
     typ: Option<String>,
+    ziel:Option<(usize,u32)>,
+    stelle:Option<usize>,
+    sichtbar:Option<usize>,
+    fehler:String,
     psi: Wertfeld,
     bezug: Option<Bezug>,
     zuschlag: Wertfeld,
@@ -67,6 +72,11 @@ impl Plan {
     pub(crate) fn huelle_oeffnen(&mut self) {
         self.run_entry_action(Action::Plan);
         self.gebaeudehuelle.fenster = true;
+        let e=&mut self.gebaeudehuelle.eingabe;
+        if !e.offen(){
+            e.bereich=Bereich::Anschluesse;
+            e.ziel=self.sel.map(|id|(self.book.index(),id));
+        }
     }
 
     pub(crate) fn huelle_fenster(&mut self, c: &Context) {
@@ -78,15 +88,14 @@ impl Plan {
         let frei = self.proposal.is_none() && self.job.is_none();
         let mut e = std::mem::take(&mut self.gebaeudehuelle.eingabe);
         let (mut offen, mut folge) = (true, Folge::default());
-        Window::new("Hüllflächen und Wärmebrücken")
-            .id(Id::new("huelle-fenster"))
-            .open(&mut offen)
-            .anchor(Align2::RIGHT_TOP, vec2(-12., 96.))
-            .default_width(480.)
-            .resizable(false)
-            .collapsible(false)
-            .show(c, |ui| {
-                ui.set_width(480.);
+        let id=Id::new("huelle-fenster");
+        let w=crate::bereich::arbeitsbreite(c,520.);
+        let h=crate::bereich::hoehe(c,id,142.,240.);
+        let antwort=crate::bereich::show(c,id,|ui|{
+            ui.set_width(w);
+            crate::rahmen::arbeitsraum::leiste(ui,"Bauphysik · Gebäudehülle","Hüllflächen und Wärmebrücken",|ui|{
+                if ui.button("Schließen").clicked(){offen=false;}
+            });
                 let n = stand.as_ref().map_or(0, |s| s.offen());
                 ui.horizontal(|ui| {
                     let punkte = if n > 0 { format!("Offene Punkte ({n})") } else { "Offene Punkte".into() };
@@ -108,16 +117,28 @@ impl Plan {
                     }
                 }
                 ui.separator();
-                let Some(s) = &stand else { return };
-                let w = &self.book.waermebruecken;
-                ScrollArea::vertical().max_height(500.).show(ui, |ui| {
-                    if s.raeume.is_empty() {
-                        ui.label(txt("Noch kein geschlossener Raum. Sobald Wände einen Raum bilden, stehen hier seine Hüllflächen.").color(SUB));
+                if zustand!=Zustand::Aktuell{return}
+                let Some(s)=&stand else{return};
+                if let Some(ziel)=e.ziel.take(){
+                    if let Some((j,a))=s.anschluesse.iter().enumerate().find(|(_,a)|a.bauteil()==Some(ziel)){
+                        e.waehlen(Some(a.typ.clone()),Some(j));
+                    }else{
+                        e.fehler="Für die Auswahl wurde keine Anschlusslinie erkannt.".into();
                     }
-                    ui.add_enabled_ui(frei, |ui| match e.bereich {
-                        Bereich::Flaechen => flaechen(ui, &self.book, s, &mut folge),
-                        Bereich::Anschluesse => anschluesse(ui, &self.book, s, &mut e, &mut folge),
-                        Bereich::Offen => befunde(ui, &self.book, s, &mut folge),
+                }
+                let w=&self.book.waermebruecken;
+                if e.offen() || !e.fehler.is_empty(){
+                    ui.horizontal_wrapped(|ui|{
+                        ui.label(txt(if e.fehler.is_empty(){"Eingabe offen"}else{&e.fehler}).color(WARNUNG));
+                        if ui.button("Eingabe verwerfen").clicked(){
+                            e.psi=Default::default();e.zuschlag=Default::default();e.fehler.clear();
+                        }
+                    });
+                }
+                ui.add_enabled_ui(frei,|ui|{
+                    ui.set_height(h);
+                    ScrollArea::vertical().id_salt("Hüllbereich").max_height(h).auto_shrink([false,false]).show(ui,|ui|{
+                        arbeitsraum::zeigen(ui,&self.book,s,&mut e,&mut folge,h);
                     });
                 });
                 ui.separator();
@@ -133,26 +154,37 @@ impl Plan {
                 });
                 ui.label(txt(HINWEIS).size(11.).color(SUB));
             });
+        offen &= !antwort.should_close();
+        if (!offen || folge.sprung.is_some()) && e.offen(){
+            offen=true;
+            folge.sprung=None;
+            e.fehler="Bitte die offene Eingabe zuerst setzen oder verwerfen.".into();
+        }
         self.gebaeudehuelle.fenster = offen;
         self.gebaeudehuelle.eingabe = e;
         if let Some(t) = folge.fehler {
-            self.note(t, true);
+            self.gebaeudehuelle.eingabe.fehler=t;
         }
         if let Some(a) = folge.auftrag {
             match a.ausfuehren(self) {
                 Ok(_) => {
                     let e = &mut self.gebaeudehuelle.eingabe;
+                    e.fehler.clear();
                     match a {
                         Auftrag::Kennwert { .. } => e.psi.wert.clear(),
                         Auftrag::Pauschale { .. } => e.zuschlag.wert.clear(),
                         _ => {}
                     }
                 }
-                Err(t) => self.note(t, true),
+                Err(t) => self.gebaeudehuelle.eingabe.fehler=t,
             }
         }
         if let Some(z) = folge.sprung {
-            self.zonen_sprung(z);
+            self.gebaeudehuelle.fenster=false;
+            match z {
+                Ziel::Bauteil{ix,id}=>{if !self.objekt_zeigen(ix,Some(id),true){self.gebaeudehuelle.fenster=true;}},
+                _=>self.zonen_sprung(z)
+            }
         }
     }
 }
@@ -232,7 +264,7 @@ fn flaechen(ui: &mut Ui, book: &Book, s: &Huellstand, folge: &mut Folge) {
 
 fn anschluesse(ui: &mut Ui, book: &Book, s: &Huellstand, e: &mut Eingabe, folge: &mut Folge) {
     let w = &book.waermebruecken;
-    ansatz(ui, s, w, e, folge);
+
     ui.separator();
     ui.label(bold("Anschlüsse nach Art und Aufbau", 12.5).color(SUB));
     ui.label(txt("Einen Anschluss wählen, um seinen Kennwert einzutragen und die Stellen im Plan zu sehen.").size(11.).color(SUB));
@@ -248,7 +280,7 @@ fn anschluesse(ui: &mut Ui, book: &Book, s: &Huellstand, e: &mut Eingabe, folge:
             let winkel = t.winkel.map_or_else(String::new, |w| format!(" {w:.0}°"));
             let a = ui.selectable_label(gewaehlt, txt(format!("{}{winkel}", t.art.titel())));
             if a.on_hover_text(t.aufbau.as_str()).clicked() {
-                e.typ = (!gewaehlt).then(|| t.kennung.clone());
+                e.waehlen(Some(t.kennung.clone()),None);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_sized([70., 18.], Label::new(txt(format!("{} m", zahl(s.laenge(t), 2)))));
@@ -256,9 +288,7 @@ fn anschluesse(ui: &mut Ui, book: &Book, s: &Huellstand, e: &mut Eingabe, folge:
             });
         });
         ui.label(txt(t.aufbau.as_str()).size(11.).color(SUB));
-        if gewaehlt {
-            maske(ui, book, s, t, k, e, folge);
-        }
+
     }
     if s.typen.is_empty() {
         ui.label(txt("Kein Anschluss an beheizten Räumen.").color(SUB));
@@ -348,7 +378,7 @@ fn maske(ui: &mut Ui, book: &Book, s: &Huellstand, t: &Typ, k: Kennwert, e: &mut
                 ui.add(Label::new(txt(p.stand()).size(11.).color(SUB)).truncate());
             });
         }
-        for i in t.stellen.iter().take(ZEILEN) {
+        ui.collapsing("Stellen im Plan",|ui|for i in t.stellen.iter().take(ZEILEN) {
             let a = &s.anschluesse[*i];
             ui.horizontal(|ui| {
                 if ui.small_button("Zeigen").clicked() {
@@ -359,7 +389,7 @@ fn maske(ui: &mut Ui, book: &Book, s: &Huellstand, t: &Typ, k: Kennwert, e: &mut
                 ui.add_sized([290., 18.], Label::new(txt(text)).truncate());
                 rechts(ui, format!("{} m", zahl(a.laenge, 2)), INK);
             });
-        }
+        });
     });
 }
 

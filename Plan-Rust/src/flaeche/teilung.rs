@@ -38,6 +38,18 @@ enum LineTool {
     Stair(Option<Pt>),
 }
 impl Panes {
+    pub(crate) fn anordnung(&self) -> ([f32;3],bool) {
+        ([self.fraction,self.column,self.row], self.enabled && self.grid == raster::GridMode::PlanSectionModel)
+    }
+    pub(crate) fn teile_setzen(&mut self, werte:[f32;3]){
+        [self.fraction,self.column,self.row]=werte.map(|x| if (0.05..=0.95).contains(&x){x}else{0.});
+        self.einzeln=None;
+    }
+    pub(crate) fn alle_zeigen(&mut self){ self.einzeln=Some(false); }
+    pub(crate) fn maximieren(&mut self, modell:bool) {
+        self.einzeln=Some(true);
+        self.fokus=if modell {fokus::Fokus::Modell}else{fokus::Fokus::Plan};
+    }
     #[cfg(test)]
     pub(crate) fn reference_camera(&self) -> Option<(Pt, f32)> {
         self.camera

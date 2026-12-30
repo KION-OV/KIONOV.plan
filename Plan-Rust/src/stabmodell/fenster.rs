@@ -17,7 +17,7 @@ pub(crate) struct Editor {
     /// Gewählte Stütze oder gewählter Träger im Tragwerk, etwa `traeger/1`.
     pub(super) bauteil: String,
     fall: usize,
-    separat: bool,
+    pub(crate) separat: bool,
     formular: Option<Zusatzlast>,
     pub(super) stand: Option<([u64; 2], Ergebnis)>,
     lauf: Option<([u64; 2], Receiver<Ergebnis>, Abbruch)>,
@@ -118,13 +118,10 @@ impl Plan {
         let antwort = crate::bereich::show(c, id, |ui| {
             ui.set_width(w);
             let mut tat = None;
-            ui.horizontal(|ui| {
-                ui.label(crate::bereich::titel(c, "Stabmodell"));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            crate::rahmen::arbeitsraum::leiste(ui,"Tragwerk · Stabmodell","Überschlag · kein Nachweis",|ui| {
                     if button(ui, 104., "Schließen", false).clicked() {
                         tat = Some(Tat::Schliessen);
                     }
-                });
             });
             ui.separator();
             let rollen = ScrollArea::vertical().id_salt("stabmodell").max_height(h).auto_shrink([false, false]);
@@ -191,7 +188,7 @@ impl Plan {
         let Some(&(m, bauteil)) = hier.or_else(|| wichtigstes(&alle)) else { return None };
         let mut gewaehlt = bauteil.to_owned();
         let mut zeigen=false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let name = |m: &Modell, b: &str| format!("{} · {}", kennung(b), self.book.level_name(m.geschoss));
             ComboBox::from_id_salt("stabmodell.bauteil").selected_text(name(m, bauteil)).show_ui(ui, |ui| {
                 for (m, b) in &alle {
@@ -231,18 +228,19 @@ impl Plan {
         };
         if e.separat && m.werte().is_some(){
             ui.ctx().show_viewport_immediate(ViewportId::from_hash_of("Stabdiagramme"),
-                ViewportBuilder::default().with_title(format!("{} · {} · {}",self.title,kennung(bauteil),FAELLE[e.fall]))
-                    .with_inner_size([1000.,850.]).with_min_inner_size([620.,400.]),
+                crate::rahmen::arbeitsraum::zweites_fenster(format!("{} · {} · {}",self.title,kennung(bauteil),FAELLE[e.fall]),[1000.,850.]),
                 |c,klasse|{
                     if klasse==ViewportClass::Embedded || c.input(|i|i.viewport().close_requested()){e.separat=false;return;}
                     CentralPanel::default().frame(Frame::new().fill(WHITE).inner_margin(14)).show(c,|ui|{
-                        ui.label(bold(format!("{} · {} · Überschlag · kein Nachweis",self.title,self.book.level_name(m.geschoss)),15.));
+                        crate::rahmen::arbeitsraum::leiste(ui,"Schnittgrößen","Überschlag · kein Nachweis",|ui|{if ui.button("Andocken").clicked(){e.separat=false;}});
                         ScrollArea::both().auto_shrink([false,false]).show(ui,ergebnisse);
                     });
                 });
         }
         let eingabe=|ui:&mut Ui|{
+            crate::rahmen::arbeitsraum::leiste(ui,"Eigenschaften",&kennung(bauteil),|ui|{ui.label(self.book.level_name(m.geschoss));});
             let tat=angaben(ui,m,bauteil,&self.book);
+            stelle::vergleich(ui,m,bauteil,e.fall);
             ui.add_space(10.);
             eingaben(ui,m);
             tat
@@ -253,10 +251,12 @@ impl Plan {
             let h=(ui.ctx().screen_rect().height()-245.).max(230.);
             ui.horizontal_top(|ui|{
                 let abgesetzt=e.separat && m.werte().is_some();
-                let links=if abgesetzt{breite-rechts-32.}else if breite>=1550.{breite*0.31}else{0.};
+                let links=if abgesetzt{breite-rechts-32.}else if breite>=1440.{breite*0.31}else{0.};
                 if links>0. {
                     ui.allocate_ui_with_layout(vec2(links,h),Layout::top_down(Align::Min),|ui|{
-                        system::system(ui,m,bauteil,&mut gewaehlt,h);
+                        let hoch=if m.werte().is_some(){(h*0.47).clamp(182.,590.)}else{(h*0.68).min(640.)};
+                        system::system(ui,m,bauteil,&mut gewaehlt,hoch);
+                        stelle::tabelle(ui,m,bauteil,e.fall,h-hoch-14.);
                     });
                 }
                 if !abgesetzt {
@@ -267,14 +267,22 @@ impl Plan {
                 ui.separator();
                 ui.allocate_ui_with_layout(vec2(rechts,h),Layout::top_down(Align::Min),|ui|{
                     ScrollArea::both().id_salt("Stabeingaben").max_height(h).auto_shrink([false,false]).show(ui,|ui|{
-                        if links==0. {system::system(ui,m,bauteil,&mut gewaehlt,225.);}
+                        if links==0. {system::system(ui,m,bauteil,&mut gewaehlt,225.);stelle::tabelle(ui,m,bauteil,e.fall,210.);}
                         eingabe(ui)
                     }).inner
                 }).inner
             }).inner
         }else{
             system::system(ui,m,bauteil,&mut gewaehlt,195.);
-            ergebnisse(ui);
+            let key=Id::new("Stabtafel");
+            let mut seite=ui.data(|d|d.get_temp::<usize>(key)).unwrap_or_default();
+            ui.horizontal(|ui|{
+                for (i,s) in ["Diagramme","Stationen","Eingaben"].into_iter().enumerate(){ui.selectable_value(&mut seite,i,s);}
+            });
+            ui.data_mut(|d|d.insert_temp(key,seite));
+            e.bauteil=gewaehlt.clone();
+            if seite==0 && !e.separat{ergebnisse(ui);return None;}
+            if seite==1 || (seite==0 && e.separat){stelle::tabelle(ui,m,bauteil,e.fall,285.);return None}
             ui.add_space(10.);
             eingabe(ui)
         };
