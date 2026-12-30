@@ -5,6 +5,7 @@
 //! Die Zusammenstellung ist ein [`Vorgang`] und ein Schritt im Verlauf. Prüfen
 //! rechnet nur auf Klick, das Ergebnis gilt für den gezeigten Planstand.
 use super::empfang::Befund;
+use super::entfall::{self, Fach};
 use super::pruefung::{Ergebnis, Ort};
 use super::*;
 use crate::app::{bold, sem, txt, EDGE, HAUPT, INK, PAPER, RED, TEAL, WARNUNG, WHITE};
@@ -15,6 +16,14 @@ use eframe::egui::*;
 
 type Stand = ([u64; 2], Zweck);
 
+/// Angefangene Begründung, warum ein Fach entfällt.
+#[derive(Default)]
+struct Begruendung {
+    fach: Option<Fach>,
+    grund: String,
+    person: String,
+}
+
 #[derive(Default)]
 pub(crate) struct Editor {
     pub open: bool,
@@ -24,6 +33,7 @@ pub(crate) struct Editor {
     entwurf: Zusammenstellung,
     ergebnis: Option<(Stand, R<Ergebnis>)>,
     person: String,
+    begruendung: Begruendung,
     empfangen: Option<R<Befund>>,
     fehler: String,
     meldung: String,
@@ -33,7 +43,21 @@ pub(crate) struct Editor {
 impl Editor {
     /// Eingaben, die noch nicht übernommen sind.
     pub fn pending(&self) -> bool {
+        self.offen().is_err()
+    }
+    fn geaendert(&self) -> bool {
         self.open && self.geladen.as_ref().is_some_and(|g| g.1 != self.entwurf)
+    }
+    /// Meldung, solange eine Eingabe noch offen ist.
+    fn offen(&self) -> R<()> {
+        let b = &self.begruendung;
+        if self.geaendert() {
+            Err("Zuerst die Zusammenstellung übernehmen oder verwerfen.".into())
+        } else if self.open && b.fach.is_some() && !b.grund.trim().is_empty() {
+            Err("Zuerst die Begründung eintragen oder abbrechen.".into())
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -42,6 +66,8 @@ enum Tat {
     Uebernehmen,
     Verwerfen,
     Pruefen,
+    Entfallen(Bestaetigung),
+    Verlangen(Fach, Bestaetigung),
     Ausgeben(Bestaetigung),
     Hin(Ort),
     Empfangen,
@@ -75,12 +101,13 @@ impl Plan {
     /// Übernimmt einen geänderten Planstand, solange nichts eingegeben ist.
     fn uebergabe_laden(&self, e: &mut Editor) {
         let stand = (self.uebergabe_revision(), e.zweck);
-        if e.pending() || e.geladen.as_ref().is_some_and(|g| g.0 == stand) {
+        if e.geaendert() || e.geladen.as_ref().is_some_and(|g| g.0 == stand) {
             return;
         }
         let z = self.book.uebergaben.pakete.get(&e.zweck).cloned().unwrap_or_else(|| Zusammenstellung {
             blaetter: vorschlag(e.zweck, &self.book.sheets.blattwahl()),
             kostenstand: kostenstaende(&self.book).first().map(|s| s.name.clone()).unwrap_or_default(),
+            entfallen: BTreeMap::new(),
         });
         e.entwurf = z.clone();
         e.geladen = Some((stand, z));
@@ -90,24 +117,36 @@ impl Plan {
         e.meldung.clear();
         match tat {
             Tat::Zweck(z) => {
-                if e.pending() {
-                    return Err("Zuerst die Zusammenstellung übernehmen oder verwerfen.".into());
-                }
+                e.offen()?;
                 e.zweck = z;
+                e.begruendung = Begruendung::default();
             }
             Tat::Uebernehmen => {
-                let Zusammenstellung { blaetter, kostenstand } = e.entwurf.clone();
+                let Zusammenstellung { blaetter, kostenstand, .. } = e.entwurf.clone();
                 if blaetter.is_empty() {
                     return Err("Bitte mindestens ein Blatt wählen.".into());
                 }
                 Vorgang::Zusammenstellen { zweck: e.zweck, blaetter, kostenstand }.ausfuehren(self)?;
                 e.geladen = None;
                 e.letzter = Some(self.uebergabe_revision());
+                if e.begruendung.fach.is_some() {
+                    self.uebergabe_pruefen(e); // Die angefangene Begründung bleibt sichtbar.
+                }
             }
             Tat::Verwerfen => e.geladen = None,
-            Tat::Pruefen => {
-                let r = pruefung::pruefen(&self.doc, &self.book, e.zweck);
-                e.ergebnis = Some(((self.uebergabe_revision(), e.zweck), r));
+            Tat::Pruefen => self.uebergabe_pruefen(e),
+            Tat::Entfallen(klick) => {
+                let b = &e.begruendung;
+                let fach = b.fach.ok_or("Kein Fach gewählt.")?;
+                entfall::eintragen(self, e.zweck, fach, &b.grund, &b.person, klick)?;
+                e.letzter = Some(self.uebergabe_revision());
+                self.uebergabe_pruefen(e);
+            }
+            Tat::Verlangen(fach, klick) => {
+                e.offen()?;
+                entfall::zuruecknehmen(self, e.zweck, fach, klick)?;
+                e.letzter = Some(self.uebergabe_revision());
+                self.uebergabe_pruefen(e);
             }
             Tat::Ausgeben(klick) => {
                 crate::planbuch::uebergabe::person(&e.person)?;
@@ -119,9 +158,7 @@ impl Plan {
                 e.letzter = Some(self.uebergabe_revision());
                 e.meldung = format!("Ausgegeben und geprüft · {}", pfad.display());
             }
-            Tat::Hin(_) | Tat::Oeffnen(_) if e.pending() => {
-                return Err("Zuerst die Zusammenstellung übernehmen oder verwerfen.".into());
-            }
+            Tat::Hin(_) | Tat::Oeffnen(_) if e.pending() => return e.offen(),
             Tat::Hin(ort) => {
                 *e = Editor { zweck: e.zweck, ..Editor::default() };
                 self.uebergabe_ort(ort);
@@ -143,6 +180,15 @@ impl Plan {
             Tat::Schliessen => {}
         }
         Ok(())
+    }
+    /// Eine angefangene Begründung bleibt nur, solange das Fach noch fehlt.
+    fn uebergabe_pruefen(&self, e: &mut Editor) {
+        let r = pruefung::pruefen(&self.doc, &self.book, e.zweck);
+        let fach = e.begruendung.fach;
+        if !r.as_ref().is_ok_and(|r| r.punkte.iter().any(|p| p.entfaellt.is_some() && p.entfaellt == fach)) {
+            e.begruendung = Begruendung::default();
+        }
+        e.ergebnis = Some(((self.uebergabe_revision(), e.zweck), r));
     }
     fn uebergabe_ort(&mut self, ort: Ort) {
         match ort {
@@ -190,8 +236,8 @@ impl Plan {
             }
         }
         if zu {
-            if e.pending() {
-                e.fehler = "Zuerst die Zusammenstellung übernehmen oder verwerfen.".into();
+            if let Err(t) = e.offen() {
+                e.fehler = t;
             } else {
                 *e = Editor::default();
             }
@@ -327,11 +373,12 @@ fn pruefen(ui: &mut Ui, book: &Book, revision: [u64; 2], e: &mut Editor) -> Opti
             if ui.add(knopf("Zusammenstellung übernehmen", true)).clicked() {
                 tat = Some(Tat::Uebernehmen);
             }
-            if e.pending() && ui.add(knopf("Verwerfen", false)).clicked() {
+            if e.geaendert() && ui.add(knopf("Verwerfen", false)).clicked() {
                 tat = Some(Tat::Verwerfen);
             }
         });
     } else if let Some((_, r)) = ergebnis {
+        tat = entfallene(ui, &e.entwurf);
         match r {
             Err(t) => {
                 ui.label(RichText::new(t.as_str()).size(14.).color(RED));
@@ -340,7 +387,7 @@ fn pruefen(ui: &mut Ui, book: &Book, revision: [u64; 2], e: &mut Editor) -> Opti
                 let n = r.punkte.len();
                 let t = if n == 1 { "Ein Punkt verhindert die Ausgabe".to_owned() } else { format!("{n} Punkte verhindern die Ausgabe") };
                 ui.label(bold(t, 14.).color(WARNUNG));
-                tat = punkte(ui, r).or(tat);
+                tat = punkte(ui, r, &mut e.begruendung).or(tat);
             }
             Ok(r) => {
                 ui.label(bold("Alles gehört zum selben Stand", 14.).color(TEAL));
@@ -365,6 +412,7 @@ fn pruefen(ui: &mut Ui, book: &Book, revision: [u64; 2], e: &mut Editor) -> Opti
             }
         }
     } else {
+        tat = entfallene(ui, &e.entwurf);
         ui.label(txt("PLAN vergleicht Blätter, Bauteile, Mengen und Kosten mit der letzten Ausgabe des Planbuchs und prüft die Freigaben der Fächer."));
         ui.add_space(8.);
         if ui.add(knopf("Paket prüfen", true)).clicked() {
@@ -383,7 +431,64 @@ fn pruefen(ui: &mut Ui, book: &Book, revision: [u64; 2], e: &mut Editor) -> Opti
     }
     tat
 }
-fn punkte(ui: &mut Ui, r: &Ergebnis) -> Option<Tat> {
+/// Entfallene Fächer mit Begründung. Jedes lässt sich wieder verlangen.
+fn entfallene(ui: &mut Ui, z: &Zusammenstellung) -> Option<Tat> {
+    let mut tat = None;
+    for x in entfall::angaben(z) {
+        ui.push_id(("entfallen", x.fach.titel()), |ui| {
+            ui.label(bold(format!("{} entfällt", x.fach.titel()), 14.));
+            ui.label(RichText::new(x.grund.as_str()).size(13.).color(INK));
+            ui.label(txt(format!("{}, {}", x.person, tag(&x.datum))));
+            let b = ui.button("Wieder verlangen").on_hover_text("Das Paket braucht dann wieder eine Freigabe dieses Fachs");
+            if let Some(k) = Bestaetigung::klick(&b) {
+                tat = Some(Tat::Verlangen(x.fach, k));
+            }
+            ui.add_space(10.);
+        });
+    }
+    tat
+}
+/// Begründung und Name. Erst der Klick auf „… entfällt“ trägt beides ein.
+fn begruenden(ui: &mut Ui, fach: Fach, b: &mut Begruendung) -> Option<Tat> {
+    if b.fach != Some(fach) {
+        let hilfe = "Nur wenn dieses Fach im Projekt nicht vorkommt. Die Begründung steht mit Namen und Datum im Paket.";
+        if ui.button("Entfällt mit Begründung …").on_hover_text(hilfe).clicked() {
+            *b = Begruendung { fach: Some(fach), ..Begruendung::default() };
+        }
+        return None;
+    }
+    let mut tat = None;
+    let breite = ui.available_width().min(380.);
+    let feld = |ui: &mut Ui, name: &str, hinweis: &str, text: &mut String, zeilen: usize| {
+        ui.label(txt(name));
+        let t = if zeilen > 1 { TextEdit::multiline(text).desired_rows(zeilen).char_limit(entfall::GRUND) } else { TextEdit::singleline(text) };
+        let r = ui.add(t.hint_text(hinweis).font(sem(13.)).text_color(INK).margin(Margin::symmetric(8, 6)).desired_width(breite));
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, name));
+    };
+    ui.add_space(6.);
+    let frage = format!("Warum entfällt das Fach {}?", fach.titel());
+    let beispiel = match fach {
+        Fach::Tragwerk => "Zum Beispiel: Umbau ohne Eingriff in tragende Bauteile",
+        Fach::Hauslage => "Zum Beispiel: Umbau im Bestand, die Lage bleibt gleich",
+    };
+    feld(ui, &frage, beispiel, &mut b.grund, 3);
+    feld(ui, "Entschieden von", "Vor- und Nachname", &mut b.person, 1);
+    ui.add_space(6.);
+    let mut zu = false;
+    ui.horizontal(|ui| {
+        let gut = !b.grund.trim().is_empty() && !b.person.trim().is_empty();
+        let r = ui.add_enabled(gut, knopf(&format!("{} entfällt", fach.titel()), true));
+        if let Some(k) = Bestaetigung::klick(&r.on_disabled_hover_text("Zuerst Begründung und Namen eingeben")) {
+            tat = Some(Tat::Entfallen(k));
+        }
+        zu = ui.add(knopf("Abbrechen", false)).clicked();
+    });
+    if zu {
+        *b = Begruendung::default();
+    }
+    tat
+}
+fn punkte(ui: &mut Ui, r: &Ergebnis, b: &mut Begruendung) -> Option<Tat> {
     let mut tat = None;
     for (i, p) in r.punkte.iter().enumerate() {
         ui.push_id(i, |ui| {
@@ -393,6 +498,9 @@ fn punkte(ui: &mut Ui, r: &Ergebnis) -> Option<Tat> {
             ui.label(txt(p.ort.weg()));
             if p.ort != Ort::Hier && ui.button("Dort öffnen").clicked() {
                 tat = Some(Tat::Hin(p.ort));
+            }
+            if let Some(fach) = p.entfaellt {
+                tat = begruenden(ui, fach, b).or(tat.take());
             }
         });
     }
@@ -447,6 +555,9 @@ fn empfangen(ui: &mut Ui, b: &R<Befund>) -> Option<Tat> {
             ui.label(txt(format!("Kostenstand „{}“ vom {}", m.kosten.stand, tag(&m.kosten.datum))));
             for f in &m.freigaben {
                 ui.label(txt(format!("{} · {} · {}, {}", f.bereich, f.gegenstand, f.person, tag(&f.datum))));
+            }
+            for x in &m.entfallen {
+                ui.label(txt(format!("Entfällt: {}", x.text())).color(WARNUNG));
             }
         }
     }

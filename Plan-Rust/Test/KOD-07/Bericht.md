@@ -2,6 +2,8 @@
 
 **Stand 30. Dezember 2026:** Umgesetzt. Die App ist übersetzt. Die 10 neuen Tests und die Tests der berührten Bereiche sind unter Linux bestanden, zusammen 380. Der volle Lauf und ein Windows-Build folgen mit dem gemeinsamen Block. Prüfbilder am laufenden Programm fehlen noch.
 
+**Nachtrag vom selben Tag, noch nicht übersetzt und nicht getestet:** Ein Fach, das im Projekt nicht vorkommt, kann mit Begründung entfallen. Das betrifft `src/uebergabe/entfall.rs`, die Prüfung, das Fenster und das Verzeichnis des Pakets. Dazu kommt ein Test, der noch nicht gelaufen ist. Die Angaben oben gelten für den Stand ohne diesen Nachtrag.
+
 Der Bericht beschreibt Aufbau und Prüfung eines Pakets. Welche Freigaben ein Zweck braucht, steht im [Bericht zu PLN-12](../PLN-12/Bericht.md).
 
 ## Inhalt eines Pakets
@@ -13,13 +15,13 @@ Ein Paket ist ein Ordner. Er lässt sich kopieren, packen und auf einem anderen 
 | `Blatt-X-01-Index-A.pdf` | Je gewähltes Blatt eine Datei mit Nummer und Index |
 | `Raeume.csv`, `Mengen.csv`, `Oeffnungen.csv` | Mengen aus demselben Projektstand |
 | `Kosten.csv` | Gewählter Kostenstand mit den Preisen seines Tages |
-| `Uebersicht.txt` | Zweck, Blätter, Kosten, Freigaben und Hinweise zum Lesen ohne PLAN |
+| `Uebersicht.txt` | Zweck, Blätter, Kosten, Freigaben, entfallene Fächer und Hinweise zum Lesen ohne PLAN |
 | `Aenderungen.txt`, `Planbuch-Manifest.json` | Änderungsbericht und Verzeichnis der Planbuch-Ausgabe |
 | `Projekt.kionov.json` | Projektkopie zum Öffnen in PLAN |
 | `Inter-Lizenz.txt` | Lizenz der Schrift in den PDF-Dateien |
 | `Manifest.json` | Verzeichnis des Pakets |
 
-Das Verzeichnis nennt Zweck, Projektkennung, Nummer und Prüfsumme der Planbuch-Ausgabe, je Blatt Nummer, Index, Maßstab, Format, Prüfer und Datum, den Kostenstand, die Freigaben mit Person und Datum und jede Datei mit Umfang und SHA-256.
+Das Verzeichnis nennt Zweck, Projektkennung, Nummer und Prüfsumme der Planbuch-Ausgabe, je Blatt Nummer, Index, Maßstab, Format, Prüfer und Datum, den Kostenstand, die Freigaben mit Person und Datum, entfallene Fächer mit Begründung und jede Datei mit Umfang und SHA-256.
 
 Die Projektkopie enthält die letzte Planausgabe und nur den gewählten Kostenstand. Gespräche mit dem KI-Agenten, Budget, andere Kostenstände und das Register bleiben im Ursprungsprojekt.
 
@@ -42,7 +44,7 @@ Vor dem Schreiben zeichnet PLAN das Planbuch aus dem festgehaltenen Stand noch e
 | Befund | Ergebnis |
 |---|---|
 | Datei fehlt oder hat einen anderen Inhalt | Fehler mit Dateiname |
-| Index, Ausgabe oder Kostenstand passt nicht zur Projektkopie | Fehler |
+| Index, Ausgabe, Kostenstand oder ein entfallenes Fach passt nicht zur Projektkopie | Fehler |
 | Datei liegt im Ordner, steht aber nicht im Verzeichnis | Hinweis |
 | Verzeichnis fehlt, ist beschädigt oder stammt aus einer anderen Fassung | Meldung, keine weitere Prüfung |
 
@@ -62,6 +64,7 @@ Dateinamen im Verzeichnis dürfen nur aus Buchstaben, Ziffern, Punkt und Striche
 | Paket in leeren Ordner kopiert, Ursprungsprojekt und Planbuch-Ordner entfernt | Ohne Fehler geprüft, Projektkopie öffnet sich mit gleicher Zeichnung |
 | Ein Bit in `Kosten.csv` geändert, ein Byte an ein Blatt angehängt, `Mengen.csv` gelöscht | Je genau ein Fehler |
 | Index oder Ausgabe im Verzeichnis geändert | Widerspruch zur Projektkopie |
+| Entfallenes Fach aus dem Verzeichnis entfernt | Widerspruch zur Projektkopie |
 | Prüfername im Verzeichnis geändert | Nur an der Prüfsumme des Verzeichnisses erkennbar |
 | Fünf unzulässige Dateinamen im Verzeichnis | Abgelehnt, nichts gelesen |
 | Leerer Ordner, Ordner einer Planbuch-Ausgabe | Eigene Meldung |

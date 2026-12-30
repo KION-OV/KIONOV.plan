@@ -118,6 +118,9 @@ pub(crate) struct Manifest {
     pub blaetter: Vec<Blattangabe>,
     pub kosten: Kostenangabe,
     pub freigaben: Vec<Fachfreigabe>,
+    /// Fächer, die mit Begründung entfallen.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entfallen: Vec<super::entfall::Angabe>,
     pub dateien: Vec<Datei>,
 }
 
@@ -131,7 +134,7 @@ fn sicher(t: &str) -> String {
         t
     }
 }
-fn heute(book: &Book) -> String {
+pub(super) fn heute(book: &Book) -> String {
     let d = ausgabe::calendar();
     if ausgabe::date_ok(&d) {
         d
@@ -230,6 +233,12 @@ fn uebersicht(m: &Manifest, hinweise: &[String]) -> String {
     for f in &m.freigaben {
         t.push_str(&format!("{} · {} · {} am {}\n", f.bereich, f.gegenstand, f.person, tag(&f.datum)));
     }
+    if !m.entfallen.is_empty() {
+        t.push_str("\nEntfallene Fächer\n");
+        for x in &m.entfallen {
+            t.push_str(&format!("{}\n", x.text()));
+        }
+    }
     if !hinweise.is_empty() {
         t.push_str(&format!("\nHinweise\n{}\n", hinweise.join("\n")));
     }
@@ -318,6 +327,7 @@ pub(super) fn zusammensetzen(p: &Plan, zweck: Zweck, name: &str, quelle: &Path) 
             offen: offene(stand),
         },
         freigaben: e.freigaben,
+        entfallen: e.entfallen,
         dateien: Vec::new(),
     };
     files.push(("Uebersicht.txt".into(), Rolle::Uebersicht, uebersicht(&m, &e.hinweise).into_bytes()));

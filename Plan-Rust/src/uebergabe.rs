@@ -5,6 +5,7 @@
 //! das Register der ausgegebenen Pakete. Blätter, Indizes und Prüfer kommen aus
 //! der letzten Ausgabe des Planbuchs, Freigaben aus den Fächern.
 //!
+//! [`entfall`] hält fest, dass ein Fach mit Begründung einer Person entfällt.
 //! [`pruefung`] sagt, was einer Ausgabe entgegensteht. [`paket`] schreibt den
 //! Ordner, [`empfang`] prüft ihn ohne das Ursprungsprojekt.
 use crate::{app::Plan, detail::Book, planbuch::uebergabe::Blattwahl};
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod empfang;
+pub(crate) mod entfall;
 mod fachauftrag;
 mod fenster;
 pub(crate) mod paket;
@@ -70,6 +72,9 @@ pub(crate) struct Zusammenstellung {
     pub blaetter: Vec<String>,
     /// Name des festgehaltenen Kostenstands.
     pub kostenstand: String,
+    /// Fächer, die im Projekt nicht vorkommen und deshalb entfallen.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub entfallen: BTreeMap<entfall::Fach, entfall::Entfall>,
 }
 
 /// Ein ausgegebenes Paket.
@@ -115,7 +120,8 @@ impl Uebergaben {
             let mut da = BTreeSet::new();
             let gut = (1..=blaetter).contains(&x.blaetter.len())
                 && x.blaetter.iter().all(|nr| text_ok(nr, 16) && da.insert(nr))
-                && text_ok(&x.kostenstand, 200);
+                && text_ok(&x.kostenstand, 200)
+                && x.entfallen.iter().all(|(f, e)| f.gehoert_zu(*z) && e.gueltig());
             if !gut {
                 return Err(format!("Das Übergabepaket „{}“ ist ungültig zusammengestellt.", z.titel()));
             }
@@ -207,6 +213,8 @@ impl Vorgang {
                 let z = Zusammenstellung {
                     blaetter: nummern.into_iter().map(|i| alle[i].nr.clone()).collect(),
                     kostenstand: name.into(),
+                    // Andere Blätter ändern nichts daran, dass ein Fach entfällt.
+                    entfallen: neu.pakete.get(zweck).map(|z| z.entfallen.clone()).unwrap_or_default(),
                 };
                 let anzahl = z.blaetter.len();
                 neu.pakete.insert(*zweck, z);
