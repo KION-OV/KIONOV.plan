@@ -1,5 +1,5 @@
 use super::*;
-fn csv_text(s: &str) -> String {
+pub(super) fn csv_text(s: &str) -> String {
     let prefix = if s.trim_start().starts_with(['=', '+', '-', '@']) {
         "'"
     } else {
@@ -271,7 +271,14 @@ impl Network {
             links.push_str(&values.join(";"));
             links.push_str("\r\n");
         }
-        vec![("Raumluft.csv".into(),self.air_csv(q,b).into_bytes()),("Anschluesse.csv".into(),nodes.into_bytes()),("Strecken.csv".into(),links.into_bytes()),("Schema.svg".into(),diagram.into_bytes()),("Status.txt".into(),format!("Entwurf mit {} Prüfpositionen. Die Werte der Verbraucher sind Eingaben. Projektiert = Summe der mit ihrem jeweiligen Faktor multiplizierten Anschlusswerte. Fehlende Werte bleiben offen. Netzwege verlaufen als direkte 3D-Strecken zwischen eingezeichneten Knoten. Querschnitte sind Entwurfsangaben. Keine technische Auslegung oder Freigabe.\n{}",q.errors.len(),q.errors.iter().map(|(id,v)|format!("{id} · {}",v.join(" "))).collect::<Vec<_>>().join("\n")).into_bytes())]
+        let mut files: ausgabe::Files = vec![("Raumluft.csv".into(),self.air_csv(q,b).into_bytes()),("Anschluesse.csv".into(),nodes.into_bytes()),("Strecken.csv".into(),links.into_bytes()),("Schema.svg".into(),diagram.into_bytes()),("Status.txt".into(),format!("Entwurf mit {} Prüfpositionen. Die Werte der Verbraucher sind Eingaben. Projektiert = Summe der mit ihrem jeweiligen Faktor multiplizierten Anschlusswerte. Fehlende Werte bleiben offen. Netzwege verlaufen als direkte 3D-Strecken zwischen eingezeichneten Knoten. Querschnitte sind Entwurfsangaben. Keine technische Auslegung oder Freigabe.\n{}",q.errors.len(),q.errors.iter().map(|(id,v)|format!("{id} · {}",v.join(" "))).collect::<Vec<_>>().join("\n")).into_bytes())];
+        if !self.betrieb.leer() {
+            if !self.betrieb.regeln_leer() {
+                files.push(("Datenpunkte.csv".into(),self.datenpunkte_csv(q,b).into_bytes()));
+            }
+            files.extend(self.betrieb_csv(q,b));
+        }
+        files
     }
 }
 impl Editor {
