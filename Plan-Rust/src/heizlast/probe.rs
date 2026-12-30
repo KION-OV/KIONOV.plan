@@ -94,6 +94,7 @@ impl crate::app::Plan {
                 raum: z.key.clone(),
                 nr: None,
                 heizflaeche: Flaechenangabe {
+                    lage: None,
                     art,
                     name: format!("{} 1", art.name()),
                     kreis: Some(nr),

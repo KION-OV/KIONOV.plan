@@ -342,6 +342,67 @@ impl Auftrag {
 }
 
 impl Folge {
+    pub(crate) fn planbericht(&self) -> crate::lauf::Konvergenz {
+        use crate::lauf::{Konvergenz, Netzstufe, Spitze};
+        let stufen = self
+            .steps
+            .iter()
+            .map(|s| {
+                let mut offene = s
+                    .open
+                    .iter()
+                    .map(|(id, t)| format!("{id} · {t}"))
+                    .collect::<Vec<_>>();
+                for (id, d) in &s.coverage {
+                    if !d.voll() {
+                        offene.push(format!("{id} · {}", d.beschreibung()));
+                    }
+                }
+                offene.extend(s.joints.warnings.iter().cloned());
+                let spitzen = s
+                    .marked
+                    .peaks
+                    .iter()
+                    .map(|p| Spitze {
+                        teil: p.member.clone(),
+                        fall: p.case.clone(),
+                        groesse: p.component,
+                        einheit: p.unit,
+                        vorher: p.point.reference,
+                        nachher: p.point.refined,
+                        grenze: p.point.limit,
+                        ort_m: p.point.xyz_m,
+                        hinweis: if p.uncertain {
+                            Some("Feldwert rechnerisch unentschieden.")
+                        } else {
+                            p.warning
+                        },
+                    })
+                    .collect();
+                Netzstufe {
+                    stand: s.to.clone(),
+                    grund: s.reason.clone(),
+                    knoten: s.size.nodes,
+                    elemente: s.size.shells + s.size.bars,
+                    pruefungen: s.comparisons,
+                    ueberschritten: s.exceeded,
+                    feldpruefungen: s.fields.comparisons,
+                    feldueberschreitungen: s.fields.exceeded,
+                    unentschieden: s.fields.uncertain,
+                    offene,
+                    in_folge: s.consecutive,
+                    spitzen,
+                }
+            })
+            .collect();
+        Konvergenz {
+            stufen,
+            erreicht: self.whole_verified,
+            ende: self.termination.clone(),
+            faelle: self.cases.clone(),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn messen(
         &mut self,

@@ -3,6 +3,7 @@
 //! aktuellen Entwurf, auch nach Rücknahme oder Wechsel eines Geräts.
 use super::*;
 mod formular;
+mod pumpe;
 mod rechnung;
 use rechnung::{Betrieb, Verbraucher};
 
@@ -17,6 +18,8 @@ pub(super) struct Daten {
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Erzeuger {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pumpe: String,
     kw: f64,
     minuten: u32,
     paare: BTreeMap<Id, Paar>,
@@ -29,6 +32,8 @@ struct Erzeuger {
 struct Paar {
     ruecklauf: Id,
     gang: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    ventil: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,6 +69,64 @@ struct Regel {
     ist: String,
     soll: String,
     oberhalb: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vorher: Option<Box<Zuordnung>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Zuordnung {
+    sensor: Geraet,
+    aktor: Geraet,
+    zone: String,
+    groesse: String,
+    einheit: String,
+}
+
+impl Regel {
+    fn zuordnung(&self) -> Option<Box<Zuordnung>> {
+        let sensor = self.sensor.as_ref()?;
+        let aktor = self.aktor.as_ref()?;
+        if sensor.id == aktor.id
+            || [&self.zone, &self.groesse, &self.einheit]
+                .iter()
+                .any(|t| t.trim().is_empty())
+        {
+            return None;
+        }
+        Some(Box::new(Zuordnung {
+            sensor: sensor.clone(),
+            aktor: aktor.clone(),
+            zone: self.zone.clone(),
+            groesse: self.groesse.clone(),
+            einheit: self.einheit.clone(),
+        }))
+    }
+
+    fn vergleich(&self) -> Option<String> {
+        let alt = self.vorher.as_ref()?;
+        let mut aenderungen = Vec::new();
+        if self.sensor.as_ref() != Some(&alt.sensor) {
+            aenderungen.push("Sensor oder Raum");
+        }
+        if self.aktor.as_ref() != Some(&alt.aktor) {
+            aenderungen.push("Aktor oder Raum");
+        }
+        if self.zone != alt.zone {
+            aenderungen.push("Zone");
+        }
+        if self.groesse != alt.groesse {
+            aenderungen.push("Messgröße");
+        }
+        if self.einheit != alt.einheit {
+            aenderungen.push("Einheit");
+        }
+        Some(if aenderungen.is_empty() {
+            "Zuordnung unverändert".into()
+        } else {
+            format!("Geändert · {}", aenderungen.join(", "))
+        })
+    }
 }
 impl Daten {
     pub(super) fn regeln_leer(&self) -> bool {
@@ -80,9 +143,21 @@ impl Daten {
                 [&r.zone, &r.groesse, &r.einheit, &r.ist, &r.soll]
                     .iter()
                     .any(|t| t.len() > 128)
-                    || [&r.sensor, &r.aktor].into_iter().flatten().any(|g| {
-                        g.name.len() > 256 || g.raum.len() > 512 || g.ebene.len() > 128 || g.id == 0
+                    || r.vorher.as_ref().is_some_and(|v| {
+                        [&v.zone, &v.groesse, &v.einheit]
+                            .iter()
+                            .any(|t| t.len() > 128)
                     })
+                    || [&r.sensor, &r.aktor]
+                        .into_iter()
+                        .flatten()
+                        .chain(r.vorher.iter().flat_map(|alt| [&alt.sensor, &alt.aktor]))
+                        .any(|g| {
+                            g.name.len() > 256
+                                || g.raum.len() > 512
+                                || g.ebene.len() > 128
+                                || g.id == 0
+                        })
             })
             || self.erzeuger.iter().any(|(nr, e)| {
                 !(1..=999).contains(nr)
@@ -90,7 +165,10 @@ impl Daten {
                     || e.paare.len() > 50000
                     || e.rohr.len() > 100000
                     || e.rohr.values().any(|r| !r.is_finite())
-                    || e.paare.values().any(|p| p.gang.len() > 500000)
+                    || e.pumpe.len() > 4096
+                    || e.paare
+                        .values()
+                        .any(|p| p.gang.len() > 500000 || p.ventil.len() > 96)
             })
         {
             return Err("Angaben für Heizung und Automation prüfen.".into());
@@ -220,13 +298,14 @@ impl Network {
         {
             return Err("Zuordnung nach Netzänderung prüfen. Verwaiste Eingaben entfernen.".into());
         }
-        let b = rechnung::rechnen(e.kw, e.minuten, &lasten, &verlust)?;
+        let mut b = rechnung::rechnen(e.kw, e.minuten, &lasten, &verlust)?;
         if soll
             .iter()
             .any(|(id, v)| b.strecken.get(id).is_none_or(|s| (s[0] - v).abs() > 1e-6))
         {
             return Err("Mengenbilanz im Netz stimmt nicht.".into());
         }
+        b.ventilprobe = e.probe(&lasten, &b);
         Ok(b)
     }
 
@@ -255,17 +334,20 @@ impl Network {
                     return Err("Quelle, Zone, Messgröße oder Einheit fehlt.".into());
                 }
                 let s = geraet(&r.sensor)?;
-                let a = geraet(&r.aktor)?;
-                let (sensor, aktor) = (r.sensor.as_ref().unwrap().id, r.aktor.as_ref().unwrap().id);
-                if sensor == aktor {
-                    return Err("Sensor und Aktor getrennt zuordnen.".into());
-                }
-                let (ist, soll) = (zahl(&r.ist)?, zahl(&r.soll)?);
-                let ein = if r.oberhalb { ist > soll } else { ist < soll };
+                // Eine gültige Messung bleibt auch bei gewechseltem Aktor vergleichbar.
+                let sensor = r.sensor.as_ref().unwrap().id;
+                let ist = zahl(&r.ist)?;
                 messungen
                     .entry(sensor)
                     .or_default()
-                    .push((i, &r.groesse, &r.einheit, ist));
+                    .push((i, r.groesse.trim(), r.einheit.trim(), ist));
+                let a = geraet(&r.aktor)?;
+                let aktor = r.aktor.as_ref().unwrap().id;
+                if sensor == aktor {
+                    return Err("Sensor und Aktor getrennt zuordnen.".into());
+                }
+                let soll = zahl(&r.soll)?;
+                let ein = if r.oberhalb { ist > soll } else { ist < soll };
                 befehle.entry(aktor).or_default().push((i, ein));
                 Ok(format!("{} · S{sensor} ({s}) · {} {ist} {} · Ein bei {} {soll} {} · A{aktor} ({a}) · {}",r.zone,r.groesse,r.einheit,if r.oberhalb{">"}else{"<"},r.einheit,if ein{"Ein"}else{"Aus"}))
             })();
@@ -327,6 +409,23 @@ impl Network {
                         "Auslegung · {:.2} l/h · {:.2} Pa ohne Pumpenreserve",
                         r.summe_l_h, r.foerderdruck_pa
                     ));
+                    match &r.ventilprobe {
+                        Ok(None) => {}
+                        Err(t) => zeilen.push(format!("Pumpenprüfung offen · {t}")),
+                        Ok(Some(p)) => {
+                            zeilen.push(format!(
+                                "Kennlinie bei Sollmenge · {:.2} Pa · Wasser mit 1000 kg/m³",
+                                p.druck_pa
+                            ));
+                            for (id, v) in &p.ventile {
+                                let kv = v.kv.map_or("offen".into(), |k| format!("{k:.4} m³/h"));
+                                zeilen.push(format!(
+                                    "Anschluss {id} · Druck für Ventil {:+.2} Pa · Kv {kv} · {}",
+                                    v.rest_pa, v.status
+                                ));
+                            }
+                        }
+                    }
                     for (id, [q, dp]) in r.strecken {
                         zeilen.push(format!(
                             "Strecke {id} · {:.3} m · {:.3} Pa/(m³/h)²/m · {q:.2} l/h · {dp:.2} Pa",
@@ -359,7 +458,7 @@ impl Network {
         let zeilen = self.auswertung(q,b,usize::MAX,|nr,e,r| {
             if last.is_empty() {
                 last.push_str("\u{feff}Stand;Quelle;Strang;Beginn_min;Dauer_min;Grenze_kW;Bedarf_kW;Geliefert_kW;Ungedeckt_kW\r\n");
-                hydraulik.push_str("\u{feff}Stand;Quelle;Strang;Vorlauf;Rücklauf;Strecken;Menge_l_h;Wegdruck_Pa;Drosseldruck_Pa;Förderdruck_Pa\r\n");
+                hydraulik.push_str("\u{feff}Stand;Quelle;Strang;Vorlauf;Rücklauf;Strecken;Menge_l_h;Wegdruck_Pa;Drosseldruck_Pa;Förderdruck_Pa;Kennlinie_l_h_Pa;Pumpe_Pa;Rest_Pa;Kv_m3_h;Kv_Bereich;Ventilprüfung\r\n");
             }
             for (i,[s,g,f]) in r.gang.iter().enumerate() {
                 let _ = write!(last,"{stand};{quelle};{nr};{};{};{};{s};{g};{f}\r\n", i*e.minuten as usize,e.minuten,e.kw);
@@ -367,7 +466,16 @@ impl Network {
             for (id,[dp,drossel]) in &r.zweige {
                 let rueck = e.paare[id].ruecklauf;
                 let weg = r.wege[id].iter().map(u32::to_string).collect::<Vec<_>>().join(" ");
-                let _ = write!(hydraulik,"{stand};{quelle};{nr};{id};{rueck};{};{};{dp};{drossel};{}\r\n",text(&weg),q.sums[id].design,r.foerderdruck_pa);
+                let probe = match &r.ventilprobe {
+                    Ok(Some(p)) => {
+                        let v = &p.ventile[id];
+                        let kv = v.kv.map_or_else(String::new,|x|x.to_string());
+                        format!("{};{};{kv};{};{}",p.druck_pa,v.rest_pa,text(&e.paare[id].ventil),text(v.status))
+                    }
+                    Ok(None) => ";;;;".into(),
+                    Err(t) => format!(";;;{};{}",text(&e.paare[id].ventil),text(t)),
+                };
+                let _ = write!(hydraulik,"{stand};{quelle};{nr};{id};{rueck};{};{};{dp};{drossel};{};{};{probe}\r\n",text(&weg),q.sums[id].design,r.foerderdruck_pa,text(&e.pumpe));
             }
         });
         for (i, t) in zeilen.into_iter().enumerate() {
@@ -388,7 +496,7 @@ impl Network {
         files
     }
     pub(super) fn datenpunkte_csv(&self, q: &Analysis, b: &Book) -> String {
-        let mut csv = String::from("\u{feff}Stand;Quelle;Zone;Sensor;Gerät;Raum-ID;Messgröße;Einheit;Ist;Bedingung;Soll;Aktor;Gerät;Raum-ID;Prüfung\r\n");
+        let mut csv = String::from("\u{feff}Stand;Quelle;Zone;Sensor;Gerät;Raum-ID;Messgröße;Einheit;Ist;Bedingung;Soll;Aktor;Gerät;Raum-ID;Prüfung;Zone_alt;Sensor_alt;Gerät_alt;Sensorraum_alt;Aktor_alt;Gerät_alt;Aktorraum_alt;Messgröße_alt;Einheit_alt;Änderung\r\n");
         let text = listen::csv_text;
         let stand = self.betriebsstand(q, b);
         let geraet = |g: &Option<Geraet>| {
@@ -398,9 +506,25 @@ impl Network {
             )
         };
         for (r, status) in self.betrieb.regeln.iter().zip(self.funktionen(q)) {
+            let vorher = match &r.vorher {
+                None => ";;;;;;;;;".to_owned(),
+                Some(v) => format!(
+                    "{};{};{};{};{};{};{};{};{};{}",
+                    text(&v.zone),
+                    v.sensor.id,
+                    text(&v.sensor.name),
+                    text(&v.sensor.raum),
+                    v.aktor.id,
+                    text(&v.aktor.name),
+                    text(&v.aktor.raum),
+                    text(&v.groesse),
+                    text(&v.einheit),
+                    text(&r.vergleich().unwrap_or_default())
+                ),
+            };
             let _ = write!(
                 csv,
-                "{};{};{};{};{};{};{};{};{};{};{}\r\n",
+                "{};{};{};{};{};{};{};{};{};{};{};{vorher}\r\n",
                 stand,
                 text(&self.betrieb.quelle),
                 text(&r.zone),
@@ -453,19 +577,38 @@ fn vor_und_ruecklauf_als_gemeinsamer_weg() {
         Paar {
             ruecklauf: enden[1],
             gang: "7 3".into(),
+            ventil: "1 2".into(),
         },
     );
+    e.pumpe = "0:13000 1000:9000".into();
     let pruefen = |g: &Network| g.heizung(1, &e, &analyse::entwurf(g, &g.analyze(&d, &b), &b));
     let r = pruefen(&g).unwrap();
     assert_eq!(r.foerderdruck_pa, 1000.);
     let mut entwurf = g.clone();
     entwurf.betrieb.erzeuger.insert(1, e.clone());
-    let dateien = entwurf.betrieb_csv(&entwurf.analyze(&d, &b), &b);
+    let roundtrip: Network = serde_json::from_slice(&serde_json::to_vec(&entwurf).unwrap()).unwrap();
+    assert_eq!(roundtrip.betrieb, entwurf.betrieb);
+    let dateien = roundtrip.betrieb_csv(&entwurf.analyze(&d, &b), &b);
     let datei = |name: &str| {
         std::str::from_utf8(&dateien.iter().find(|(n, _)| n == name).unwrap().1).unwrap()
     };
     assert!(datei("Lastgang.csv").contains(";0;30;5;7;5;2"));
     assert!(datei("Abgleich.csv").contains(";500;1000;0;1000"));
+    assert!(datei("Abgleich.csv").contains(";11000;10000;"));
+    let v = &r.ventilprobe.as_ref().unwrap().as_ref().unwrap().ventile[&enden[0]];
+    assert!((v.kv.unwrap() - 0.5 * 10_f64.sqrt()).abs() < 1e-10);
+    assert_eq!(v.status, "Im angegebenen Kv-Bereich");
+    let mut schwach = e.clone();
+    schwach.pumpe = "0:1000 1000:800".into();
+    let gruppen = analyse::entwurf(&g, &g.analyze(&d, &b), &b);
+    let probe = g
+        .heizung(1, &schwach, &gruppen)
+        .unwrap()
+        .ventilprobe
+        .unwrap()
+        .unwrap();
+    assert!(probe.ventile[&enden[0]].kv.is_none());
+    assert_eq!(probe.ventile[&enden[0]].rest_pa, -100.);
     assert_eq!(r.energie, [5., 4., 1.]);
     g.points.get_mut(&enden[1]).unwrap().load = Some(499.);
     assert!(pruefen(&g).is_err());
@@ -488,6 +631,7 @@ fn anlagen_zuordnung_und_konflikt() {
         ist: "200".into(),
         soll: "300".into(),
         oberhalb: false,
+        vorher: None,
     };
     g.betrieb.quelle = "Synthetische Schaltprobe".into();
     g.betrieb.regeln = vec![
@@ -499,6 +643,9 @@ fn anlagen_zuordnung_und_konflikt() {
         },
     ];
     assert!(g.funktionen(&q).iter().all(|t| t.starts_with("Konflikt")));
+    for r in &mut g.betrieb.regeln {
+        r.vorher = r.zuordnung();
+    }
     let csv = g.datenpunkte_csv(&q, &b);
     assert!(csv.contains("lx") && csv.contains("Konflikt"));
     let mut p = Box::new(Plan::new(&Context::default()));
@@ -521,4 +668,14 @@ fn anlagen_zuordnung_und_konflikt() {
         .funktionen(&g.analyze(&d, &b))
         .iter()
         .all(|t| t.starts_with("Offen")));
+    let q = g.analyze(&d, &b);
+    let r = &mut g.betrieb.regeln[0];
+    r.aktor = Geraet::lesen(&g.points[&a], &q);
+    r.einheit = "klx".into();
+    let zeile = g.datenpunkte_csv(&q, &b);
+    assert!(zeile.contains("Ersatzgerät") && zeile.contains("klx"));
+    assert!(zeile.contains("Geändert · Aktor oder Raum, Einheit"));
+    assert_eq!(zeile.matches("unterschiedlichen Messangaben").count(), 2);
+    assert_eq!(zeile.matches("Neu zuordnen").count(), 1);
+    assert!(!zeile.contains("Gemeinsamer Aktor"));
 }

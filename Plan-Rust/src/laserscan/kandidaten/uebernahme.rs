@@ -254,7 +254,9 @@ impl Angabe {
                     breite.wert * 1000.,
                     hoehe.wert * 1000.
                 );
-                let (raum, nr, text) = crate::heizlast::scan_heizkoerper(b, doc, mitte, name)?;
+                let (raum, nr, text) = crate::heizlast::scan_heizkoerper(
+                    b, doc, [a, z], unten, hoehe.wert, e.kennung().to_string(), name,
+                )?;
                 Ok((Ziel::Heizkoerper { raum, nr }, text))
             }
             (Self::Treppe { rand, ueberdeckt }, Klasse::Treppe) => {

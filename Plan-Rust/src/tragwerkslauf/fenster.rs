@@ -10,6 +10,7 @@ use std::sync::{
 };
 
 pub(super) const HINWEIS: &str = "Probelauf. Keine Bemessung und keine Freigabe.";
+pub(super) mod pruefwerte;
 const ZEILE: f32 = 28.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -17,6 +18,7 @@ pub(super) enum Reiter {
     #[default]
     Annahmen,
     Ergebnis,
+    Pruefwerte,
 }
 struct Lauf {
     post: Receiver<R<Ergebnis>>,
@@ -142,7 +144,7 @@ impl Plan {
         let feld = crate::bereich::feld(c);
         let breite = (feld.width() - 56.).clamp(300., 560.);
         let titel = match self.tragwerkslauf.reiter {
-            Reiter::Annahmen => Default::default(),
+            Reiter::Annahmen | Reiter::Pruefwerte => Default::default(),
             Reiter::Ergebnis => self.tragwerkslauf_titel(),
         };
         let mut offen = true;
@@ -162,12 +164,14 @@ impl Plan {
                 ui.horizontal_wrapped(|ui| {
                     ui.selectable_value(&mut f.reiter, Reiter::Annahmen, "Annahmen");
                     ui.selectable_value(&mut f.reiter, Reiter::Ergebnis, "Ergebnis");
+                    ui.selectable_value(&mut f.reiter, Reiter::Pruefwerte, "Stabilität und Netzfolge");
                 });
                 ui.separator();
                 let hoehe = (feld.height() - 190.).max(120.);
                 match f.reiter {
                     Reiter::Annahmen => tat = annahmen(ui, f, hoehe, self.book.tragannahmen.as_ref()),
                     Reiter::Ergebnis => tat = ergebnis(ui, f, revision, &titel, hoehe),
+                    Reiter::Pruefwerte => pruefwerte::zeigen(ui, f, revision, hoehe),
                 }
             });
         self.tragwerkslauf.offen = offen;
@@ -334,9 +338,15 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annah
                     ui.end_row();
                 });
                 ui.checkbox(&mut a.kontrollnetz, "Zweites Netz mit halber Kantenlänge rechnen");
+                pruefwerte::netz(ui,a);
                 if let Some(fall) = &a.knickfall {
                     ui.label(format!("Elastische Stabilität · {}", falltitel(fall)));
-                    if ui.button("Bezugsfall entfernen").clicked() { a.knickfall=None; }
+                    if ui.button("Bezugsfall entfernen").clicked() {
+                        a.knickfall=None;
+                        a.imperfektion=None;
+                    } else {
+                        pruefwerte::imperfektion(ui,a);
+                    }
                 } else {
                     ui.small("Den Bezugsfall für die Stabilität nach dem ersten Lauf im Ergebnis wählen.");
                 }
@@ -407,6 +417,10 @@ fn ergebnis(
                 ui.selectable_value(&mut f.fall, i, falltitel(&x.name));
             }
         });
+    if let Some(k) = &e.konvergenz {
+        ui.colored_label(if k.erreicht {GUT} else {WARNUNG},
+            if k.erreicht {"Netzfolge · Rechenziele erreicht"} else {"Netzfolge · Konvergenz offen"});
+    }
     if let Some(v) = &fall.vergleich {
         ui.collapsing(format!("Kontrollnetz · {} Knoten · {} Schalen", v.knoten, v.schalen), |ui| {
             ScrollArea::vertical().id_salt("tl.kontrolle").max_height(155.).show(ui, |ui| {
@@ -431,7 +445,13 @@ fn ergebnis(
             Ok(s) => {
                 ui.label(format!("Elastisch · αcr {:.4} · Rest {:.2e}", s.faktor, s.rest))
                     .on_hover_text(format!("{}\n{}\n{}",s.verfahren, s.grenzen, s.hinweise.join("\n")));
-                ui.small("Ideales System ohne Imperfektion. Keine Traglast.");
+                ui.small("αcr gilt für das ideale System. Keine Traglast.");
+                if let Some(v) = &fall.imperfektion {
+                    match v {
+                        Ok(w) => { ui.label(format!("Mit Imperfektion · A {:.4} mm · B {:.4} mm",w.gesamt_mm[0],w.gesamt_mm[1])); }
+                        Err(t) => { ui.colored_label(WARNUNG,t); }
+                    }
+                }
             }
             Err(grund) => { ui.label(txt(format!("Stabilität offen · {grund}")).color(WARNUNG)); }
         }

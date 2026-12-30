@@ -56,6 +56,23 @@ fn grundriss(
             let punkte: Vec<Pos2> = z.kontur.iter().map(|q| map(*q)).collect();
             p.add(Shape::closed_line(punkte, stift));
         }
+        if let Some(raum) = b.heizung.raeume.get(&z.key) {
+            for (nr, f) in &raum.heizflaechen {
+                let Some(front) = &f.front else { continue };
+                let [a, b] = front.kante.map(map);
+                let farbe = if front.passt(z) { INK } else { WARNUNG };
+                p.line_segment([a, b], Stroke::new(4_f32, farbe));
+                if an && scale >= TEXT_AB {
+                    p.text(
+                        a.lerp(b, 0.5),
+                        Align2::CENTER_BOTTOM,
+                        format!("HK {nr}"),
+                        FontId::proportional(11.),
+                        farbe,
+                    );
+                }
+            }
+        }
         if scale >= TEXT_AB && zeile.erfasst {
             beschriften(p, map(z.mitte), zeile, an);
         }

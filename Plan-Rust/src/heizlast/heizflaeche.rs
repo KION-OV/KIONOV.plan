@@ -125,11 +125,57 @@ fn waermer(vorlauf: f64, ruecklauf: f64) -> R<()> {
     }
 }
 
+/// Sichtbare Vorderkante im Grundriss und Höhen über dem Geschossboden.
+/// Verdeckte Tiefe und Anschlüsse sind aus einer Front nicht ableitbar.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Front {
+    pub kante: [crate::kern::Pt; 2],
+    pub unten: f64,
+    pub hoehe: f64,
+    pub quelle: Quelle,
+}
+impl Front {
+    fn pruefe(&self) -> R<()> {
+        self.quelle.pruefe()?;
+        if self.kante.iter().any(|q| {
+            !q.x.is_finite() || !q.y.is_finite() || q.x.abs() > 100_000. || q.y.abs() > 100_000.
+        }) || self.kante[0].dist(self.kante[1]) < 0.01
+            || !self.hoehe.is_finite()
+            || self.hoehe <= 0.
+            || !self.unten.is_finite()
+            || self.unten < 0.
+        {
+            return Err("Front mit zwei getrennten Punkten, positiver Höhe und Unterkante über dem Boden angeben.".into());
+        }
+        Ok(())
+    }
+    pub(super) fn passt(&self, z: &Zone) -> bool {
+        use crate::ausbau::geometrie::{aus_kontur, strecken};
+        let [a, b] = self.kante;
+        let innen: f64 = strecken(&aus_kontur(&z.kontur), a, b)
+            .iter()
+            .map(|(x, y)| y - x)
+            .sum();
+        self.unten + self.hoehe <= z.hoehe + 1e-6 && innen + 1e-6 >= a.dist(b)
+    }
+}
+
+/// Ohne Angabe bleibt eine bestehende Zuordnung beim Ändern der Leistung bestehen.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Lage {
+    Setzen(Front),
+    Entfernen,
+}
+
 /// Heizkörper oder beheizte Bodenfläche eines Raums. Fehlende Werte sind
 /// offen, nicht null.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Heizflaeche {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub front: Option<Front>,
     pub art: Flaechenart,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -141,6 +187,12 @@ impl Heizflaeche {
     pub(super) fn pruefe(&self, eingabe: u32, kreise: &BTreeMap<u32, Heizkreis>) -> R<()> {
         let ort = |e: String| format!("{} · {e}", self.name);
         text_ok(&self.name, 64, "Name der Heizfläche")?;
+        if let Some(front) = &self.front {
+            if self.art != Flaechenart::Heizkoerper {
+                return Err(ort("Nur Heizkörper haben eine Front.".into()));
+            }
+            front.pruefe().map_err(ort)?;
+        }
         if self.kreis.is_some_and(|k| !kreise.contains_key(&k)) {
             return Err(ort("Der Heizkreis fehlt.".into()));
         }
@@ -159,6 +211,8 @@ impl Heizflaeche {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Flaechenangabe {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lage: Option<Lage>,
     pub art: Flaechenart,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -219,7 +273,11 @@ pub(super) fn kreis_entfernen(h: &mut Heizung, nr: u32) -> R<String> {
         return Err(format!(
             "{} · Der Heizkreis versorgt noch {genutzt} {}.",
             k.name,
-            if genutzt == 1 { "Heizfläche" } else { "Heizflächen" }
+            if genutzt == 1 {
+                "Heizfläche"
+            } else {
+                "Heizflächen"
+            }
         ));
     }
     let text = format!("Heizkreis {} entfernt", k.name);
@@ -259,19 +317,34 @@ pub(super) fn flaeche_setzen(
         };
         werte.insert(*g, k);
     }
+    let front = match &neu.lage {
+        Some(Lage::Setzen(f)) => Some(f.clone()),
+        Some(Lage::Entfernen) => None,
+        None => alt.and_then(|a| a.front.clone()),
+    };
     let f = Heizflaeche {
+        front,
         art: neu.art,
         name: neu.name.clone(),
         kreis: neu.kreis,
         werte,
     };
     f.pruefe(h.eingabe, &h.kreise)?;
+    if f.front.as_ref().is_some_and(|x| !x.passt(z)) {
+        return Err(
+            "Die Heizkörperfront liegt außerhalb des Raums. Punkte und Höhen prüfen.".into(),
+        );
+    }
     let nr = match (nr, raum) {
         (Some(n), _) => n,
         (None, Some(r)) => naechste(&r.heizflaechen)?,
         (None, None) => 1,
     };
-    let was = if alt.is_some() { "geändert" } else { "angelegt" };
+    let was = if alt.is_some() {
+        "geändert"
+    } else {
+        "angelegt"
+    };
     let text = format!("{} · {} {was}", z.name, f.name);
     let e = super::auftrag::eintrag(h, z);
     e.heizflaechen.insert(nr, f);
@@ -347,7 +420,9 @@ pub(super) fn fussboden(w: &Werte) -> R<Ausgabe> {
     }
     let (basis, hoch) = BASIS;
     let aus_boden = boden_max.map(|t| basis * (t - raum).powf(hoch));
-    let grenze = hersteller.unwrap_or(f64::INFINITY).min(aus_boden.unwrap_or(f64::INFINITY));
+    let grenze = hersteller
+        .unwrap_or(f64::INFINITY)
+        .min(aus_boden.unwrap_or(f64::INFINITY));
     let q = rechnerisch.min(grenze);
     let mut out = Ausgabe::default();
     out.wert("leistung", q * flaeche)

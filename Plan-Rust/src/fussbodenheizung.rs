@@ -23,6 +23,7 @@ use std::collections::BTreeMap;
 
 mod ansicht;
 mod bereich;
+mod bogen;
 mod fachauftrag;
 mod flaeche;
 pub(crate) mod leistung;
@@ -31,7 +32,7 @@ pub(crate) mod stand;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use ansicht::{flaechen, formen, freigelegt, tabelle};
+pub(crate) use ansicht::{feldkoerper, flaechen, formen, freigelegt, tabelle};
 pub(crate) use bereich::Bereich;
 pub(crate) use fachauftrag::FACHAUFTRAG;
 pub(crate) use leistung::Einsatz;
@@ -190,6 +191,9 @@ pub(crate) struct Handkreis {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rohr {
     pub bezeichnung: String,
+    /// Mindestbiegeradius der Rohrachse in mm laut Rohrdatenblatt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_mm: Option<f64>,
     pub aussen: f64,
     pub wand: f64,
     pub lambda: f64,
@@ -382,6 +386,11 @@ impl Vorgaben {
             mass(r.wand, 0.0005, 0.01, "Die Wanddicke des Rohrs")?;
             if 2. * r.wand >= r.aussen {
                 return Err("Die Wanddicke passt nicht zum Rohrdurchmesser.".into());
+            }
+            if let Some(mm) = r.radius_mm {
+                if !mm.is_finite() || mm <= r.aussen * 500. {
+                    return Err("Der Biegeradius der Achse muss größer als der halbe Außendurchmesser sein.".into());
+                }
             }
             leitwert(r.lambda, "Rohr")?;
             beleg(&r.beleg, "Heizrohr")?;

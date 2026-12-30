@@ -54,6 +54,9 @@ pub(crate) struct Kreis {
     pub flaeche: f64,
     /// Beginnt und endet am Anschlusspunkt.
     pub rohr: Vec<Pt>,
+    /// Zeichnung des gerundeten Feldwegs. Die Knickpunkte bleiben editierbar.
+    pub feldweg: Option<Vec<Pt>>,
+    pub bogenfehler: bool,
     /// Ein Weg vom Verteiler zum Anschlusspunkt. Vorlauf und Rücklauf liegen
     /// darin nebeneinander.
     pub anbindung: Option<Vec<Pt>>,
@@ -90,7 +93,7 @@ pub(crate) struct Raumstand {
 impl Raumstand {
     /// Rohr aller Kreise samt Anbindungen. `None`, solange eine fehlt.
     pub fn rohrlaenge(&self) -> Option<f64> {
-        self.kreise.iter().map(|k| k.gesamtlaenge).sum()
+        self.kreise.iter().map(|k| k.gesamtlaenge.filter(|_| !k.bogenfehler && !k.veraltet)).sum()
     }
     pub fn feldlaenge(&self) -> f64 {
         self.kreise.iter().map(|k| k.feldlaenge).sum()
@@ -284,9 +287,30 @@ fn auswerten(doc: &Doc, book: &Book, id: u32, r: &Raumheizung, wege: &mut Wege) 
                     r.punkt,
                 );
             }
-            hand_pruefen(&s, &boden, &mut m);
         }
         None => s.kreise = kreise(doc, book, r, &boden, &s.fugen, verteiler, wege, &s.kennung, &mut m),
+    }
+    if let Some(mm) = s.rohr.as_ref().and_then(|r| r.radius_mm) {
+        for k in s.kreise.iter_mut().filter(|k| !k.veraltet) {
+            match bogen::runden(&k.rohr, mm / 1000.) {
+                Ok(v) => {
+                    k.gesamtlaenge = k.gesamtlaenge.map(|l| l - k.feldlaenge + v.laenge);
+                    k.feldlaenge = v.laenge;
+                    k.feldweg = Some(v.punkte);
+                }
+                Err(eng) => {
+                    k.bogenfehler = true;
+                    m.fehler(
+                        format!("{} · Biegeradius {} mm passt nicht. Hier sind höchstens {} mm möglich", k.kennung, zahl(mm, 2), zahl(eng.maximum * 1000., 2)),
+                        "Knickpunkte weiter auseinanderziehen oder den Verlegeabstand ändern. Die eckige Hilfslinie bleibt sichtbar.",
+                        eng.ort,
+                    );
+                }
+            }
+        }
+    }
+    if r.hand.is_some() || s.kreise.iter().any(|k| k.feldweg.is_some()) {
+        hand_pruefen(&mut s, &boden, &mut m);
     }
     laengen_pruefen(book, &s, &mut m);
     if s.rohr.is_none() {
@@ -560,6 +584,8 @@ fn kreis(zone: Zone, x: &Belegung, verteiler: Option<(u32, &Verteiler)>, wege: &
         feldlaenge: x.laenge(),
         gesamtlaenge: anbindung.as_ref().map(|a| x.laenge() + 2. * laenge(a)),
         rohr,
+        feldweg: None,
+        bogenfehler: false,
         anbindung,
         veraltet: false,
         von_hand: false,
@@ -581,6 +607,8 @@ fn von_hand(raum: &str, i: usize, k: &Handkreis, veraltet: bool) -> Kreis {
         abstand: k.abstand,
         flaeche: feld * k.abstand,
         rohr: k.rohr.clone(),
+        feldweg: None,
+        bogenfehler: false,
         feldlaenge: feld,
         gesamtlaenge: anbindung.as_ref().map(|a| feld + 2. * laenge(a)),
         anbindung,
@@ -597,22 +625,25 @@ fn kreuzt(a: Pt, b: Pt, [c, d]: [Pt; 2]) -> bool {
 
 /// Von Hand geführte Rohre müssen auf der belegbaren Fläche bleiben und dürfen
 /// keine Bewegungsfuge queren.
-fn hand_pruefen(s: &Raumstand, b: &Boden, m: &mut Melder) {
+fn hand_pruefen(s: &mut Raumstand, b: &Boden, m: &mut Melder) {
     // Zwei Millimeter Spiel für Rohre genau am Rand.
     let erlaubt = aufweiten(&b.belegbar, 0.002);
-    for k in &s.kreise {
-        let ausserhalb = k.rohr.windows(2).find(|w| {
+    for k in &mut s.kreise {
+        let weg = k.feldweg.as_ref().unwrap_or(&k.rohr);
+        let ausserhalb = weg.windows(2).find(|w| {
             let drin: f64 = strecken(&erlaubt, w[0], w[1]).iter().map(|(a, b)| b - a).sum();
             drin < w[0].dist(w[1]) - 0.001
         });
         if let Some(w) = ausserhalb {
+            k.bogenfehler |= k.feldweg.is_some();
             m.fehler(
                 format!("{} verlässt die belegbare Fläche", k.kennung),
                 "Das Rohr neben Einbauten und Randstreifen führen.",
                 (w[0] + w[1]) * 0.5,
             );
         }
-        if let Some(w) = k.rohr.windows(2).find(|w| s.fugen.iter().any(|f| kreuzt(w[0], w[1], *f))) {
+        if let Some(w) = weg.windows(2).find(|w| s.fugen.iter().any(|f| kreuzt(w[0], w[1], *f))) {
+            k.bogenfehler |= k.feldweg.is_some();
             m.fehler(
                 format!("{} quert im Feld eine Bewegungsfuge", k.kennung),
                 "Je Estrichfeld eigene Kreise bilden. Nur Anbindungen dürfen eine Fuge queren.",

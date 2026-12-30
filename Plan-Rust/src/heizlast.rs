@@ -462,10 +462,14 @@ fn watt(v: f64) -> String {
 pub(crate) fn scan_heizkoerper(
     b: &mut crate::detail::Book,
     d: &crate::kern::Doc,
-    mitte: crate::kern::Pt,
+    kante: [crate::kern::Pt; 2],
+    unten: f64,
+    hoehe: f64,
+    beleg: String,
     name: String,
 ) -> R<(String, u32, String)> {
     let m = crate::analyse::raumhuelle::Raumhuelle::lesen(d, b);
+    let mitte = (kante[0]+kante[1])*0.5;
     let mut passend = m.zonen.iter().filter(|z| {
         z.ix == b.index() && crate::platte::decke::werkzeug::innen(&z.kontur, mitte)
     });
@@ -477,6 +481,10 @@ pub(crate) fn scan_heizkoerper(
         raum: z.key.clone(),
         nr: None,
         heizflaeche: heizflaeche::Flaechenangabe {
+            lage: Some(heizflaeche::Lage::Setzen(heizflaeche::Front {
+                kante, unten, hoehe,
+                quelle: Quelle { titel: "Bestätigte Front aus dem Aufmaß".into(), stand: beleg },
+            })),
             art: Flaechenart::Heizkoerper,
             name,
             kreis: None,

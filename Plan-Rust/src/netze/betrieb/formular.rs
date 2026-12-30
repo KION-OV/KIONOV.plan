@@ -60,6 +60,8 @@ impl Network {
                             ui.label("Zeitschritt");
                             ui.add(DragValue::new(&mut e.minuten).suffix(" min"));
                         });
+                        ui.small("Optionale Pumpenkennlinie für Wasser mit 1000 kg/m³. Bei fester Drehzahl mindestens zwei Punkte als l/h:Pa durch Leerzeichen trennen. Die Prüfung gilt für die Sollmenge. Je Ventil den kleinsten und größten einstellbaren Kv in m³/h angeben.");
+                        ui.add(TextEdit::singleline(&mut e.pumpe).desired_width(360.).char_limit(4096).hint_text("Pumpenpunkte in l/h:Pa"));
                         ui.small("Je Intervall ein Wert in kW, getrennt durch Leerzeichen. Alle Reihen beginnen gleichzeitig.");
                         let mut aktiv=BTreeSet::new();
                         for n in self.points.values().filter(|n|n.group==nr && n.s==Heat && n.role==End){
@@ -75,6 +77,7 @@ impl Network {
                                         ui.selectable_value(&mut paar.ruecklauf,r.id,format!("{} · {}",r.id,r.name));
                                     }
                                 });
+                                ui.add(TextEdit::singleline(&mut paar.ventil).desired_width(140.).char_limit(96).hint_text("Kv min max"));
                                 ui.add(TextEdit::singleline(&mut paar.gang).desired_width(250.).hint_text("Lastgang in kW"));
                             });
                         }
@@ -116,6 +119,16 @@ impl Network {
                         ui.selectable_value(&mut r.oberhalb,true,"Ein über");
                         feld(ui,"Soll",&mut r.soll,65.);
                     });
+                    if let Some(alt)=&r.vorher {
+                        ui.small(format!("Bisher · {} · S{} {} ({}) · A{} {} ({}) · {} in {} · {}",
+                            alt.zone,alt.sensor.id,alt.sensor.name,alt.sensor.raum,alt.aktor.id,alt.aktor.name,alt.aktor.raum,
+                            alt.groesse,alt.einheit,r.vergleich().unwrap_or_default()));
+                    }
+                    if r.vorher.is_none() {
+                        if let Some(stand)=r.zuordnung() {
+                            if ui.button("Zuordnung für Gerätevergleich merken").clicked(){r.vorher=Some(stand);}
+                        }
+                    } else if ui.button("Vergleichsstand entfernen").clicked() {r.vorher=None;}
                 });
             }
             if let Some(i)=entfernen{self.betrieb.regeln.remove(i);}

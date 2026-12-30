@@ -346,8 +346,8 @@ pub const INHALTE: &[Inhalt] = &[
         hinweis: "Körper, Flächen und Angaben werden geschrieben; Überlappungen, Befestigung und die Eignung für die Wassereinwirkung fehlen" }, // BIM-37
     Inhalt { titel: "Schornsteine und Feuerstätten", stand: [T, T], zaehlen: schornsteine,
         hinweis: "Zug mit Schalen, Reinigungsöffnung, Rauchrohr und Öffnungen in Geschossplatten, Dachplatte und Dach werden geschrieben; Öffnungen mehrschichtiger Decken und Formstücke fehlen" }, // BIM-37
-    Inhalt { titel: "Fußbodenheizung", stand: [N, N], zaehlen: fussbodenheizung,
-        hinweis: "Rohre, Kreise und Verteiler fehlen" }, // HEI-03
+    Inhalt { titel: "Fußbodenheizung", stand: [T, T], zaehlen: fussbodenheizung,
+        hinweis: "Verteilerschränke und aktuelle Feldrohre mit Rohrdaten, Biegeradius und Einbauhöhe. Anbindungen nur als Längen, ohne Anschlüsse und Armaturen." }, // HEI-03
     Inhalt { titel: "Treppenformen", stand: [T, T], zaehlen: treppen,
         hinweis: "Geschosstreppen mit eigener Form werden als gerader Lauf geschrieben" },
     Inhalt { titel: "Innenausbau", stand: [T, T], zaehlen: ausbau,

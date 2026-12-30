@@ -5,6 +5,7 @@ use crate::app::{bold, txt, GUT, RED, SUB, WARNUNG};
 use crate::heizlast::auftrag::anwenden;
 use crate::heizlast::bilanz::{Deckung, Raumzeile};
 use crate::heizlast::heizflaeche::{Flaechenangabe, Flaechenart, AUS_VERLEGUNG};
+use crate::heizlast::heizflaeche::{Front, Lage};
 use eframe::egui::*;
 
 /// Prüfbedingung der Normleistung nach EN 442: Vorlauf, Rücklauf, Raumluft.
@@ -17,10 +18,59 @@ const PRUEFPUNKT: [(Groesse, &str); 3] = [
 /// Formular für eine neue oder gewählte Heizfläche.
 struct Formular {
     nr: Option<u32>,
+    front: Option<Frontfelder>,
     art: Flaechenart,
     name: String,
     kreis: Option<u32>,
     werte: BTreeMap<Groesse, String>,
+}
+#[derive(Default)]
+struct Frontfelder {
+    masse: [String; 6],
+    quelle: Quelle,
+}
+impl Frontfelder {
+    fn aus(v: &Front) -> Self {
+        let [a, b] = v.kante;
+        Self {
+            masse: [a.x, a.y, b.x, b.y, v.unten, v.hoehe].map(knapp),
+            quelle: v.quelle.clone(),
+        }
+    }
+    fn lesen(&self) -> R<Front> {
+        let mut m = [0.; 6];
+        for (z, t) in m.iter_mut().zip(&self.masse) {
+            *z = wert_lesen(t)?
+                .ok_or("Beide Endpunkte, Unterkante und Höhe des Heizkörpers angeben.")?;
+        }
+        let [x, y, u, v, unten, hoehe] = m;
+        Ok(Front {
+            kante: [crate::kern::Pt::new(x, y), crate::kern::Pt::new(u, v)],
+            unten,
+            hoehe,
+            quelle: self.quelle.clone(),
+        })
+    }
+    fn zeigen(&mut self, ui: &mut Ui) {
+        ui.small("Vorderkante im Grundriss und Höhen über dem Geschossboden, alles in Metern. Rückseite und Anschlüsse bleiben offen.");
+        for (namen, gruppe) in [["Start X", "Y"], ["Ende X", "Y"], ["Unterkante", "Höhe"]]
+            .iter()
+            .zip(self.masse.chunks_mut(2))
+        {
+            ui.horizontal_wrapped(|ui| {
+                for (name, t) in namen.iter().zip(gruppe) {
+                    ui.label(*name);
+                    feld(ui, t, "m", 100.);
+                }
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Quelle der Lage");
+            feld(ui, &mut self.quelle.titel, "Aufmaß oder Plan", 170.);
+            ui.label("Stand");
+            feld(ui, &mut self.quelle.stand, "Datum oder Index", 120.);
+        });
+    }
 }
 /// Formular für einen neuen oder gewählten Heizkreis.
 #[derive(Default)]
@@ -50,6 +100,7 @@ impl Formular {
         let mut kreise = b.heizung.kreise.keys();
         Self {
             nr: None,
+            front: None,
             art,
             name: format!("{} {}", art.name(), zahl + 1),
             // Gibt es nur einen Heizkreis, ist er gemeint.
@@ -61,6 +112,7 @@ impl Formular {
         let f = b.heizung.raeume.get(key)?.heizflaechen.get(&nr)?;
         Some(Self {
             nr: Some(nr),
+            front: f.front.as_ref().map(Frontfelder::aus),
             art: f.art,
             name: f.name.clone(),
             kreis: f.kreis,
@@ -78,6 +130,10 @@ impl Formular {
             raum: key.into(),
             nr: self.nr,
             heizflaeche: Flaechenangabe {
+                lage: Some(match &self.front {
+                    Some(v) => Lage::Setzen(v.lesen()?),
+                    None => Lage::Entfernen,
+                }),
                 art: self.art,
                 name: self.name.trim().into(),
                 kreis: self.kreis,
@@ -254,12 +310,22 @@ fn tabelle(
                 .num_columns(5)
                 .spacing([12., 4.])
                 .show(ui, |ui| {
-                    for t in ["Heizfläche", "Heizkreis", "Übertemperatur K", "Leistung W", ""] {
+                    for t in [
+                        "Heizfläche",
+                        "Heizkreis",
+                        "Übertemperatur K",
+                        "Leistung W",
+                        "",
+                    ] {
                         ui.label(txt(t).strong());
                     }
                     ui.end_row();
                     for x in &d.flaechen {
-                        let an = f.flaechen.flaeche.as_ref().is_some_and(|a| a.nr == Some(x.nr));
+                        let an = f
+                            .flaechen
+                            .flaeche
+                            .as_ref()
+                            .is_some_and(|a| a.nr == Some(x.nr));
                         // HEI-03: Diese Fläche folgt aus den verlegten Kreisen.
                         let verlegt = x.nr >= AUS_VERLEGUNG;
                         if verlegt {
@@ -271,7 +337,8 @@ fn tabelle(
                         ui.label(wert(x.uebertemperatur, 1));
                         ui.label(bold(wert(x.leistung, 1), 12.5));
                         if verlegt {
-                            ui.label(txt("aus den Kreisen").color(SUB)).on_hover_text("Ändern unter „Fußbodenheizung …“");
+                            ui.label(txt("aus den Kreisen").color(SUB))
+                                .on_hover_text("Ändern unter „Fußbodenheizung …“");
                         } else if ui.small_button("Entfernen").clicked() {
                             weg = Some(x.nr);
                         }
@@ -330,12 +397,18 @@ fn formular(ui: &mut Ui, f: &mut Felder, b: &Bild, key: &str, taten: &mut Vec<Ta
             });
     });
     if b.heizung.kreise.is_empty() {
-        ui.label(txt("Zuerst oben unter „Heizkreise“ Vorlauf und Rücklauf eintragen.").color(WARNUNG));
+        ui.label(
+            txt("Zuerst oben unter „Heizkreise“ Vorlauf und Rücklauf eintragen.").color(WARNUNG),
+        );
     }
     for g in a.art.groessen() {
         ui.horizontal_wrapped(|ui| {
             ui.label(g.name());
-            let hinweis = if a.art.noetig().contains(&g) { "offen" } else { "frei" };
+            let hinweis = if a.art.noetig().contains(&g) {
+                "offen"
+            } else {
+                "frei"
+            };
             feld(ui, a.werte.entry(g).or_default(), hinweis, 80.);
             if g != Groesse::Exponent {
                 ui.label(g.einheit());
@@ -367,6 +440,18 @@ fn formular(ui: &mut Ui, f: &mut Felder, b: &Bild, key: &str, taten: &mut Vec<Ta
             bleibt = false;
         }
     });
+    if a.art == Flaechenart::Heizkoerper {
+        ui.collapsing("Lage der Heizkörperfront", |ui| {
+            if let Some(v) = &mut a.front {
+                v.zeigen(ui);
+                if ui.button("Lage lösen").clicked() {
+                    a.front = None;
+                }
+            } else if ui.button("Vorderkante im Raum eingeben").clicked() {
+                a.front = Some(Frontfelder::default());
+            }
+        });
+    }
     if bleibt {
         f.flaechen.flaeche = Some(a);
     }

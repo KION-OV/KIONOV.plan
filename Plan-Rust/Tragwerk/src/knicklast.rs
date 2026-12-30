@@ -360,7 +360,16 @@ pub(crate) fn plan_faktor(fall: &str, m: &Netz, l: &Lauf, stop: &AtomicBool)
     let r = rechnen(&e, m, i, &l.faelle[i], l.anzahl, stop)?;
     let faktor = r.vorwaerts.faktor.ok_or_else(|| r.vorwaerts.hinweis.clone())?;
     let form = r.positiv.first().ok_or("Keine positive Eigenform.")?;
+    let (ort_m, richtung) = match &form.spitze {
+        Spitze::Knoten(k) => (m.punkte[*k], form.u[*k]),
+        Spitze::Stab { element, t } => {
+            let (a,b,..) = m.staebe[*element];
+            let ort = std::array::from_fn(|j|m.punkte[a][j]+*t*(m.punkte[b][j]-m.punkte[a][j]));
+            (ort,form.stabweg(m,*element,*t))
+        }
+    };
     Ok(crate::lauf::Stabilitaet {
+        ort_m, richtung,
         faktor, rest: form.rest, hinweise: r.hinweise,
         grenzen: GRENZEN, verfahren: r.verfahren,
     })

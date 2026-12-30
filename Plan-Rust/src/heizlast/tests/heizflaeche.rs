@@ -21,6 +21,7 @@ fn kreis(nr: Option<u32>, vorlauf: f64, ruecklauf: f64) -> Auftrag {
 /// Heizkörper mit 1400 W bei 75/65/20 °C und Exponent 1,3.
 fn koerper() -> Flaechenangabe {
     Flaechenangabe {
+        lage: None,
         art: Flaechenart::Heizkoerper,
         name: "Heizkörper 1".into(),
         kreis: Some(1),
@@ -37,6 +38,7 @@ fn koerper() -> Flaechenangabe {
 /// Fußbodenheizung mit K_H = 5 W/(m²K).
 fn boden(flaeche: f64, grenze: f64) -> Flaechenangabe {
     Flaechenangabe {
+        lage: None,
         art: Flaechenart::Fussbodenheizung,
         name: "Fußbodenheizung 1".into(),
         kreis: Some(1),
@@ -71,6 +73,37 @@ fn offen_wegen(d: &Deckung, text: &str) {
     assert!(d.text().starts_with("Heizfläche offen"));
 }
 
+#[test]
+fn heizkoerperfront_bei_raumaenderung() {
+    use crate::heizlast::heizflaeche::{Front, Lage};
+    let mut neu = koerper();
+    let front = Front {
+        kante: [Pt::new(1., 0.3), Pt::new(2., 0.3)],
+        unten: 0.2,
+        hoehe: 0.6,
+        quelle: quelle(),
+    };
+    neu.lage = Some(Lage::Setzen(front.clone()));
+    let mut f = fall(55., 45., neu.clone());
+    let key = f.links.clone();
+    f.mit(&[setzen(&key, Some(1), koerper())]);
+    assert_eq!(
+        f.h.raeume[&key].heizflaechen[&1].front.as_ref(),
+        Some(&front)
+    );
+    nah(deckung(&f).leistung, 715.028_203_938_068_9);
+    let z = f.m.zonen.iter_mut().find(|z| z.key == key).unwrap();
+    for p in &mut z.kontur {
+        p.x += 4.;
+    }
+    f.rechne();
+    offen_wegen(deckung(&f), "Heizkörperfront");
+    assert!(anwenden(&[setzen(&key, Some(1), neu.clone())], &f.m, &f.h).is_err());
+    neu.lage = Some(Lage::Entfernen);
+    f.mit(&[setzen(&key, Some(1), neu)]);
+    assert!(f.h.raeume[&key].heizflaechen[&1].front.is_none());
+}
+
 /// Abnahme: derselbe Raum bei 55/45 und 45/35 °C.
 #[test]
 fn zwei_temperaturniveaus_am_selben_raum() {
@@ -81,7 +114,10 @@ fn zwei_temperaturniveaus_am_selben_raum() {
     nah(d.rest, 90.676_203_938_068_9);
     nah(d.anteil, 114.523_250_336_039_44);
     assert_eq!(d.deckt(), Some(true));
-    assert_eq!(f.links().status(), "Heizfläche deckt die Heizlast, Reserve 90,7 W");
+    assert_eq!(
+        f.links().status(),
+        "Heizfläche deckt die Heizlast, Reserve 90,7 W"
+    );
     nah(f.links().summe, LAST);
 
     // Nur der Heizkreis ändert sich.
@@ -104,7 +140,11 @@ fn fussbodenheizung_ist_bei_niedrigem_vorlauf_zu_klein() {
     let z = &deckung(&f).flaechen[0];
     nah(z.uebertemperatur, 11.135_704_058_598_67);
     nah(z.stromdichte, 55.678_520_292_993_35);
-    assert!((z.boden.unwrap() - 25.284_705).abs() < 1e-5, "{:?}", z.boden);
+    assert!(
+        (z.boden.unwrap() - 25.284_705).abs() < 1e-5,
+        "{:?}",
+        z.boden
+    );
     nah(deckung(&f).leistung, 501.106_682_636_940_15);
 
     f.mit(&[setzen(&links, Some(1), boden(10., 100.))]);
@@ -125,7 +165,11 @@ fn fussbodenheizung_ist_bei_niedrigem_vorlauf_zu_klein() {
     nah(d.flaechen[0].stromdichte, 94.205_208_067_835_22);
     nah(d.leistung, 847.846_872_610_517);
     assert_eq!(d.deckt(), Some(true));
-    assert!(f.links().hinweise.iter().any(|h| h.contains("Wärme nach unten")));
+    assert!(f
+        .links()
+        .hinweise
+        .iter()
+        .any(|h| h.contains("Wärme nach unten")));
 }
 
 /// Über der Grenze des Herstellers oder der Bodentemperatur zählt nichts mehr.
@@ -179,7 +223,10 @@ fn fehlende_angaben_bleiben_offen() {
 
     // Der Rücklauf ist so kalt wie der Raum.
     let f = fall(35., 20., koerper());
-    offen_wegen(deckung(&f), "Der Rücklauf mit 20 °C ist nicht wärmer als der Raum");
+    offen_wegen(
+        deckung(&f),
+        "Der Rücklauf mit 20 °C ist nicht wärmer als der Raum",
+    );
 
     // Ohne Heizlast gibt es die Leistung der Fläche, aber keinen Vergleich.
     let mut f = fall(55., 45., koerper());
@@ -235,7 +282,11 @@ fn deckung_nur_mit_nachbarwaerme_wird_genannt() {
     let d = f.rechts().deckung.clone().unwrap();
     nah(d.leistung, 400.);
     nah(d.rest, 400. - 379.528);
-    assert!(d.hinweise.iter().any(|h| h.contains("fehlen 51,5 W")), "{:?}", d.hinweise);
+    assert!(
+        d.hinweise.iter().any(|h| h.contains("fehlen 51,5 W")),
+        "{:?}",
+        d.hinweise
+    );
 }
 
 /// Gegenrechnung ohne Logarithmus: Entlang der Heizfläche fällt die
