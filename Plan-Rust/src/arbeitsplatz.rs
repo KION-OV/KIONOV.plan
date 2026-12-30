@@ -355,7 +355,7 @@ impl Plan {
             || self.tragwerk.open // STR-12
     }
     pub(crate) fn active_zone(&self) -> &'static str {
-        if self.entry.startseite() || self.structure.open || self.journal.open || self.regeln.open {
+        if self.entry.startseite() || self.structure.open || self.journal.open || self.regeln.open || self.agentenlauf.offen {
             "projekt"
         } else if self.survey.open
             || self.recordings.open

@@ -3,6 +3,7 @@
 mod abdeckung;
 mod kos03;
 mod luecken;
+pub(crate) use luecken::{innenputz_ohne_preis, netto_und_offen};
 
 use super::{auftrag::Auftrag, zuordnung::annahme, *};
 use crate::{

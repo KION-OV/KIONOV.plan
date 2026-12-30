@@ -10,9 +10,19 @@ use std::sync::Arc;
 
 pub(crate) use crate::richtpreise::Katalog;
 
+/// KI-15 · Eigener Prüfkatalog je Projektkennung. Der gemeinsame Bestand bleibt
+/// für gleichzeitig laufende Tests unverändert.
+#[cfg(test)]
+pub(crate) static PROBE: std::sync::Mutex<std::collections::BTreeMap<String, Arc<Katalog>>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
 /// Verzeichnis, mit dem dieses Projekt rechnet. Ohne Verzeichnis bleiben
 /// Preise offen, eigene Preise gelten trotzdem.
 pub(crate) fn fuer(b: &Book) -> Option<Arc<Katalog>> {
+    #[cfg(test)]
+    if let Some(k) = PROBE.lock().unwrap_or_else(|e| e.into_inner()).get(&b.meta.uid) {
+        return Some(k.clone());
+    }
     b.richtpreise.stand().katalog().cloned()
 }
 /// Kurze Quelle am Preis.

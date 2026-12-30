@@ -442,6 +442,14 @@ impl Plan {
             ..Default::default()
         };
     }
+    /// KI-15: Öffnet die Baukosten mit einem Entwurf zum Prüfen und Ändern.
+    pub(crate) fn kosten_entwurf(&mut self, f: impl FnOnce(&mut Costs) -> Result<(), String>) -> Result<(), String> {
+        let mut entwurf = self.book.costs.clone();
+        f(&mut entwurf)?;
+        self.open_costs();
+        self.costs.draft = entwurf;
+        Ok(())
+    }
     pub fn sample_costs(&mut self) {
         self.sample_workshop();
         self.open_costs();

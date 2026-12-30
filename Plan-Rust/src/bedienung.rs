@@ -225,6 +225,7 @@ impl Plan {
             || self.sources.open
             || self.impact.open
             || self.bestandsluecken.open // KI-09
+            || self.agentenlauf.offen // KI-15
             || self.journal.open
             || self.files.fachmodelle_offen()
             || self.inspections.open
@@ -596,6 +597,7 @@ impl Plan {
         }
         self.poll(c);
         self.mitrechnung_takt(c); // LIVE-01
+        self.agentenlauf_takt(Some(c)); // KI-15
         self.entscheidungen_takt(Some(c)); // LIVE-04
         self.kollision_takt(c); // KOD-05
         self.zonen_takt(c); // ENE-01, KUE-01
@@ -725,7 +727,9 @@ impl Plan {
             self.costs_ui(c)
         }
         self.richtpreise_ui(c); // KOS-01
-        if self.journal.open {
+        if self.agentenlauf.offen {
+            self.agentenmappe_ui(c) // KI-15
+        } else if self.journal.open {
             self.journal_ui(c)
         } else if self.impact.open {
             self.impact_ui(c)
