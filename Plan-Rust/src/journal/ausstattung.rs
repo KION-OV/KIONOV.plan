@@ -84,6 +84,7 @@ fields! {
     Waermebruecken(waermebruecken : crate::gebaeudehuelle::Waermebruecken) => "Wärmebrücken", // ENE-03
     Barrierefrei(barrierefrei : crate::barrierefrei::Bewegungsflaechen) => "Bewegungsflächen", // BAA-01
     Hausgruppe(hausgruppe : crate::hausgruppe::Hausgruppe) => "Häuser", // BIM-40
+    Tragannahmen(tragannahmen : Option<crate::tragwerkslauf::Annahmen>) => "Tragwerksannahmen", // STR-03/06
     Tragangaben(tragangaben : crate::tragangaben::Tragangaben) => "Tragangaben", // STR-01
     Coordinates(coordinates : Option<crate::vermessung::System>) => "Vermessung",
     Cameras(cameras : crate::kamera::Catalog) => "Kameraprofile",

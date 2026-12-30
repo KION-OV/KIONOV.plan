@@ -667,6 +667,9 @@ pub struct Book {
     // STR-01: Belegte Tragangaben für KIONOV.struct.
     #[serde(default, skip_serializing_if = "crate::tragangaben::Tragangaben::is_empty")]
     pub(crate) tragangaben: crate::tragangaben::Tragangaben,
+    // STR-03/06. Nur die ausdrücklich abgelegten Annahmen, ohne Ergebnis oder Bestätigung.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tragannahmen: Option<crate::tragwerkslauf::Annahmen>,
     // STR-13: Tragwerksstand der Bibliothek und Freigaben je Fach.
     #[serde(default, skip_serializing_if = "crate::tragwerksstand::Tragwerksstand::is_empty")]
     pub(crate) tragwerksstand: crate::tragwerksstand::Tragwerksstand,
@@ -984,6 +987,9 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.waermebruecken.pruefe()?; // ENE-03
     book.barrierefrei.pruefe()?; // BAA-01
     book.tragangaben.pruefe()?; // STR-01
+    if book.tragannahmen.as_ref().is_some_and(|a| !a.luecken().is_empty()) {
+        return Err("Die gespeicherten Tragwerksannahmen sind unvollständig.".into());
+    }
     book.tragwerksstand.pruefe()?; // STR-13
     book.hausgruppe.pruefe()?; // BIM-40
     if let Some(f) = &book.volumes.fit { f.check_doc(doc,book)?; }

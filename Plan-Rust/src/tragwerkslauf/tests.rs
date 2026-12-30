@@ -38,6 +38,35 @@ pub(crate) fn referenzhaus() -> (Doc, Book) {
     })
     .unwrap()
 }
+#[test]
+fn kontrollnetz_am_referenzhaus() {
+    let (d, b) = referenzhaus();
+    let mut a = Annahmen::pruefwerte();
+    a.kontrollnetz = true;
+    a.knickfall = Some("G".into());
+    let mut p = plan(&Context::default());
+    let mut version = p.book.clone();
+    version.tragannahmen = Some(a.clone());
+    p.try_commit_all(p.doc.clone(), version, false).unwrap();
+    let (_, neu) = crate::detail::decode(crate::detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
+    assert_eq!(neu.tragannahmen.as_ref(), Some(&a));
+    p.history(false);
+    assert!(p.book.tragannahmen.is_none());
+    let e = rechnen(&d, &b, &a, &AtomicBool::new(false)).unwrap();
+    let g = e.faelle.iter().find(|f| f.name == "G").unwrap();
+    let v = g.vergleich.as_ref().unwrap();
+    assert_eq!((e.knoten, v.knoten, v.gemeinsam), (141, 535, 141));
+    let weg = v.werte.iter().find(|w| w.name == "|u|").unwrap();
+    assert!((weg.grob - 4.30446068665).abs() < 1e-7);
+    assert!((weg.fein - 4.87145078036).abs() < 1e-7);
+    assert!(v.werte.iter().all(|w| w.grob.is_finite() && w.fein.is_finite()));
+    assert_ne!(v.stand, e.stand);
+    assert!(e.faelle.iter().all(|f| f.stabilitaet.is_some() == (f.name == "G")));
+    // Regression aus dem separaten Lauf der STRUCT-Eingabe, keine fachliche Freigabe.
+    let s = g.stabilitaet.as_ref().unwrap().as_ref().unwrap();
+    assert!((s.faktor - 111.87368076).abs() < 1e-4 && s.rest < 1e-7);
+}
+
 fn plan(c: &Context) -> Box<Plan> {
     let (doc, book) = referenzhaus();
     let mut p = Box::new(Plan::new(c));

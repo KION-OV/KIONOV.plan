@@ -112,6 +112,7 @@ fn auswaehlen(alt: &Book, spiegeln: bool) -> (Book, Vec<&'static str>) {
             kandidaten => "Scankandidaten",
             blender => "Blender-Varianten",
             tragangaben => "Tragangaben",
+            tragannahmen => "Tragwerksannahmen",
             tragwerksstand => "Tragwerksstand",
             aussenleitungen => "Leitungen im Außenbereich",
             kollisionen => "Kollisionsprüfung",

@@ -47,7 +47,7 @@ impl Vorgabe {
     /// Gleiche Kanten und Linien im Ausgangsraster beibehalten, jedes
     /// Teilintervall halbieren. Die Abdeckung wird aus den erzeugten
     /// Elementen ermittelt, unabhängig von der Wahl der Parameter.
-    fn halbieren(&mut self, teilung: usize, zielweite: Option<f64>) -> R<()> {
+    pub(crate) fn halbieren(&mut self, teilung: usize, zielweite: Option<f64>) -> R<()> {
         if !(1..=12).contains(&teilung) {
             return Err("Für die Halbierung eine Grundteilung von 1 bis 12 wählen.".into());
         }
@@ -354,6 +354,28 @@ struct Fall {
     rows: BTreeMap<&'static str, Zeile>,
 }
 impl Bericht {
+    /// STR-03. Auszug ohne die großen Vektoren beider Netze zu kopieren.
+    pub(crate) fn plan_auszug(&self, fall: &str) -> Option<crate::lauf::Netzvergleich> {
+        let f = self.cases.iter().find(|f| f.case == fall)?;
+        let werte = f.rows.iter().filter_map(|(&name, z)| {
+            let (a, b) = (z.reference.as_ref()?, z.refined.as_ref()?);
+            Some(crate::lauf::Netzwert {
+                name, einheit: z.unit, grob: a.value, fein: b.value,
+                ort_grob: a.xyz_m, ort_fein: b.xyz_m,
+                teil_grob: a.id.clone(), teil_fein: b.id.clone(),
+                differenz_am_selben_ort: z.largest_change.as_ref().map(|d| d.delta),
+            })
+        }).collect();
+        Some(crate::lauf::Netzvergleich {
+            knoten: self.refined.nodes,
+            schalen: self.refined.shells,
+            gemeinsam: self.common_nodes,
+            rest: [f.reference_error, f.refined_error],
+            stand: self.comparison_run.clone(),
+            werte,
+        })
+    }
+
     pub(crate) fn farbwerte(&self, m: &Netz, l: &mut Lauf) -> R<()> {
         if self.cases.len() != l.faelle.len() || m.faelle.len() != l.faelle.len() {
             return Err("Netzvergleich und Gesamtlauf gehören nicht zum selben Stand.".into());

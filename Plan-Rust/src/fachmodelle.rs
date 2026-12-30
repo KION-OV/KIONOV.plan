@@ -96,6 +96,7 @@ const FELDER: &[(&str, Fachbereich)] = &[
     ("strangschema", Fachbereich::Sanitaer), // SAN-06
     ("regenwasser", Fachbereich::Regenwasser),
     ("tragangaben", Fachbereich::Tragwerk), // STR-01
+    ("tragannahmen", Fachbereich::Tragwerk), // STR-03/06
     ("tragwerksstand", Fachbereich::Tragwerk), // STR-13
 ];
 
