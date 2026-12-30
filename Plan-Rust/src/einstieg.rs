@@ -2943,6 +2943,9 @@ mod tests {
             assert!(d.c.wants_keyboard_input(), "{eingabe} · {feld:?}");
             d.key(Key::A, true);
             d.text(eingabe);
+            if eingabe=="-1"{
+                assert!(d.draw(vec![]).shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t) if t.galley.text().contains("Esc verwirft den Entwurf"))));
+            }
             assert_eq!(d.plan.doc, before, "vor {taste:?}");
             d.key(taste, false);
             for _ in 0..3 {
@@ -2957,8 +2960,31 @@ mod tests {
         assert_eq!(d.plan.back.len(), schritte + 1, "{:?}", d.plan.notice);
         let fenster = find(&d.plan.doc, id).unwrap();
         assert!((fenster.a.dist(fenster.b) - 0.8).abs() < 1e-8, "{fenster:?} · {:?}", d.plan.notice);
+        let neu=d.plan.doc.clone();
+        let alt=find(&before,id).unwrap();
+        let delta=format!("{:.3}",0.8-alt.a.dist(alt.b)).replace('.',",");
+        d.label(&delta);
         d.key(Key::Z, true);
         assert_eq!(d.plan.doc, before);
+        assert_eq!(d.plan.sel,Some(id));
+        d.label("0,000");
+        d.key(Key::Y,true);
+        assert_eq!(d.plan.doc,neu);
+        assert_eq!(d.plan.sel,Some(id));
+        d.label(&delta);
+        let ort=(d.plan.center,d.plan.scale);
+        for (taste,fach) in [(Key::Num4,true),(Key::Num2,false)]{
+            let modifiers=Modifiers{alt:true,ctrl:true,command:true,..Default::default()};
+            for pressed in [true,false]{
+                d.draw(vec![Event::Key{key:taste,physical_key:Some(taste),pressed,repeat:false,modifiers}]);
+            }
+            for _ in 0..8{d.draw(vec![]);}
+            assert_eq!(d.plan.analysis.open,fach);
+            if fach{d.label("Analyse");}else{d.label(&delta);}
+            assert_eq!(d.plan.sel,Some(id));
+            assert_eq!(d.plan.doc,neu);
+        }
+        assert_eq!((d.plan.center,d.plan.scale),ort);
     }
     #[test]
     fn shortcut_search_and_keyboard_selection() {

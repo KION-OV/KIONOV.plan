@@ -17,11 +17,14 @@ pub(crate) struct Arbeitsplatz {
     pub funktionen: bool,
     pub separat: bool,
     pub rollen: bool,
+    pub(super) wechsel: Option<(usize, Option<u32>)>,
+    pub(crate) dock: super::arbeitsraum::Dock,
+    pub(super) fach: super::arbeitsraum::Fachstand,
     pub tragliste: crate::tragangaben::Liste,
-    filter: String,
-    art: Option<Kind>,
-    vergleich: Option<Merkstand>,
-    nur_liste: bool,
+    pub(super) filter: String,
+    pub(super) art: Option<Kind>,
+    pub(super) vergleich: Option<Merkstand>,
+    pub(super) nur_liste: bool,
     raumstand: Option<[u64; 2]>,
     wandraeume: std::collections::HashMap<u32, String>,
     letzte_zeile: Option<u32>,
@@ -29,14 +32,23 @@ pub(crate) struct Arbeitsplatz {
     zurueck: Option<(usize, Option<String>, Pt, f32)>,
 }
 
-struct Merkstand {
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub(super) struct Merkstand {
     geschoss: String,
     key: String,
     objekt: Item,
+    #[serde(skip, default = "frueher")]
     revision: [u64; 2],
 }
 
+fn frueher() -> [u64; 2] {
+    [u64::MAX; 2]
+}
+
 impl Arbeitsplatz {
+    pub(crate) fn vergleich_aktiv(&self) -> bool {
+        self.vergleich.is_some()
+    }
     pub(crate) fn merken(&mut self, book: &crate::detail::Book, item: &Item, revision: [u64; 2]) {
         self.nur_liste = false;
         self.vergleich = Some(Merkstand {
@@ -63,6 +75,81 @@ fn zahl(v: f64) -> String {
 fn treffer(i: &Item, s: &str) -> bool {
     s.is_empty() || code(i).to_lowercase().contains(s) || name(i.kind).to_lowercase().contains(s)
 }
+/// Die Zeichnungsachse der Öffnung muss sich mit einer echten Raumkante
+/// überdecken. Ein gemeinsamer Eckpunkt reicht nicht. Auch bei Bogenwänden
+/// liegen die gespeicherten Öffnungsstationen auf der Zeichenachse.
+fn grenzt_an(i: &Item, achsen: &[Pt]) -> bool {
+    let l = i.a.dist(i.b);
+    if l <= 1e-6 {
+        return false;
+    }
+    let u = (i.b - i.a) * (1. / l);
+    let ort = |p: Pt| {
+        let v = p - i.a;
+        ((v.x * u.y - v.y * u.x).abs() < 0.0001).then_some(v.x * u.x + v.y * u.y)
+    };
+    achsen
+        .iter()
+        .zip(achsen.iter().cycle().skip(1))
+        .any(|(&a, &b)| {
+            if let (Some(x), Some(y)) = (ort(a), ort(b)) {
+                x.max(y).min(l) - x.min(y).max(0.) > 1e-5
+            } else {
+                false
+            }
+        })
+}
+
+fn spalten(platz: f32) -> [(&'static str, f32); 14] {
+    let mut kopf = [
+        ("Objekt", 82.),
+        ("Geschoss", 98.),
+        ("Bauteil", 110.),
+        ("L / B [m]", 94.),
+        ("H [m]", 78.),
+        ("Dicke [m]", 90.),
+        ("Brüstung [m]", 104.),
+        ("Wand", 62.),
+        ("A¹ [m²]", 76.),
+        ("Räume", 145.),
+        ("Maßbezug", 140.),
+        ("Typ / Bauart", 200.),
+        ("Δ L/B [m]", 110.),
+        ("Stand", 158.),
+    ];
+    let mut rest = platz - kopf.iter().map(|(_, b)| *b).sum::<f32>();
+    if rest < 0. {
+        for (ix, min) in [
+            (11, 126.),
+            (13, 137.),
+            (10, 110.),
+            (12, 86.),
+            (0, 66.),
+            (1, 82.),
+            (2, 88.),
+            (9, 110.),
+        ] {
+            let ab = (-rest).min(kopf[ix].1 - min);
+            kopf[ix].1 -= ab;
+            rest += ab;
+        }
+    } else {
+        let zugabe = (rest * 0.23).min(95.);
+        kopf[2].1 += zugabe;
+        kopf[9].1 += (rest - zugabe).min(290.);
+    }
+    kopf
+}
+
+/// Den ersten angezeigten Datensatz an der Zeilengrenze beginnen lassen.
+pub(crate) fn zeilensprung(ix: usize, n: usize, hoehe: f32, zeile: f32) -> f32 {
+    let anzahl = ((hoehe / zeile).floor() as usize).max(1);
+    let erste = ix
+        .saturating_sub(anzahl / 2)
+        .min(n.saturating_sub((hoehe / zeile).ceil() as usize));
+    erste as f32 * zeile
+}
+
 fn zeile(ui: &mut Ui, spalten: &[(&str, f32)], aktiv: bool, kopf: bool) -> Response {
     let breite = spalten
         .iter()
@@ -482,7 +569,8 @@ impl Plan {
             if self.rahmen.cae.separat {
                 c.show_viewport_immediate(
                     ViewportId::from_hash_of("PLAN-Modellwerte"),
-                    super::arbeitsraum::zweites_fenster(
+                    crate::rahmen::monitor::Fenster::Tabelle.starten(
+                        c,
                         format!("{} · Modellwerte", self.title),
                         [1080., 560.],
                     ),
@@ -492,9 +580,7 @@ impl Plan {
                             return;
                         }
                         crate::fensterprobe::cae::eingabe(ctx, klasse);
-                        if ctx.input(|i| i.viewport().close_requested())
-                            || ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::Enter))
-                        {
+                        if crate::rahmen::monitor::Fenster::Tabelle.andocken(ctx, klasse) {
                             self.rahmen.cae.separat = false;
                         }
                         CentralPanel::default()
@@ -504,31 +590,34 @@ impl Plan {
                 );
             } else {
                 let max = (c.available_rect().height() * 0.48).max(110.);
-                TopBottomPanel::bottom("Modellwerte")
-                    .resizable(true)
-                    .default_height((c.screen_rect().height() * 0.22).clamp(110., 325.))
-                    .height_range(108. ..=max)
-                    .frame(
-                        Frame::new()
-                            .fill(WHITE)
-                            .inner_margin(5)
-                            .stroke(Stroke::new(1.0f32, EDGE)),
-                    )
-                    .show(c, |ui| self.datentafel(ui));
+                (if self.rahmen.cae.dock.tabelle_oben {
+                    TopBottomPanel::top("Modellwerte")
+                } else {
+                    TopBottomPanel::bottom("Modellwerte")
+                })
+                .resizable(true)
+                .default_height((c.screen_rect().height() * 0.22).clamp(110., 325.))
+                .height_range(108. ..=max)
+                .frame(
+                    Frame::new()
+                        .fill(WHITE)
+                        .inner_margin(5)
+                        .stroke(Stroke::new(1.0f32, EDGE)),
+                )
+                .show(c, |ui| self.datentafel(ui));
             }
         }
         if self.rahmen.cae.detail {
             if self.rahmen.cae.detail_frei {
                 c.show_viewport_immediate(
                     ViewportId::from_hash_of("PLAN-Detail"),
-                    super::arbeitsraum::zweites_fenster(
+                    crate::rahmen::monitor::Fenster::Detail.starten(
+                        c,
                         format!("{} · Öffnungsdetail", self.title),
                         [650., 760.],
                     ),
                     |ctx, klasse| {
-                        if klasse == ViewportClass::Embedded
-                            || ctx.input(|i| i.viewport().close_requested())
-                        {
+                        if crate::rahmen::monitor::Fenster::Detail.andocken(ctx, klasse) {
                             self.rahmen.cae.detail_frei = false;
                             return;
                         }
@@ -539,17 +628,21 @@ impl Plan {
                 );
             } else if c.available_rect().width() > 760. {
                 let max = c.available_rect().width() * 0.48;
-                SidePanel::right("Öffnungsdetail")
-                    .resizable(true)
-                    .default_width(max * 0.8)
-                    .width_range(235. ..=max)
-                    .frame(
-                        Frame::new()
-                            .fill(WHITE)
-                            .inner_margin(8)
-                            .stroke(Stroke::new(1.0f32, EDGE)),
-                    )
-                    .show(c, |ui| self.oeffnungsdetail(ui, true));
+                (if self.rahmen.cae.dock.detail_links {
+                    SidePanel::left("Öffnungsdetail")
+                } else {
+                    SidePanel::right("Öffnungsdetail")
+                })
+                .resizable(true)
+                .default_width(max * 0.8)
+                .width_range(235. ..=max)
+                .frame(
+                    Frame::new()
+                        .fill(WHITE)
+                        .inner_margin(8)
+                        .stroke(Stroke::new(1.0f32, EDGE)),
+                )
+                .show(c, |ui| self.oeffnungsdetail(ui, true));
             } else {
                 let mut offen = true;
                 Window::new("Öffnungsdetail")
@@ -804,16 +897,28 @@ impl Plan {
                     .as_ref()
                     .map_or(&self.doc, |h| h.doc(&self.doc, ix));
                 let raeume = crate::raeume::im_projekt(doc, &self.book, ix);
+                let mut oeffnungen = std::collections::HashMap::<u32, Vec<&Item>>::new();
+                for i in doc.items.iter().filter(|i| i.kind.is_opening()) {
+                    oeffnungen.entry(i.host).or_default().push(i);
+                }
                 for (raum, stempel) in raeume
                     .iter()
                     .zip(crate::raumdaten::stamps(&self.book, ix, &raeume))
                 {
-                    for id in &raum.waende {
-                        let text = liste.entry(*id).or_default();
+                    let mut eintragen = |id| {
+                        let text = liste.entry(id).or_default();
                         if !text.is_empty() {
                             text.push_str(" · ");
                         }
                         text.push_str(&stempel.info.label());
+                    };
+                    for &id in &raum.waende {
+                        eintragen(id);
+                        if let Some(liste) = oeffnungen.get(&id) {
+                            for i in liste.iter().filter(|i| grenzt_an(i, &raum.achsen)) {
+                                eintragen(i.id);
+                            }
+                        }
                     }
                 }
             }
@@ -868,22 +973,14 @@ impl Plan {
                 .id_salt("Spalten")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    let breit = (ui.available_width() * 0.13).clamp(130.,230.);
-                    let raum=(ui.available_width()-breit-1150.).clamp(175.,460.);
-                    let kopf = [
-                        ("Objekt", 82.), ("Geschoss", 98.), ("Bauteil", breit),
-                        ("L / B [m]", 94.), ("H [m]", 78.), ("Dicke [m]", 90.),
-                        ("Brüstung [m]", 104.), ("Wand", 62.), ("A¹ [m²]", 76.),
-                        ("Räume an Wand",raum), ("Maßbezug",140.), ("Typ / Bauart",200.),
-                        ("Δ L/B [m]",110.), ("Stand",158.),
-                    ];
+                    let kopf=spalten(ui.available_width()-ui.spacing().scroll.bar_width-5.);
                     zeile(ui, &kopf, false, true).on_hover_text(
-                        "¹ Rechteckige Öffnungsfläche aus Rohbreite und Höhe. Bei Wänden steht L für die Achslänge.",
+                        "¹ Rohbreite × Höhe. L ist die Wandachslänge. Räume beziehen sich auf die Öffnung oder auf die ganze Wand.",
                     );
                     let mut scroll = ScrollArea::vertical()
                         .id_salt("Bauteile").auto_shrink([false, false]);
                     if let Some(ix) = ziel.filter(|_| sprung) {
-                        let y = ix as f32 * 24. - ui.available_height() * 0.5 + 12.;
+                        let y=zeilensprung(ix,zeilen.len(),ui.available_height(),24.);
                         scroll = scroll.vertical_scroll_offset(y.max(0.));
                     }
                     scroll.show_rows(ui, 24., zeilen.len(), |ui, bereich| {
@@ -901,7 +998,7 @@ impl Plan {
                                 if o { zahl(i.sill) } else { "–".into() },
                                 if o { format!("W{}", i.host) } else { "–".into() },
                                 if o { zahl(l * i.height) } else { "–".into() },
-                                self.rahmen.cae.wandraeume.get(&if o{i.host}else{i.id}).cloned().unwrap_or_else(||"–".into()),
+                                self.rahmen.cae.wandraeume.get(&i.id).cloned().unwrap_or_else(||"–".into()),
                                 if o{"Rohbauöffnung".into()}else{"Wandachse".into()},typ,delta,
                                 match alt{
                                     Some(v) if v.objekt.id!=i.id=>"Anderes Objekt",
@@ -986,13 +1083,17 @@ impl Plan {
                 }
             };
             if !schmal {
-                SidePanel::right("Vergleich")
-                    .resizable(true)
-                    .default_width(345.)
-                    .width_range(305. ..=500.)
-                    .show_inside(ui, |ui| {
-                        ScrollArea::both().show(ui, vergleich);
-                    });
+                (if self.rahmen.cae.dock.vergleich_links {
+                    SidePanel::left("Vergleich")
+                } else {
+                    SidePanel::right("Vergleich")
+                })
+                .resizable(true)
+                .default_width(345.)
+                .width_range(305. ..=500.)
+                .show_inside(ui, |ui| {
+                    ScrollArea::both().show(ui, vergleich);
+                });
                 tabelle(ui);
             } else {
                 ScrollArea::both().show(ui, vergleich);
@@ -1004,4 +1105,90 @@ impl Plan {
             self.objekt_zeigen(g, Some(id), true);
         }
     }
+}
+
+#[test]
+fn wohnhaus_raumbezug_und_neustart() {
+    let c = Context::default();
+    // Die Oberfläche und ihre Schriften müssen demselben egui-Kontext gehören.
+    let mut p = Box::new(Plan::new(&c));
+    let haus = &crate::referenzwohnhaus::GEBAEUDE;
+    p.show_reference(haus, crate::referenzgebaeude::bauen(haus).unwrap());
+    p.perspective = false;
+    p.entry.open = false;
+    assert!(p.objekt_zeigen(p.book.level(13), Some(13), true));
+    let eg = p.book.index();
+    let pfad = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("Arbeitsplatz-Test-{}", crate::ausgabe::uid()));
+    p.workspace.restore(pfad.clone());
+    p.rahmen.cae.daten = Some(true);
+    let bild = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1880., 315.))),
+        ..Default::default()
+    };
+    for _ in 0..3 {
+        let _ = c.run(bild.clone(), |c| {
+            CentralPanel::default().show(c, |ui| p.datentafel(ui));
+        });
+    }
+    let bezug = &p.rahmen.cae.wandraeume;
+    assert_eq!(bezug[&13], "R 04");
+    assert_eq!(bezug[&3], "R 04 · R 05");
+    assert!(p
+        .doc
+        .items
+        .iter()
+        .any(|i| i.kind == Kind::Door && bezug.get(&i.id).is_some_and(|s| s.contains(" · "))));
+    for w in [1420., 1510., 1780., 2010.] {
+        assert!(spalten(w).iter().map(|(_, b)| *b).sum::<f32>() <= w + 0.01);
+    }
+    assert_eq!(zeilensprung(17, 18, 191., 24.), 240.);
+    let vorher = p.doc.clone();
+    let revision = p.modellrevision();
+    p.rahmen
+        .cae
+        .merken(&p.book, p.edit.as_ref().unwrap(), revision);
+    p.drei_ansichten();
+    p.rahmen.cae.detail = true;
+    p.section.panes.gespiegelt = true;
+    p.section.panes.teile_setzen([0.63, 0.42, 0.58]);
+    p.anordnung_merke(&c);
+    assert!(p.workspace.anordnung_sichern().unwrap());
+    p.section.panes.maximieren(true);
+    p.rahmen.cae.detail_frei = true;
+    p.rahmen.cae.dock.vergleich_links = true;
+    p.center = Pt::new(4.2, 5.1);
+    p.scale = 92.;
+    p.fit = false;
+    p.view.zoom = 1.6;
+    p.zuletzt_merken(&c);
+    p.workspace.zuletzt_sichern().unwrap();
+    let c = Context::default();
+    p.workspace = crate::arbeitsplatz::Workspace::new(&c);
+    p.rahmen.cae = Default::default();
+    p.single_plan();
+    p.select(None);
+    p.center = Pt::default();
+    p.view.zoom = 1.;
+    p.workspace.restore(pfad);
+    assert!(p.workspace.zuletzt.is_some());
+    p.zuletzt_laden(&c);
+    assert_eq!((p.book.index(), p.sel), (eg, Some(13)));
+    assert_eq!(p.center, Pt::new(4.2, 5.1));
+    assert_eq!(p.scale, 92.);
+    assert_eq!(p.view.zoom, 1.6);
+    assert_eq!(p.section.panes.anordnung(), ([0.63, 0.42, 0.58], true));
+    assert!(
+        p.section.panes.gespiegelt && p.rahmen.cae.detail_frei && p.rahmen.cae.dock.vergleich_links
+    );
+    assert_eq!(p.rahmen.cae.vergleich.as_ref().unwrap().objekt.id, 13);
+    p.anordnen(&c, false);
+    assert!(p.rahmen.cae.detail && !p.rahmen.cae.detail_frei && !p.rahmen.cae.dock.vergleich_links);
+    assert_eq!(p.doc, vorher);
+    p.book.meta.uid.push_str("-anderes-projekt");
+    p.select(None);
+    p.rahmen.cae = Default::default();
+    p.zuletzt_laden(&c);
+    assert!(p.sel.is_none() && !p.rahmen.cae.vergleich_aktiv());
 }

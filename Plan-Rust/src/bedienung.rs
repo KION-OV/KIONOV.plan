@@ -141,6 +141,7 @@ const TOOLS: [(Tool, Key, &str, &str, &str); 11] = [
 impl Plan {
     fn shortcuts(&mut self, c: &Context) {
         self.tragwerk.tasten = false; // STR-12
+        if self.arbeitsraum_tasten(c){return}
         if self.masse.offen.is_some() || self.kontext_offen(c) {
             return;
         }
@@ -498,7 +499,7 @@ impl Plan {
     }
     fn side(&mut self, c: &Context) {
         let breite = c.screen_rect().width();
-        SidePanel::right("detail")
+        (if self.rahmen.cae.dock.eigenschaften_links{SidePanel::left("detail")}else{SidePanel::right("detail")})
             .resizable(true)
             .default_width(if breite < 1200. { 300. } else { 340. })
             .width_range(286. ..= (breite * 0.35).clamp(300., 580.))
@@ -946,6 +947,9 @@ impl eframe::App for Plan {
             crate::fensterprobe::bedienbild::ereignisse(c, raw);
         }
     }
+    fn on_exit(&mut self,_gl:Option<&eframe::glow::Context>){
+        if let Err(e)=self.workspace.zuletzt_sichern(){eprintln!("Anordnung konnte nicht gesichert werden. {e}");}
+    }
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         if crate::laserscan::wolken::probe::enabled() {
             crate::laserscan::wolken::probe::poll(self, ctx);
@@ -969,6 +973,7 @@ impl eframe::App for Plan {
             return;
         }
         if !probe && !screen {
+            self.zuletzt_merken(ctx);
             self.capture(ctx)
         }
     }

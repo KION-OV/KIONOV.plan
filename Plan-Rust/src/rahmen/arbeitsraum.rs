@@ -1,7 +1,9 @@
-//! Gemeinsame Navigation für die Fachansichten. Nur Fenstermaße, keine
-//! Projektinhalte oder physischen Bildschirmkoordinaten, werden gespeichert.
+//! Gemeinsame Navigation und lokale Ansichten. Keine Änderungen an Projektdateien.
+mod anordnung;
 use super::*;
 use crate::einstieg::Action;
+pub(crate) use anordnung::{breite, griff, Dock, Fachstand};
+use anordnung::{breiten, breiten_setzen, Modellort};
 use eframe::egui::containers::panel::PanelState;
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +28,10 @@ pub(crate) struct Anordnung {
     masse: [Option<[f32; 2]>; 6],
     teilung: [f32; 3],
     drei: bool,
+    dock: Dock,
+    orte: [Option<super::monitor::Lage>; 4],
+    fachbreiten: [Option<f32>; 4],
+    ort: Option<Box<Modellort>>,
 }
 impl Plan {
     pub(crate) fn fachraum(&self) -> bool {
@@ -60,11 +66,44 @@ impl Plan {
         if index == self.fachindex() && self.fachraum() {
             return;
         }
+        self.rahmen.cae.fach = self.fachstand(c);
+        self.rahmen.cae.wechsel = Some((index, self.sel));
         self.gehe_zu(c, ziel);
     }
     pub(crate) fn fachkopf(&mut self, ui: &mut Ui) {
         let c = ui.ctx().clone();
         let aktuell = self.fachindex();
+        if let Some((ix, id)) = self.rahmen.cae.wechsel {
+            if aktuell == ix && self.sel == id && ix != 1 {
+                self.fachort_setzen(&c);
+            }
+            if self.workspace.wechsel.is_none() {
+                self.rahmen.cae.wechsel = None;
+            }
+        }
+        let dock = &self.rahmen.cae;
+        for (f, frei) in [
+            (
+                super::monitor::Fenster::Tabelle,
+                dock.separat && self.daten_sichtbar(&c) && !self.fachraum(),
+            ),
+            (
+                super::monitor::Fenster::Detail,
+                dock.detail_frei && dock.detail && !self.fachraum(),
+            ),
+            (
+                super::monitor::Fenster::Raeume,
+                self.analysis.open && self.analysis.liste_frei,
+            ),
+            (
+                super::monitor::Fenster::Diagramme,
+                self.stabmodell.open && self.stabmodell.separat,
+            ),
+        ] {
+            if !frei {
+                f.beenden(&c);
+            }
+        }
         let mut wechsel = None;
         let pins = self.workspace.anordnung.pins.unwrap_or([true; 4]);
         let mut sichern = false;
@@ -112,18 +151,30 @@ impl Plan {
             if !self.fachraum() && ui.button("Öffnungsdetail ein-/ausblenden").clicked(){
                 self.rahmen.cae.detail^=true;ui.close_menu();
             }
-            if ui.button("Fenster zurückholen").clicked(){
+            ui.menu_button("Anordnung und Tastatur",|ui|{
+                let d=&mut self.rahmen.cae.dock;
+                ui.checkbox(&mut d.tabelle_oben,"Tabelle oben");
+                ui.checkbox(&mut d.vergleich_links,"Vergleich links");
+                ui.checkbox(&mut d.detail_links,"Öffnungsdetail links");
+                ui.checkbox(&mut d.eigenschaften_links,"Planeigenschaften links");
+                ui.checkbox(&mut d.diagramme_links,"Diagramme links vom System");
+                let p=&mut self.section.panes;
+                ui.checkbox(&mut p.getauscht,"Grundriss und zweite Ansicht tauschen");
+                ui.checkbox(&mut p.gespiegelt,"Zusatzansichten links");
+                ui.separator();
+                for hilfe in ["Strg+Alt+1 bis 4    Fachbereich","Strg+Alt+T    Tabelle","Strg+Alt+D    Detail","Strg+Alt+Enter    Tabelle, Räume oder Diagramme auslagern","Strg+Alt+Umschalt+Enter    Detail auslagern","Strg+Enter    Aktives Zweitfenster andocken","Strg+Alt+Pos1    Alle Fenster zurückholen","Alt+←    Zur vorherigen Auswahl"]{ui.label(txt(hilfe));}
+            });
+            if ui.button("Fenster zurückholen").on_hover_text("Strg+Alt+Pos1").clicked(){
                 self.fenster_zurueck();ui.close_menu();
             }
-            if ui.button("Anordnung merken").on_hover_text("Leisten, Teilung, Tabelle und Detail lokal merken. Fenster öffnen immer angedockt.").clicked(){
+            if ui.button("Anordnung merken").on_hover_text("Ansichten, Auswahl, Fenster und gemerkte Vergleichsmaße lokal sichern. Die letzte Sitzung bleibt separat erhalten.").clicked(){
                 self.anordnung_merke(&c);sichern=true;ui.close_menu();
             }
             if ui.button("Anordnung wiederherstellen").clicked(){
                 self.anordnen(&c,false);ui.close_menu();
             }
-            if ui.button("Standardanordnung").clicked(){
-                self.workspace.anordnung=Default::default();
-                self.anordnen(&c,true);sichern=true;ui.close_menu();
+            if ui.button("Standardanordnung").on_hover_text("Die gemerkte Anordnung bleibt erhalten.").clicked(){
+                self.anordnen(&c,true);ui.close_menu();
             }
         }).response.on_hover_text("Fachbereiche, angeheftete Werkzeuge und Fensteranordnung");
         if sichern {
@@ -145,10 +196,53 @@ impl Plan {
         self.rahmen.cae.detail_frei = false;
         self.stabmodell.separat = false;
         self.analysis.liste_frei = false;
+        self.fachfenster_schliessen();
     }
     pub(crate) fn anordnung_merke(&mut self, c: &Context) {
+        self.workspace.anordnung = self.aufnehmen(c);
+    }
+    pub(crate) fn zuletzt_merken(&mut self, c: &Context) {
+        if self.book.house.is_some()
+            && !self.entry.open
+            && !self.workspace.anordnung_laden
+            && self.workspace.wechsel.is_none()
+            && self.proposal.is_none()
+            && self.drag.is_none()
+            && self.anchor.is_none()
+        {
+            // Während Kamera- und Zeigerbewegungen höchstens zweimal pro Sekunde.
+            // Das letzte ruhige Bild sowie das Schließereignis immer erfassen.
+            let (zeit, bewegt) = c.input(|i| {
+                (
+                    i.time,
+                    !i.viewport().close_requested()
+                        && (i.pointer.any_down()
+                            || i.pointer.delta() != Vec2::ZERO
+                            || i.smooth_scroll_delta != Vec2::ZERO),
+                )
+            });
+            let id = Id::new("Arbeitsplatz Zeit");
+            if bewegt
+                && c.data(|d| d.get_temp::<f64>(id))
+                    .is_some_and(|t| zeit - t < 0.5)
+            {
+                return;
+            }
+            c.data_mut(|d| d.insert_temp(id, zeit));
+            self.workspace.zuletzt = Some(self.aufnehmen(c));
+        }
+    }
+    pub(crate) fn zuletzt_laden(&mut self, c: &Context) {
+        let a = self
+            .workspace
+            .zuletzt
+            .clone()
+            .unwrap_or_else(|| self.workspace.anordnung.clone());
+        self.einrichten(c, a, false, true);
+    }
+    fn aufnehmen(&self, c: &Context) -> Anordnung {
         let (teilung, drei) = self.section.panes.anordnung();
-        self.workspace.anordnung = Anordnung {
+        Anordnung {
             pins: self.workspace.anordnung.pins,
             baum: self.rahmen.cae.baum,
             daten: self.rahmen.cae.daten,
@@ -159,15 +253,42 @@ impl Plan {
             }),
             teilung,
             drei,
-        };
+            dock: self.rahmen.cae.dock,
+            orte: super::monitor::lesen(c),
+            fachbreiten: breiten(c),
+            ort: self
+                .book
+                .house
+                .as_ref()
+                .map(|_| Box::new(self.modellort(c))),
+        }
     }
     pub(crate) fn anordnen(&mut self, c: &Context, standard: bool) {
-        if self.section.panes.placing() || self.drag.is_some() || self.anchor.is_some() {
+        let a = if standard {
+            Anordnung::default()
+        } else {
+            self.workspace.anordnung.clone()
+        };
+        self.einrichten(c, a, standard, false);
+    }
+    fn einrichten(&mut self, c: &Context, a: Anordnung, standard: bool, start: bool) {
+        if self.section.panes.placing()
+            || self.drag.is_some()
+            || self.anchor.is_some()
+            || self.proposal.is_some()
+            || self.analysis.pending()
+            || self.stabmodell.pending()
+            || self.job.is_some()
+            || self.group_active()
+            || self.bau.inputs.is_some()
+        {
             self.note("Bearbeitung vor dem Anordnen abschließen.", false);
             return;
         }
         self.fenster_zurueck();
-        let a = self.workspace.anordnung.clone();
+        super::monitor::setzen(c, a.orte);
+        breiten_setzen(c, a.fachbreiten);
+        self.rahmen.cae.dock = a.dock;
         self.rahmen.cae.baum = a.baum;
         self.rahmen.cae.daten = a.daten;
         self.rahmen.cae.detail = a.detail;
@@ -188,12 +309,23 @@ impl Plan {
             });
         }
         if self.book.house.is_some() && self.proposal.is_none() {
-            if a.drei {
+            self.section.panes.teile_setzen(a.teilung);
+            if let Some(ort) = a.ort.filter(|o| o.modell == self.modellbezug()) {
+                self.ort_setzen(c, *ort, start);
+                self.workspace.inspector = a.eigenschaften;
+            } else if a.drei {
                 self.drei_ansichten();
             } else if standard || self.section.panes.anordnung().1 {
                 self.single_plan();
             }
-            self.section.panes.teile_setzen(a.teilung);
+            if standard {
+                self.section.panes.gespiegelt = false;
+                self.section.panes.getauscht = false;
+                self.rahmen.cae.fach = Default::default();
+                self.rahmen.cae.filter.clear();
+                self.rahmen.cae.art = None;
+                self.rahmen.cae.nur_liste = false;
+            }
         }
         c.request_repaint();
     }
@@ -240,20 +372,6 @@ pub(crate) fn leiste(ui: &mut Ui, titel: &str, zusatz: &str, inhalt: impl FnOnce
         });
 }
 
-pub(crate) fn zweites_fenster(titel: String, groesse: [f32; 2]) -> ViewportBuilder {
-    let b = ViewportBuilder::default()
-        .with_title(titel)
-        .with_inner_size(groesse)
-        .with_min_inner_size([430., 260.]);
-    if std::env::args_os().any(|a| a == "--cae-probe") {
-        b.with_active(false)
-            .with_position([-7200., 0.])
-            .with_taskbar(false)
-    } else {
-        b
-    }
-}
-
 impl Plan {
     pub(super) fn projektbaum_fach(&mut self, ui: &mut Ui) {
         let vorher = ui.style().clone();
@@ -298,5 +416,60 @@ impl Plan {
         } else {
             self.objektbaum(ui);
         }
+    }
+}
+
+impl Plan {
+    pub(crate) fn arbeitsraum_tasten(&mut self, c: &Context) -> bool {
+        let m = Modifiers::COMMAND | Modifiers::ALT;
+        if super::monitor::zurueck(c) || c.input_mut(|i| i.consume_key(m, Key::Home)) {
+            self.fenster_zurueck();
+            return true;
+        }
+        if self.entry.open
+            || self.book.house.is_none()
+            || self.close_confirm
+            || self.masse.offen.is_some()
+            || c.wants_keyboard_input()
+            || c.memory(|m| m.top_modal_layer().is_some())
+            || (crate::bereich::offen(c) && !self.fachraum())
+        {
+            return false;
+        }
+        for (ix, key) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4]
+            .into_iter()
+            .enumerate()
+        {
+            if c.input_mut(|i| i.consume_key(m, key)) {
+                self.fach_wechsel(c, ix);
+                return true;
+            }
+        }
+        if !self.fachraum() && c.input_mut(|i| i.consume_key(m, Key::D)) {
+            self.rahmen.cae.detail ^= true;
+            return true;
+        }
+        if c.embed_viewports() {
+            return false;
+        }
+        if !self.fachraum() && c.input_mut(|i| i.consume_key(m | Modifiers::SHIFT, Key::Enter)) {
+            self.rahmen.cae.detail = true;
+            self.rahmen.cae.detail_frei ^= true;
+            return true;
+        }
+        if c.input_mut(|i| i.consume_key(m, Key::Enter)) {
+            if self.stabmodell.open {
+                self.stabmodell.separat ^= true;
+            } else if self.analysis.open {
+                self.analysis.liste_frei ^= true;
+            } else if !self.fachraum() {
+                self.rahmen.cae.daten = Some(true);
+                self.rahmen.cae.separat ^= true;
+            } else {
+                return false;
+            }
+            return true;
+        }
+        false
     }
 }

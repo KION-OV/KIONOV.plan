@@ -22,8 +22,8 @@ pub(crate) fn validate_lines(book: &Book) -> Result<(), String> {
 }
 
 pub(crate) struct Comparison {
-    name: String,
-    state: Box<Section>,
+    pub(crate) name: String,
+    pub(crate) state: Box<Section>,
 }
 
 #[cfg(test)]

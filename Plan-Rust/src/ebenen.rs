@@ -962,7 +962,7 @@ if ui.available_width()>812.{                    ui.label(txt(format!("{}    /  
         }
         crate::raum::messfenster::mark("Werkzeugleisten");
         if self.inspector_open(c) {
-            SidePanel::right("Hausdaten")
+            (if self.rahmen.cae.dock.eigenschaften_links{SidePanel::left("Hausdaten")}else{SidePanel::right("Hausdaten")})
                 .resizable(true)
                 .default_width(if c.screen_rect().width()<1200. {304.} else {340.})
                 .width_range(286. ..=(c.screen_rect().width()*0.35).clamp(304.,580.))

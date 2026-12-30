@@ -245,8 +245,12 @@ pub(super) fn zeigen(
         .auto_shrink([false, false]);
     if e.sichtbar != e.stelle {
         e.sichtbar = e.stelle;
-        scroll =
-            scroll.vertical_scroll_offset((e.stelle.unwrap_or(0) as f32 * 25. - hoch / 2.).max(0.));
+        scroll = scroll.vertical_scroll_offset(crate::rahmen::zeilensprung(
+            e.stelle.unwrap_or(0),
+            s.anschluesse.len(),
+            hoch,
+            25.,
+        ));
     }
     ui.spacing_mut().item_spacing.y = 0.;
     scroll.show_rows(ui, 25., s.anschluesse.len(), |ui, bereich| {

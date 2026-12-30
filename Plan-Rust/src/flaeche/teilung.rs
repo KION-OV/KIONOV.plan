@@ -12,6 +12,8 @@ mod innenfenster;
 #[derive(Default)]
 pub(crate) struct Panes {
     pub(crate) enabled: bool,
+    pub(crate) gespiegelt: bool,
+    pub(crate) getauscht: bool,
     horizontal: bool,
     einzeln: Option<bool>,
     fokus: fokus::Fokus,
@@ -19,7 +21,7 @@ pub(crate) struct Panes {
     grid: raster::GridMode,
     column: f32,
     row: f32,
-    pub(super) fitted: Option<(Pt, f32)>,
+    pub(crate) fitted: Option<(Pt, f32)>,
     ref_fit: Option<(Pt, f32)>,
     ref_size: Vec2,
     second_active: bool,
@@ -74,7 +76,7 @@ impl Panes {
     }
     fn rects(&mut self, ui: &mut Ui, r: Rect) -> [Rect; 2] {
         let [a,b] = Self::divide(ui, r, self.horizontal, &mut self.fraction, "Modellteiler");
-        if self.second_active { [b,a] } else { [a,b] }
+        if self.second_active != self.getauscht { [b,a] } else { [a,b] }
     }
     fn divide(ui: &mut Ui, r: Rect, horizontal: bool, fraction: &mut f32, id: &str) -> [Rect; 2] {
         let across = !horizontal;
@@ -530,5 +532,60 @@ mod tests {
         p.history(false);
         p.history(false);
         assert_eq!(p.book, initial);
+    }
+}
+
+// Nur Ansichtszustand. Laufende Zeichenaufträge, Zwischenspeicher und
+// Entwürfe dürfen beim Laden eines Arbeitsplatzes nie wieder anlaufen.
+#[derive(Clone,serde::Serialize,serde::Deserialize)]
+pub(crate) struct Aufteilung {
+    enabled:bool, horizontal:bool, einzeln:Option<bool>, fokus:fokus::Fokus,
+    grid:raster::GridMode, second_active:bool, other:Option<usize>, model:bool,
+    camera:Option<(Pt,f32)>, synced:bool, gespiegelt:bool,getauscht:bool,
+    vergleich:Option<(String,f32,[f32;2])>,
+}
+impl Plan {
+    pub(crate) fn aufteilung(&self)->Aufteilung{
+        let p=&self.section.panes;
+        Aufteilung{
+            enabled:p.enabled,horizontal:p.horizontal,einzeln:p.einzeln,fokus:p.fokus,
+            grid:p.grid,second_active:p.second_active,other:p.other,model:p.model,
+            camera:p.camera,synced:p.synced,gespiegelt:p.gespiegelt,getauscht:p.getauscht,
+            vergleich:self.section.compare.as_ref().map(|v|(v.name.clone(),v.state.zoom,v.state.pan.into())),
+        }
+    }
+    pub(crate) fn aufteilen(&mut self,a:Aufteilung){
+        self.section.compare=None;
+        self.workspace.plan_rect=None;
+        let p=&mut self.section.panes;
+        p.enabled=a.enabled;
+        p.horizontal=a.horizontal;
+        p.einzeln=a.einzeln;
+        p.fokus=a.fokus;
+        p.grid=a.grid;
+        p.other=a.other.filter(|&ix|self.book.house.as_ref().is_some_and(|h|ix<h.levels.len() && ix!=h.active));
+        p.second_active=a.second_active && p.other.is_some();
+        p.model=a.model;
+        p.camera=a.camera.filter(|(_,s)|*s>0. && p.other.is_some());
+        p.fitted=None;
+        p.ref_fit=None;
+        p.synced=a.synced;
+        p.gespiegelt=a.gespiegelt;
+        p.getauscht=a.getauscht;
+        if p.grid==raster::GridMode::Compare {
+            if let Some((name,zoom,pan))=a.vergleich.filter(|(n,_,_)|self.book.section_lines.contains_key(n)){
+                let mut state=Box::<crate::querschnitt::Section>::default();
+                state.zoom=zoom.max(0.01);
+                state.pan=pan.into();
+                self.section.compare=Some(crate::querschnitt::Comparison{name,state});
+            }else{
+                p.grid=raster::GridMode::PlanSectionModel;
+                p.einzeln=None;
+            }
+        }
+        if p.other.is_none() && p.grid.needs_floor(){
+            p.grid=raster::GridMode::PlanSectionModel;
+            p.einzeln=None;
+        }
     }
 }

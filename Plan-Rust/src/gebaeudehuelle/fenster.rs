@@ -28,7 +28,11 @@ pub(crate) struct Werkzeug {
     eingabe: Eingabe,
 }
 impl Werkzeug {
-    /// Für Fensterprobe und Bedientest.
+    pub(crate) fn ansicht(&self)->(usize,Option<String>){
+        let e=&self.eingabe;
+        (e.bereich as usize,e.typ.clone())
+    }
+    /// Bereich und Anschlusstyp ohne Änderung der Eingaben zeigen.
     pub(crate) fn zeigen(&mut self, bereich: usize, typ: Option<String>) {
         self.fenster = true;
         self.eingabe.bereich = [Bereich::Flaechen, Bereich::Anschluesse, Bereich::Offen][bereich.min(2)];
