@@ -25,7 +25,7 @@ mod tests;
 
 pub(crate) use auftrag::Auftrag;
 pub(crate) use fachauftrag::FACHAUFTRAG;
-pub(crate) use fenster::Editor;
+pub(crate) use fenster::{Editor, Stellen};
 
 type R<T> = Result<T, String>;
 

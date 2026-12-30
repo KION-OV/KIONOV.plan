@@ -1,7 +1,7 @@
 //! Die Grundrisse teilen sich die linke Spalte. Rechts liegen die abgeleiteten Ansichten.
 use super::*;
 
-#[derive(Clone, Copy, PartialEq, Default)]
+#[derive(serde::Serialize,serde::Deserialize,Clone, Copy, PartialEq, Default)]
 pub(super) enum GridMode {
     #[default]
     Pair,
@@ -35,7 +35,7 @@ impl Panes {
             self.column = 0.55;
         }
         let [left, right] = Self::divide(ui, r, false, &mut self.column, "Spalten");
-        (left, Some(right))
+        if self.gespiegelt { (right,Some(left)) } else { (left, Some(right)) }
     }
 }
 impl Plan {

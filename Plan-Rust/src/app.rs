@@ -1040,6 +1040,9 @@ impl Plan {
             return;
         }
         {
+            // Derselbe Bezug bleibt beim Vergleich von Vorher und Nachher markiert.
+            let vergleich=self.sel.filter(|_|self.rahmen.cae.vergleich_aktiv())
+                .map(|id|(id,self.book.identity.key(&format!("item/{id}"))));
             match self.apply_step(redo) {
                 Ok(false) => return,
                 Err(e) => {
@@ -1070,7 +1073,10 @@ impl Plan {
             let delta = recorded.and_then(|s| s.scene_delta(redo));
             let maintain = self
                 .sel
-                .filter(|id| self.perspective && delta.as_ref().is_some_and(|q| q.after.id == *id));
+                .filter(|id| self.perspective && delta.as_ref().is_some_and(|q| q.after.id == *id))
+                .or_else(||vergleich.and_then(|(id,key)|{
+                    (find(&self.doc,id).is_some() && self.book.identity.key(&format!("item/{id}"))==key).then_some(id)
+                }));
             self.view.renderer.changed(delta);
             self.bau.inputs = None;
             let achsen = self.achsen_aktiv();
@@ -1247,6 +1253,7 @@ impl Plan {
     }
     fn projekt_einsetzen(&mut self, d: Doc, book: crate::detail::Book, title: &str) {
         self.rahmen.cae = Default::default();
+        self.workspace.anordnung_laden|=self.workspace.zuletzt.is_some();
         self.install_state(d, book, false, false);
         self.revision = Default::default();
         self.journal = Default::default();

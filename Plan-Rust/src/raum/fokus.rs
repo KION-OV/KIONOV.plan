@@ -7,7 +7,7 @@ use crate::{
     kern::{Doc, Kind, Pt},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(serde::Serialize,serde::Deserialize,Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Target {
     pub point: Pt,
     pub height: f32,

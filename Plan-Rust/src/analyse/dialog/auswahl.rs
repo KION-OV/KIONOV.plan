@@ -102,7 +102,12 @@ pub(super) fn raumliste(ui: &mut Ui, e: &mut Editor, hoehe: f32) {
     if e.sichtbar != Some(e.choice) {
         e.sichtbar = Some(e.choice);
         if let Some(ix) = liste.iter().position(|(i, _)| *i == e.choice) {
-            scroll = scroll.vertical_scroll_offset((24. * ix as f32 - hoehe * 0.5 + 12.).max(0.));
+            scroll = scroll.vertical_scroll_offset(crate::rahmen::zeilensprung(
+                ix,
+                liste.len(),
+                hoehe,
+                24.,
+            ));
         }
     }
     let mut gewaehlt = None;
@@ -149,6 +154,9 @@ impl Editor {
         self.calculate()
     }
 
+    pub(crate) fn raumkennung(&self) -> Option<String> {
+        self.model.zones.get(self.choice).map(|z| z.id.clone())
+    }
     pub(crate) fn raum_waehlen(&mut self, id: &str) -> bool {
         self.model.zones.iter().position(|z| z.id == id)
             .is_some_and(|i| self.waehle_zone(i))
@@ -217,9 +225,13 @@ pub(super) fn extrafenster(c: &Context, e: &mut Editor, titel: &str) {
     }
     c.show_viewport_immediate(
         ViewportId::from_hash_of("PLAN-Zonen"),
-        crate::rahmen::arbeitsraum::zweites_fenster(format!("{titel} · Räume"), [820., 610.]),
+        crate::rahmen::monitor::Fenster::Raeume.starten(
+            c,
+            format!("{titel} · Räume"),
+            [820., 610.],
+        ),
         |ctx, klasse| {
-            if klasse == ViewportClass::Embedded || ctx.input(|i| i.viewport().close_requested()) {
+            if crate::rahmen::monitor::Fenster::Raeume.andocken(ctx, klasse) {
                 e.liste_frei = false;
                 return;
             }

@@ -51,6 +51,7 @@ pub(crate) struct Workspace {
     path: Option<PathBuf>,
     pub(crate) anordnung: crate::rahmen::arbeitsraum::Anordnung,
     pub(crate) anordnung_laden: bool,
+    pub(crate) zuletzt: Option<crate::rahmen::arbeitsraum::Anordnung>,
     pub(crate) inspector: Option<bool>,
     pub(crate) plan_rect: Option<(Rect, Vec2)>,
     /// Höhe der Zeichenfläche beim letzten Einpassen.
@@ -103,6 +104,7 @@ impl Workspace {
             path: None,
             anordnung: Default::default(),
             anordnung_laden: false,
+            zuletzt:None,
             inspector: None,
             plan_rect: None,
             fit_hoehe: 0.,
@@ -122,7 +124,18 @@ impl Workspace {
                 self.anordnung_laden = true;
             }
         }
+        self.zuletzt=std::fs::read(root.join("LetzterArbeitsplatz.json")).ok().and_then(|b|serde_json::from_slice(&b).ok());
+        self.anordnung_laden|=self.zuletzt.is_some();
         self.path = Some(path)
+    }
+    pub(crate) fn zuletzt_sichern(&self)->std::io::Result<()>{
+        if let (Some(p),Some(a))=(self.path.as_ref().and_then(|p|p.parent()),&self.zuletzt){
+            std::fs::create_dir_all(p)?;
+            let neu=p.join(format!("LetzterArbeitsplatz.{}.tmp",std::process::id()));
+            std::fs::write(&neu,serde_json::to_vec(a)?)?;
+            std::fs::rename(neu,p.join("LetzterArbeitsplatz.json"))?;
+        }
+        Ok(())
     }
     pub(crate) fn anordnung_sichern(&self) -> std::io::Result<bool> {
         let Some(p) = self.path.as_ref().and_then(|p| p.parent()) else {return Ok(false)};
@@ -755,7 +768,7 @@ impl Plan {
     pub(crate) fn workspace_ui(&mut self, c: &Context) {
         if self.workspace.anordnung_laden && self.book.house.is_some() && !self.entry.open {
             self.workspace.anordnung_laden=false;
-            self.anordnen(c,false);
+            self.zuletzt_laden(c);
         }
         self.work_header(c);
         self.left_panel(c);

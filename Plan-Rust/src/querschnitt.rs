@@ -60,7 +60,7 @@ type ViewKey = (u64, usize, Axis, Option<u32>, bool);
 mod bezug;
 pub(crate) use bezug::{check_links, follow_links, Link};
 mod linien;
-pub(crate) use linien::validate_lines;
+pub(crate) use linien::{validate_lines,Comparison};
 pub struct Section {
     pub(crate) compare: Option<linien::Comparison>,
     line_name: String,

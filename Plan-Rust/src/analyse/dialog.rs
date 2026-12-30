@@ -354,6 +354,7 @@ fn inspector(ui: &mut Ui, e: &mut Editor, p: &Plan) {
     }
     match e.tab {
         0 => {
+            ui.label(bold("Zonengrenzen", 16.));
             let i=e.choice;
             if let Some(z)=e.model.zones.get(i).filter(|z|z.floor==e.floor) {
                 ui.label(bold(&z.name,16.).color(TEAL));
@@ -401,7 +402,7 @@ fn inspector(ui: &mut Ui, e: &mut Editor, p: &Plan) {
                 }
                 ui.separator();
             }
-            ui.label(bold("Zonengrenzen", 16.));
+            ui.label(bold("Prüfung der Wandachsen", 14.));
             if e.model.gaps.is_empty() {
                 ui.label(txt(
                     "Die Wandachsen schließen sich. Raum für Details auswählen.",
@@ -719,7 +720,8 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
             Ok(q) => {
                 let [a, b] = &q.variants;
                 let delta = a.energy_kwh - b.energy_kwh;
-                ui.label(bold("Gesamtes Gebäude · nur Transmission", 17.));
+                ui.label(bold("Transmission im Nutzungszeitraum", 17.));
+                ui.label(txt("Gesamtes Gebäude · alle Geschosse"));
                 ui.add_space(8.);
                 if q.bound{
                     numbers(ui,[
@@ -1001,9 +1003,10 @@ impl Plan {
             ui.add_space(6.);
             ui.horizontal_top(|ui|{
                 for right in [false,true]{
-                    let seite=(w*0.22).clamp(354.,460.);
+                    let seite=crate::rahmen::arbeitsraum::breite(ui,2,(w*0.22).clamp(354.,460.),312.,w*0.49);
+                    if right && w>=850.{crate::rahmen::arbeitsraum::griff(ui,2,h,seite,true);}
                     if w<850. && right!=e.eingaben_klein{continue}
-                    let width=if w<850.{w}else if right{seite}else{w-seite-12.};
+                    let width=if w<850.{w}else if right{seite}else{w-seite-6.-2.*ui.spacing().item_spacing.x};
                     ui.allocate_ui_with_layout(vec2(width,h),Layout::top_down(Align::Min),|ui|{
                         ScrollArea::vertical().id_salt(("studie",e.tab,right,if e.tab==0 && right {Some(e.choice)}else{None})).max_height(h).auto_shrink([false,false]).show(ui,|ui|{
                             ui.set_width(width-20.);

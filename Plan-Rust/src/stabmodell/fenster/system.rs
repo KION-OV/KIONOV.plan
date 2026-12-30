@@ -2,7 +2,15 @@
 //! Stababschnitten. Ansicht und Kurven lesen dieselbe Station des Lastfalls.
 use super::*;
 
-pub(super) fn system(ui: &mut Ui, m: &Modell, teil: &str, wahl: &mut String, hoehe: f32) {
+pub(super) fn system(
+    ui: &mut Ui,
+    m: &Modell,
+    teil: &str,
+    wahl: &mut String,
+    hoehe: f32,
+    fall: usize,
+    geschoss: &str,
+) {
     let v = m.werte().and_then(|w| w.verlaeufe.get(teil));
     let station = v.and_then(|v| {
         let index = ui
@@ -106,11 +114,16 @@ pub(super) fn system(ui: &mut Ui, m: &Modell, teil: &str, wahl: &mut String, hoe
             ));
         }
     }
+    let lasten = super::lastorte::an(m, teil, fall);
+    if let Some(x) = super::lastorte::pfeile(ui, r, &klick, &lasten, bild, richtung, len, geschoss)
+    {
+        naechster = Some((&s.bauteil, x));
+    }
     if let Some((q, x)) = marke {
         p.circle(q, 5., NAVY, Stroke::new(2.0f32, AQUA));
         p.text(
-            q - vec2(0., 11.),
-            Align2::CENTER_BOTTOM,
+            q + vec2(0., 11.),
+            Align2::CENTER_TOP,
             format!("{} m", zahl(x, 2)),
             sem(12.),
             AQUA,
@@ -262,4 +275,94 @@ impl Editor {
         }
         false
     }
+}
+
+/// Lage im tatsächlichen Geschoss. Auch ein zweites, unabhängiges System
+/// desselben Geschosses bleibt über den Grundriss erreichbar.
+pub(super) fn lage(
+    ui: &mut Ui,
+    p: &Plan,
+    modelle: &[Modell],
+    geschoss: usize,
+    teil: &str,
+) -> Option<String> {
+    let doc = p
+        .book
+        .house
+        .as_ref()
+        .map_or(&p.doc, |h| h.doc(&p.doc, geschoss));
+    let staebe: Vec<_> = modelle
+        .iter()
+        .filter(|m| m.geschoss == geschoss)
+        .flat_map(|m| &m.staebe)
+        .collect();
+    let xy = |q: [f64; 3]| pos2(q[0] as f32, q[1] as f32);
+    let ort = |q: crate::kern::Pt| pos2(q.x as f32, q.y as f32);
+    let mut rahmen = Rect::NOTHING;
+    for s in &staebe {
+        rahmen.extend_with(xy(s.von));
+        rahmen.extend_with(xy(s.bis));
+    }
+    for w in doc
+        .items
+        .iter()
+        .filter(|w| w.kind == crate::kern::Kind::Wall)
+    {
+        rahmen.extend_with(ort(w.a));
+        rahmen.extend_with(ort(w.b));
+    }
+    let (r, klick) = ui.allocate_exact_size(vec2(ui.available_width(), 164.), Sense::click());
+    let pen = ui.painter_at(r);
+    pen.rect_filled(r, 2, PAPER);
+    let k = ((r.width() - 28.) / rahmen.width().max(0.1))
+        .min((r.height() - 34.) / rahmen.height().max(0.1));
+    let bild = |z: Pos2| r.center() + vec2(0., 8.) + (z - rahmen.center()) * k;
+    pen.text(
+        r.left_top() + vec2(7., 4.),
+        Align2::LEFT_TOP,
+        format!("Lage · {}", p.book.level_name(geschoss)),
+        sem(12.),
+        INK,
+    );
+    for w in doc
+        .items
+        .iter()
+        .filter(|w| w.kind == crate::kern::Kind::Wall)
+    {
+        pen.line_segment(
+            [bild(ort(w.a)), bild(ort(w.b))],
+            Stroke::new((k * w.thick as f32).clamp(1., 4.), Color32::from_gray(191)),
+        );
+    }
+    let mut nah = None;
+    let mut abstand = 10.;
+    for aktiv in [false, true] {
+        for s in staebe.iter().filter(|s| (s.bauteil == teil) == aktiv) {
+            let a = bild(xy(s.von));
+            let b = bild(xy(s.bis));
+            let d = b - a;
+            let farbe = if aktiv { TEAL } else { NAVY };
+            if s.stuetze {
+                pen.circle_filled(a, if aktiv { 5. } else { 3. }, farbe);
+            } else {
+                pen.line_segment(
+                    [a, b],
+                    Stroke::new(if aktiv { 4.0f32 } else { 2.0f32 }, farbe),
+                );
+            }
+            if let Some(pos) = klick.hover_pos() {
+                let dist = pos
+                    .distance(a + d * ((pos - a).dot(d) / d.length_sq().max(0.01)).clamp(0., 1.));
+                if dist < abstand {
+                    abstand = dist;
+                    nah = Some(s.bauteil.as_str());
+                }
+            }
+        }
+    }
+    let ziel = nah?;
+    klick
+        .on_hover_text(format!("{} auswählen", kennung(ziel)))
+        .clicked()
+        .then(|| ziel.to_owned())
 }

@@ -173,7 +173,12 @@ pub(super) fn tabelle(ui: &mut Ui, m: &Modell, teil: &str, fall: usize, h: f32) 
         .max_height(hoch)
         .auto_shrink([false, false]);
     if sprung {
-        scroll = scroll.vertical_scroll_offset((ix as f32 * 23. - hoch * 0.5).max(0.));
+        scroll = scroll.vertical_scroll_offset(crate::rahmen::zeilensprung(
+            ix,
+            v.stationen.len(),
+            hoch,
+            23.,
+        ));
     }
     let reihe = |ui: &mut Ui, werte: [String; 5], aktiv: bool, kopf: bool| {
         let (r, a) = ui.allocate_exact_size(

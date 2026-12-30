@@ -1,8 +1,9 @@
 //! Fenster „Stabmodell“ mit Verlauf, Auflagerkräften und Angaben.
 mod stelle;
+mod lastorte;
 mod system;
 use super::{auswerten, kennung, Auftrag, Modell, Zusatzlast, Zustand, R};
-use crate::{app::*, detail::Book, detail_ui::button, erschliessung::zahl, mitrechnung::Abbruch};
+use crate::{app::*, detail::Book, detail_ui::button, mitrechnung::Abbruch};
 use ::tragwerk::stabmodell::{Lagerart, Schnitt, Verlauf, Werte, FAELLE, GEBRAUCH};
 use eframe::egui::*;
 use std::{
@@ -10,13 +11,30 @@ use std::{
     sync::mpsc::{channel, Receiver, TryRecvError},
 };
 
+// Nur die formatierte Null normalisieren, nie den Rechenwert.
+fn zahl(v:f64,stellen:usize)->String{
+    let s=crate::erschliessung::zahl(v,stellen);
+    match s.strip_prefix('-'){
+        Some(rest) if rest.bytes().all(|b|b==b'0'||b==b',')=>rest.to_owned(),
+        _=>s,
+    }
+}
+
 type Ergebnis = R<Option<Vec<Modell>>>;
+
+/// Die Indizes gelten nur im zugehörigen gerechneten Modell.
+#[derive(Clone,Debug,PartialEq,serde::Serialize,serde::Deserialize)]
+pub(crate) struct Stellen {
+    stand:String,
+    auswahl:usize,
+    vergleich:Option<(usize,usize)>,
+}
 
 pub(crate) struct Editor {
     pub open: bool,
     /// Gewählte Stütze oder gewählter Träger im Tragwerk, etwa `traeger/1`.
-    pub(super) bauteil: String,
-    fall: usize,
+    pub(crate) bauteil: String,
+    pub(crate) fall: usize,
     pub(crate) separat: bool,
     formular: Option<Zusatzlast>,
     pub(super) stand: Option<([u64; 2], Ergebnis)>,
@@ -45,6 +63,28 @@ impl Drop for Editor {
     }
 }
 impl Editor {
+    pub(crate) fn stand_bereit(&self)->bool{self.stand.is_some()}
+    pub(crate) fn station(&self,c:&Context)->Option<Stellen>{
+        let (_,Ok(Some(modelle)))=self.stand.as_ref()? else{return None};
+        let m=modelle.iter().find(|m|m.staebe.iter().any(|s|s.bauteil==self.bauteil))?;
+        let key=stelle::id(m,&self.bauteil);
+        let auswahl=c.data(|d|d.get_temp::<usize>(key))?;
+        let vergleich=c.data(|d|d.get_temp::<(usize,usize)>(key.with("Vergleich")));
+        Some(Stellen{stand:m.pruefwert.clone(),auswahl,vergleich})
+    }
+    pub(crate) fn stelle_setzen(&mut self,c:&Context,fall:usize,station:Option<Stellen>){
+        if fall<FAELLE.len(){self.fall=fall;}
+        if let Some(s)=station{
+            // Bei veränderter Geometrie oder Last ist der Schlüssel ein anderer.
+            let key=Id::new(("Stabstelle",&s.stand,self.bauteil.as_str()));
+            c.data_mut(|d|{
+                d.insert_temp(key,s.auswahl);
+                let merk=key.with("Vergleich");
+                if let Some(v)=s.vergleich{d.insert_temp(merk,v);}
+                else{d.remove::<(usize,usize)>(merk);}
+            });
+        }
+    }
     pub fn pending(&self) -> bool {
         self.formular.is_some()
     }
@@ -228,53 +268,64 @@ impl Plan {
         };
         if e.separat && m.werte().is_some(){
             ui.ctx().show_viewport_immediate(ViewportId::from_hash_of("Stabdiagramme"),
-                crate::rahmen::arbeitsraum::zweites_fenster(format!("{} · {} · {}",self.title,kennung(bauteil),FAELLE[e.fall]),[1000.,850.]),
+                crate::rahmen::monitor::Fenster::Diagramme.starten(ui.ctx(),format!("{} · {} · {}",self.title,kennung(bauteil),FAELLE[e.fall]),[1000.,850.]),
                 |c,klasse|{
-                    if klasse==ViewportClass::Embedded || c.input(|i|i.viewport().close_requested()){e.separat=false;return;}
+                    if crate::rahmen::monitor::Fenster::Diagramme.andocken(c,klasse){e.separat=false;return;}
                     CentralPanel::default().frame(Frame::new().fill(WHITE).inner_margin(14)).show(c,|ui|{
                         crate::rahmen::arbeitsraum::leiste(ui,"Schnittgrößen","Überschlag · kein Nachweis",|ui|{if ui.button("Andocken").clicked(){e.separat=false;}});
                         ScrollArea::both().auto_shrink([false,false]).show(ui,ergebnisse);
                     });
                 });
         }
-        let eingabe=|ui:&mut Ui|{
+        let mut lagewahl=None;
+        let mut eingabe=|ui:&mut Ui|{
             crate::rahmen::arbeitsraum::leiste(ui,"Eigenschaften",&kennung(bauteil),|ui|{ui.label(self.book.level_name(m.geschoss));});
             system::profil(ui,&self.book,bauteil);
             let tat=angaben(ui,m,bauteil,&self.book);
             stelle::vergleich(ui,m,bauteil,e.fall);
             ui.add_space(10.);
-            eingaben(ui,m);
+            lagewahl=system::lage(ui,self,modelle,m.geschoss,bauteil);
+            eingaben(ui,m,&self.book.level_name(m.geschoss));
             tat
         };
         let tat=if ui.available_width()>=1080. {
             let breite=ui.available_width();
-            let rechts=(breite*0.34).clamp(410.,580.);
+            use crate::rahmen::arbeitsraum::{breite as einstellung,griff};
+            let rechts=einstellung(ui,1,(breite*0.34).clamp(410.,580.),350.,(breite*0.42).min(840.));
             let h=(ui.ctx().screen_rect().height()-245.).max(230.);
             ui.horizontal_top(|ui|{
                 let abgesetzt=e.separat && m.werte().is_some();
-                let links=if abgesetzt{breite-rechts-32.}else if breite>=1440.{breite*0.31}else{0.};
-                if links>0. {
-                    ui.allocate_ui_with_layout(vec2(links,h),Layout::top_down(Align::Min),|ui|{
-                        let hoch=if m.werte().is_some(){(h*0.47).clamp(182.,590.)}else{(h*0.68).min(640.)};
-                        system::system(ui,m,bauteil,&mut gewaehlt,hoch);
-                        stelle::tabelle(ui,m,bauteil,e.fall,h-hoch-14.);
-                    });
+                let geteilt=!abgesetzt && breite>=1440.;
+                let rest=breite-rechts-6.-2.*ui.spacing().item_spacing.x;
+                let links=if abgesetzt{rest}else if geteilt{einstellung(ui,0,breite*0.31,300.,rest-438.)}else{0.};
+                let gespiegelt=self.rahmen.cae.dock.diagramme_links;
+                for systemfeld in [!gespiegelt,gespiegelt]{
+                    if systemfeld && links>0. {
+                        if geteilt && gespiegelt{griff(ui,0,h,links,true);}
+                        ui.allocate_ui_with_layout(vec2(links,h),Layout::top_down(Align::Min),|ui|{
+                            let hoch=if m.werte().is_some(){(h*0.47).clamp(182.,590.)}else{(h*0.68).min(640.)};
+                            system::system(ui,m,bauteil,&mut gewaehlt,hoch,e.fall,&self.book.level_name(m.geschoss));
+                            stelle::tabelle(ui,m,bauteil,e.fall,h-hoch-14.);
+                        });
+                        if geteilt && !gespiegelt{griff(ui,0,h,links,false);}
+                    }
+                    if !systemfeld && !abgesetzt{
+                        let w=rest-links-if geteilt{6.+2.*ui.spacing().item_spacing.x}else{0.};
+                        ui.allocate_ui_with_layout(vec2(w,h),Layout::top_down(Align::Min),|ui|{
+                            ScrollArea::both().id_salt("Schnittgrößen").max_height(h).auto_shrink([false,false]).show(ui,ergebnisse);
+                        });
+                    }
                 }
-                if !abgesetzt {
-                ui.allocate_ui_with_layout(vec2(breite-rechts-links-36.,h),Layout::top_down(Align::Min),|ui|{
-                    ScrollArea::both().id_salt("Schnittgrößen").max_height(h).auto_shrink([false,false]).show(ui,ergebnisse);
-                });
-                }
-                ui.separator();
+                griff(ui,1,h,rechts,true);
                 ui.allocate_ui_with_layout(vec2(rechts,h),Layout::top_down(Align::Min),|ui|{
                     ScrollArea::both().id_salt("Stabeingaben").max_height(h).auto_shrink([false,false]).show(ui,|ui|{
-                        if links==0. {system::system(ui,m,bauteil,&mut gewaehlt,225.);stelle::tabelle(ui,m,bauteil,e.fall,210.);}
+                        if links==0. {system::system(ui,m,bauteil,&mut gewaehlt,225.,e.fall,&self.book.level_name(m.geschoss));stelle::tabelle(ui,m,bauteil,e.fall,210.);}
                         eingabe(ui)
                     }).inner
                 }).inner
             }).inner
         }else{
-            system::system(ui,m,bauteil,&mut gewaehlt,195.);
+            system::system(ui,m,bauteil,&mut gewaehlt,195.,e.fall,&self.book.level_name(m.geschoss));
             let key=Id::new("Stabtafel");
             let mut seite=ui.data(|d|d.get_temp::<usize>(key)).unwrap_or_default();
             ui.horizontal(|ui|{
@@ -287,7 +338,7 @@ impl Plan {
             ui.add_space(10.);
             eingabe(ui)
         };
-        e.bauteil = gewaehlt;
+        e.bauteil = lagewahl.unwrap_or(gewaehlt);
         tat
     }
 }
@@ -328,11 +379,16 @@ fn ergebnis(ui: &mut Ui, m: &Modell, w: &Werte, bauteil: &str, fall: usize, alt:
         let id=stelle::id(m,bauteil);
         if let Some(ix)=stelle::waehlen(ui,v,bauteil,fall,id){
             stelle::stab(ui,v,id,ix,lager.map_or(&[],|l|l));
+            let lasten=lastorte::an(m,bauteil,fall);
             for g in if lager.is_some() { &TRAEGER } else { &STUETZE } {
-                verlauf(ui, v, lager.map_or(&[], |l| l), fall, g, alt,id,ix);
+                verlauf(ui, v, lager.map_or(&[], |l| l), fall, g, alt,id,ix,&lasten);
             }
         }else{ui.label(txt("Keine berechneten Stationen."));}
-        ui.label(txt("Zug und Zug an der Unterseite sind positiv. Stützen beginnen links am Fuß."));
+        ui.label(txt(if lager.is_some(){
+            "N positiv bei Zug · M positiv bei Zug unten · V entlang der lokalen Querschnittshöhe · w positiv nach unten. x ab Trägeranfang."
+        }else{
+            "x ab Stützenfuß · N positiv bei Zug · Momente um die lokalen Achsen · Verschiebung als Betrag."
+        }));
     }
     if let Some(n) = w.nachweise.iter().find(|n| n.wert.token == bauteil) {
         ui.add_space(6.);
@@ -355,7 +411,7 @@ fn ergebnis(ui: &mut Ui, m: &Modell, w: &Werte, bauteil: &str, fall: usize, alt:
     auflager(ui, m, w, fall);
 }
 /// Ein Verlauf mit Nulllinie, Auflagern und dem größten Wert.
-fn verlauf(ui: &mut Ui, v: &Verlauf, lager: &[f64], fall: usize, g: &Groesse, alt: bool, id:Id, ix:usize) {
+fn verlauf(ui: &mut Ui, v: &Verlauf, lager: &[f64], fall: usize, g: &Groesse, alt: bool, id:Id, ix:usize,lasten:&[lastorte::Ort<'_>]) {
     let (name, einheit, wert, unten) = *g;
     let [x, y] = v.groesster(fall, wert);
     let lang = v.laenge().max(1e-6);
@@ -366,10 +422,12 @@ fn verlauf(ui: &mut Ui, v: &Verlauf, lager: &[f64], fall: usize, g: &Groesse, al
         if y==0. {ui.label(txt("An allen Stationen null"));}
         else{ui.label(txt(format!("Extremwert {} {einheit} bei {} m", zahl(y, 2), zahl(x, 2))));}
     });
-    let hoehe=((ui.ctx().screen_rect().height()-590.)/4.).clamp(56.,210.);
+    let hoehe=((ui.ctx().screen_rect().height()-590.)/4.).clamp(80.,210.);
     let (feld, antwort) = ui.allocate_exact_size(vec2(ui.available_width(), hoehe), Sense::click_and_drag());
     let p = ui.painter_at(feld);
-    let innen = feld.shrink2(vec2(10., 6.));
+    let innen=Rect::from_min_max(feld.min+vec2(65.,10.),feld.max-vec2(25.,22.));
+    if !innen.is_positive(){return}
+    lastorte::achsen(&p,innen,lang,y,unten,lasten);
     let farbe = if alt { SUB } else { BLAU };
     let mitte = innen.center().y;
     let ort = |x: f64| innen.left() + (x / lang) as f32 * innen.width();
@@ -544,7 +602,7 @@ fn formular(ui: &mut Ui, l: &mut Zusatzlast, b: &Book) -> Option<Tat> {
 }
 
 /// Lasten nach Herkunft, Annahmen, offene Punkte und Stand der Eingaben.
-fn eingaben(ui: &mut Ui, m: &Modell) {
+fn eingaben(ui: &mut Ui, m: &Modell,geschoss:&str) {
     ui.label(bold("Lasten und Herkunft", 14.));
     let mut summen: BTreeMap<&str, [f64; 2]> = BTreeMap::new();
     for l in &m.lasten {
@@ -560,7 +618,7 @@ fn eingaben(ui: &mut Ui, m: &Modell) {
         }
         ui.end_row();
         for (quelle, [g, q]) in summen {
-            ui.add_sized([220.,19.],Label::new(txt(quelle)).truncate()).on_hover_text(quelle);
+            ui.add_sized([220.,19.],Label::new(txt(lastorte::quelle(quelle,geschoss))).truncate()).on_hover_text(quelle);
             ui.label(txt(zahl(g + 0., 1)));
             ui.label(txt(zahl(q + 0., 1)));
             ui.end_row();

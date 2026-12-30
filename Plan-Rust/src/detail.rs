@@ -9,7 +9,7 @@ pub(crate) mod material;
 #[cfg(test)]
 mod innenwandtest;
 
-#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+#[derive(serde::Serialize,serde::Deserialize,Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Cut {
     #[default]
     Sill,

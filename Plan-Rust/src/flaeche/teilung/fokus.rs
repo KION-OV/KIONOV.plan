@@ -1,7 +1,7 @@
 //! Einzelansicht bei Platzmangel. Die Aufteilung und alle Kameras bleiben erhalten.
 use super::*;
 
-#[derive(Clone, Copy, PartialEq, Default)]
+#[derive(serde::Serialize,serde::Deserialize,Clone, Copy, PartialEq, Default)]
 pub(super) enum Fokus {
     #[default]
     Plan,
