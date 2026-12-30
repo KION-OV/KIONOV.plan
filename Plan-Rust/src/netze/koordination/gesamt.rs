@@ -5,6 +5,7 @@
 //! KOD-01. Hier kommen Stützen, Träger und Möbel dazu, die nur die
 //! Gesamtprüfung kennt, und der Fingerabdruck jedes beteiligten Bauteils.
 use super::*;
+pub(crate) use super::koerper::{hindernis, Modell};
 use crate::kern::Item;
 use serde_json::json;
 
@@ -17,6 +18,11 @@ pub(crate) fn netze() -> Vec<(String, &'static str)> {
 }
 fn kennung(s: Service) -> String {
     serde_json::to_value(s).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
+}
+
+pub(crate) fn netz_der_strecke(b: &Book, id: u32) -> Option<String> {
+    let l = b.network.links.get(&id)?;
+    Some(kennung(b.network.points.get(&l.a)?.s))
 }
 
 /// Gerader Leitungsabschnitt mit Höhen im Gebäude.
@@ -74,6 +80,7 @@ impl Quader {
 pub(crate) struct Treffer {
     /// Dauerhafte Kennung des getroffenen Bauteils.
     pub objekt: String,
+    pub geschoss: Option<usize>,
     pub titel: String,
     pub p: Pt,
     pub z: f64,
@@ -82,7 +89,7 @@ pub(crate) struct Treffer {
 }
 impl From<Hit> for Treffer {
     fn from(h: Hit) -> Self {
-        Self { objekt: h.key, titel: h.title, p: h.p, z: h.z, abstand: h.abstand.filter(|_| !h.hard) }
+        Self { objekt: h.key, geschoss: h.geschoss, titel: h.title, p: h.p, z: h.z, abstand: h.abstand.filter(|_| !h.hard) }
     }
 }
 
@@ -145,12 +152,12 @@ fn huelle(s: &crate::stuetze::Stuetze) -> Vec<Pt> {
 }
 
 /// Stützen, Träger und Möbel. `reserve` in m.
-fn weitere(e: Edge, size: [f64; 2], reserve: f64, d: &Doc, b: &Book) -> Vec<Treffer> {
+fn weitere(link: Option<Id>, e: Edge, size: [f64; 2], reserve: f64, d: &Doc, b: &Book) -> Vec<Treffer> {
     let [r, h] = halb(size);
     let mut out = Vec::new();
     let mut melden = |objekt: String, titel: String, hit: &dyn Fn(f64) -> Option<f64>| {
         if let Some((t, abstand)) = messen(hit, reserve, true) {
-            out.push(Treffer { objekt, titel, p: e.at(t), z: e.elevation(t), abstand });
+            out.push(Treffer { geschoss: None, objekt, titel, p: e.at(t), z: e.elevation(t), abstand });
         }
     };
     let hoehen = crate::stuetze::Hoehen::aus(b);
@@ -182,7 +189,11 @@ fn weitere(e: Edge, size: [f64; 2], reserve: f64, d: &Doc, b: &Book) -> Vec<Tref
         }
     }
     let rohr = Rohr::neu(e, [r, h]);
-    out.retain(|t| !crate::durchbruch::frei(&t.objekt, &rohr, d, b)); // KOD-06
+    out.retain_mut(|t| {
+        let Some(frei) = crate::durchbruch::frei(&t.objekt, link, &rohr, d, b) else { return true };
+        t.abstand = Some(frei);
+        frei + RAND < reserve
+    });
     out
 }
 pub(crate) fn geschosshoehe(b: &Book, ix: usize) -> f64 {
@@ -230,20 +241,27 @@ impl Strecke {
     }
 
     /// Bauteile, die überschnitten sind oder näher als `reserve` (m) liegen.
-    pub fn gegen_bauteile(&self, reserve: f64, d: &Doc, b: &Book) -> Vec<Treffer> {
-        let c = Config { size: self.size, tray: 0., part: reserve * 1000., ..Config::default() };
+    pub fn gegen_bauteile(&self, modell: &Modell, reserve: f64, d: &Doc, b: &Book) -> Vec<Treffer> {
+        let c = Config { link: Some(self.id), size: self.size, tray: 0., part: reserve * 1000., ..Config::default() };
         let leer = Network::default();
-        let mut out: Vec<Treffer> = befunde(self.kante, c, &leer, d, b, true).into_iter().map(Treffer::from).collect();
+        let mut out: Vec<Treffer> = befunde(self.kante, c, &leer, d, b, true, modell).into_iter().map(Treffer::from).collect();
         out.retain(|t| {
-            wand(d, b, &t.objekt).is_none_or(|(_, _, w)| !self.an_der_wand(b, w, &t.objekt))
+            t.geschoss.is_some() || wand(d, b, &t.objekt).is_none_or(|(_, _, w)| !self.an_der_wand(b, w, &t.objekt))
         });
-        out.extend(weitere(self.kante, self.size, reserve, d, b));
+        out.extend(weitere(Some(self.id), self.kante, self.size, reserve, d, b));
         out.retain(|t| t.abstand.is_none_or(|a| a < reserve - RAND));
         out
     }
     /// Andere Leitung überschnitten oder näher als `reserve` (m). Innerhalb
     /// eines Strangs zählt nur die Überschneidung.
     pub fn gegen_leitung(&self, andere: &Self, reserve: f64, b: &Book) -> Option<Treffer> {
+        let (a,t) = (self.kante,andere.kante);
+        let rand = (self.size[0].max(self.size[1]) + andere.size[0].max(andere.size[1])) * 0.0005 + reserve;
+        let getrennt = |a:f64,b:f64,c:f64,d:f64| a.max(b) + rand < c.min(d) || c.max(d) + rand < a.min(b);
+        if getrennt(a.a.x,a.b.x,t.a.x,t.b.x) || getrennt(a.a.y,a.b.y,t.a.y,t.b.y)
+            || getrennt(a.z0,a.z1,t.z0,t.z1) {
+            return None;
+        }
         if self.enden.iter().any(|e| andere.enden.contains(e)) || self.benachbart(andere, b) {
             return None;
         }
@@ -252,6 +270,7 @@ impl Strecke {
         let hit = |c: f64| pipe_hit(self.kante, andere.kante, r + s + c, h + k + c);
         let (t, abstand) = messen(&hit, reserve, true)?;
         abstand.is_none_or(|a| a < reserve - RAND).then(|| Treffer {
+            geschoss: None,
             objekt: format!("route/{}", andere.id),
             titel: andere.titel.clone(),
             p: self.kante.at(t),
@@ -262,12 +281,12 @@ impl Strecke {
 }
 
 /// Alles, was in einem freizuhaltenden Raum steht.
-pub(crate) fn im_raum(q: &Quader, leitungen: &[Strecke], d: &Doc, b: &Book) -> Vec<Treffer> {
+pub(crate) fn im_raum(modell: &Modell, q: &Quader, leitungen: &[Strecke], d: &Doc, b: &Book) -> Vec<Treffer> {
     let e = q.kante();
     let size = [q.breite * 1000., q.hoehe * 1000.];
     let c = Config { size, tray: 0., part: 0., ..Config::default() };
     let mut out: Vec<Treffer> =
-        befunde(e, c, &Network::default(), d, b, false).into_iter().filter(|h| h.hard).map(Treffer::from).collect();
+        befunde(e, c, &Network::default(), d, b, false, modell).into_iter().filter(|h| h.hard).map(Treffer::from).collect();
     // Der Quader hat gerade Enden. Gegen dünne Stäbe rechnet die Leitungsprüfung
     // mit runden Enden, deshalb hier die Gegenrichtung: Stab gegen Quader.
     let kasten = q.als_wand();
@@ -282,11 +301,12 @@ pub(crate) fn im_raum(q: &Quader, leitungen: &[Strecke], d: &Doc, b: &Book) -> V
             out.retain(|x| x.objekt != t.guard.id || !frei);
         }
     }
-    out.extend(weitere(e, size, 0., d, b));
+    out.extend(weitere(None, e, size, 0., d, b));
     for l in leitungen {
         let [r, h] = halb(l.size);
         if let Some(t) = wall_hit(l.kante, r, h, &kasten, q.unten, 0.) {
             out.push(Treffer {
+                geschoss: None,
                 objekt: format!("route/{}", l.id),
                 titel: l.titel.clone(),
                 p: l.kante.at(t),
@@ -313,7 +333,13 @@ pub(crate) fn anfragemass(strecke: u32, objekt: &str, d: &Doc, b: &Book) -> Opti
 /// KOD-06: Alle Öffnungen der Platte unter Geschoss `ix` außer Treppen und
 /// hergestellten Durchbrüchen.
 pub(crate) fn plattenoeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
-    [freie_oeffnungen(b, ix), gefuellte_oeffnungen(b, ix)].concat()
+    let mut ringe = bereiche(b, ix);
+    if let Some(h) = &b.house {
+        if let Some(l) = h.levels.get(ix) {
+            ringe.extend(koerper::zugoeffnungen(b,ix,h.z(ix),l.plate.depth()));
+        }
+    }
+    ringe
 }
 
 /// Fingerabdruck eines beteiligten Bauteils. Jede Änderung an Lage, Maß,
@@ -330,6 +356,9 @@ pub(crate) fn fingerabdruck(objekt: &str, d: &Doc, b: &Book) -> Option<String> {
     };
     crate::folgen::checksum(&wert).ok()
 }
+pub(crate) fn eigener_koerper(key: &str) -> bool {
+    matches!(key.split_once('/'), Some(("schornstein" | "schacht" | "rampe", _)))
+}
 const EIGENE: [&str; 7] = ["route", "stuetze", "traeger", "moebel", "schornstein", "schacht", "rampe"];
 fn eigener_stand(art: &str, id: &str, b: &Book) -> Option<serde_json::Value> {
     if art == "moebel" {
@@ -344,26 +373,31 @@ fn eigener_stand(art: &str, id: &str, b: &Book) -> Option<serde_json::Value> {
         "schornstein" | "schacht" | "rampe" => koerper::stand(art, id, b)?, // KOD-06
         _ => {
             let l = b.network.links.get(&id)?;
-            let ende = |id: Id| b.network.points.get(&id).map(|n| (n.p, n.height(b)));
+            let ende = |id: Id| b.network.points.get(&id).filter(|n| n.level_ok(b)).map(|n| (n.p, n.height(b)));
             json!([l.size, ende(l.a)?, ende(l.b)?])
         }
     })
 }
+pub(super) fn plattenstand(objekt: &str, b: &Book) -> Option<String> {
+    crate::folgen::checksum(&baukoerper(objekt, b)?).ok()
+}
+
 fn baukoerper(objekt: &str, b: &Book) -> Option<serde_json::Value> {
     if let Some(h) = &b.house {
         let gleich = |k: String| b.identity.key(&k) == objekt;
         if let Some(ix) = (0..h.levels.len()).find(|ix| gleich(format!("slab/{ix}"))) {
-            let mut stand = vec![json!(h.levels[ix].plate), json!(h.z(ix)), json!(h.loecher(ix)), json!(freie_oeffnungen(b, ix))];
-            // KOD-06: Nur wenn es welche gibt. Ältere Ausnahmen bleiben gültig.
-            let gefuellt = gefuellte_oeffnungen(b, ix);
-            if !gefuellt.is_empty() {
-                stand.push(json!(gefuellt));
+            let mut stand = vec![json!(h.levels[ix].plate), json!(h.z(ix)), json!(h.loecher(ix)), json!(plattenoeffnungen(b, ix))];
+            let gefuehrt: Vec<_> = b.teilebenen.bereiche.values().filter(|l| l.art.gefuehrt() && l.offen_auf(ix)).collect();
+            if !gefuehrt.is_empty() {
+                stand.push(json!(gefuehrt));
             }
             return Some(json!(stand));
         }
         if gleich("roof-slab".into()) {
             let letzte = h.levels.len() - 1;
-            return Some(json!([h.roof, h.z(letzte) + h.levels[letzte].clear, dachloecher(b)]));
+            let mut ringe = dachloecher(b);
+            ringe.extend(koerper::zugoeffnungen(b,h.levels.len(),h.top(),h.roof.depth()));
+            return Some(json!([h.roof, h.z(letzte) + h.levels[letzte].clear, ringe]));
         }
         if let Some(s) = h.stairs.iter().find(|s| gleich(format!("stair/{}", s.kennung().schluessel()))) {
             return Some(json!([s, h.z(s.lower), s.rise(h)]));

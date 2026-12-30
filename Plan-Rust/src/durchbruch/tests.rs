@@ -340,6 +340,15 @@ fn oeffnung_in_der_geschossplatte() {
     // Dieselbe Stelle lässt sich nicht noch einmal öffnen.
     let teil = Teil::neu(&x.bauteil, &p.doc, &p.book).unwrap();
     assert!(teil.passt(&x.lage, 2, &x.bauteil, &p.book).unwrap_err().contains("DB-01"));
+    // Die Zustimmung gehört nur der ersten Leitung. Für sie bleiben 50 mm frei.
+    let rohr = gesamt::strecken(&p.book).0[0].rohr();
+    let objekt = x.bauteil.objekt(&p.book);
+    nah(frei(&objekt, Some(id), &rohr, &p.doc, &p.book).unwrap(), 0.05);
+    assert!(frei(&objekt, None, &rohr, &p.doc, &p.book).is_none());
+    let zweite = steigen(&mut p, 0, Pt::new(18.02, 9.));
+    let fremd = format!("ueberschneidung/{zweite}/{objekt}");
+    assert!(schluessel(&p).contains(&fremd));
+    assert!(anfordern(&fremd, mass(120.,120.)).anwenden(&p.doc, &p.book).is_err());
 }
 
 /// Offener Punkt aus KOD-05: Nicht die Platte steht im Weg, sondern das

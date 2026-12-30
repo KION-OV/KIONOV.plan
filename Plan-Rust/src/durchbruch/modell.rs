@@ -207,12 +207,21 @@ pub(crate) fn schnittstuecke(b: &Book, t: &Traeger, h: &Hoehen, [p, q]: [Pt; 2],
     felder
 }
 
-/// Führt die Leitung ganz durch eine hergestellte Öffnung mit gültiger
-/// Zustimmung? Dann ist dieses Bauteil kein Hindernis mehr.
-pub(crate) fn frei(objekt: &str, r: &Rohr, d: &Doc, b: &Book) -> bool {
-    b.durchbrueche.0.iter().any(|(id, x)| {
-        x.bauteil.objekt(b) == objekt
-            && Teil::neu(&x.bauteil, d, b).is_ok_and(|t| t.durchlaesst(&x.lage, r))
-            && stand(*id, d, b) == Some(Stand::Hergestellt)
+/// Restmaß am Rand der hergestellten Öffnung. Die Zustimmung gehört
+/// genau dieser Strecke. Ein Wartungsraum oder ein anderer Strang kann sie
+/// nicht übernehmen, selbst bei gleichem Querschnitt.
+pub(crate) fn frei(objekt: &str, link: Option<u32>, r: &Rohr, d: &Doc, b: &Book) -> Option<f64> {
+    let link = link?;
+    b.durchbrueche.0.iter().find_map(|(id, x)| {
+        let a = b.durchbruchsanfragen.liste.get(id)?;
+        if a.leitung != link || x.bauteil.objekt(b) != objekt {
+            return None;
+        }
+        let (ist, teil) = a.stelle(d, b).ok()?;
+        let gleich = ist == *r || (ist.a == r.b && ist.b == r.a && ist.z == [r.z[1], r.z[0]] && ist.halb == r.halb);
+        if !gleich || stand(*id, d, b) != Some(Stand::Hergestellt) {
+            return None;
+        }
+        teil.restmass(&x.lage, r)
     })
 }

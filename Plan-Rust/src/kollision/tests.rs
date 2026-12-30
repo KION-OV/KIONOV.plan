@@ -374,6 +374,17 @@ fn referenzhotel() {
     let [mm, _] = finde(&e, &soll[0]).abstand.unwrap();
     assert!((mm - 50.).abs() < 0.01, "{mm}");
 
+    // Das Hotel hat eigene Grundrisswände am Aufzug (Schachtwand 0).
+    // Die lichte Fläche des Aufzugs bleibt geschützt, die Installation frei.
+    for (ort, aufzug) in [(Pt::new(16., 4.9), true), (Pt::new(15.6, 0.6), false)] {
+        let mut probe = p.book.clone();
+        let [_, _, id] = crate::netze::gesamt::beispielsteig(&mut probe, "supply", ort, 1, 1., [100., 100.]).unwrap();
+        let e = pruefen(&p.doc, &probe, Umfang::Strecke(id), &AtomicBool::new(false)).unwrap();
+        let platte = probe.identity.key("slab/2");
+        assert!(!e.befunde.iter().any(|f| f.teile[1].0 == platte));
+        assert_eq!(e.befunde.iter().filter(|f| f.teile[1].0.starts_with("schacht/")).count(), usize::from(aufzug));
+    }
+
     // Das gezeigte Geschoss ändert nichts.
     gehe_zu(&mut p, 0).unwrap();
     assert_eq!(alles(&p), e);
@@ -414,4 +425,48 @@ fn oeffnung_in_der_wand_bleibt_ein_befund() {
     p.try_commit_all(d, p.book.clone(), false).unwrap();
     let e = alles(&p);
     assert!(finde(&e, &durch_die_wand(&p, f)).titel.contains('3'), "{:#?}", e.befunde);
+}
+
+/// Wand außen bei y = 6,80 m. Kabel bis 6,75 m, also 50 mm frei.
+/// Nur die geführte Öffnung ändern, die Schachtangabe bleibt gleich.
+#[test]
+fn schachtbezug_abstand_wartung_und_ruecknahme() {
+    use crate::fensterprobe::erschliessungsbild as haus;
+    let (d, b) = haus::modell();
+    let mut p = Box::new(Plan::new(&Context::default()));
+    p.load_project(d,b,"Aufzug");
+    p.entry.open = false;
+    p.konto.ohne_ki();
+    haus::auftrag(&haus::aufzug()).ausfuehren(&mut p).unwrap();
+    let mut b = p.book.clone();
+    let [_,_,kabel] = beispielstrecke(&mut b,"power",1,2,
+        [Pt::new(9.4,6.70),Pt::new(10.,6.70)],1.,[100.,100.]).unwrap();
+    p.try_commit_all(p.doc.clone(),b,false).unwrap();
+    let [abstand,_] = vorgaben(Fall { kanal: 0, filter: 0, kabel });
+    abstand.ausfuehren(&mut p).unwrap();
+    let ort = Ort::Frei { geschoss: p.book.identity.key("storey/1"), p: Pt::new(9.4,7.9) };
+    let angabe = Wartungsbereich { ort, versatz: 0., ..filterzugang(0) };
+    Vorgang::BereichSetzen { bereich: None, angabe }.ausfuehren(&mut p).unwrap();
+    let key = format!("abstand/{kabel}/schacht/1");
+    let e = alles(&p);
+    let f = finde(&e,&key);
+    assert_eq!(f.ix,2);
+    let [ist,soll] = f.abstand.unwrap();
+    assert!((ist-50.).abs()<0.01 && soll==100.);
+    assert_eq!(finde(&e,"wartung/1/schacht/1").ix,1);
+    ausnahme(key.clone()).ausfuehren(&mut p).unwrap();
+    let gueltig = alles(&p);
+    assert_eq!(finde(&gueltig,&key).zustand,Zustand::Ausnahme);
+    let mut b = p.book.clone();
+    let id = b.erschliessung.schaechte[&1].bereich;
+    b.teilebenen.bereiche.get_mut(&id).unwrap().kontur[0].x += 0.01;
+    p.try_commit_all(p.doc.clone(),b,false).unwrap();
+    let neu = alles(&p);
+    assert!(matches!(finde(&neu,&key).zustand,Zustand::Verfallen(_)));
+    assert!(neu.luecken.len()>gueltig.luecken.len());
+    let (d,b) = crate::detail::decode(crate::detail::encode(&p.doc,&p.book).as_bytes()).unwrap();
+    assert_eq!(pruefen(&d,&b,Umfang::Alles,&AtomicBool::new(false)).unwrap(),neu);
+    p.history(false);
+    assert_eq!(alles(&p),gueltig);
+    assert!(pruefen(&p.doc,&p.book,Umfang::Alles,&AtomicBool::new(true)).is_none());
 }

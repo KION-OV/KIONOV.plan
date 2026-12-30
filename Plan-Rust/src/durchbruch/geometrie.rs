@@ -213,9 +213,13 @@ impl Teil {
             knapp.text()
         ))
     }
-    /// Führt diese Leitung ganz durch die Öffnung?
-    pub(super) fn durchlaesst(&self, l: &Lage, r: &Rohr) -> bool {
-        self.belegung(r).is_ok_and(|f| umschliesst(&self.feld(l), &f))
+    /// Kleinstes lichtes Restmaß in der Ebene der Öffnung.
+    pub(super) fn restmass(&self, l: &Lage, r: &Rohr) -> Option<f64> {
+        let f = self.belegung(r).ok()?;
+        let a = self.feld(l);
+        umschliesst(&a, &f).then(|| {
+            (f[0]-a[0]).min(a[1]-f[1]).min(f[2]-a[2]).min(a[3]-f[3]).max(0.)
+        })
     }
     /// Die Öffnung liegt im Bauteil und trifft keine andere. `nr` ist die
     /// eigene Nummer.
@@ -240,10 +244,13 @@ impl Teil {
                     return Err(format!("Die Öffnung ragt über {name} hinaus."));
                 }
                 let treppen = b.house.iter().flat_map(|h| h.loecher(self.ix));
-                let treppe = treppen.into_iter().any(|(lo, hi)| gemeinsam(&f, &[lo.x, hi.x, lo.y, hi.y]) > 1e-6);
+                let treppe = treppen.into_iter().any(|(lo, hi)| gemeinsam(&f, &[lo.x, hi.x, lo.y, hi.y]) > T * T);
                 let andere = gesamt::plattenoeffnungen(b, self.ix);
-                if treppe || andere.iter().any(|k| crate::teilgeschoss::schnittflaeche(&ring, k) > 1e-6) {
+                if treppe || andere.iter().any(|k| crate::teilgeschoss::schnittflaeche(&ring, k) > T * T) {
                     return Err(format!("An dieser Stelle hat {name} schon eine Öffnung."));
+                }
+                if let Some(teil) = gesamt::hindernis(b, l.p, [l.breite, l.hoehe], self.unten, self.oben) {
+                    return Err(format!("Die Öffnung in {name} trifft {teil}. Die Leitung umlegen."));
                 }
             }
         }

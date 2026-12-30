@@ -4,7 +4,10 @@ use super::*;
 mod ansicht;
 pub(crate) mod durchbruch;
 pub(crate) mod gesamt; // KOD-05
-mod koerper; // KOD-06
+mod koerper;
+mod schnitt;
+#[cfg(test)]
+use koerper::plate_hit;
 pub(crate) mod oeffnungen;
 mod route;
 pub(crate) mod umleitung;
@@ -25,6 +28,8 @@ pub(crate) struct Inquiry {
     depth: f64,
     tray_mm: f64,
     part_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plattenstand: Option<String>,
 }
 pub(super) fn validate(requests: &[Inquiry]) -> Result<(), String> {
     if requests.len() > 5000 {
@@ -33,6 +38,7 @@ pub(super) fn validate(requests: &[Inquiry]) -> Result<(), String> {
     for r in requests {
         if r.link == 0
             || r.object.is_empty()
+            || r.plattenstand.as_ref().is_some_and(|s| s.len() > 256)
             || r.label.is_empty()
             || r.label.len() > 256
             || r.object.len() > 256
@@ -57,6 +63,8 @@ struct Hit {
     depth: f64,
     hard: bool,
     structure: bool,
+    geschoss: Option<usize>,
+    plattenstand: Option<String>,
     /// KOD-05: Gemessener Abstand in m, nur in der Gesamtprüfung.
     abstand: Option<f64>,
 }
@@ -313,106 +321,10 @@ fn volume_hit(
     }
     None
 }
-fn plate_hit(
-    e: Edge,
-    r: f64,
-    h: f64,
-    plate: &crate::gebaeude::Plate,
-    top: f64,
-    loecher: &[(Pt, Pt)],
-    ringe: &[Vec<Pt>],
-) -> Option<f64> {
-    let mut t = [0., 1.];
-    let length = e.a.dist(e.b);
-    let half_z = if length < EPS { 0. } else { h };
-    if !clip(
-        &mut t,
-        e.z0,
-        e.z1,
-        top - plate.depth() - half_z,
-        top + half_z,
-    ) {
-        return None;
-    }
-    let n = normal(direction(e.a, e.b));
-    if length < EPS {
-        let lo = e.a - Pt::new(r, h);
-        let hi = e.a + Pt::new(r, h);
-        if loecher.iter().any(|(x, y)| {
-            lo.x >= x.x - EPS && lo.y >= x.y - EPS && hi.x <= y.x + EPS && hi.y <= y.y + EPS
-        }) {
-            return None;
-        }
-        if !ringe.is_empty() && !steht_auf(lo, hi, &plate.outline, loecher, ringe) {
-            return None;
-        }
-        let overlaps = inside(e.a, &plate.outline)
-            || plate
-                .outline
-                .iter()
-                .zip(plate.outline.iter().cycle().skip(1))
-                .any(|(a, b)| {
-                    let mut range = [0., 1.];
-                    clip(&mut range, a.x, b.x, lo.x, hi.x) && clip(&mut range, a.y, b.y, lo.y, hi.y)
-                });
-        return overlaps.then_some((t[0] + t[1]) * 0.5);
-    }
-    for side in offsets(e, r, &plate.outline, ringe.iter().flatten().copied()) {
-        let delta = n * side;
-        let a = e.a + delta;
-        let end = e.b + delta;
-        let spans = crate::platte::strecken(&plate.outline, a, end);
-        let spans = crate::teilgeschoss::platte::ohne(ringe, spans, a, end)
-            .into_iter()
-            .map(|(x, y)| (x / length, y / length));
-        for (u, v) in spans {
-            let low = u.max(t[0]);
-            let high = v.min(t[1]);
-            if high - low <= EPS {
-                continue;
-            }
-            // Der Abschnitt liegt ganz in einer Treppenöffnung.
-            if loecher.iter().any(|(lo, hi)| {
-                [low, high].iter().all(|q| {
-                    let p = e.at(*q) + delta;
-                    p.x >= lo.x - EPS && p.x <= hi.x + EPS && p.y >= lo.y - EPS && p.y <= hi.y + EPS
-                })
-            }) {
-                continue;
-            }
-            return Some((low + high) * 0.5);
-        }
-    }
-    None
-}
-/// BIM-47: Liegt noch ein Stück Platte im Querschnitt `lo` bis `hi` einer
-/// Steigleitung, wenn alle Öffnungen abgezogen sind?
-fn steht_auf(lo: Pt, hi: Pt, umriss: &[Pt], loecher: &[(Pt, Pt)], ringe: &[Vec<Pt>]) -> bool {
-    use crate::teilgeschoss::{platte, schnittflaeche};
-    let eck = |lo: Pt, hi: Pt| vec![lo, Pt::new(hi.x, lo.y), hi, Pt::new(lo.x, hi.y)];
-    let offen: Vec<_> = loecher.iter().map(|(a, b)| eck(*a, *b)).chain(ringe.iter().cloned()).collect();
-    let rest = platte::dreiecke(&platte::ringe(&eck(lo, hi), &[], &offen));
-    rest.iter().map(|t| schnittflaeche(t, umriss)).sum::<f64>() > EPS
-}
-/// Bereiche der Platte unter Geschoss `ix`, die ein Aufzug oder eine Rampe
-/// ausfüllt (`gefuellt`) oder die frei bleiben.
-fn bereiche(b: &Book, ix: usize, gefuellt: bool) -> Vec<Vec<Pt>> {
-    use crate::teilgeschoss::Art;
-    let aufzug = |id: u32| b.erschliessung.schaechte.values().any(|s| s.bereich == id && s.angabe.aufzug.is_some());
-    let offen = b.teilebenen.bereiche.values().filter(|l| l.offen_auf(ix));
-    offen.filter(|l| (l.art == Art::Rampe || aufzug(l.id)) == gefuellt).map(|l| l.kontur.clone()).collect()
-}
-/// BIM-47: Freie Öffnungen in der Platte unter Geschoss `ix`.
-fn freie_oeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
-    bereiche(b, ix, false)
-}
-/// KOD-06: Öffnungen, in denen ein Schornstein, ein Aufzug oder eine Rampe
-/// steht. Das Hindernis ist dort dieses Bauteil, siehe [`koerper`].
-fn gefuellte_oeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
-    let mut out = bereiche(b, ix, true);
-    out.extend(crate::erschliessung::grube::loecher(b, ix));
-    out.extend(crate::schornstein::oeffnungen(b, ix));
-    out
+/// Gespeicherte Öffnungen und Gruben, ohne später beantragte Durchbrüche.
+fn bereiche(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
+    b.teilebenen.bereiche.values().filter(|l| l.offen_auf(ix)).map(|l| l.kontur.clone())
+        .chain(crate::erschliessung::grube::loecher(b, ix)).collect()
 }
 /// BIM-47: Öffnungen der Dacheinbauten in der Dachplatte.
 fn dachloecher(b: &Book) -> Vec<Vec<Pt>> {
@@ -477,6 +389,7 @@ fn messen(hit: &dyn Fn(f64) -> Option<f64>, reserve: f64, genau: bool) -> Option
     if let Some(t) = hit(0.) {
         return Some((t, None));
     }
+    if reserve <= 0. { return None; }
     let mut stelle = hit(reserve)?;
     let (mut frei, mut nah) = (0., reserve);
     for _ in 0..if genau { 24 } else { 0 } {
@@ -490,10 +403,10 @@ fn messen(hit: &dyn Fn(f64) -> Option<f64>, reserve: f64, genau: bool) -> Option
     Some((stelle, Some(nah)))
 }
 fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
-    befunde(e, c, g, d, b, false)
+    befunde(e, c, g, d, b, false, &koerper::Modell::direkt(b))
 }
 /// `genau` misst bei jeder Unterschreitung auch den Abstand.
-fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> Vec<Hit> {
+fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool, modell: &koerper::Modell) -> Vec<Hit> {
     let mut hits = vec![];
     let width = c.size[0] * 0.0005;
     let height = c.size[1] * 0.0005;
@@ -529,6 +442,8 @@ fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> V
                 depth,
                 hard: abstand.is_none(),
                 structure,
+                geschoss: None,
+                plattenstand: None,
                 abstand,
             })
         }
@@ -579,33 +494,6 @@ fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> V
             );
         }
         if let Some(h) = &b.house {
-            let plate = &h.levels[ix].plate;
-            let loecher = h.loecher(ix);
-            let ringe = gesamt::plattenoeffnungen(b, ix);
-            record(
-                b.identity.key(&format!("slab/{ix}")),
-                format!("Platte · {}", b.level_name(ix)),
-                plate.depth(),
-                e.a.dist(e.b) < EPS,
-                &|clear| plate_hit(e, width + clear, height + clear, plate, z, &loecher, &ringe),
-            );
-            if ix + 1 == h.levels.len() {
-                let top = z + h.levels[ix].clear + h.roof.depth();
-                // Die Einbauten nur prüfen, wenn die Leitung die Platte trifft.
-                let ringe = std::cell::OnceCell::new();
-                record(
-                    b.identity.key("roof-slab"),
-                    "Dachplatte".into(),
-                    h.roof.depth(),
-                    e.a.dist(e.b) < EPS,
-                    &|clear| {
-                        let (r, half) = (width + clear, height + clear);
-                        plate_hit(e, r, half, &h.roof, top, &[], &[])?;
-                        let ringe = ringe.get_or_init(|| dachloecher(b));
-                        plate_hit(e, r, half, &h.roof, top, &[], ringe)
-                    },
-                );
-            }
             for stair in h.stairs.iter().filter(|s| s.lower == ix) {
                 let (lo, hi) = stair.bounds();
                 if !close_xy(lo, hi, width.max(height) + 2. * reserve) {
@@ -626,10 +514,6 @@ fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> V
                 );
             }
         }
-    }
-    // KOD-06: Schornstein, Aufzug und Rampe mit eigenem Körper.
-    for k in koerper::eigene(b, &|lo, hi| close_xy(lo, hi, width.max(height) + 2. * reserve)) {
-        record(k.key.clone(), k.titel.clone(), k.tiefe, false, &|clear| k.treffer(e, width, height, clear));
     }
     for v in &b.volumes.bodies {
         record(
@@ -712,9 +596,16 @@ fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool) -> V
             },
         );
     }
-    // KOD-06: Ein hergestellter Durchbruch ist keine Überschneidung mehr.
+    modell.pruefen(&mut hits, e, c, b, genau);
+    // Nur die genehmigte Strecke darf den Durchbruch nutzen.
     let rohr = gesamt::Rohr::neu(e, [width, height]);
-    hits.retain(|h| !crate::durchbruch::frei(&h.key, &rohr, d, b));
+    hits.retain_mut(|h| {
+        let Some(frei) = crate::durchbruch::frei(&h.key, c.link, &rohr, d, b) else { return true };
+        h.hard = false;
+        h.structure = false;
+        h.abstand = Some(frei);
+        frei + EPS < reserve
+    });
     hits.sort_by(|x, y| {
         y.hard
             .cmp(&x.hard)

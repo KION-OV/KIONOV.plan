@@ -50,9 +50,25 @@ Je Punkt gibt es einen kleinen Fall mit Handrechnung oder erwarteter Meldung. Di
 
 Für die Sichtprüfung ist „Balkone-Umbau“ neu vorbereitet. „Kennzahlen-Energie“ und „Kennzahlen-Raumluft“ aus LIVE-03 zeigen Punkt 9.
 
+## Kollisionsprüfung vom 30. Dezember 2026 · in Prüfung
+
+KOD-06 hatte bereits eigene Grundkörper. KOD-01 und KOD-05 schneiden jetzt die Leitungsfläche gegen die geneigten Körper und die verbleibende Platte. Die Prüfung umfasst auch Podeste, Handläufe, Pfosten, Reinigungstüren, Schachtwände, Kabine, Fahrraum und Grube. Eine Zustimmung gilt nur für die zugehörige Strecke. Änderungen an geführten Öffnungen oder Abstandsquellen erfordern eine neue Prüfung.
+
+Unter **Koordination → Kollisionen & Wartungsräume** einen Befund auswählen, im Grundriss zeigen oder den Prüfbericht kopieren. Der Bericht unterscheidet Kollision, Abstand, Wartungsbereich, offene Angaben und hergestellte Durchbrüche.
+
+| Synthetischer Fall | Handrechnung und Soll |
+|---|---|
+| Rampe mit 10 % Steigung und 200 mm Dicke | Bei X 4,00 ± 0,05 m beginnt die Unterseite bei 3,95 × 0,10 − 0,20 = 0,195 m. Ein 100 mm hoher Kanal auf 0,145 m berührt sie, auf 0,146 m schneidet er sie. |
+| Aufzug | Wand bei Y 6,80 m, Kabel bis 6,70 + 0,05 m. 50 mm frei bei 100 mm Prüfvorgabe. Die Sohle reicht 1,20 + 0,25 = 1,45 m unter den Halt. Ein 100 mm hoher Kanal auf −1,40 m trifft sie, auf −1,51 m bleibt er frei. |
+| Schornstein | Außenkante bei 0,10 + 0,12 = 0,22 m, Öffnung bis 0,24 m. Ein 10 mm breiter Strang bei 0,230 m passt, bei 0,224 m trifft er den Zug, bei 0,236 m die Platte. 60 mm über der Mündung bleibt ein 100 mm hoher Kanal frei. |
+
+**Lokal bestanden** sind vier isolierte Rust-Prüfungen mit PLAN-Geometrie und synthetischen Modelldaten, darunter der Viergeschossfall und zwei bestehende Öffnungsfälle. Die Modellanbindung war im isolierten Lauf vereinfacht. Die Ergebnisse vom 29. Dezember gelten nur für den damaligen Stand.
+
+**Offen** bleiben der integrierte Lauf einschließlich Referenzhotel, Ausnahmen, Rücknahme, Speichern und Wiederöffnen, die Sichtprüfung am Programmeinstieg, große Netze und die Fachabnahme. Der Vorplatz hat nur eine Grundfläche. Ohne Höhenangabe entsteht dort kein zusätzliches Schutzvolumen. Ohne Dachfläche gilt die Höhe ab Dachplatte vorläufig. Separate mehrschichtige Decken und Rauchrohre sind keine eigenen Prüfkörper.
+
 ## Grenzen
 
-- **Kollisionen:** Schornstein, Aufzug und Rampe füllen ihre Öffnung. Sie haben in der Prüfung keinen eigenen Körper, deshalb bleibt die Platte dort ein Hindernis.
+- **Kollisionen, früherer Stand vor KOD-06:** Schornstein, Aufzug und Rampe füllen ihre Öffnung. Sie haben in der Prüfung keinen eigenen Körper, deshalb bleibt die Platte dort ein Hindernis.
 - **Brandschutz:** Flachdächer über einem niedrigeren Geschoss sind weiterhin nicht erfasst.
 - **Wintergarten:** Beim Kopieren eines Geschosses gehen seine Wände weiter mit. Dächer anderer Geschosse werden nicht verglichen.
 - **Glasraster:** Beim Teilen einer Glastrennwand im Umbau geht das Raster nicht auf beide Stücke über.

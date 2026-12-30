@@ -394,7 +394,13 @@ fn panel(ui: &mut Ui, state: &mut State, action: &mut Action, g: &Network, d: &D
         }
     });
     ui.separator();
-    let hits = findings(axis, *c, g, d, b);
+    let modell = koerper::Modell::direkt(b);
+    let hits = befunde(axis, *c, g, d, b, true, &modell);
+    if !modell.luecken.is_empty() {
+        ui.collapsing(format!("Nicht vollständig geprüft · {}", modell.luecken.len()), |ui| {
+            for l in &modell.luecken { ui.label(txt(l)); }
+        });
+    }
     ui.label(bold("Direkte Strecke", 15.));
     ui.label(txt(count(&hits)));
     if !hits.is_empty() {
@@ -437,6 +443,10 @@ fn panel(ui: &mut Ui, state: &mut State, action: &mut Action, g: &Network, d: &D
             .color(style(hit)),
         );
         ui.label(txt(location(hit.p, hit.z)));
+        if let Some(ist) = hit.abstand {
+            let mass = format!("Lichter Abstand {:.1} mm · Reserve {:.1} mm", ist * 1000., c.tray + c.part);
+            ui.label(txt(mass.replace('.', ",")));
+        }
         if let Some(inquiry) = Inquiry::new(*c, hit) {
             ui.label(txt(format!(
                 "Anfrage   {}   ·   Tiefe {:.0} mm",
