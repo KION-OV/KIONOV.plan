@@ -62,8 +62,9 @@ pub(super) fn archiv(ui: &mut Ui, d: &Daten, i: usize, v: usize) {
     let c = &s.project.cases[i];
     let ort = match v {
         3 | 4 | 12 => format!(
-            "Raum {} · Nordrichtung {:.1}°",
-            c.model.zones[s.zone].name, s.project.site.north
+            "Raum {} · Nordrichtung {}°",
+            c.model.zones[s.zone].name,
+            s.lang.num(s.project.site.north, 1)
         ),
         2 => format!("Gebäude und Raum {}", c.model.zones[s.zone].name),
         1 | 5 | 6 | 13 => format!(
@@ -129,6 +130,19 @@ impl Liste {
 }
 fn werte(v: usize, x: &Value, l: Lang) -> Liste {
     let mut r = Liste::default();
+    if v == 13 && x["weitere"].as_array().is_some_and(|q| !q.is_empty()) {
+        for q in std::iter::once(x).chain(x["weitere"].as_array().into_iter().flatten()) {
+            let mut einzel = q.clone();
+            if let Some(m) = einzel.as_object_mut() {
+                m.remove("weitere");
+            }
+            let name = q["name"].as_str().unwrap_or("Szenario");
+            for (n, u, w) in werte(13, &einzel, l).0 {
+                r.wert(format!("{name} · {n}"), &u, w);
+            }
+        }
+        return r;
+    }
     let items = |x: &Value| x.as_array().cloned().unwrap_or_default();
     match v {
         6 => {
@@ -610,7 +624,14 @@ pub(super) fn zeilen(d: &Daten, v: usize) -> Vec<[String; 5]> {
         13 => aktuell(d, 0, v)
             .zip(aktuell(d, 1, v))
             .is_some_and(|(a, b)| {
-                a.werte["sources"] == b.werte["sources"] && a.werte["hours"] == b.werte["hours"]
+                let quelle = |q: &Value| {
+                    std::iter::once(q)
+                        .chain(q["weitere"].as_array().into_iter().flatten())
+                        .map(|w| (&w["name"], &w["sources"], &w["hours"]))
+                        .map(|k| bp::store::fingerprint(&k))
+                        .collect::<Vec<_>>()
+                };
+                quelle(&a.werte) == quelle(&b.werte)
             }),
         _ => true,
     };
@@ -772,6 +793,7 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
     let ziel = dir.join(format!("Bauphysik-{id}"));
     match art {
         0 => ergebnis::bericht(&neu, &ziel)?,
+        6 | 7 => super::gutachten::export(&neu, &ziel, art == 7)?,
         1 | 3 | 4 => {
             let (path, sha) = neu
                 .pruefung
@@ -869,11 +891,17 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
             }
         }
         2 => {
-            let file = ziel.with_extension("kionovbp");
+            let file = dir.join(format!("Bauphysik-{id}.kionovbp"));
             if file.exists() {
                 return Err("Ziel vorhanden".into());
             }
-            s.save(&file).map_err(|e| format!("{e:#}"))?;
+            let mut studie = s.clone();
+            for i in 0..2 {
+                if neu.stand.gutachten[i].is_some() {
+                    studie.dossiers.push(super::gutachten::vorlage(&neu, i)?);
+                }
+            }
+            studie.save(&file).map_err(|e| format!("{e:#}"))?;
             return Ok(format!(
                 "Fachstudie gespeichert · {} · PLAN-Zusatzbefunde bleiben im Projekt.",
                 file.display()

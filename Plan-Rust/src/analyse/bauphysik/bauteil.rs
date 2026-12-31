@@ -4,7 +4,6 @@ use super::daten::Paket;
 use bp::{
     engine::Cancel,
     expertise::{dynamic, Assembly, Scenario},
-    model::Case,
     store,
 };
 use eframe::egui::{DragValue, Ui};
@@ -17,6 +16,8 @@ pub(super) struct Klima {
     quelle: [String; 2],
     daten: Option<serde_json::Value>,
     kontrolle: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    weitere: Vec<Klima>,
 }
 impl Klima {
     pub(super) fn prueffall(w: &bp::weather::Weather) -> Result<Self, String> {
@@ -33,19 +34,66 @@ impl Klima {
             hours,
             ..Scenario::default()
         };
-        Ok(Self {
+        let mut erste = Self {
             aussen: Some(Paket::neu(&csv)?),
             innen: Some(Paket::neu(&innen)?),
-            quelle: [
-                "Synthetischer Wintertag".into(),
-                "Konstant 20 °C und 50 %".into(),
-            ],
+            quelle: ["Prüfklima außen".into(), "Konstant 20 °C und 50 %".into()],
             daten: Some(serde_json::json!(s)),
             kontrolle: None,
-        })
+            weitere: vec![],
+        };
+        let mut zweite = erste.clone();
+        zweite.daten = Some(serde_json::json!(Scenario {
+            name: "02".to_string(),
+            tilt: 45.,
+            hours,
+            ..Default::default()
+        }));
+        erste.weitere.push(zweite);
+        Ok(erste)
     }
     pub fn formular(&mut self, ui: &mut Ui, fehler: &mut String, lat: f64, lon: f64) {
         ui.heading("Dynamische Bauteiluntersuchung");
+        self.szenario(ui, fehler, lat, lon);
+        let mut entfernen = None;
+        for (i, k) in self.weitere.iter_mut().enumerate() {
+            ui.push_id(i, |ui| {
+                ui.collapsing(
+                    format!(
+                        "Szenario {} · {}",
+                        i + 2,
+                        k.daten
+                            .as_ref()
+                            .and_then(|v| v["name"].as_str())
+                            .unwrap_or("neu")
+                    ),
+                    |ui| {
+                        k.szenario(ui, fehler, lat, lon);
+                        if ui.button("Szenario entfernen").clicked() {
+                            entfernen = Some(i);
+                        }
+                    },
+                );
+            });
+        }
+        if let Some(i) = entfernen {
+            self.weitere.remove(i);
+        }
+        if ui
+            .button("Weiteres Szenario aus dem ersten ableiten")
+            .clicked()
+        {
+            let mut k = Klima {
+                weitere: vec![],
+                ..self.clone()
+            };
+            if let Some(v) = &mut k.daten {
+                v["name"] = format!("{:02}", self.weitere.len() + 2).into();
+            }
+            self.weitere.push(k);
+        }
+    }
+    fn szenario(&mut self, ui: &mut Ui, fehler: &mut String, lat: f64, lon: f64) {
         ui.label("Außen- und Innenklima mit denselben Stundenenden in UTC. Beide CSV-Dateien benötigen time_utc, temperature_c, rh_pct, rain_mm, wind_ms und wind_from_deg. In Innenräumen ohne Wind und Regen jeweils 0 eintragen.");
         for (i, (titel, datei)) in [
             ("Außenklima", &mut self.aussen),
@@ -139,12 +187,46 @@ impl Klima {
     }
     pub fn berechnen(
         &self,
-        c: &Case,
+        a: &Assembly,
         stop: &Cancel,
     ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
-        let mut s: Scenario =
-            serde_json::from_value(self.daten.clone().ok_or("Szenario anlegen")?)?;
-        let a = Assembly::from_case(c);
+        let mut x = self.einzeln(a, stop, 0)?;
+        let mut namen =
+            std::collections::BTreeSet::from([x["name"].as_str().unwrap_or("").to_string()]);
+        let mut weitere = vec![];
+        for (i, k) in self.weitere.iter().enumerate() {
+            stop.check()?;
+            if !k.weitere.is_empty() {
+                return Err("Verschachteltes Szenario".into());
+            }
+            let q = k.einzeln(a, stop, i + 1)?;
+            if q["worker"] != x["worker"]
+                || !namen.insert(q["name"].as_str().unwrap_or("").to_owned())
+            {
+                return Err("Eindeutige Szenarien und gleichen Solver verwenden.".into());
+            }
+            weitere.push(q);
+        }
+        x["weitere"] = serde_json::json!(weitere);
+        Ok(x)
+    }
+    fn angaben(&self, i: usize) -> Result<Scenario, String> {
+        let mut s: Scenario = serde_json::from_value(self.daten.clone().ok_or("Szenario anlegen")?)
+            .map_err(|e| e.to_string())?;
+        if s.name.trim().is_empty() {
+            return Err("Szenarioname fehlt.".into());
+        }
+        s.weather = format!("Aussen-{:02}.csv", i + 1);
+        s.inside = format!("Innen-{:02}.csv", i + 1);
+        Ok(s)
+    }
+    fn einzeln(
+        &self,
+        a: &Assembly,
+        stop: &Cancel,
+        i: usize,
+    ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
+        let mut s = self.angaben(i)?;
         let ordner = std::env::temp_dir().join(format!("KIONOV-{}", store::unique()));
         fs::create_dir(&ordner)?;
         let tmp = Dateien(ordner);
@@ -162,7 +244,50 @@ impl Klima {
         if let Some(h) = self.kontrolle {
             run = dynamic::check(&a, &s, run, h, &stop.0)?;
         }
+        // The temporary path is not a permanent source identifier. Bind the
+        // verified run to its portable CSV names and preserve both byte hashes.
+        if run.key != bp::expertise::stamp(&(a, &s)) || run.sources != s.sources()? {
+            return Err("Klimadaten verändert.".into());
+        }
+        run.key = bp::expertise::stamp(&(a, self.angaben(i)?));
         Ok(serde_json::to_value(run)?)
+    }
+    pub fn bericht(
+        &self,
+        x: &serde_json::Value,
+        f: &mut bp::expertise::File,
+        dir: &std::path::Path,
+    ) -> Result<(), String> {
+        let mut values = std::iter::once(x).chain(x["weitere"].as_array().into_iter().flatten());
+        for (i, k) in std::iter::once(self).chain(&self.weitere).enumerate() {
+            let s = k.angaben(i)?;
+            let r: bp::expertise::Run =
+                serde_json::from_value(values.next().ok_or("Lauf fehlt")?.clone())
+                    .map_err(|e| e.to_string())?;
+            if r.key != bp::expertise::stamp(&(&f.assembly, &s))
+                || r.worker != x["worker"].as_str().unwrap_or("")
+                || r.climates.is_empty()
+                || r.maxima.len() != r.climates.len()
+            {
+                return Err("Abweichende Szenarien.".into());
+            }
+            for ((paket, name), hash) in [(&k.aussen, &s.weather), (&k.innen, &s.inside)]
+                .into_iter()
+                .zip(&r.sources)
+            {
+                let csv: String = paket.as_ref().ok_or("Klimadatei fehlt")?.lesen()?;
+                if store::hash(csv.as_bytes()) != *hash {
+                    return Err("Klimadaten abweichend".into());
+                }
+                fs::write(dir.join(name), csv).map_err(|e| e.to_string())?;
+            }
+            f.scenarios.push(s);
+            f.runs.push(r);
+        }
+        if values.next().is_some() {
+            return Err("Überzählige Szenarien".into());
+        }
+        Ok(())
     }
 }
 struct Dateien(PathBuf);

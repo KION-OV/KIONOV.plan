@@ -27,7 +27,7 @@ pub(super) fn modell(
                 ui.strong(t.split(" · ").take(2).collect::<Vec<_>>().join(" an "))
                     .on_hover_text(t);
             } else {
-                ui.label(t);
+                ui.label(t.replace('.', ","));
             }
         }
         ui.label("Sturz und Schwelle prüfen. Die Vorschau enthält keine statische Freigabe.");
@@ -35,15 +35,17 @@ pub(super) fn modell(
     }
     ui.heading(&z.name);
     ui.label(format!(
-        "Bodenfläche {:.4} m² · Höhe {:.3} m · Luftvolumen {:.4} m³",
-        z.area, z.height, z.volume
+        "Bodenfläche {} m² · Höhe {} m · Luftvolumen {} m³",
+        s.lang.num(z.area, 4),
+        s.lang.num(z.height, 3),
+        s.lang.num(z.volume, 4)
     ))
     .on_hover_text(&z.id);
     for f in m.partitions.iter().filter(|f| f.from == s.zone) {
         ui.label(format!(
-            "W{} · Innenwand im Raum · {:.3} m · beidseitig wirksam für Licht und Schall",
+            "W{} · Innenwand im Raum · {} m · beidseitig wirksam für Licht und Schall",
             f.wall,
-            f.length()
+            s.lang.num(f.length(), 3)
         ))
         .on_hover_text(&f.token);
     }
@@ -52,22 +54,22 @@ pub(super) fn modell(
     for f in faces {
         ui.separator();
         ui.strong(format!(
-            "W{} · {} · brutto {:.4} m² · opak {:.4} m²",
+            "W{} · {} · brutto {} m² · opak {} m²",
             f.wall,
             f.to.map_or("Außen", |j| m.zones[j].name.as_str()),
-            f.gross,
-            f.opaque
+            s.lang.num(f.gross, 4),
+            s.lang.num(f.opaque, 4)
         ))
         .on_hover_text(&f.token);
         for o in &f.openings {
             ui.horizontal_wrapped(|ui| {
                 let titel = format!(
-                    "{}{} · {:.3} × {:.3} m · {:.4} m²",
+                    "{}{} · {} × {} m · {} m²",
                     if o.window() { "F" } else { "T" },
                     o.id,
-                    o.width(),
-                    o.height,
-                    o.area
+                    s.lang.num(o.width(), 3),
+                    s.lang.num(o.height, 3),
+                    s.lang.num(o.area, 4)
                 );
                 if ui
                     .add_enabled(!offen, egui::SelectableLabel::new(s.opening == Some(o.id), titel))
@@ -913,6 +915,9 @@ pub(super) fn formular(
     if matches!(v, 0 | 1 | 2 | 5 | 6 | 7 | 8 | 13) {
         ui.collapsing("Schichten und Randbedingungen", |ui| schichten(ui, c));
     }
+    if matches!(v, 6 | 13) {
+        super::gutachten::formular(ui, c, &mut d.stand.gutachten[i], s.lang, fehler);
+    }
     if matches!(v, 0 | 2 | 8) {
         let f = &mut c.fabric;
         ui.strong("U-Werte ohne Einzelzuordnung [W/(m²K)]");
@@ -1067,6 +1072,15 @@ pub(super) fn formular(
             }
             let mut rippe = g["rippe"].as_bool().unwrap_or(false);
             ui.checkbox(&mut rippe, "Rippenpfad");
+            if !(1..=12).contains(&monat) {
+                ui.colored_label(crate::app::RED, "Monat von 1 bis 12 angeben.");
+            }
+            if rippe
+                && super::gutachten::aus(c, &d.stand.gutachten[i])
+                    .is_ok_and(|f| f.assembly.fraction() == 0.)
+            {
+                ui.colored_label(crate::app::RED, "Kein Rippenpfad im Aufbau.");
+            }
             g["rippe"] = rippe.into();
         }
         10 => super::schnitt::formular(ui, c, &mut d.stand.fem[i], fehler),

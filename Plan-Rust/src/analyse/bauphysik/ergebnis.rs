@@ -306,18 +306,26 @@ pub(super) fn zeigen(
         if let Some(x) = extra {
             match v {
                 13 => {
-                    ui.label(format!(
-                        "{} h · {} Zellen · Maximum {} Masse-% · {}",
-                        x["hours"], x["cells"], x["peak"], x["when"]
-                    ));
-                    ui.label(format!(
-                        "Bilanzrest {} kg · {} J",
-                        x["mass_error_kg"], x["heat_error_j"]
-                    ));
-                    if let Ok(run) = serde_json::from_value::<bp::expertise::Run>(x.clone()) {
-                        if let Some(q) = run.refinement {
-                            ui.label(q.summary(s.lang));
-                            ui.label(q.details(s.lang));
+                    for w in std::iter::once(x).chain(x["weitere"].as_array().into_iter().flatten())
+                    {
+                        if let Ok(run) = serde_json::from_value::<bp::expertise::Run>(w.clone()) {
+                            ui.strong(format!(
+                                "{} · {} h · {} Zellen · Maximum {} Masse-% · {}",
+                                run.name,
+                                run.hours,
+                                run.cells,
+                                s.lang.num(run.peak, 4),
+                                run.when
+                            ));
+                            ui.label(format!(
+                                "Bilanzrest {} kg · {} J",
+                                s.lang.num(run.mass_error_kg, 7),
+                                s.lang.num(run.heat_error_j, 4)
+                            ));
+                            if let Some(q) = run.refinement {
+                                ui.label(q.summary(s.lang));
+                                ui.label(q.details(s.lang));
+                            }
                         }
                     }
                 }
@@ -343,22 +351,31 @@ pub(super) fn zeigen(
                     }
                 }
                 6 => {
-                    let monat = &x["monat"];
-                    ui.label(format!(
-                        "Monat {} · Kondensat {} kg/m²",
-                        monat["month"], monat["condensed"]
-                    ));
-                    for (i, p) in x["profil"]["nodes"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .enumerate()
-                    {
+                    let id = ui.make_persistent_id("tiefe");
+                    let mut tiefe = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+                    if let (Ok(profil), Ok(monat)) = (
+                        serde_json::from_value::<bp::klimahaus::static137::review::moisture::Section>(
+                            x["profil"].clone(),
+                        ),
+                        serde_json::from_value::<bp::klimahaus::static137::review::moisture::Month>(
+                            x["monat"].clone(),
+                        ),
+                    ) {
                         ui.label(format!(
-                            "{} mm · sd {} m · {} °C · {} Pa",
-                            p["mm"], p["sd"], monat["temperature"][i], monat["pressure"][i]
+                            "Monat {} · Kondensat {} kg/m²",
+                            monat.month,
+                            s.lang.num(monat.condensed, 5)
                         ));
+                        if !bauphysik_formulare::pressure(ui, s.lang, &profil, &monat, &mut tiefe) {
+                            ui.colored_label(
+                                crate::app::RED,
+                                "Knotenwerte unvollständig. Neu berechnen.",
+                            );
+                        }
+                    } else {
+                        ui.colored_label(crate::app::RED, "Profil unvollständig. Neu berechnen.");
                     }
+                    ui.data_mut(|d| d.insert_temp(id, tiefe));
                 }
                 8 => {
                     ui.label(format!(
@@ -523,16 +540,21 @@ pub(super) fn zeigen(
     match &r.result {
         Output::Heat(h) => {
             ui.heading(format!(
-                "Leitwert {:.4} W/K · {:.3} m² Hülle",
-                h.h, h.envelope
+                "Leitwert {} W/K · {} m² Hülle",
+                s.lang.num(h.h, 4),
+                s.lang.num(h.envelope, 3)
             ));
             ui.label(format!(
-                "U {:.4} W/(m²K) · opak {:.4} m² · Öffnungen {:.4} m²",
-                h.u, h.opaque, h.openings
+                "U {} W/(m²K) · opak {} m² · Öffnungen {} m²",
+                s.lang.num(h.u, 4),
+                s.lang.num(h.opaque, 4),
+                s.lang.num(h.openings, 4)
             ));
             ui.label(format!(
-                "Referenzaufbau · R {:.4} m²K/W · sd {:.3} m · q {:.3} W/m²",
-                h.resistance, h.sd, h.flux
+                "Referenzaufbau · R {} m²K/W · sd {} m · q {} W/m²",
+                s.lang.num(h.resistance, 4),
+                s.lang.num(h.sd, 3),
+                s.lang.num(h.flux, 3)
             ));
             for (i, t) in h.interfaces.iter().enumerate() {
                 ui.label(format!("Grenzfläche {} · {t:.3} °C", i + 1));
@@ -724,6 +746,7 @@ pub(super) fn zeigen(
                 .id_salt("oktaven-bp")
                 .show(ui, |ui| {
                     egui::Grid::new("frequenzwerte")
+                        .min_col_width(94.)
                         .striped(true)
                         .spacing([14., 5.])
                         .show(ui, |ui| {
@@ -742,6 +765,7 @@ pub(super) fn zeigen(
                                         vec2(86., 18.),
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
+                                            ui.set_min_width(86.);
                                             ui.strong(label);
                                         },
                                     );
@@ -755,6 +779,7 @@ pub(super) fn zeigen(
                                         vec2(86., 18.),
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
+                                            ui.set_min_width(86.);
                                             ui.label(wert(x));
                                         },
                                     );

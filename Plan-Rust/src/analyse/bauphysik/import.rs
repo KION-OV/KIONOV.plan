@@ -88,6 +88,32 @@ impl Import {
                 }
             };
         }
+        let mut gutachten = None;
+        for (index, f) in s.dossiers.iter().enumerate() {
+            let mut f = f.clone();
+            f.runs.clear();
+            f.scenarios.clear();
+            if f.assembly.validate().is_err() {
+                ui.label(format!("{} · Aufbau ungültig", f.title));
+                continue;
+            }
+            let id = format!("dossier-{index}");
+            if gruppe(
+                ui,
+                &id,
+                &format!(
+                    "Gutachten {} · Aufbau, Materialliste und Texte ohne Dateien oder Ergebnisse",
+                    f.title
+                ),
+                json!(d.stand.gutachten[i]),
+                json!(f),
+            ) {
+                if gutachten.is_some() {
+                    self.fehler = "Nur ein Gutachten je Variante übernehmen.".into();
+                }
+                gutachten = Some(json!(f));
+            }
+        }
         if k.section.is_none() {
             feld!("Referenzaufbau und Wärmeschutz", fabric);
         }
@@ -161,7 +187,13 @@ impl Import {
         }
         if ui
             .add_enabled(
-                !self.gewaehlt.is_empty(),
+                !self.gewaehlt.is_empty()
+                    && self
+                        .gewaehlt
+                        .iter()
+                        .filter(|x| x.starts_with("dossier-"))
+                        .count()
+                        <= 1,
                 eframe::egui::Button::new("In den Entwurf übernehmen"),
             )
             .clicked()
@@ -175,6 +207,12 @@ impl Import {
                 d.stand.plan_psi[i].clear();
             } else {
                 d.planwerte.abgleichen(&mut neu.cases[i], &mut d.stand.plan_psi[i], &mut d.hinweise);
+            }
+            if let Some(q) = gutachten {
+                d.stand.glaser[i] = Some(
+                    json!({"klima":q["assembly"]["climate"],"monat":q["assembly"]["month"],"rippe":false}),
+                );
+                d.stand.gutachten[i] = Some(q);
             }
             d.studie.project = neu;
             d.stand.quelle[i] = self.quelle.clone();

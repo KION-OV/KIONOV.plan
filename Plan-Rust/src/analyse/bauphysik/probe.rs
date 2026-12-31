@@ -186,7 +186,7 @@ struct Serie {
     fehler: bool,
 }
 type Probe = Arc<Mutex<Serie>>;
-const TITEL: [&str; 12] = [
+const TITEL: [&str; 17] = [
     "01-F13",
     "02-Vorschau",
     "03-Wohnhaus",
@@ -199,6 +199,11 @@ const TITEL: [&str; 12] = [
     "10-Schall",
     "11-Formulare",
     "12-Rechenblatt",
+    "13-Glaser",
+    "14-Gutachten",
+    "15-VarianteB",
+    "16-Vergleich",
+    "17-Geltung",
 ];
 fn id() -> Id {
     Id::new("bauphysik-fensterprobe")
@@ -209,7 +214,9 @@ pub(crate) fn anlegen(c: &Context) {
     println!("{}", dir.display());
     let serie = Serie {
         dir,
-        index: if std::env::args_os().any(|a| a == "--klimahaus") {
+        index: if std::env::args_os().any(|a| a == "--gutachten") {
+            12
+        } else if std::env::args_os().any(|a| a == "--klimahaus") {
             10
         } else {
             0
@@ -229,7 +236,40 @@ fn nummer(c: &Context) -> Option<usize> {
 }
 pub(super) fn eingabe(c: &Context, a: &mut Arbeitsplatz, d: &mut Daten) {
     let Some(i) = nummer(c) else { return };
-    if i == 10 {
+    if i >= 12 {
+        vorbereiten(d, false);
+        d.stand.quelle[0] = "ERA5 Bozen · Prüfwand".into();
+        let k = &d.studie.project.cases[0];
+        let mut f = bp::expertise::File::new(k, "Prüfwand · Fassade");
+        f.site = "Bozen".into();
+        let mut sd = bp::expertise::Ply::membrane();
+        sd.mat.source = "Synthetische Vorgabe".into();
+        if i == 12 {
+            sd.points = vec![[0., 20.], [80., 1.]];
+        }
+        f.assembly.layers.push(sd);
+        d.stand.glaser[0] =
+            Some(serde_json::json!({"klima":f.assembly.climate,"monat":12,"rippe":false}));
+        d.stand.gutachten[0] = Some(serde_json::json!(f));
+        d.stand.klima[0] =
+            super::super::bauteil::Klima::prueffall(&d.studie.project.weather).expect("Stunden");
+        if i == 13 {
+            d.stand.quelle[1] = d.stand.quelle[0].clone();
+            d.stand.ausgabe[1] = d.stand.ausgabe[0].clone();
+            d.stand.klima[1] = d.stand.klima[0].clone();
+            d.stand.glaser[1] = d.stand.glaser[0].clone();
+            d.stand.gutachten[1] = d.stand.gutachten[0].clone();
+            d.stand.gutachten[1].as_mut().unwrap()["assembly"]["initial_rh"] =
+                serde_json::json!(65.);
+            let [a, b] = &mut d.studie.project.cases[..] else {
+                unreachable!()
+            };
+            b.fabric = a.fabric.clone();
+            b.moisture = a.moisture.clone();
+        }
+        a.verfahren = if i == 12 { 6 } else { 13 };
+        a.seite = 1;
+    } else if i == 10 {
         kh_eingaben(d).expect("Standort");
         d.vorlage = std::env::var_os("KIONOV_KH_TEMPLATE").map(std::path::PathBuf::from);
         let sha = std::env::var("KIONOV_KH_EXPECTED").expect("Lokaler Vorlagenstand");
@@ -273,10 +313,26 @@ pub(in crate::analyse::bauphysik) fn knopf(r: egui::Response, name: &str) -> boo
     }
     r.clicked()
 }
-pub(super) fn stand(c: &Context, entwurf: bool, seite: usize, meldung: &str, geladen: bool) {
+pub(super) fn stand(
+    c: &Context,
+    entwurf: bool,
+    seite: usize,
+    meldung: &str,
+    geladen: bool,
+    daten: &Daten,
+) {
     if let Some(i) = nummer(c) {
         let ok = match i {
             0 => true,
+            14 => {
+                daten.studie.selected == 1
+                    && super::super::auswertung::aktuell(daten, 1, 13).is_some()
+            }
+            15 => {
+                seite == 3
+                    && (0..2).all(|j| super::super::auswertung::aktuell(daten, j, 13).is_some())
+            }
+            16 => seite == 6,
             1 => entwurf,
             10 => seite == 1 && geladen,
             11 => seite == 2 && meldung.starts_with("Rechenblatt berechnet"),
@@ -292,10 +348,13 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     c.request_repaint_after(Duration::from_millis(45));
     let mut r = probe.lock().unwrap();
     let i = r.index;
-    if i >= TITEL.len() || (i == 10 && !std::env::args_os().any(|a| a == "--klimahaus")) {
+    if i >= TITEL.len()
+        || (i == 12 && !std::env::args_os().any(|a| a == "--gutachten"))
+        || (i == 10 && !std::env::args_os().any(|a| a == "--klimahaus"))
+    {
         std::process::exit(if r.fehler { 2 } else { 0 })
     }
-    let limit = if i >= 10 { 2400 } else { 75 };
+    let limit = if matches!(i, 10 | 11) { 2400 } else { 75 };
     if r.start.elapsed().as_secs() > limit + 105 {
         std::process::exit(3)
     }
@@ -307,7 +366,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 d.remove::<egui::Pos2>(id().with(name));
             }
         });
-        if !matches!(i, 1 | 2 | 11) {
+        if !matches!(i, 1 | 2 | 11 | 14..=16) {
             let g = match i {
                 3 => &crate::referenzbuero::GEBAEUDE,
                 4 => &crate::referenzmehrfamilienhaus::GEBAEUDE,
@@ -368,7 +427,25 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 crate::fensterprobe::bedienbild::zahl(c, pos, "3.00");
             }
         }
-        if i > 0 && i != 10 && r.frames == if i == 1 { 18 } else { 7 } {
+        if matches!(i, 14..=16) && r.frames == 5 {
+            let key = id().with(["Variante B", "Vergleich", "Land und Quellen"][i - 14]);
+            if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(key)) {
+                println!("{} · Klick {:?}", TITEL[i], pos);
+                crate::fensterprobe::bedienbild::zeiger(c, pos, Some(egui::PointerButton::Primary));
+            }
+        }
+        if i > 0
+            && i != 10
+            && i < 15
+            && r.frames
+                == if i == 1 {
+                    18
+                } else if i == 14 {
+                    12
+                } else {
+                    7
+                }
+        {
             let key = id().with(if i == 1 { "Vorschau" } else { "Rechnen" });
             if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(key)) {
                 println!("{} · Klick {:?}", TITEL[i], pos);
@@ -381,7 +458,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
         if r.frames >= (if i == 1 { 25 } else { 14 })
             && (ok
                 || r.start.elapsed().as_secs() > limit
-                || (!m.is_empty() && !m.starts_with("Vorschau")))
+                || (!m.is_empty() && !m.starts_with("Vorschau") && i < 14))
         {
             r.fehler |= !ok;
             println!("{} · {ok} · {m}", TITEL[i]);
@@ -844,6 +921,10 @@ fn fachwege() -> R<()> {
         f.leitwert = Some(c.fabric.u() * c.detail.height);
         d.stand.fem[i] = Some(serde_json::json!(f));
         d.stand.klima[i] = bauteil::Klima::prueffall(&d.studie.project.weather)?;
+        let mut f = bp::expertise::File::new(c, "Prüfwand");
+        f.site = "Synthetischer Wintertag".into();
+        f.assembly.layers.push(bp::expertise::Ply::membrane());
+        d.stand.gutachten[i] = Some(serde_json::json!(f));
         d.stand.linie[i] = c
             .junctions()
             .graph
@@ -958,6 +1039,9 @@ fn fachwege() -> R<()> {
         return Err("Abweichende Eingaben in der Fachstudie".into());
     }
     println!("Fachstudie · beide Varianten identisch");
+    for art in [6, 7] {
+        println!("{}", eval::export(&neu, &dir, art)?);
+    }
     let alt = neu.stand.herkunft(0);
     neu.stand.quelle[0] = "A geändert".into();
     neu.quellwechsel(0, alt);
