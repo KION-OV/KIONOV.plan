@@ -1,6 +1,7 @@
 use super::daten::Daten;
 use super::huelldaten::{Bindungen, Planwerte};
 mod anschluss;
+pub(super) mod schallweg;
 pub(super) use anschluss::hinweis as schnittgrenze;
 use bp::{
     engine::{hygro, joint_hygro},
@@ -2220,8 +2221,16 @@ fn wege(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, z: usize) {
             .find(|r| r.id == id)
             .map_or(sp.t("Neu zuordnen", "Riassegna"), |r| r.name.as_str())
     };
-    ui.collapsing(sp.t("Flanken und Umwege für einzelne Raumpaare","Percorsi laterali e indiretti per coppie di locali"), |ui| {
+    let kontakte = bp::engine::acoustic::contacts(c, z);
+    ui.collapsing(sp.t("Flanken, Fugen und Umwege je Raumpaar","Fianchi, giunti e percorsi indiretti per coppia di locali"), |ui| {
         ui.label(sp.t("Einzeln gemessene oder berechnete Pegeldifferenz D = L₁ − L₂ je Weg. Nur unabhängige Beiträge eingeben, ohne Direktweg und ohne pauschale Flanken. Fehlende Oktaven bleiben offen.","Differenza di livello D = L₁ − L₂ misurata o calcolata per percorso. Inserire solo contributi indipendenti, senza percorso diretto né correzioni laterali forfettarie. Le ottave mancanti restano aperte."));
+        if let Ok(teile) = &kontakte {
+            schallweg::eingabe(sp, ui, receiver, teile, &mut c.bypasses, |k| {
+                let von = k.sender.as_deref().map_or(sp.t("Außen", "Esterno"), |id| room_name(id));
+                let teil = labels.get(&k.key).unwrap_or(&k.key);
+                format!("{teil} · {von} → {}", room_name(receiver))
+            });
+        }
         if ui.button(sp.t("Indirekten Weg hinzufügen","Aggiungi percorso indiretto")).clicked() {
             c.bypasses.push(bp::engine::acoustic::Bypass { receiver:receiver.clone(), ..Default::default() });
         }
@@ -2257,7 +2266,7 @@ fn wege(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, z: usize) {
         }
         if let Some(i)=remove{c.bypasses.remove(i);}
     });
-    let kontakte = match bp::engine::acoustic::contacts(c, z) {
+    let kontakte = match kontakte {
         Ok(v) => v,
         Err(e) => {
             ui.colored_label(crate::app::RED, e.to_string());

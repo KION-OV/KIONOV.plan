@@ -834,6 +834,35 @@ fn modellvergleich() -> R<()> {
         "R04 · 500 Hz · {volumen:.4} m³ · A {:.4} m² · diffus {:.5} s · Trittschall {vorher:.4} → {:.4} dB · ohne Quelle offen",
         band.area, band.diffuse_s, mit.bands[3].impact.unwrap()
     );
+    // The same element can carry an independently evidenced gap route.
+    // Compare the energy sum, not a sum of the three dB values.
+    let mut fuge = eingabe::schallweg::neu(Lang::De, decke, &d.studie.project.cases[0].bypasses)
+        .ok_or("Fugenweg an der gewählten Decke fehlt")?;
+    if fuge.sender != decke.sender || fuge.receiver != room
+        || !fuge.source.is_empty() || fuge.difference_db.iter().any(Option::is_some)
+    {
+        return Err("Raumpaar oder Vorgaben der Fuge prüfen.".into());
+    }
+    fuge.source = "Getrennter Prüfwert R04 · 60 dB".into();
+    fuge.difference_db = [Some(60.); 7];
+    fuge.difference_db[4] = None;
+    d.studie.project.cases[0].bypasses.push(fuge);
+    if eingabe::schallweg::neu(Lang::It, decke, &d.studie.project.cases[0].bypasses).is_some() {
+        return Err("Fuge beim Sprachwechsel doppelt angelegt.".into());
+    }
+    let Output::Sound(mit_fuge) = berechne(&d, 4)? else {
+        return Err("Schallvergleich mit Fuge fehlt".into());
+    };
+    let p = mit_fuge.pairs.iter().find(|q| q.sender == decke.sender && q.receiver == room)
+        .ok_or("Raumpaar der Fuge fehlt")?;
+    let mit_soll = -10. * (10f64.powf(-soll / 10.) + 1e-5 + 1e-6).log10();
+    if p.indirect.len() != 2 || p.direct_db != paar.direct_db
+        || p.combined_db[0].is_some() || p.combined_db[4].is_some()
+        || !p.combined_db[3].is_some_and(|db| (db - mit_soll).abs() < 1e-8)
+    {
+        return Err("Übertragung über die Fuge oder die offene Oktave bei 1000 Hz prüfen.".into());
+    }
+    println!("R04 · Fuge · 500 Hz · {summe:.5} → {mit_soll:.5} dB · 63 und 1000 Hz offen");
     Daten::teilungsprobe()?;
     Ok(())
 }
