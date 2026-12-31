@@ -42,13 +42,7 @@ impl Pad {
             .path
             .as_ref()
             .ok_or("Bitte ein Bild von diesem Gerät wählen.")?;
-        if !pfad
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg"))
-        {
-            return Err("Für die Handskizze eine PNG- oder JPEG-Datei ablegen.".into());
-        }
+        schnellstart::bildtyp(pfad)?;
         Ok(Some(pfad.clone()))
     }
     pub(super) fn vorschau_kanten(&mut self, ui: &mut Ui) -> bool {

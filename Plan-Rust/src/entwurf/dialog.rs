@@ -2,6 +2,7 @@ use super::*;
 mod zugang;
 mod planer;
 mod skizzenfeld;
+pub(crate) use skizzenfeld::schnellstart::Skizzenstart;
 use crate::{
     app::{bold, INK, NAVY, PAPER, RED, SUB, TEAL, WHITE},
     konto::bild::{Approval, Flight},

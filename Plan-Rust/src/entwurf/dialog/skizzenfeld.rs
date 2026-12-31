@@ -23,6 +23,7 @@ mod probe;
 mod raumliste;
 mod raumplan;
 mod rechteck;
+pub(super) mod schnellstart;
 mod stellen;
 mod zugangswahl;
 mod wunsch;
@@ -72,6 +73,7 @@ pub(super) struct Pad {
     preview: Option<Proposal>,
     spatial: bool,
     arbeit: Option<bildarbeit::Arbeit>,
+    startbild: Option<std::path::PathBuf>,
     initialized: bool,
     teilung: raumplan::Eingabe,
     varianten: Option<aufteilungen::Vergleich>,
@@ -376,6 +378,9 @@ impl Pad {
         if !self.initialized {
             self.state.0.level = p.book.index();
             self.initialized = true;
+        }
+        if let Some(pfad) = self.startbild.take() {
+            self.starten(ui, Schritt::Laden(pfad))?;
         }
         let before = self.state.clone();
         let epoch = p.revision.epoch();

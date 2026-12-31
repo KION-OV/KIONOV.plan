@@ -643,6 +643,7 @@ fn main() {
             crate::raum::gpu_init(cc);
             crate::atelier::install(cc);
             let mut p = Box::new(app::Plan::new(&cc.egui_ctx));
+            let skizzenstart = entwurf::Skizzenstart::aus(std::env::args_os().skip(1));
             let entry = std::env::args_os()
                 .skip(1)
                 .map(std::path::PathBuf::from)
@@ -761,7 +762,7 @@ fn main() {
                 if let Err(e) = result {
                     p.note(&e,true);
                 }
-            } else if entry.is_some()
+            } else if entry.is_some() || skizzenstart.is_some()
                 || std::env::args_os()
                     .skip(1)
                     .all(|a| a == "--cpu" || a == "--geteilt" || a == "--hanghaus" || a == "--wohnhaus" || a == "--rendern" || a == "--entwurf" || a == "--handskizze")
@@ -775,7 +776,9 @@ fn main() {
                 );
                 p.open_entry();
                 p.start_render = std::env::args_os().any(|a| a == "--rendern");
-                if let Some(path) = entry {
+                if let Some(start) = skizzenstart {
+                    start.oeffnen(&mut p);
+                } else if let Some(path) = entry {
                     p.start_fachansicht = std::env::args_os().any(|a| a == "--plan-3d");
                     p.request_path(path);
                 } else if std::env::args_os().any(|a| a == "--handskizze") {

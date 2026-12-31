@@ -21,7 +21,7 @@ mod skizze;
 pub(crate) use skizze::{Vorlage, overlay, toggle};
 mod raumauftrag;
 mod varianten;
-pub(crate) use dialog::Studio;
+pub(crate) use dialog::{Skizzenstart, Studio};
 
 /// Eigenständiger, synthetischer Startfall. Derselbe Varianten- und
 /// Geschossaufbau wie im Entwurfsstudio, ohne Server oder Projektdatei.
