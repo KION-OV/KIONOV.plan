@@ -768,6 +768,7 @@ impl Plan {
                 && self.tool == Tool::Select
                 && window == size
                 && old != r
+                && !self.kollision_zentriert()
                 && self.scale > 0.
                 && self.drag.is_none()
             {

@@ -8,6 +8,7 @@ pub(in crate::kollision) struct Fokus {
     ix: usize,
     mitte: Pt,
     einpassen: bool,
+    automassstab: Option<f32>,
 }
 
 impl Plan {
@@ -33,6 +34,7 @@ impl Plan {
             ix: b.ix,
             mitte: b.p,
             einpassen: true,
+            automassstab: None,
         };
         if !f.mitte.x.is_finite() || !f.mitte.y.is_finite() {
             return Err("Lage des Befunds prüfen.".into());
@@ -47,6 +49,18 @@ impl Plan {
         Ok(())
     }
 
+    /// Während die Modelltabelle und die Seitenleisten eingeblendet werden,
+    /// gehört die Fundstelle weiter in die Mitte der freien Zeichenfläche.
+    /// Bei einer Handbewegung oder einem geänderten Zoom endet die Bindung.
+    pub(crate) fn kollision_zentriert(&self) -> bool {
+        self.kollision.fokus.is_some_and(|f| {
+            f.automassstab == Some(self.scale)
+                && self.center == f.mitte
+                && f.ix == self.book.index()
+                && f.stand == self.modellrevision()
+        })
+    }
+
     /// Die verfügbare Fläche steht erst nach dem Schließen des
     /// Prüfbereichs fest. Danach hat die Handsteuerung wieder Vorrang.
     pub(crate) fn kollision_einpassen(&mut self, r: Rect) {
@@ -58,13 +72,14 @@ impl Plan {
             self.kollision.wahl = None;
             return;
         }
-        if f.einpassen && r.is_positive() && r.is_finite() {
+        if (f.einpassen || self.kollision_zentriert()) && r.is_positive() && r.is_finite() {
             self.center = f.mitte;
             self.scale = (r.width() / 10.).min(r.height() / 5.5).clamp(16., 190.);
             self.fit = false;
             self.section.panes.fitted = None;
             self.kollision.fokus = Some(Fokus {
                 einpassen: false,
+                automassstab: Some(self.scale),
                 ..f
             });
         }
@@ -259,6 +274,16 @@ mod tests {
         let r = Rect::from_min_size(Pos2::ZERO, vec2(920., 680.));
         p.kollision_einpassen(r);
         assert!(p.center.dist(ort) < 1e-6 && (p.scale - 92.).abs() < 1e-3);
+        let klein = Rect::from_min_size(egui::pos2(84., 30.), vec2(920., 330.));
+        assert!(p.kollision_zentriert());
+        p.kollision_einpassen(klein);
+        assert!(p.center.dist(ort) < 1e-6 && (p.scale - 60.).abs() < 1e-3);
+        p.kollision_einpassen(r);
+        assert!(p.center.dist(ort) < 1e-6 && (p.scale - 92.).abs() < 1e-3);
+        p.scale = 100.;
+        assert!(!p.kollision_zentriert());
+        p.kollision_einpassen(klein);
+        assert_eq!(p.scale, 100.);
         p.center.x += 1.;
         p.kollision_einpassen(r);
         assert!(
