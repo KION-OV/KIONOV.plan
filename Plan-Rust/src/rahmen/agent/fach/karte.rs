@@ -111,16 +111,27 @@ impl Plan {
             ui.separator();
         }
         let gewaehlt = self.rahmen.agent.fach.gewaehlt;
+        let l = self.auftragssprache();
+        let it = physik::sprache(self) == Lang::It;
+        let label = |f: &'static Fachauftrag| {
+            if it && f.name == physik::AUFTRAG.name {
+                "Fisica tecnica"
+            } else {
+                f.titel
+            }
+        };
         let mut neu: Option<Option<&'static Fachauftrag>> = None;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 5.;
-            let titel = gewaehlt.map_or("Fachauftrag …", |f| f.titel);
+            let titel = gewaehlt.map_or("Fachauftrag …", label);
             let r = ui.menu_button(bold(titel, 12.5).color(TEAL), |ui| {
                 ui.set_min_width(200.);
                 for f in VERZEICHNIS.iter().copied() {
                     if ui
-                        .button(f.titel)
-                        .on_hover_text(f.beschreibung)
+                        .button(label(f))
+                        .on_hover_text(if it && f.name==physik::AUFTRAG.name {
+                           "Larghezza della finestra, fonti, varianti, calcoli e risultati del modello corrente."
+                        }else{f.beschreibung})
                         .clicked()
                     {
                         neu = Some(Some(f));
@@ -136,9 +147,9 @@ impl Plan {
                 )
             });
             r.response.on_hover_text(
-                "Einen Fachauftrag wählen, zum Beispiel Trinkwasser oder BCF-Aufgaben. Ohne KI lässt sich ein fertiger Auftrag als JSON einfügen.",
+                l.t("Einen Fachauftrag wählen, zum Beispiel Trinkwasser oder BCF-Aufgaben. Ohne KI lässt sich ein fertiger Auftrag als JSON einfügen.","Scegli un incarico. Puoi usare i comandi locali anche senza un modello linguistico."),
             );
-            if gewaehlt.is_some() && ui.small_button("Zurück zum Zeichnen").clicked() {
+            if gewaehlt.is_some() && ui.small_button(l.t("Zurück zum Zeichnen","Torna al disegno")).clicked() {
                 neu = Some(None);
             }
         });

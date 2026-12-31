@@ -1,6 +1,49 @@
 //! Local dispatch uses the standard proposal card and explicit confirmation.
 use super::*;
 impl Plan {
+    /// General PLAN commands keep their own language. Only a selected
+    /// building-physics task or its pending proposal follows the study.
+    pub(in super::super) fn bauphysik_aktiv(&self) -> bool {
+        let f = &self.rahmen.agent.fach;
+        f.offen
+            .as_ref()
+            .map(|o| o.fach)
+            .or(f.gewaehlt)
+            .is_some_and(|o| o.name == physik::AUFTRAG.name)
+    }
+    pub(in super::super) fn auftragssprache(&self) -> bp::model::Lang {
+        if self.bauphysik_aktiv() {
+            physik::sprache(self)
+        } else {
+            bp::model::Lang::De
+        }
+    }
+    pub(in super::super) fn fachbezug(&self) -> String {
+        if self.auftragssprache() == bp::model::Lang::De {
+            return self.agent_kontext();
+        }
+        let level = self.book.level_name(self.book.index());
+        if self.group_active() {
+            return format!("{} elementi · {level}", self.highlighted().len());
+        }
+        match self
+            .sel
+            .and_then(|id| find(&self.doc, id))
+            .filter(|_| self.focus_selection)
+        {
+            Some(i) => {
+                let name = match i.kind {
+                    crate::kern::Kind::Window => "Finestra F",
+                    crate::kern::Kind::Wall => "Parete W",
+                    crate::kern::Kind::Door => "Porta ",
+                    _ => "Elemento ",
+                };
+                format!("{name}{} · {level}", i.id)
+            }
+            None => format!("Intero progetto · {level}"),
+        }
+    }
+
     pub(super) fn bauphysik_lokal(&mut self, c: &Context) -> bool {
         let selected = self.rahmen.agent.fach.gewaehlt;
         if selected.is_some_and(|f| f.name != physik::AUFTRAG.name) {
@@ -36,7 +79,7 @@ impl Plan {
         } else {
             direct.or_else(|| physik::lokal(self, &text, true))
         };
-        let kontext = self.agent_kontext();
+        let kontext = self.fachbezug();
         let a = &mut self.rahmen.agent;
         a.fach.ctx = c.clone();
         a.verlauf.push(Eintrag {
@@ -129,7 +172,7 @@ impl Plan {
         } else {
             physik::sommer(self, a.offen.as_ref().map(|o| o.json.as_str())).unwrap_or_else(|e| e)
         };
-        let kontext = self.agent_kontext();
+        let kontext = self.fachbezug();
         let a = &mut self.rahmen.agent;
         a.verlauf.push(Eintrag {
             rolle: Rolle::Nutzer,

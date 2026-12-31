@@ -93,17 +93,32 @@ impl Fachzustand {
             None
         }
     }
-    pub(super) fn zustand(&self) -> Option<(Color32, String)> {
+    pub(super) fn zustand(&self, sp: bp::model::Lang) -> Option<(Color32, String)> {
         if self.rechnung.is_some() {
-            Some((TEAL, "Bauphysik wird lokal berechnet".into()))
+            Some((
+                TEAL,
+                sp.t("Bauphysik wird lokal berechnet", "Calcolo locale in corso")
+                    .into(),
+            ))
         } else if let Some(l) = &self.lauf {
-            Some((TEAL, format!("Arbeitet · {} s", l.seit.elapsed().as_secs())))
+            Some((
+                TEAL,
+                format!(
+                    "{} · {} s",
+                    sp.t("Arbeitet", "Elaborazione"),
+                    l.seit.elapsed().as_secs()
+                ),
+            ))
         } else if self.freigabe.running() {
             Some((TEAL, "Wartet auf ChatGPT".to_owned()))
         } else if self.freigabe.open() {
             Some((WARNUNG, "Freigabe prüfen".to_owned()))
         } else if self.offen.is_some() {
-            Some((WARNUNG, "Vorschlag wartet auf dich".to_owned()))
+            Some((
+                WARNUNG,
+                sp.t("Vorschlag wartet auf dich", "Proposta da verificare")
+                    .to_owned(),
+            ))
         } else {
             None
         }
