@@ -15,6 +15,9 @@ use std::{
 type R<T> = Result<T, String>;
 type Auswahl = [Option<PathBuf>; 3];
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Default)]
 pub(super) struct Vergleich {
     dateien: Auswahl,
