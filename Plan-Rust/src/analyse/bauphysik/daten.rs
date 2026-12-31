@@ -223,6 +223,7 @@ fn unterschied(pfad: &[String], alt: &Value, neu: &Value, ziel: &mut Vec<Wert>) 
 const GRUPPEN: &[&str] = &[
     "name",
     "fabric",
+    "catalogue",
     "usage",
     "sound_paths",
     "bypasses",

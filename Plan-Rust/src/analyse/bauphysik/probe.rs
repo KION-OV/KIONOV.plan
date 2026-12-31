@@ -186,7 +186,7 @@ struct Serie {
     fehler: bool,
 }
 type Probe = Arc<Mutex<Serie>>;
-const TITEL: [&str; 17] = [
+const TITEL: [&str; 18] = [
     "01-F13",
     "02-Vorschau",
     "03-Wohnhaus",
@@ -204,7 +204,41 @@ const TITEL: [&str; 17] = [
     "15-VarianteB",
     "16-Vergleich",
     "17-Geltung",
+    "18-Eingaben",
 ];
+const FORMULARE: [usize; 35] = [
+    5, 7, 23, 24, 25, 26, 32, 17, 18, 15, 16, 22, 13, 19, 20, 21, 28, 29, 30, 31, 10, 11, 33, 34,
+    35, 14, 36, 3, 0, 1, 2, 4, 6, 8, 37,
+];
+fn titel(i: usize) -> String {
+    if i < TITEL.len() {
+        TITEL[i].into()
+    } else {
+        format!("{:02}-Formular-{:02}", i + 1, FORMULARE[i - TITEL.len()])
+    }
+}
+pub(in crate::analyse::bauphysik) fn formulare(
+    c: &Context,
+    navigation: (usize, &[(usize, egui::Rect)]),
+) {
+    let Some(i) = nummer(c).and_then(|i| i.checked_sub(TITEL.len())) else {
+        return;
+    };
+    let Some(&ziel) = FORMULARE.get(i) else {
+        return;
+    };
+    let (page, controls) = navigation;
+    c.data_mut(|d| {
+        d.insert_temp(id().with("aktiv"), page);
+        if let Some((_, r)) = controls
+            .iter()
+            .rev()
+            .find(|q| q.0 == ziel && q.1.is_positive())
+        {
+            d.insert_temp(id().with("Formular"), r.center());
+        }
+    });
+}
 fn id() -> Id {
     Id::new("bauphysik-fensterprobe")
 }
@@ -333,6 +367,14 @@ pub(super) fn stand(
                     && (0..2).all(|j| super::super::auswertung::aktuell(daten, j, 13).is_some())
             }
             16 => seite == 6,
+            17 => seite == 1 && geladen,
+            18.. => {
+                seite == 1
+                    && geladen
+                    && c.data(|d| d.get_temp::<usize>(id().with("aktiv")))
+                        == FORMULARE.get(i - TITEL.len()).copied()
+                    && super::super::auswertung::aktuell(daten, daten.studie.selected, 9).is_some()
+            }
             1 => entwurf,
             10 => seite == 1 && geladen,
             11 => seite == 2 && meldung.starts_with("Rechenblatt berechnet"),
@@ -348,7 +390,8 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     c.request_repaint_after(Duration::from_millis(45));
     let mut r = probe.lock().unwrap();
     let i = r.index;
-    if i >= TITEL.len()
+    if i >= TITEL.len() + FORMULARE.len()
+        || (i == 17 && !std::env::args_os().any(|a| a == "--formulare"))
         || (i == 12 && !std::env::args_os().any(|a| a == "--gutachten"))
         || (i == 10 && !std::env::args_os().any(|a| a == "--klimahaus"))
     {
@@ -362,11 +405,12 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
         c.data_mut(|d| {
             d.insert_temp(id(), i);
             d.insert_temp(id(), (false, String::new()));
-            for name in ["Vorschau", "Rechnen", "Breite"] {
+            d.remove::<usize>(id().with("aktiv"));
+            for name in ["Vorschau", "Rechnen", "Breite", "Formular"] {
                 d.remove::<egui::Pos2>(id().with(name));
             }
         });
-        if !matches!(i, 1 | 2 | 11 | 14..=16) {
+        if !matches!(i, 1 | 2 | 11 | 14..) {
             let g = match i {
                 3 => &crate::referenzbuero::GEBAEUDE,
                 4 => &crate::referenzmehrfamilienhaus::GEBAEUDE,
@@ -403,7 +447,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 }
             })
         }) {
-            let path = r.dir.join(format!("{}.png", TITEL[i]));
+            let path = r.dir.join(format!("{}.png", titel(i)));
             let mut out = png::Encoder::new(
                 std::io::BufWriter::new(std::fs::File::create(path).unwrap()),
                 img.width() as u32,
@@ -417,7 +461,11 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             w.finish().unwrap();
 
             r.frames = 0;
-            r.index += 1;
+            r.index = if i == 11 && std::env::args_os().any(|a| a == "--formulare") {
+                17
+            } else {
+                i + 1
+            };
             r.wartet = false;
             r.start = Instant::now();
         }
@@ -427,10 +475,19 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 crate::fensterprobe::bedienbild::zahl(c, pos, "3.00");
             }
         }
+        if i >= 17 && (r.frames == 4 || i >= 18 && r.frames == 10) {
+            let key = id().with(if i == 17 { "Eingaben" } else { "Formular" });
+            if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(key)) {
+                println!("{} · Klick {:?}", titel(i), pos);
+                crate::fensterprobe::bedienbild::zeiger(c, pos, Some(egui::PointerButton::Primary));
+            } else {
+                r.fehler = true;
+            }
+        }
         if matches!(i, 14..=16) && r.frames == 5 {
             let key = id().with(["Variante B", "Vergleich", "Land und Quellen"][i - 14]);
             if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(key)) {
-                println!("{} · Klick {:?}", TITEL[i], pos);
+                println!("{} · Klick {:?}", titel(i), pos);
                 crate::fensterprobe::bedienbild::zeiger(c, pos, Some(egui::PointerButton::Primary));
             }
         }
@@ -448,20 +505,27 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
         {
             let key = id().with(if i == 1 { "Vorschau" } else { "Rechnen" });
             if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(key)) {
-                println!("{} · Klick {:?}", TITEL[i], pos);
+                println!("{} · Klick {:?}", titel(i), pos);
                 crate::fensterprobe::bedienbild::zeiger(c, pos, Some(egui::PointerButton::Primary));
             }
         }
         let (ok, m) = c
             .data(|d| d.get_temp::<(bool, String)>(id()))
             .unwrap_or_default();
-        if r.frames >= (if i == 1 { 25 } else { 14 })
+        if r.frames
+            >= (if i == 1 {
+                25
+            } else if i >= 18 {
+                18
+            } else {
+                14
+            })
             && (ok
                 || r.start.elapsed().as_secs() > limit
                 || (!m.is_empty() && !m.starts_with("Vorschau") && i < 14))
         {
             r.fehler |= !ok;
-            println!("{} · {ok} · {m}", TITEL[i]);
+            println!("{} · {ok} · {m}", titel(i));
             r.wartet = true;
             c.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
         }
@@ -846,6 +910,23 @@ fn klima_probe() -> R<()> {
         if q.quelle != d.stand.herkunft(i) {
             return Err("Herkunft nach Öffnen".into());
         }
+        let result: kh::ResultSet =
+            serde_json::from_value(q.werte.clone()).map_err(|e| e.to_string())?;
+        let rows = super::super::auswertung::zeilen(&d, 9);
+        for metric in kh::metrics() {
+            let addr = metric.addr();
+            let row = rows
+                .iter()
+                .find(|r| r[0].ends_with(&format!(" · {addr}")))
+                .ok_or_else(|| format!("{addr} fehlt im Vergleich"))?;
+            if result
+                .errors
+                .get(metric.id)
+                .is_some_and(|e| e != &row[i + 2])
+            {
+                return Err(format!("{addr} · Zellfehler im Vergleich"));
+            }
+        }
     }
     let out = std::thread::Builder::new()
         .stack_size(96 * 1024 * 1024)
@@ -1059,6 +1140,21 @@ fn fachwege() -> R<()> {
             return Err("Materialwechsel".into());
         }
         versuch = neu.clone();
+        let c = &mut versuch.studie.project.cases[0];
+        c.fabric.layers.last_mut().ok_or("Schicht fehlt")?.finish = Some(bp::model::Finish {
+            reflectance: 0.17,
+            alpha: [0.39; 7],
+            source: "Oberflächenprobe".into(),
+        });
+        if aktuell(&versuch, 0, Method::Light)
+            || aktuell(&versuch, 0, Method::Sound)
+            || !aktuell(&versuch, 0, Method::Heat)
+            || !aktuell(&versuch, 1, Method::Light)
+            || eval::aktuell(&versuch, 0, 12).is_some()
+        {
+            return Err("Oberflächenwechsel".into());
+        }
+        versuch = neu.clone();
         versuch.studie.project.weather = bp::weather::Weather::example();
         if aktuell(&versuch, 0, Method::Hygro)
             || !aktuell(&versuch, 0, Method::Heat)
@@ -1102,6 +1198,27 @@ fn fachwege() -> R<()> {
         || (6..14).any(|v| eval::aktuell(&neu, 0, v).is_some())
     {
         return Err("Quellwechsel".into());
+    }
+    {
+        let mut p = crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
+        let mut d = Daten::laden(&p)?;
+        let e = bp::library::Library::examples().remove(0);
+        eingabe::referenzwand(&mut d.studie.project.cases[0], &e)?;
+        d.stand.quelle[0] = e.wall.source.clone();
+        d.stand.ausgabe[0] = e.wall.revision.to_string();
+        d.speichern(&mut p, None)?;
+        let pfad = dir.join("Wand.kplan");
+        crate::modellkern::save(&pfad, &p.doc, &p.book, None)?;
+        let (doc, book, _) = crate::modellkern::load(&pfad)?;
+        p.load_project(doc, book, "Wand");
+        let d = Daten::laden(&p)?;
+        let q = d.studie.project.cases[0]
+            .active_wall()
+            .ok_or("Bibliothekswand fehlt")?;
+        if fingerprint(q) != fingerprint(&e) || d.stand.quelle[0] != e.wall.source {
+            return Err("Bibliothekswand und Quellen prüfen".into());
+        }
+        println!("Wandbibliothek · Aufbau, Produktdaten und Quelle nach Öffnen identisch");
     }
     for v in [2, 7] {
         if let Err(e) = zonenfall(v, &dir) {
@@ -1367,7 +1484,7 @@ fn zonenfall(v: usize, dir: &std::path::Path) -> R<()> {
         return Err("A/B nach Öffnen".into());
     }
     println!("{} · {} Zeilen nach Öffnen identisch", NAMEN[v], r.len());
-    println!("{}", eval::export(&neu, dir, 0)?);
+    println!("{}", eval::export(&neu, dir, if v == 7 { 8 } else { 0 })?);
     if v == 2 {
         for typ in 0..3 {
             let mut probe = neu.clone();

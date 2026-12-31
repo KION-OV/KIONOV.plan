@@ -114,8 +114,18 @@ impl Import {
                 gutachten = Some(json!(f));
             }
         }
-        if k.section.is_none() {
-            feld!("Referenzaufbau und Wärmeschutz", fabric);
+        if k.section.is_none()
+            && !k.assigned_walls()
+            && gruppe(
+                ui,
+                "fabric",
+                "Referenzaufbau, Wärmeschutz und Produktdaten",
+                json!((&k.fabric, &k.catalogue)),
+                json!((&aus.fabric, &aus.catalogue)),
+            )
+        {
+            k.fabric = aus.fabric.clone();
+            k.catalogue = aus.catalogue.clone();
         }
         feld!("Detail", detail);
         feld!("Raumnutzung", usage);
