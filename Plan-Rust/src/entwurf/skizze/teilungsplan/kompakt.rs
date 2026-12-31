@@ -3,6 +3,7 @@
 //! Versuch zählen die im CAD entstandenen Innenflächen und Durchgänge.
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
+mod diele;
 mod tueren;
 
 fn anteile(werte: &[f64], gesamt: f64) -> Vec<f64> {
@@ -73,6 +74,17 @@ impl Variante {
     }
 }
 
+fn lichtbedarf(name: &str) -> f64 {
+    let name = name.split_whitespace().next().unwrap_or("").to_lowercase();
+    match name.as_str() {
+        "wohnen" | "wohnzimmer" | "wohnküche" => 0.45,
+        "schlafen" | "kind" | "zimmer" | "gäste" => 0.28,
+        "büro" | "arbeiten" | "atelier" => 0.17,
+        "küche" | "essen" => 0.065,
+        _ => 0.,
+    }
+}
+
 fn formwert(r: &crate::raeume::Raum, name: &str, d: &Doc) -> f64 {
     let name = name.split_whitespace().next().unwrap_or("").to_lowercase();
     let fenster = Sketch::fenstertiefen(d, r);
@@ -83,13 +95,7 @@ fn formwert(r: &crate::raeume::Raum, name: &str, d: &Doc) -> f64 {
     let licht = if !fenster.is_empty() {
         0.
     } else {
-        match name.as_str() {
-            "wohnen" | "wohnzimmer" | "wohnküche" => 0.45,
-            "schlafen" | "kind" | "zimmer" | "gäste" => 0.28,
-            "büro" | "arbeiten" | "atelier" => 0.17,
-            "küche" | "essen" => 0.065,
-            _ => 0.,
-        }
+        lichtbedarf(&name)
     };
     let umfang = r
         .punkte
@@ -279,6 +285,13 @@ impl Sketch {
             tuer,
             abstand: [basis.abstand(&v, 0), basis.abstand(&v, 1)],
         };
+        let mut varianten = diele::vorschlaege(&suche, stop)?;
+        if varianten.iter().filter(|v| v.trifft).count() >= 3 {
+            let direkt = auswahl(varianten.iter().filter(|v| v.trifft).collect(), &v);
+            if direkt.len() == 3 {
+                return Ok(direkt);
+            }
+        }
         let n = wuensche.len();
         let ziel = anteile(&basis.soll, flaeche);
         // Bei drei Räumen auch den spiegelbildlichen Anschluss betrachten.
@@ -368,23 +381,29 @@ impl Sketch {
                 *best = neu;
             }
         }
-        vorn.sort_by(|a, b| {
-            b.1.trifft
-                .cmp(&a.1.trifft)
-                .then(a.1.ordnung.total_cmp(&b.1.ordnung))
-        });
-        let mut auswahl = Vec::<Variante>::new();
-        for (_, vorschlag) in vorn {
-            if auswahl.len() >= 3 {
-                break;
-            }
-            if auswahl.iter().all(|alt| vorschlag.verschieden(alt, &v)) {
-                auswahl.push(vorschlag);
-            }
-        }
-        if auswahl.is_empty() {
+        varianten.extend(vorn.into_iter().map(|(_, q)| q));
+        let ergebnis = auswahl(varianten.iter().collect(), &v);
+        if ergebnis.is_empty() {
             return Err("Keine passende Raumfolge gefunden. Türbreite, Eingang und Raumzahl prüfen. Bei Bedarf einen Flur vorsehen oder die Wände selbst setzen.".into());
         }
-        Ok(auswahl.into_iter().map(|q| q.skizze).collect())
+        Ok(ergebnis)
     }
+}
+
+fn auswahl(mut varianten: Vec<&Variante>, v: &Vorlage) -> Vec<Sketch> {
+    varianten.sort_by(|a, b| {
+        b.trifft
+            .cmp(&a.trifft)
+            .then(a.ordnung.total_cmp(&b.ordnung))
+    });
+    let mut auswahl = Vec::<&Variante>::new();
+    for q in varianten {
+        if auswahl.iter().all(|alt| q.verschieden(alt, v)) {
+            auswahl.push(q);
+            if auswahl.len() == 3 {
+                break;
+            }
+        }
+    }
+    auswahl.into_iter().map(|v| v.skizze.clone()).collect()
 }

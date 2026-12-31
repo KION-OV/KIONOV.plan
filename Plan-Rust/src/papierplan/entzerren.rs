@@ -46,7 +46,9 @@ pub(super) fn homographie(von: &[Pt; 4], nach: &[Pt; 4]) -> R<M3> {
         m[2 * i + 1] = [0., 0., 0., p.x, p.y, 1., -q.y * p.x, -q.y * p.y, q.y];
     }
     for i in 0..8 {
-        let groesste = (i..8).max_by(|a, b| m[*a][i].abs().total_cmp(&m[*b][i].abs())).unwrap_or(i);
+        let groesste = (i..8)
+            .max_by(|a, b| m[*a][i].abs().total_cmp(&m[*b][i].abs()))
+            .unwrap_or(i);
         m.swap(i, groesste);
         if m[i][i].abs() < 1e-12 {
             return Err("Die vier Ecken bilden kein Viereck.".into());
@@ -78,7 +80,10 @@ fn mal(a: &M3, b: &M3) -> M3 {
 }
 fn abbilden(m: &M3, x: f64, y: f64) -> (f64, f64) {
     let d = m[6] * x + m[7] * y + m[8];
-    ((m[0] * x + m[1] * y + m[2]) / d, (m[3] * x + m[4] * y + m[5]) / d)
+    (
+        (m[0] * x + m[1] * y + m[2]) / d,
+        (m[3] * x + m[4] * y + m[5]) / d,
+    )
 }
 
 /// Füllt ein Bild aus `g`. `m` führt vom neuen in das alte Bild. Außerhalb
@@ -114,9 +119,38 @@ pub(super) fn abtasten(g: &Grau, m: &M3, b: usize, h: usize) -> Grau {
 const PUNKTE: f64 = 24e6;
 
 impl Entzerrung {
+    /// Vier gezeichnete Ecken auf eine neue Kontur übertragen. Die
+    /// projektive Abbildung erhält gerade Wandzüge und T-Anschlüsse.
+    /// Der erste Eckpunkt ist lokaler Ursprung, damit auch weit vom
+    /// Projektursprung entfernte Konturen stabil bleiben.
+    pub(crate) fn punktabbildung(von: [Pt; 4], nach: [Pt; 4]) -> R<impl Fn(Pt) -> R<Pt>> {
+        let start = von[0];
+        let ziel = nach[0];
+        let m = homographie(&von.map(|p| p - start), &nach.map(|p| p - ziel))?;
+        let bild = move |p: Pt| -> R<Pt> {
+            let a = p - start;
+            let nenner = m[6] * a.x + m[7] * a.y + m[8];
+            if !(nenner.is_finite() && nenner > 1e-8) {
+                return Err("Punkte und Reihenfolge der vier Ecken prüfen.".into());
+            }
+            let (x, y) = abbilden(&m, a.x, a.y);
+            if !x.is_finite() || !y.is_finite() {
+                return Err("Ecken liegen zu dicht zusammen.".into());
+            }
+            Ok(ziel + Pt::new(x, y))
+        };
+        for (p, q) in von.into_iter().zip(nach) {
+            if bild(p)?.dist(q) > 1e-6 {
+                return Err("Die Ecken sind nicht eindeutig zuordenbar.".into());
+            }
+        }
+        Ok(bild)
+    }
+
     pub fn neu(ecken: [Pt; 4], format: Format) -> R<Self> {
         let quer = |a: Pt, b: Pt, c: Pt| (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-        let vorzeichen = (0..4).all(|i| quer(ecken[i], ecken[(i + 1) % 4], ecken[(i + 2) % 4]) > 1.);
+        let vorzeichen =
+            (0..4).all(|i| quer(ecken[i], ecken[(i + 1) % 4], ecken[(i + 2) % 4]) > 1.);
         if !vorzeichen || ecken.iter().any(|p| !p.x.is_finite() || !p.y.is_finite()) {
             return Err("Die vier Ecken im Uhrzeigersinn setzen: oben links, oben rechts, unten rechts, unten links.".into());
         }
@@ -131,18 +165,44 @@ impl Entzerrung {
             Some(_) => return Err("Das Seitenverhältnis liegt außerhalb von 1:5 bis 5:1.".into()),
         };
         if b.min(h) < 150. {
-            return Err("Das Blatt ist im Bild zu klein. Näher fotografieren oder enger zuschneiden.".into());
+            return Err(
+                "Das Blatt ist im Bild zu klein. Näher fotografieren oder enger zuschneiden."
+                    .into(),
+            );
         }
-        Ok(Self { ecken, b: b.round(), h: h.round(), drehung: 0. })
+        Ok(Self {
+            ecken,
+            b: b.round(),
+            h: h.round(),
+            drehung: 0.,
+        })
     }
     /// Vom geraden Blatt in das Bild.
     fn matrix(&self) -> R<M3> {
         let (b, h) = (self.b, self.h);
-        let ecken = [Pt::new(0., 0.), Pt::new(b, 0.), Pt::new(b, h), Pt::new(0., h)];
+        let ecken = [
+            Pt::new(0., 0.),
+            Pt::new(b, 0.),
+            Pt::new(b, h),
+            Pt::new(0., h),
+        ];
         let hm = homographie(&ecken, &self.ecken)?;
         let (s, c) = self.drehung.sin_cos();
         let (x, y) = (b / 2., h / 2.);
-        Ok(mal(&hm, &[c, -s, x - c * x + s * y, s, c, y - s * x - c * y, 0., 0., 1.]))
+        Ok(mal(
+            &hm,
+            &[
+                c,
+                -s,
+                x - c * x + s * y,
+                s,
+                c,
+                y - s * x - c * y,
+                0.,
+                0.,
+                1.,
+            ],
+        ))
     }
     /// Gerades Blatt. Ein Bildpunkt des Ergebnisses steht für `schritt`
     /// Bildpunkte des Blatts.
@@ -184,7 +244,12 @@ impl Entzerrung {
 /// Ecken des ganzen Bildes, wenn kein Blattrand zu sehen ist.
 pub(super) fn bildecken(g: &Grau) -> [Pt; 4] {
     let (b, h) = (g.b as f64, g.h as f64);
-    [Pt::new(0., 0.), Pt::new(b, 0.), Pt::new(b, h), Pt::new(0., h)]
+    [
+        Pt::new(0., 0.),
+        Pt::new(b, 0.),
+        Pt::new(b, h),
+        Pt::new(0., h),
+    ]
 }
 
 /// Vorschlag für die Blattecken: die größte helle Fläche auf dunklerem Grund.
@@ -211,7 +276,10 @@ pub(super) fn blattecken(g: &Grau) -> Option<[Pt; 4]> {
         }
     }
     let mut hell = Maske::neu(k.b, k.h);
-    hell.v.iter_mut().zip(&k.px).for_each(|(m, v)| *m = *v as usize > beste.1);
+    hell.v
+        .iter_mut()
+        .zip(&k.px)
+        .for_each(|(m, v)| *m = *v as usize > beste.1);
     let f = flecken(&hell).into_iter().max_by_key(|f| f.flaeche)?;
     let bild = (k.b * k.h) as f64;
     let kasten = ((f.x.1 - f.x.0) * (f.y.1 - f.y.0)) as f64;

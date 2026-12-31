@@ -5,7 +5,7 @@ use crate::{entwurf::kontrollmass::Wahl, modellkern};
 use std::path::PathBuf;
 
 impl Plan {
-    pub(crate) const SKIZZENBILDER: [&'static str; 20] = [
+    pub(crate) const SKIZZENBILDER: [&'static str; 24] = [
         "Studio-Ausschnitt",
         "Studio-Kontrollmass",
         "Studio-Vorschau",
@@ -26,6 +26,10 @@ impl Plan {
         "Wohnen-Flachdach",
         "Wohnen-Aufteilungen",
         "Wien-Wandachsen",
+        "Rechteck-Korrektur",
+        "Diele-Vorschlaege",
+        "Diele-Raumbuch",
+        "Diele-Modell",
     ];
 
     pub(crate) fn skizzenprobe(&mut self, n: usize) -> R<()> {
@@ -37,7 +41,7 @@ impl Plan {
         if n == 0 {
             std::fs::create_dir(&ziel).map_err(|e| e.to_string())?;
         }
-        if matches!(n, 11 | 16 | 17 | 18 | 19) {
+        if matches!(n, 11 | 16..=23) {
             self.replace(Doc::default(), "Handskizze");
             self.run_entry_action(crate::einstieg::Action::Handskizze);
             assert!(self.concept.open && self.concept.mode == Mode::Sketch);
@@ -64,7 +68,7 @@ impl Plan {
             pad.initialized = true;
         }
         let mut studio = std::mem::take(&mut self.concept);
-        if n == 18 || n == 19 {
+        if (18..=23).contains(&n) {
             studio.pad = Pad::default();
             studio.plot = None;
             studio.view.piece = None;
@@ -681,6 +685,159 @@ impl Plan {
                 pad.spur = Some(spur);
                 println!("Wien · vier einzelne Eckpunkte · mittlerer Abstand {mittel:.2} px");
                 assert!(self.doc.items.is_empty())
+            }
+            20 => {
+                let b = Sketch {
+                    lines: linien::Lines {
+                        ring: vec![[92., 98.], [861., 74.], [844., 670.], [114., 656.]],
+                        inside: vec![
+                            [[476.5, 86.], [479., 663.]],
+                            [[477.75, 374.5], [852.5, 372.]],
+                        ],
+                        cuts: vec![
+                            (0, 0.2, 120., true),
+                            (3, 0.55, 95., false),
+                            (4, 0.25, 82., false),
+                            (4, 0.75, 77., false),
+                        ],
+                        ..Default::default()
+                    },
+                    length: 8.,
+                    reference: vec![[92., 98.], [861., 74.]],
+                    shift: [3., 2.],
+                    angle: 12.,
+                    labels: vec![
+                        ([210., 330.], "Flur".into()),
+                        ([612., 180.], "Küche".into()),
+                        ([668., 490.], "Büro".into()),
+                    ],
+                    ..Default::default()
+                };
+                let rechteck = b.rechteck([8., 6.])?;
+                let vor = b.prepare(self, None, None)?;
+                let nach = rechteck.prepare(self, None, None)?;
+                assert_eq!(crate::raeume::erkennen(&vor.doc).len(), 3);
+                assert_eq!(crate::raeume::erkennen(&nach.doc).len(), 3);
+                for (u, w) in vor.doc.items.iter().zip(nach.doc.items.iter()) {
+                    if u.kind.is_opening() {
+                        assert_eq!((u.kind, u.host), (w.kind, w.host));
+                        assert!((u.a.dist(u.b) - w.a.dist(w.b)).abs() < 1e-6);
+                    }
+                }
+                pad.initialized = true;
+                pad.state.0 = b.clone();
+                let alt = pad.state.clone();
+                pad.state.0 = rechteck.clone();
+                pad.record(alt);
+                pad.history(false);
+                assert_eq!(pad.state.0, b);
+                pad.history(true);
+                assert_eq!(pad.state.0, rechteck);
+                pad.history(false);
+                pad.rechteck_start([8., 6.]);
+                assert!(self.doc.items.is_empty());
+                println!("Rechteck · drei Räume und vier Öffnungen · Rücknahme und Wiederherstellung geprüft");
+            }
+            21..=23 => {
+                let mut s = Sketch {
+                    lines: linien::Lines {
+                        ring: vec![[80., 60.], [1040., 60.], [1040., 820.], [80., 820.]],
+                        cuts: vec![
+                            (0, 0.15, 84., true),
+                            (3, 0.5, 88., false),
+                            (0, 0.5, 96., true),
+                            (0, 0.85, 84., true),
+                            (2, 0.15, 84., true),
+                            (2, 0.5, 96., true),
+                            (2, 0.85, 84., true),
+                        ],
+                        ..Default::default()
+                    },
+                    length: 12.,
+                    reference: vec![[80., 60.], [1040., 60.]],
+                    locked: true,
+                    shift: [3., 2.],
+                    angle: 12.,
+                    ..Default::default()
+                };
+                use crate::entwurf::skizze::{zugang, Profil};
+                s.profile.insert(
+                    0,
+                    Profil {
+                        bruestung: 0.73,
+                        hoehe: 1.55,
+                        ..Profil::standard(true)
+                    },
+                );
+                s.profile.insert(
+                    1,
+                    Profil {
+                        hoehe: 2.20,
+                        band_wechseln: true,
+                        ..Profil::standard(false)
+                    },
+                );
+                pad.teilung.auftrag="Diele 14 m², Wohnen, Küche 13 m², Bad 7 m², WC 2 m², Schlafen 15 m², Kind 12 m², Büro 11 m²".into();
+                pad.teilung.innentuer = Some(0.90);
+                let liste = raumliste::lesen(&pad.teilung.auftrag)?;
+                let v = s.raumvorschlaege(
+                    &liste,
+                    pad.teilung.innentuer,
+                    false,
+                    &std::sync::atomic::AtomicBool::new(false),
+                )?;
+                assert_eq!(v.len(), 3);
+                let auswahl = aufteilungen::Vergleich::neu(
+                    self.revision.epoch(),
+                    &pad.teilung,
+                    v,
+                    self,
+                    None,
+                )?;
+                let neu = auswahl.erste();
+                assert_eq!(&neu.lines.cuts[..7], s.lines.cuts.as_slice());
+                let b = neu.prepare(self, None, None)?;
+                let r = crate::raeume::erkennen(&b.doc);
+                assert_eq!(r.len(), 8);
+                let st = crate::raumdaten::stamps(&b.book, 0, &r);
+                let diele = st.iter().position(|q| q.info.name == "Diele").unwrap();
+                for (i, w) in zugang::wege(&b.doc, &r).iter().enumerate() {
+                    assert_eq!(w.art, zugang::Verbindung::Zugang);
+                    assert_eq!(w.von, (i != diele).then_some(diele));
+                    let name = &st[i].info.name;
+                    let ziel = liste.iter().find(|(n, _)| n == name).unwrap().1;
+                    if let Some(z) = ziel {
+                        assert!((r[i].flaeche - z).abs() < 0.005);
+                        assert_eq!(st[i].info.target, z);
+                    }
+                }
+                if n == 21 {
+                    let path = ziel.join("Wohnen-Acht-Raeume.kplan");
+                    if path.exists() {
+                        return Err("Vorhandene Datei bleibt unverändert.".into());
+                    }
+                    let rev = modellkern::save(&path, &b.doc, &b.book, None)?.revision;
+                    let (d, book, k) = modellkern::load(&path)?;
+                    assert_eq!(rev, k);
+                    assert_eq!(d, b.doc);
+                    let rr = crate::raeume::erkennen(&d);
+                    let daten = crate::raumdaten::stamps(&book, 0, &rr);
+                    assert_eq!(st.len(), daten.len());
+                    for (q, k) in st.iter().zip(daten.iter()) {
+                        assert_eq!(q.info.name, k.info.name);
+                        assert_eq!(q.info.target, k.info.target);
+                    }
+                    println!("Acht Räume · eine Diele mit sieben direkten Zugängen · Sollflächen und Türanschläge wieder geöffnet");
+                }
+                pad.initialized = true;
+                pad.state.0 = neu;
+                pad.varianten = Some(auswahl);
+                pad.reset_tool(Tool::Move);
+                if n != 21 {
+                    pad.preview = Some(b);
+                    pad.spatial = n == 23;
+                }
+                assert!(self.doc.items.is_empty());
             }
             _ => return Err("Unbekannte Skizzenansicht.".into()),
         }

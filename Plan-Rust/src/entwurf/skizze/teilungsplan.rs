@@ -25,7 +25,7 @@ fn gewichten(soll: &[f64], gesamt: f64) -> Vec<f64> {
 }
 
 impl Sketch {
-    fn grundriss(&self, v: &Vorlage) -> R<(Doc, Vec<crate::raeume::Raum>)> {
+    pub(super) fn grundriss(&self, v: &Vorlage) -> R<(Doc, Vec<crate::raeume::Raum>)> {
         let (f, delta) = self.floor(v)?;
         let mut d = Doc::default();
         insert(&mut d, &f, delta, 0, self.height, self)?;

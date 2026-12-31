@@ -126,7 +126,7 @@ impl Pad {
                         if aktiv == i || antwort.has_focus() {
                             2.
                         } else {
-                            0.7
+                            0.7_f32
                         },
                         farbe,
                     ),
@@ -185,7 +185,7 @@ fn miniatur(p: &egui::Painter, r: Rect, s: &Sketch, farbe: Color32) {
         (r.width() / begr.width().max(0.001)).min((r.height() - 17.) / begr.height().max(0.001));
     let punkt = |q| r.center() + (ort(q) - begr.center()) * faktor;
     for (i, [a, b]) in s.lines.edges().enumerate() {
-        let dick = if i < s.lines.ring.len() { 1.7 } else { 0.9 };
+        let dick: f32 = if i < s.lines.ring.len() { 1.7 } else { 0.9 };
         p.line_segment([punkt(a), punkt(b)], Stroke::new(dick, farbe));
     }
     for &(wand, t, _, fenster) in &s.lines.cuts {
@@ -198,7 +198,7 @@ fn miniatur(p: &egui::Painter, r: Rect, s: &Sketch, farbe: Color32) {
                 p.circle_filled(m, 2.8, TEAL);
             } else {
                 p.circle_filled(m, 2.4, WHITE);
-                p.circle_stroke(m, 1.8, Stroke::new(1.0, TEAL));
+                p.circle_stroke(m, 1.8, Stroke::new(1.0_f32, TEAL));
             }
         }
     }

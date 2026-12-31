@@ -15,6 +15,19 @@ struct Abschnitt {
     raeume: [usize; 2],
 }
 
+/// Kontrolle der bereits gesetzten Flügel in den Varianten mit Diele.
+pub(super) fn frei(d: &Doc) -> bool {
+    let mut belegt = Vec::<Feld>::new();
+    for t in d.items.iter().filter(|o| o.kind == Kind::Door) {
+        let f = Feld::bestand(t);
+        if !f.frei(d, t.host) || belegt.iter().any(|&a| !f.getrennt(a)) {
+            return false;
+        }
+        belegt.push(f);
+    }
+    true
+}
+
 pub(super) fn verbinden(
     s: &mut Sketch,
     v: &Vorlage,

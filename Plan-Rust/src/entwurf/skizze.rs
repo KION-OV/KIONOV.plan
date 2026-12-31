@@ -7,6 +7,7 @@ mod bezug;
 mod profil;
 pub(super) use profil::Profil;
 mod innenmass;
+mod rechteck;
 mod teilungsplan;
 pub(super) mod zugang;
 use base64::{engine::general_purpose::STANDARD, Engine};

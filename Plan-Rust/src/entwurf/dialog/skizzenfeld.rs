@@ -18,6 +18,7 @@ mod oeffnung;
 mod probe;
 mod raumliste;
 mod raumplan;
+mod rechteck;
 mod stellen;
 mod wunsch;
 // Skizze, sichtbarer Ausschnitt und dazugehöriges Original bilden
@@ -56,6 +57,7 @@ pub(super) struct Pad {
     folge: bool,
     kontrast: bool,
     spur: Option<linien::strich::Vorschlag>,
+    rechteck: Option<rechteck::Vorschau>,
     ratio: f64,
     use_ratio: bool,
     selected: Option<usize>,
@@ -75,7 +77,11 @@ impl Pad {
         self.hilfe.offen() || self.arbeit.is_some() || self.ausstattung.laeuft()
     }
     pub(super) fn abbrechen(&mut self) -> bool {
-        if self.hilfe.abbrechen() || self.arbeit.take().is_some() || self.spur.take().is_some() {
+        if self.hilfe.abbrechen()
+            || self.arbeit.take().is_some()
+            || self.spur.take().is_some()
+            || self.rechteck.take().is_some()
+        {
             return true;
         }
         if self.ausstattung.laeuft() {
@@ -102,6 +108,7 @@ impl Pad {
         if self.gebunden()
             || self.folge
             || self.spur.is_some()
+            || self.rechteck.is_some()
             || self.drag.is_some()
             || self.preview.is_some()
         {
@@ -304,6 +311,7 @@ impl Pad {
         self.varianten = None;
         self.hilfe = Default::default();
         self.spur = None;
+        self.rechteck = None;
         self.bilanz = None;
         self.blatt = Default::default();
         self.folge = false;
@@ -398,7 +406,7 @@ impl Pad {
             }
             return Ok(ui.button("Fertig").clicked());
         }
-        if self.vorschau_kanten(ui) {
+        if self.vorschau_kanten(ui) || self.rechteck_zeigen(ui) {
             return Ok(false);
         }
         if let Some(built) = &mut self.preview {
@@ -662,6 +670,9 @@ impl Pad {
         self.oeffnung_beziehen(ui)?;
         self.masse(ui);
         self.stellen(ui)?;
+        if self.rechteck_anbieten(ui)? {
+            return Ok(false);
+        }
         if self.state.0.room
             && self.state.0.lines.inside.is_empty()
             && self.state.0.labels.is_empty()
@@ -875,7 +886,7 @@ impl Pad {
                 return Ok(());
             }
         }
-        let live = self.preview.is_none() && !self.gebunden() && self.spur.is_none();
+        let live = self.preview.is_none() && !self.gebunden() && self.spur.is_none() && self.rechteck.is_none();
         if live {
             view.pick(None);
             // Auch ohne Fensterauswahl kann die Geometrie geändert worden sein.
@@ -1193,6 +1204,7 @@ impl Pad {
             painter.line_segment([pos(k[0]), pos(k[1])], Stroke::new(1.6_f32, blau));
         }
         self.kanten_zeigen(&painter, pos);
+        self.rechteck_zeichnen(&painter, pos);
         if self.tool == Tool::Pen {
             for e in self.stroke.windows(2) {
                 painter.line_segment([pos(e[0]), pos(e[1])], Stroke::new(2_f32, INK));
