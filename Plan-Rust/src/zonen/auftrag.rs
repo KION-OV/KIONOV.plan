@@ -210,9 +210,8 @@ impl Auftrag {
             }
             Self::InnereLast { raum, wert, quelle } => {
                 let ort = orte(d, &mut b, std::slice::from_ref(raum))?.remove(0);
-                let last = b.zonen.kennwert(None, *wert, quelle)?;
                 let text = format!("Innere Last {} W im Raum {}", zahl(*wert, 0), ort.label);
-                b.zonen.lasten.insert(ort.key, Innenlast { name: ort.label, last });
+                last_setzen(&mut b, ort, *wert, quelle)?;
                 text
             }
             Self::InnereLastEntfernen { raum } => {
@@ -243,4 +242,33 @@ impl Auftrag {
         p.note(format!("{text}. Strg+Z nimmt es zurück."), false);
         Ok(text)
     }
+}
+
+fn last_setzen(b: &mut Book, ort: Ort, wert: f64, quelle: &Quelle) -> R<()> {
+    let last = b.zonen.kennwert(None, wert, quelle)?;
+    b.zonen.lasten.insert(ort.key, Innenlast { name: ort.label, last });
+    Ok(())
+}
+
+/// Die Maske legt genau einen Wert für die gewählten Raumkennungen fest.
+/// Auch bei einem Fehler am letzten Raum bleibt das Original unverändert.
+pub(super) fn profil(
+    d: &Doc, book: &Book, raeume: &[Raumbezug], temperatur: bool, wert: f64, quelle: &Quelle,
+) -> R<Book> {
+    let mut b = book.clone();
+    let orte = orte(d, &mut b, raeume)?;
+    if temperatur {
+        if let Some(o) = orte.iter().find(|o| b.heizung.unbeheizt(&o.key)) {
+            return Err(format!("{} ist unbeheizt.", o.label));
+        }
+        b.heizung.temperatur_setzen(orte.iter().map(|o| (&o.key, &o.label)), wert, quelle)?;
+    } else {
+        for ort in orte {
+            last_setzen(&mut b, ort, wert, quelle)?;
+        }
+    }
+    beheizung_schreiben(&mut b);
+    b.zonen.pruefe()?;
+    b.heizung.pruefe()?;
+    Ok(b)
 }

@@ -1,5 +1,5 @@
-//! Zonen im Grundriss und in 3D. Farbe steht nie allein: Jeder Raum trägt die
-//! Kennung seiner Zone, der größte Raum je Geschoss den Namen. Unbeheizte Zonen
+//! Zonen im Grundriss und in 3D. Je nach Platz steht beim Raum die Kennung
+//! seiner Zone, beim größten Raum je Geschoss der Name. Unbeheizte Zonen
 //! sind grau. Ein Vorschlag ist blasser und so beschriftet.
 use super::stand::{Raumwert, Stufe, Ziel, Zonenstand, Zonenwert};
 use crate::app::{Plan, TEAL, WARNUNG, WHITE};
@@ -43,6 +43,26 @@ impl Plan {
         let map = |q: Pt| o + vec2(q.x as f32, q.y as f32) * scale;
         let ebene = self.book.index();
         let haupt = hauptraeume(&s);
+        // Die Raumstempel und die kurzen Zonenkennungen haben Vorrang vor
+        // dem Langnamen. Letzterer bleibt in der Tabelle vollständig lesbar.
+        let mut belegt: Vec<_> = s
+            .raeume
+            .iter()
+            .filter(|r| r.ix == ebene)
+            .map(|r| eframe::egui::Rect::from_center_size(map(r.mitte), vec2(80., 38.)))
+            .collect();
+        let mut beschriften = |ort: Pos2, lang: String, kurz: String, c: Color32| {
+            for titel in [lang, kurz] {
+                let g = p.layout_no_wrap(titel.clone(), FontId::proportional(11.), WHITE);
+                let platz = eframe::egui::Rect::from_center_size(ort, g.size() + vec2(12., 6.));
+                if !p.clip_rect().contains_rect(platz) || belegt.iter().any(|b| b.intersects(platz)) {
+                    continue;
+                }
+                marke(p, ort, &titel, c);
+                belegt.push(platz);
+                break;
+            }
+        };
         let deckung = if s.vorschlag { 0.14 } else { 0.26 };
         let rand = |r: &Raumwert, farbe: Color32, breite: f32| {
             let punkte: Vec<Pos2> = r.kontur.iter().map(|q| map(*q)).collect();
@@ -50,17 +70,17 @@ impl Plan {
         };
         for (i, r) in s.raeume.iter().enumerate().filter(|(_, r)| r.ix == ebene) {
             // Unter dem Raumstempel, damit Name und Fläche lesbar bleiben.
-            let ort = map(r.mitte) + vec2(0., 30.);
+            let ort = map(r.mitte) + vec2(0., 34.);
             match s.raumzone(i) {
                 Some(z) => {
                     let c = farbe(z);
                     fuellung(p, &r.kontur, c.gamma_multiply(deckung), &map);
                     let gross = r.zone.is_some_and(|z| haupt.get(&(ebene, z)) == Some(&i));
-                    marke(p, ort, &text(&s, z, gross), c);
+                    beschriften(ort, text(&s, z, gross), z.kennung(), c);
                 }
                 None => {
                     rand(r, WARNUNG, 2.);
-                    marke(p, ort, "ohne Zone", WARNUNG);
+                    beschriften(ort, "ohne Zone".into(), "?".into(), WARNUNG);
                 }
             }
             if self.zonen.hervorgehoben(&s, i) {
