@@ -5,8 +5,8 @@ use bp::junctions::{Inventory, Rule};
 use bp::library::joints::{Kind, Line};
 mod oeffnungsbild;
 
-fn messwert(l: &Line) -> String {
-    format!("{:.3} m", l.metres).replace('.', ",")
+fn messwert(sp: Lang, l: &Line) -> String {
+    format!("{} m", sp.num(l.metres, 3))
 }
 fn benennung(l: &Line) -> String {
     l.parts
@@ -53,19 +53,20 @@ pub(super) fn kennwert(
     };
     ui.label(fachtext!(
         sp,
-        "{} · Geschoss {} · {umfang} · {laenge:.3} m insgesamt",
-        "{} · piano {} · {umfang} · {laenge:.3} m in totale",
+        "{} · Geschoss {} · {umfang} · {} m insgesamt",
+        "{} · piano {} · {umfang} · {} m in totale",
         l.label(),
-        l.floor
+        l.floor,
+        sp.num(laenge, 3)
     ));
     if let Some(typ) = links.get(key) {
         if let Some(r) = c.bridges.values.get(key) {
             ui.label(fachtext!(
                 sp,
-                "Aus PLAN · {:.4} W/(mK) · {:.4} W/K",
-                "Da PLAN · {:.4} W/(mK) · {:.4} W/K",
-                r.psi,
-                r.psi * laenge
+                "Aus PLAN · {} W/(mK) · {} W/K",
+                "Da PLAN · {} W/(mK) · {} W/K",
+                sp.num(r.psi, 4),
+                sp.num(r.psi * laenge, 4)
             ));
             ui.small(&r.source);
         }
@@ -112,9 +113,9 @@ pub(super) fn kennwert(
         } else {
             ui.label(fachtext!(
                 sp,
-                "Leitwert für den Typ   {:.4} W/K",
-                "Conduttanza del tipo   {:.4} W/K",
-                laenge * r.psi
+                "Leitwert für den Typ   {} W/K",
+                "Conduttanza del tipo   {} W/K",
+                sp.num(laenge * r.psi, 4)
             ));
         }
         if ui
@@ -129,10 +130,10 @@ pub(super) fn kennwert(
                 Ok((typ, regel)) => {
                     ui.label(fachtext!(
                         sp,
-                        "In PLAN belegt · {:.4} W/(mK) · {:.4} W/K",
-                        "Documentato in PLAN · {:.4} W/(mK) · {:.4} W/K",
-                        regel.psi,
-                        laenge * regel.psi
+                        "In PLAN belegt · {} W/(mK) · {} W/K",
+                        "Documentato in PLAN · {} W/(mK) · {} W/K",
+                        sp.num(regel.psi, 4),
+                        sp.num(laenge * regel.psi, 4)
                     ));
                     ui.small(&regel.source);
                     if ui.button(sp.t("Mit dem PLAN-Kennwert verknüpfen", "Collega al valore di PLAN"))
@@ -222,7 +223,7 @@ pub(super) fn waehlen(
             "{} · {} · {}",
             l.kind.name(sp == Lang::It),
             benennung(l),
-            messwert(l)
+            messwert(sp, l)
         ))
         .on_hover_text(l.label());
         ui.horizontal_wrapped(|ui| {
@@ -241,17 +242,12 @@ pub(super) fn waehlen(
             }
         });
         let (a, b, _) = super::super::planstrecke(l);
-        ui.monospace(
-            format!(
-                "A  {:.3} / {:.3} / {:.3} m\nB  {:.3} / {:.3} / {:.3} m",
-                a[0], a[1], a[2], b[0], b[1], b[2]
-            )
-            .replace('.', ","),
-        )
-        .on_hover_text(sp.t(
-            "Koordinaten in PLAN · X rechts, Y unten, Z oben",
-            "Coordinate in PLAN · X a destra, Y verso il basso, Z verso l’alto",
-        ));
+        let punkt = |p: [f64; 3]| p.map(|x| sp.num(x, 3)).join(" / ");
+        ui.monospace(format!("A  {} m\nB  {} m", punkt(a), punkt(b)))
+            .on_hover_text(sp.t(
+                "Koordinaten in PLAN · X rechts, Y unten, Z oben",
+                "Coordinate in PLAN · X a destra, Y verso il basso, Z verso l’alto",
+            ));
         if let Some(j) = oeffnungsbild::zeigen(sp, ui, c, liste, k) {
             let wahl = &liste[j];
             *sel = Some(bp::store::fingerprint(wahl));
@@ -321,7 +317,7 @@ pub(super) fn waehlen(
                 k + 1,
                 l.kind.name(sp == Lang::It),
                 benennung(l),
-                messwert(l)
+                messwert(sp, l)
             );
             if ui
                 .selectable_label(treffer == Some(k), &t)

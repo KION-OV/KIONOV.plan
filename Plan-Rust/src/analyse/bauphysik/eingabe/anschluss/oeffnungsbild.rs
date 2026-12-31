@@ -161,8 +161,8 @@ impl Umriss {
     }
 }
 
-fn mass(m: f64) -> String {
-    format!("{m:.3} m").replace('.', ",")
+fn mass(sp: Lang, m: f64) -> String {
+    format!("{} m", sp.num(m, 3))
 }
 
 impl Umriss {
@@ -196,7 +196,7 @@ impl Umriss {
         p.text(
             pos2(f.center().x, y - 18.),
             Align2::CENTER_BOTTOM,
-            mass(self.breite),
+            mass(sp, self.breite),
             schrift.clone(),
             INK,
         );
@@ -208,7 +208,7 @@ impl Umriss {
         p.text(
             pos2(u + 14., f.center().y),
             Align2::LEFT_CENTER,
-            format!("{:.3}", self.hoehe).replace('.', ","),
+            sp.num(self.hoehe, 3),
             schrift.clone(),
             INK,
         );
@@ -222,7 +222,7 @@ impl Umriss {
                 p.text(
                     pos2(x - 14., (v + unten) / 2.),
                     Align2::RIGHT_CENTER,
-                    format!("{:.3}", self.unten).replace('.', ","),
+                    sp.num(self.unten, 3),
                     schrift.clone(),
                     INK,
                 );
@@ -279,11 +279,11 @@ impl Umriss {
             sp,
             "Umfang {} · Maße in m",
             "Perimetro {} · misure in m",
-            mass(summe)
+            mass(sp, summe)
         ));
         ui.add_space(4.);
         for (i, &j) in self.kanten.iter().enumerate() {
-            let zeile = format!("{}   ·   {}", self.zeile(sp, i), mass(l[j].metres));
+            let zeile = format!("{}   ·   {}", self.zeile(sp, i), mass(sp, l[j].metres));
             let antwort = ui
                 .selectable_label(j == index, zeile)
                 .on_hover_text(fachtext!(
@@ -303,12 +303,12 @@ impl Umriss {
         } else {
             sp.t("Brüstung", "Parapetto")
         };
-        ui.label(format!("{titel}   {}", mass(self.unten)));
+        ui.label(format!("{titel}   {}", mass(sp, self.unten)));
         ui.label(fachtext!(
             sp,
             "Oberkante   {}",
             "Bordo superiore   {}",
-            mass(self.unten + self.hoehe)
+            mass(sp, self.unten + self.hoehe)
         ));
         ui.small(sp.t(
             "Kante in der Zeichnung oder in der Liste auswählen.",
