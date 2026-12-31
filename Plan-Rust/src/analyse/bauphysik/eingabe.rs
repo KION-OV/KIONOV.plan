@@ -166,10 +166,10 @@ pub(super) fn modell(
                 .map_or(sp.t("offen", "da verificare"), |g| &g.name);
             ui.label(fachtext!(
                 sp,
-                "Thermische Zone {} · Luftvolumen {:.4} m³ · {}",
-                "Zona termica {} · volume d’aria {:.4} m³ · {}",
+                "Thermische Zone {} · Luftvolumen {} m³ · {}",
+                "Zona termica {} · volume d’aria {} m³ · {}",
                 name,
-                r.volumen,
+                sp.num(r.volumen, 4),
                 if u.bestaetigt {
                     sp.t("übernommen", "applicata")
                 } else {
@@ -189,8 +189,8 @@ pub(super) fn modell(
             ] {
                 ui.label(match q {
                     Some(v) => format!(
-                        "{titel}  {:.2} {einheit} · {}{}",
-                        v.wert,
+                        "{titel}  {} {einheit} · {}{}",
+                        sp.num(v.wert, 2),
                         v.quelle,
                         if v.annahme {
                             sp.t(" · Annahme", " · ipotesi")
@@ -211,7 +211,7 @@ pub(super) fn modell(
                         .filter(|g| g.raum == r.id || g.gegenraum.as_ref() == Some(&r.id))
                     {
                         ui.label(format!(
-                            "{} · {} · {:.4} m² · {}",
+                            "{} · {} · {} m² · {}",
                             g.objekt,
                             sp.t(
                                 g.art.titel(),
@@ -224,7 +224,7 @@ pub(super) fn modell(
                                     crate::zonen::stand::Grenzart::Offen => "Locale senza zona",
                                 }
                             ),
-                            g.flaeche,
+                            sp.num(g.flaeche, 4),
                             g.herkunft
                         ));
                     }
@@ -240,6 +240,31 @@ pub(super) fn modell(
 pub(super) fn zonenmeldung(l: Lang, t: &str) -> String {
     if l == Lang::De {
         return t.into();
+    }
+    if let Some(gap) = t.strip_prefix("Lücke in der Hülle · ") {
+        if let Some((place, reason)) = gap.rsplit_once(" · ") {
+            return format!(
+                "Discontinuità nell’involucro · {} · {}",
+                place.replace(" · Wand ", " · W"),
+                zonenmeldung(l, reason)
+            );
+        }
+    }
+    match t {
+        "Keine geschlossene Zone." => return "Nessuna zona chiusa.".into(),
+        "Wand reicht nicht exakt bis zur lichten Geschosshöhe." => {
+            return "La parete non coincide con l’altezza netta del piano.".into()
+        }
+        "Freies Wandende. Hülle oder Teilwand prüfen." => {
+            return "Estremità libera della parete. Verificare involucro o parete parziale.".into()
+        }
+        "Wandabschnitt ohne geschlossene Zone." => {
+            return "Tratto di parete senza zona chiusa.".into()
+        }
+        "Lichte Innenfläche nicht eindeutig. Raumkontur prüfen." => {
+            return "Superficie netta interna incerta. Verificare il perimetro del locale.".into()
+        }
+        _ => {}
     }
     if let Some((id, wert)) = t.rsplit_once(" hat auf beiden Seiten verschiedene Flächen, ") {
         return format!(
@@ -286,7 +311,21 @@ pub(super) fn offen(ui: &mut Ui, d: &mut Daten) {
     let s = &d.studie;
     let m = &s.case().model;
     for g in &m.gaps {
-        ui.label(g.to_string());
+        if let Some(reason) = g["reason"].as_str() {
+            ui.label(format!(
+                "{} {} · {} · {}",
+                sp.t("Geschoss", "Piano"),
+                g["floor"],
+                g["wall"]
+                    .as_u64()
+                    .map(|n| format!("W{n}"))
+                    .unwrap_or_else(|| "–".into()),
+                zonenmeldung(sp, reason)
+            ))
+            .on_hover_text(g.to_string());
+        } else {
+            ui.label(g.to_string());
+        }
     }
     for t in d.hinweise.iter().chain(&d.energie_offen) {
         ui.label(zonenmeldung(sp, t));
@@ -642,11 +681,20 @@ fn schichten(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case) {
                 (sp.t("Außen [°C]", "Esterno [°C]"), &mut f.outside),
             ],
         );
-        ui.label(format!("Rsi {:.3} · Rse {:.3} m²K/W", f.rsi, f.rse));
+        ui.label(format!(
+            "Rsi {} · Rse {} m²K/W",
+            sp.num(f.rsi, 3),
+            sp.num(f.rse, 3)
+        ));
         for l in &f.layers {
             ui.label(format!(
-                "{} · {:.2} mm · λ {:.4} W/(mK) · μ {:.1} · ρ {:.1} kg/m³ · c {:.1} J/(kgK)",
-                l.name, l.mm, l.conductivity, l.mu, l.density, l.capacity
+                "{} · {} mm · λ {} W/(mK) · μ {} · ρ {} kg/m³ · c {} J/(kgK)",
+                l.name,
+                sp.num(l.mm, 2),
+                sp.num(l.conductivity, 4),
+                sp.num(l.mu, 1),
+                sp.num(l.density, 1),
+                sp.num(l.capacity, 1)
             ));
         }
         return;
@@ -665,7 +713,7 @@ fn schichten(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case) {
     let innen = f.layers.len().saturating_sub(1);
     for (i, l) in f.layers.iter_mut().enumerate() {
         ui.push_id(i, |ui| {
-            ui.collapsing(format!("{} · {} · {:.1} mm", i + 1, l.name, l.mm), |ui| {
+            ui.collapsing(format!("{} · {} · {} mm",i + 1,l.name,sp.num(l.mm,1)), |ui| {
                 ui.text_edit_singleline(&mut l.name);
                 if kurve(sp,ui, &mut l.material, sp.t("Materialkurve","Curva del materiale")) {
                     l.origin = None;
@@ -831,12 +879,12 @@ fn anschluesse(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, linie: &mut usize
     );
     ui.label(fachtext!(
         sp,
-        "{} Linien · {:.3} m · {} offen · belegt {:.4} W/K",
-        "{} linee · {:.3} m · {} da verificare · assegnati {:.4} W/K",
+        "{} Linien · {} m · {} offen · belegt {} W/K",
+        "{} linee · {} m · {} da verificare · assegnati {} W/K",
         inv.graph.lines.len(),
-        inv.graph.length(),
+        sp.num(inv.graph.length(), 3),
         inv.open,
-        inv.known_h
+        sp.num(inv.known_h, 4)
     ));
     for e in &inv.graph.issues {
         ui.label(e);
@@ -852,17 +900,17 @@ fn anschluesse(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, linie: &mut usize
                     .values
                     .get(&inv.keys[ix])
                     .map_or(sp.t("offen", "da verificare").into(), |r| {
-                        format!("{:.4} W/(mK)", r.psi)
+                        format!("{} W/(mK)", sp.num(r.psi, 4))
                     });
                 ui.selectable_value(
                     linie,
                     ix,
                     format!(
-                        "{} · {} · {} · {:.3} m · {}",
+                        "{} · {} · {} · {} m · {}",
                         ix + 1,
                         l.kind.name(sp == Lang::It),
                         l.label(),
-                        l.metres,
+                        sp.num(l.metres, 3),
                         status
                     ),
                 );
@@ -1558,11 +1606,11 @@ pub(super) fn formular(
             {
                 ui.label(fachtext!(
                     sp,
-                    "Überströmung {} → {} · {:.2} m³/h · {}",
-                    "Trasferimento d’aria {} → {} · {:.2} m³/h · {}",
+                    "Überströmung {} → {} · {} m³/h · {}",
+                    "Trasferimento d’aria {} → {} · {} m³/h · {}",
                     w.from,
                     w.to,
-                    w.m3_h,
+                    sp.num(w.m3_h, 2),
                     w.source
                 ));
             }

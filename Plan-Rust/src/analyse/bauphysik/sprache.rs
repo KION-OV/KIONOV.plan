@@ -227,6 +227,100 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
         .map(|t| t.trim_end_matches('.'))
         .filter(|t| !t.is_empty())
         .collect::<Vec<_>>();
+    // The small offline grammar is also usable with the Italian forms.
+    // Source titles and identifiers are taken from the original text below.
+    let mut w = w;
+    let italiano = w.iter().any(|t| {
+        matches!(
+            *t,
+            "calcola"
+                | "confronta"
+                | "mostra"
+                | "fonte"
+                | "edizione"
+                | "attiva"
+                | "seleziona"
+                | "casaclima"
+                | "risultati"
+                | "risultato"
+        )
+    });
+    if italiano {
+        for token in &mut w {
+            *token = match *token {
+                "calcola" => "berechne",
+                "confronta" => "vergleiche",
+                "mostra" => "zeige",
+                "attiva" | "seleziona" => "wähle",
+                "fonte" => "quelle",
+                "edizione" => "ausgabe",
+                "ipotesi" => "annahme",
+                "dato" => "eingabe",
+                "locale" | "stanza" => "raum",
+                "qui" => "hier",
+                "stato" => "stand",
+                "risultati" | "risultato" => "ergebnis",
+                "varianti" => "varianten",
+                "non" => "nicht",
+                "oppure" | "o" => "oder",
+                "senza" => "ohne",
+                "certifica" | "approva" => "freigabe",
+                "modifica" | "sostituisci" | "sposta" | "elimina" => "ändere",
+                "se" => "wenn",
+                t => t,
+            }
+        }
+    }
+    if w.iter().any(|x| {
+        matches!(
+            *x,
+            "finestra"
+                | "larghezza"
+                | "allarga"
+                | "allargare"
+                | "allarghiamo"
+                | "restringi"
+                | "restringere"
+        )
+    }) {
+        let relative = w.iter().any(|x| {
+            matches!(
+                *x,
+                "allarga" | "allargare" | "allarghiamo" | "restringi" | "restringere"
+            )
+        });
+        for token in &mut w {
+            *token = match *token {
+                "finestra" => "fenster",
+                "qui" => "hier",
+                "questa" => "diese",
+                "larghezza" => "breite",
+                "larga" => "breit",
+                "allarga" | "allargare" | "allarghiamo" => "verbreitern",
+                "restringi" | "restringere" => "verschmälern",
+                "di" if relative => "um",
+                "imposta" | "porta" => "setze",
+                "a" => "auf",
+                "deve" => "soll",
+                "essere" => "sein",
+                "la" | "della" => "die",
+                "se" => "wenn",
+                "cosa" | "quanto" => "was",
+                "resta" | "rimane" => "bleibt",
+                "parete" => "wand",
+                "esterna" => "außenwand",
+                "tre" => "drei",
+                "due" => "zwei",
+                "quattro" => "vier",
+                "metri" | "metro" => "meter",
+                "centimetri" | "centimetro" => "zentimeter",
+                "millimetri" | "millimetro" => "millimeter",
+                "non" => "nicht",
+                "oppure" | "o" => "oder",
+                t => t,
+            }
+        }
+    }
     let hat = |q: &[&str]| q.iter().any(|k| w.contains(k));
     let hinweis = hat(&["hier", "dieses", "diese"])
         && hat(&["breit", "breite", "breiter", "schmaler"])
@@ -250,6 +344,34 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
     let mut verfahren = (0..14)
         .filter(|i| hat(BEGRIFFE[*i]) || w.contains(&VERFAHREN[*i]))
         .collect::<Vec<_>>();
+    if italiano {
+        for (i, label) in super::super::verfahren(Lang::It).iter().enumerate() {
+            if lower.contains(&label.to_lowercase()) {
+                verfahren.push(i);
+            }
+        }
+        for (i, term) in [
+            (0, "trasmittanza"),
+            (1, "ponte termico"),
+            (2, "clima interno"),
+            (3, "luce naturale"),
+            (4, "acustica"),
+            (5, "igrotermia"),
+            (7, "umidità nei nodi"),
+            (8, "bilancio mensile"),
+            (9, "foglio di calcolo"),
+            (10, "campo di temperatura"),
+            (11, "nodo sul modello"),
+            (12, "fattore di luce diurna"),
+            (13, "umidità dinamica"),
+        ] {
+            if lower.contains(term) {
+                verfahren.push(i);
+            }
+        }
+        verfahren.sort_unstable();
+        verfahren.dedup();
+    }
     if lower.contains("dynamische feuchte") {
         verfahren.push(13);
         verfahren.sort();
@@ -295,7 +417,7 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
     ]);
     if !(gewaehlt
         || fen && (mass || hat(&["mach", "mache", "verbreitere", "verkleinere", "vergrößere"]))
-        || hat(&["bauphysik", "klimahaus"])
+        || hat(&["bauphysik", "klimahaus", "casaclima"])
         || !verfahren.is_empty() && (rechnen || vergleich || zeigen)
         || variante && (quelle || wechseln))
     {
@@ -447,13 +569,13 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
                 continue;
             }
             match t.to_lowercase().as_str() {
-                "quelle" => index = Some(0usize),
-                "ausgabe" | "ausgabestand" => index = Some(1),
+                "quelle" | "fonte" => index = Some(0usize),
+                "ausgabe" | "ausgabestand" | "edizione" => index = Some(1),
                 "variante" => {
                     index = None;
                     skip = true
                 }
-                "eingabe" | "annahme" | "als" => index = None,
+                "eingabe" | "annahme" | "als" | "dato" | "ipotesi" | "come" => index = None,
                 _ => {
                     if let Some(j) = index {
                         if !werte[j].is_empty() {

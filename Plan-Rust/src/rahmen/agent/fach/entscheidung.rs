@@ -39,15 +39,26 @@ impl Plan {
     pub(crate) fn fach_uebernehmen(&mut self) -> R<()> {
         let o = self.rahmen.agent.fach.offen.clone();
         let o = o.ok_or("Es liegt kein Fachvorschlag vor.")?;
+        let it =
+            o.fach.name == physik::AUFTRAG.name && physik::sprache(self) == bp::model::Lang::It;
         if self.proposal.is_some()
             || self.job.is_some()
             || self.drag.is_some()
             || self.group.previewing()
         {
+            if it {
+                return Err("Completa prima la modifica in corso.".into());
+            }
             return Err("Zuerst die laufende Bearbeitung abschließen.".into());
         }
         // Stand und Folgen müssen genau dem entsprechen, was die Karte zeigt.
         if !self.fach_aktuell() || (o.fach.vorschau)(self, &o.json)? != o.vorschau {
+            if it {
+                return Err(
+                    "Progetto modificato. La proposta non è più attuale. Ripeti la verifica."
+                        .into(),
+                );
+            }
             return Err("Das Projekt hat sich seit der Vorschau geändert. Der Vorschlag ist veraltet. Bitte erneut prüfen.".into());
         }
         // STR-17: Nur die gewählten Vorschläge einer Sammlung.
@@ -74,7 +85,11 @@ impl Plan {
             a.fach_schliessen(Zustand::Abgelehnt, None);
             a.sagen(
                 Rolle::Agent,
-                "Dieser Stand ist schon eingetragen. Es gab nichts zu ändern.",
+                if it {
+                    "Dati già presenti. Nessuna modifica."
+                } else {
+                    "Dieser Stand ist schon eingetragen. Es gab nichts zu ändern."
+                },
             );
             return Ok(());
         }
@@ -155,7 +170,11 @@ impl Plan {
         }
         a.sagen(
             Rolle::Agent,
-            "Zurückgenommen. Der vorige Stand gilt wieder.",
+            if l.karte.fach.as_ref().is_some_and(|f| f.italienisch) {
+                "Modifica annullata. È stato ripristinato lo stato precedente."
+            } else {
+                "Zurückgenommen. Der vorige Stand gilt wieder."
+            },
         );
         Ok(())
     }

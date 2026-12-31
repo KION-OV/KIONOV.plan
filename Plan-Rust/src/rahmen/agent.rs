@@ -285,6 +285,9 @@ fn differenz_zeile(ui: &mut Ui, d: &Differenz) {
 
 /// Vorher und Nachher einer Zeile. Nur was sich ändert, ist hervorgehoben.
 fn karte_zeile(ui: &mut Ui, z: &Zeile) {
+    fachzeile(ui, z, bp::model::Lang::De, false)
+}
+fn fachzeile(ui: &mut Ui, z: &Zeile, l: bp::model::Lang, wert: bool) {
     match (&z.vorher, &z.nachher) {
         // Nur was sich ändert, steht hervorgehoben da.
         (Some(v), Some(n)) => {
@@ -294,21 +297,37 @@ fn karte_zeile(ui: &mut Ui, z: &Zeile) {
             }
             if !gleich.is_empty() {
                 ui.label(
-                    RichText::new(format!("unverändert: {}", gleich.join(" · ")))
-                        .size(11.)
-                        .color(SUB),
+                    RichText::new(format!(
+                        "{} {}",
+                        l.t("unverändert:", "invariato ·"),
+                        gleich.join(" · ")
+                    ))
+                    .size(11.)
+                    .color(SUB),
                 );
             }
         }
         (None, Some(n)) => {
-            ui.label(RichText::new(format!("neu  {}", n.replace('\n', " · "))).size(12.).color(INK));
+            ui.label(
+                RichText::new(format!(
+                    "{}{}",
+                    if wert { "" } else { l.t("neu  ", "nuovo  ") },
+                    n.replace('\n', " · ")
+                ))
+                .size(12.)
+                .color(INK),
+            );
         }
         (Some(v), None) => {
             ui.label(
-                RichText::new(format!("entfällt  {}", v.replace('\n', " · ")))
-                    .size(12.)
-                    .color(SUB)
-                    .strikethrough(),
+                RichText::new(format!(
+                    "{}  {}",
+                    l.t("entfällt", "rimosso"),
+                    v.replace('\n', " · ")
+                ))
+                .size(12.)
+                .color(SUB)
+                .strikethrough(),
             );
         }
         (None, None) => {}
