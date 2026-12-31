@@ -156,7 +156,8 @@ impl Forms {
         (self.page, &self.navigation)
     }
     pub fn pending(&self, s: &Study) -> bool {
-        self.plans.pending()
+        self.products.pending()
+            || self.plans.pending()
             || !self.application.pending(s).is_empty()
             || self.guide.working()
             || !self.guide.owners(s).is_empty()
@@ -173,9 +174,23 @@ impl Forms {
             || !self.renewables.pending(s).is_empty()
             || !self.claims.pending(s).is_empty()
     }
+    fn product_draft(&mut self, ui: &mut Ui, l: Lang, same: bool) {
+        if !self.products.pending() {
+            return;
+        }
+        ui.horizontal_wrapped(|ui|{
+            if same {
+                if ui.button(l.t("Zum offenen Produkt","Torna al prodotto in modifica")).clicked(){self.nature_section(None);}
+            }else{
+                ui.label(l.t("Offene Produktwerte gehören zum vorherigen Stand. Vorige Variante und Eingaben wiederherstellen oder den Produktentwurf verwerfen.","I dati del prodotto si riferiscono allo stato precedente. Ripristinare la variante e i dati precedenti o scartare la bozza del prodotto."));
+            }
+            if ui.button(l.t("Produktentwurf verwerfen","Scarta bozza prodotto")).clicked(){self.products=Default::default();}
+        });
+    }
     /// Drawings and site evidence depend on the open model and remain
     /// available while an optional local workbook is missing or loading.
     pub fn model_pages(&mut self, ui: &mut Ui, s: &Study) -> Option<Settings> {
+        self.product_draft(ui, s.lang, false);
         let l = s.lang;
         ui.horizontal_wrapped(|ui| {
             if ui
@@ -211,7 +226,10 @@ impl Forms {
     }
     pub fn change_template(&mut self) {
         self.inputs.invalidate();
-        self.stamp.clear();
+        if !self.products.pending() {
+            self.stamp.clear();
+        }
+        self.inventory = None;
         self.workbook = Default::default();
     }
     pub fn show(
@@ -224,7 +242,15 @@ impl Forms {
         balance: impl Fn(usize) -> Option<kh::economics::Balance>,
     ) -> Option<Settings> {
         let l = s.lang;
+        if self.stamp != stamp || self.page != 11 {
+            self.product_draft(ui, l, self.stamp == stamp);
+        }
         if self.stamp != stamp {
+            // A declaration is bound to the exact product revision and input
+            // stamp. Never apply or discard it on a variant/template change.
+            if self.products.pending() {
+                return None;
+            }
             self.inputs.invalidate();
             self.guide.bind(s, stamp);
             self.products = Default::default();
@@ -551,7 +577,9 @@ impl Forms {
                 }
             };
             if let (Some(key), Some(run)) = (focus, run) {
-                if let Some(slot) = run.plan.products.iter().find(|q| q.key == key) {
+                if !self.products.pending()
+                    && let Some(slot) = run.plan.products.iter().find(|q| q.key == key)
+                {
                     self.products.select(slot, &settings, run);
                     self.page = 11;
                 }
