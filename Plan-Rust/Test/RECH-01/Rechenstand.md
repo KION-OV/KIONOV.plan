@@ -1,20 +1,25 @@
-# RECH-01 · Rechenstand im PLAN-Projekt
+# RECH-01 · Gemeinsamer Rechenstand im PLAN-Projekt
 
-31. Dezember 2026 · Lokale Prüfung auf Basis von PLAN 0.10.0 · 33 gezielte Tests bestanden
+31. Dezember 2026 · PLAN 0.10.0 · 15 gezielte Tests und eine native Windows-Fensterprobe bestanden
 
-Unter **Analyse → Rechenstand** zeigen die gespeicherten Läufe Eingaben, Quellen, Einheiten, Methode, Regelstand, Ergebnisse und Ursachen. Nach „Berechnen“ und „Übernehmen“ kann eine Person einen gültigen Lauf mit Datum und Begründung freigeben. Die aktive Auswahl folgt der Rücknahme. Das Archiv bleibt im Projekt erhalten.
+**Analyse → Rechenstand** zeigt Ergebnisse, Eingaben, Quellen, Einheiten, Methode, Regelstand und Änderungsursachen. Die aktive Auswahl folgt der Rücknahme. Das Archiv mit den persönlichen Freigaben bleibt im Projekt erhalten.
 
-## Fenster 21 im Referenzhaus
+## Referenzhaus
 
-- Energie A mit „Ada Prüfbeispiel (fiktiv)“ am 31.12.2026 freigegeben. Begründung „Nur Softwareprobe am synthetischen Fenster, kein Fachnachweis“. Speichern, Schließen und Öffnen erhielten den Beleg. Ein neuer Planindex allein änderte die Ergebnisse nicht.
-- Rohbaubreite von 2,00 auf 2,20 m geändert. Die Handrechnung ergibt bei 1,58 m Höhe 0,20 × 1,58 = 0,316 m² mehr Fenster und ebenso viel weniger Wand. Sturz und Fensterbank ergeben 2 × 0,20 = 0,40 m zusätzliche Anschlusslänge. Alle drei Differenzen stimmten mit der Neuberechnung überein.
-- Sieben Schritte wurden veraltet. Betroffen waren Transmission, beide Varianten und Energiewerte, Öffnungsanschlüsse und Anschlusssumme. Gradstunden und die beiden übrigen Anschlussgruppen blieben gültig. Der Link zum Fenster war in egui bei 720 × 720, 1280 × 720 und 1440 × 900 sichtbar. Der Klick bei 1440 × 900 wählte Fenster 21 aus.
-- Rücknahme, Wiederholung und erneutes Öffnen erhielten die Zuordnung auch beim veralteten Stand. Der neue Lauf hatte keine Freigabe. Der ursprüngliche Lauf ließ sich aus dem Archiv bitgenau wiederholen.
+- Fenster 21 von 2,00 auf 2,20 m verbreitert. Handrechnung bei 1,58 m Höhe ergibt 0,20 × 1,58 = 0,316 m² mehr Fenster und ebenso viel weniger Wand. Sturz und Fensterbank ergeben 2 × 0,20 = 0,40 m zusätzliche Anschlusslänge. Alle Differenzen stimmten.
+- Veraltet waren Transmission, zwei Varianten, zwei Energiewerte, Öffnungsanschlüsse, Anschlusssumme und Besonnung. Gradstunden, übrige Anschlüsse, Sonnenstand, Stabschatten und alle Netzzustände blieben gleich. Der Sprung zu Fenster 21 wurde in egui geprüft.
+- „Ada Prüfbeispiel (fiktiv)“ bestätigte Energie A am 31.12.2026 mit der Begründung „Nur Softwareprobe am synthetischen Fenster, kein Fachnachweis“. Rücknahme, Wiederholung, Neuberechnung und Wiederöffnen erhielten die Freigabe ausschließlich am ursprünglichen Lauf. Bei Übergangsströmung blieben der betreffende Weg und seine Folgewerte ohne Freigabe.
 
-## Datei und Fachübergabe
+## Sonne und Netze
 
-Die native Altdatei mit acht Wänden, drei Türen und zwei Fenstern wurde unter neuem Namen gespeichert und erneut geöffnet. Modell und Zuordnungen blieben gleich, das Archiv leer und die Quelle bytegleich. Geprüft wurden auch die alte JSON-Studie, der Erhalt einer unbekannten Fassung bei gesperrter Berechnung sowie die Rückkehr zum letzten gültigen Stand nach einem Schreibfehler.
+Der Wechsel vom 21. September zum 21. Juni änderte nur Sonnenstand, Stabschatten und Besonnung. Die Verschattung nutzt 3 × 3 Strahlen je Fensterfeld und archiviert die damaligen Dreiecke in Metern. Bei 45° Sonnenhöhe wirft ein 3-m-Stab rechnerisch 3 / tan(45°) = 3 m Schatten.
 
-Ein synthetischer Fachlauf mit Quelle und allen sechs Krafteinheiten überstand den Dateirundlauf. Ein anderer Index behielt den Originalbeleg. Fremdprojekt, veränderter Wert bei gleicher Kennung, fehlende Quelle und die Schreibweise kN/m2 wurden abgewiesen. Der KI-Agent darf die Prüfung priorisieren und keine Freigabe eintragen.
+Ein Zuluftabgang von 250 × 150 auf 200 × 150 mm entwertete nur dessen Varianten A und B. Bei getrennter Leitung blieben Trinkwasser, Sonne und Hülle berechenbar. Archivierte Läufe ließen sich nach dem Laden bitgenau wiederholen.
 
-Die Prüfung nutzte die PLAN-Dateioperationen und egui im Testprozess. Sie umfasst weder eine Fachfreigabe noch einen nativen Desktop-Durchlauf, den parallelen Tragwerkszweig oder den Gesamttest.
+## Native Probe und Datei
+
+Die Windows-Fensterprobe bei 1440 × 900 speicherte das synthetische Haus, wechselte zum leeren Blatt, öffnete die Kopie und klickte auf „Rechenstand“. SQLite war intakt, mit 25 Läufen ohne Freigabe. Der Luftweg 5 → 6 ergab 0,14809 + 0,05734 ≈ 0,20543 Pa.
+
+Die ältere native Datei behielt acht Wände, drei Türen, zwei Fenster und ihre Zuordnungen. Quelle bytegleich, Archiv leer. Weitere Prüfungen umfassten alte JSON-Daten, unbekannte Fassungen, Schreibfehler, strenge Einheiten und den Fachlauf bei reinem Indexwechsel.
+
+Entwurfsrechnung ohne Beleuchtungsnachweis oder hydraulischen Netzabgleich. Keine Fachfreigabe. Integration mit Tragwerk und Gesamttest stehen aus.

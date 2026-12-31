@@ -29,6 +29,8 @@ pub struct Editor {
     sichtbar: Option<usize>,
     baumwahl: Option<(usize, usize)>,
     zeige: Option<(usize,u32)>,
+    strecke: Option<u32>,
+    netze: stroemung::Netze,
     joint: usize,
     pub(super) draft: Settings,
     model: Model,
@@ -58,7 +60,7 @@ impl Editor {
         let draft = b.analysis.clone();
         let geladen = crate::rechnung::Rechenstand::aus_projekt(b,rechenstand::FACH)
             .and_then(|mut stand| {
-                rechenstand::abgleichen(&mut stand,&model,&draft)?;
+                rechenstand::abgleichen(&mut stand,&model,&draft,d,b)?;
                 Ok(stand)
             });
         let gesperrt = geladen.as_ref().err().cloned();
@@ -85,6 +87,7 @@ impl Editor {
             choice,
             draft,
             stand,
+            netze: stroemung::uebersicht(d,b),
             gesperrt,
             model,
             run,
@@ -100,10 +103,7 @@ impl Editor {
         self.draft.validate()?;
         let (d, b) = self.base.as_ref().ok_or("Kein Modell geladen.")?;
         if let Some(grund) = &self.gesperrt { return Err(grund.clone()); }
-        let status = rechenstand::fortschreiben(&mut self.stand, &self.model, &self.draft);
-        if status.is_err() {
-            rechenstand::abgleichen(&mut self.stand, &self.model, &self.draft)?;
-        }
+        let status = rechenstand::berechnen(&mut self.stand, &self.model, &self.draft, d, b);
         self.berechnet |= status.is_ok();
         let run = Run::mit_stand(&self.model, &self.draft, d, b,status.map(|_|self.stand.clone()));
         self.protokoll = Default::default();
@@ -834,6 +834,12 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
         2 => {
             match &run.sun {
                 Err(msg) => {
+                    if let Ok(stand) = &run.rechenstand {
+                        if let Ok(l) = rechenstand::lauf(stand, "sonnenstand") {
+                            ui.label(bold(format!("Sonnenhöhe {}° · Azimut ab Nord {}°",
+                                dec(l.werte["hoehe"].0,1), dec(l.werte["azimut"].0,1)),15.));
+                        }
+                    }
                     note(ui, msg);
                     return;
                 }
@@ -895,7 +901,24 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
                         ui.add_space(8.);
                         ui.label(bold(name, 14.).color(TEAL));
                         match rows {
-                            Err(msg) => note(ui, msg),
+                            Err(msg) => {
+                                // Eine Übergangsströmung kann nur eine der beiden
+                                // Varianten oder einen einzelnen Abgang betreffen.
+                                if let (Some(ids), Ok(stand)) = (e.netze.strecken.get(name), &run.rechenstand) {
+                                    for &id in ids {
+                                        for v in ["a","b"] {
+                                            let titel = format!("#{} · {}", id, v.to_uppercase());
+                                            match rechenstand::lauf(stand, &stroemung::kennung(id,v)) {
+                                                Ok(l) => { ui.label(txt(format!("{titel} · Strecke {} Pa · Weg {} Pa",
+                                                    dec(l.werte["strecke"].0,2), dec(l.werte["weg"].0,2)))); }
+                                                Err(grund) => note(ui, &format!("{titel} · {grund}")),
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    note(ui,msg);
+                                }
+                            }
                             Ok(rows) => {
                                 for row in rows {
                                     let x = &row.model;
@@ -990,10 +1013,12 @@ impl Plan {
             });
             ui.horizontal_wrapped(|ui|{
                 for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse","Bauphysik","Rechenstand"].iter().enumerate(){
-                    if ui.add_enabled(e.fach.is_none() || i == BAUPHYSIK, SelectableLabel::new(e.tab == i, *t))
-                        .on_disabled_hover_text("Zuerst die Bauphysik übernehmen oder verwerfen.")
-                        .clicked()
-                    {
+                    let tab = ui.add_enabled(e.fach.is_none() || i == BAUPHYSIK, SelectableLabel::new(e.tab == i, *t))
+                        .on_disabled_hover_text("Zuerst die Bauphysik übernehmen oder verwerfen.");
+                    if i == PROTOKOLL && crate::fensterprobe::size().is_some() {
+                        c.data_mut(|d| d.insert_temp(Id::new("analyse.rechenstand"),tab.rect.center()));
+                    }
+                    if tab.clicked() {
                         e.error.clear();
                         e.message.clear();
                         if i == BAUPHYSIK {
@@ -1103,6 +1128,15 @@ impl Plan {
                 });
             });
         });
+        if let Some(id) = e.strecke.take() {
+            if e.pending() {
+                e.error = "Bitte offene Eingaben vor dem Wechsel übernehmen oder verwerfen.".into();
+            } else if let Err(grund) = self.netzstrecke_zeigen(id) {
+                e.error = grund;
+            } else {
+                return;
+            }
+        }
         if let Some((geschoss,id))=e.zeige.take(){
             if e.pending() {
                 e.error="Bitte offene Eingaben vor dem Wechsel übernehmen oder verwerfen.".into();

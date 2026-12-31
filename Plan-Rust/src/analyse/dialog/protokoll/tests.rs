@@ -41,15 +41,29 @@ fn rechnen(p: &mut Plan) {
             .map(|g| (&g.reason, g.wall))
             .collect::<Vec<_>>()
     );
-    assert!(
-        e.stand.ergebnisse.values().all(|e| e.gueltig().is_some()),
-        "{:?}",
-        e.stand
-            .ergebnisse
+    for (key, result) in &e.stand.ergebnisse {
+        if result.gueltig().is_some() {
+            continue;
+        }
+        // Im Referenzhaus liegen einzelne Wege im Übergangsbereich. Nur
+        // dieser Ausschluss und seine tatsächlichen Folgefehler sind zulässig.
+        assert!(key.starts_with("druck/"), "{key} · {:?}", result.zustand);
+        assert!(result.lauf.is_none() && !result.freigegeben());
+        let Zustand::Fehler { meldung } = &result.zustand else {
+            panic!("{key} · {:?}", result.zustand);
+        };
+        let vorstufe = e.stand.modell.schritte[key]
+            .eingaben
             .iter()
-            .map(|(k, e)| (k, &e.zustand))
-            .collect::<Vec<_>>()
-    );
+            .find_map(|k| k.strip_suffix(".weg"));
+        if let Some(vor) =
+            vorstufe.filter(|k| matches!(e.stand.zustand(k), Some(Zustand::Fehler { .. })))
+        {
+            assert_eq!(meldung, &format!("Vorstufe {vor} ohne gültiges Ergebnis."));
+        } else {
+            assert_eq!(meldung, "Übergangsströmung. Keine eindeutige Reibungszahl.");
+        }
+    }
     e.apply(p).unwrap();
 }
 
@@ -61,6 +75,16 @@ fn rech01_fenster_im_referenzhaus() {
     p.load_project(doc, book, "Lokale Prüffassung");
     rechnen(&mut p);
     let vorher = stand(&p);
+    assert!(vorher
+        .ergebnisse
+        .iter()
+        .any(|(k, v)| k.starts_with("druck/") && v.gueltig().is_some()));
+    let offener_weg = vorher
+        .ergebnisse
+        .iter()
+        .find(|(k, v)| k.starts_with("druck/") && matches!(v.zustand, Zustand::Fehler { .. }))
+        .expect("Übergangsströmung im Referenzhaus")
+        .0;
     let k = "energie_a";
     let alt = vorher.ergebnisse[k].gueltig().unwrap();
     let token = p.book.identity.key("item/21");
@@ -69,6 +93,7 @@ fn rech01_fenster_im_referenzhaus() {
     e.protokoll.datum = "2026-12-31".into();
     assert!(e.freigeben(&mut p, k, &alt.id).is_err());
     e.protokoll.grund = "Nur Softwareprobe am synthetischen Fenster, kein Fachnachweis".into();
+    assert!(e.freigeben(&mut p, offener_weg, &alt.id).is_err());
     e.freigeben(&mut p, k, &alt.id).unwrap();
     p.history(false);
     assert!(stand(&p).ergebnisse.is_empty());
@@ -110,8 +135,9 @@ fn rech01_fenster_im_referenzhaus() {
     for (schritt, e) in &geaendert.ergebnisse {
         if matches!(
             schritt.as_str(),
-            "gradstunden" | "anschluesse_1" | "anschluesse_2"
-        ) {
+            "gradstunden" | "anschluesse_1" | "anschluesse_2" | "sonnenstand" | "stabschatten"
+        ) || schritt.starts_with("druck/")
+        {
             assert_eq!(e, &start.ergebnisse[schritt], "{schritt}");
         } else {
             assert!(
@@ -122,6 +148,10 @@ fn rech01_fenster_im_referenzhaus() {
             assert!(!e.freigegeben());
         }
     }
+    assert!(matches!(
+        geaendert.zustand("besonnung"),
+        Some(Zustand::Veraltet { .. })
+    ));
     for schritt in ["transmission", "anschluesse_3"] {
         let Some(Zustand::Veraltet { ursachen }) = geaendert.zustand(schritt) else {
             panic!()
@@ -166,6 +196,12 @@ fn rech01_fenster_im_referenzhaus() {
     let p = oeffnen(&datei);
     let s = stand(&p);
     assert_eq!(s, neu);
+    for key in ["sonnenstand", "stabschatten", "besonnung"] {
+        let l = s.ergebnisse[key].gueltig().unwrap();
+        assert!(crate::rechnung::reproduziere(l, rechenstand::VERFAHREN)
+            .unwrap()
+            .is_empty());
+    }
     let pruefwert = s.archiv.iter().find(|l| l.id == alt.id).unwrap();
     assert_eq!(pruefwert.freigabe.as_ref(), Some(&freigabe));
     assert!(
@@ -295,4 +331,76 @@ fn rech01_altprojekt_und_unbekannte_fassung() {
     drop(q);
     std::fs::remove_file(quelle).unwrap();
     std::fs::remove_file(kopie).unwrap();
+}
+
+#[test]
+fn rech01_sonnendatum_und_einzelner_flussweg() {
+    let mut p = Box::new(Plan::new(&Context::default()));
+    p.sample_house();
+    p.sample_analysis();
+    rechnen(&mut p);
+    let vor = stand(&p);
+    let zweige = crate::netze::analyse::segments(&p.doc, &p.book);
+    let luft = zweige["Zuluft 01"].as_ref().unwrap();
+    let ende = luft
+        .iter()
+        .find(|l| !luft.iter().any(|a| a.parent == l.child))
+        .unwrap();
+    let key = format!("druck/{}/a", ende.id);
+    let a = vor.ergebnisse[&key].gueltig().unwrap();
+    assert!(a.eingaben.keys().any(|k| k.ends_with(".weg")));
+    let mut e = Editor::start(&p.doc, &p.book);
+    e.draft.date = "2026-06-21".into();
+    e.calculate().unwrap();
+    e.apply(&mut p).unwrap();
+    let sommer = stand(&p);
+    for (k, v) in &vor.ergebnisse {
+        assert_eq!(
+            v != &sommer.ergebnisse[k],
+            matches!(k.as_str(), "sonnenstand" | "besonnung" | "stabschatten"),
+            "{k}"
+        );
+    }
+    let mut b = p.book.clone();
+    b.network.fremd_querschnitt(ende.id, [200., 150.]);
+    p.try_commit_all(p.doc.clone(), b, false).unwrap();
+    let neu = stand(&p);
+    for (k, v) in &neu.ergebnisse {
+        if k.starts_with(&format!("druck/{}/", ende.id)) {
+            assert!(matches!(v.zustand, Zustand::Veraltet { .. }));
+        } else {
+            assert_eq!(v, &sommer.ergebnisse[k], "{k}");
+        }
+    }
+    rechnen(&mut p);
+    let datei = ziel("Netz.kplan");
+    p.save_to(&datei, "kplan").unwrap();
+    drop(p);
+    let p = oeffnen(&datei);
+    let neu = stand(&p);
+    assert_ne!(
+        neu.wert(&format!("{key}.weg")),
+        vor.wert(&format!("{key}.weg"))
+    );
+    for lauf in neu
+        .archiv
+        .iter()
+        .filter(|l| l.schritt.starts_with("druck/") || l.schritt == "besonnung")
+    {
+        assert!(crate::rechnung::reproduziere(lauf, rechenstand::VERFAHREN)
+            .unwrap()
+            .is_empty());
+        assert!(lauf.freigabe.is_none());
+    }
+    let mut b = p.book.clone();
+    b.network.strecke_entfernen(ende.id);
+    let mut e = Editor::start(&p.doc, &b);
+    e.calculate().unwrap();
+    let run = e.current().unwrap();
+    let flows = run.flow.as_ref().unwrap();
+    assert!(flows["Zuluft 01"].is_err() && flows["Trinkwasser 01"].is_ok());
+    assert!(run.sun.is_ok() && run.heat.is_ok());
+    assert!(!e.stand.ergebnisse.contains_key(&key));
+    drop(p);
+    std::fs::remove_file(datei).unwrap();
 }

@@ -1,4 +1,4 @@
-//! Entwurfsrechnungen. Hülle und Anschlüsse nutzen den Rechenstand im Projekt.
+//! Entwurfsrechnungen. Gemeinsamer Rechenstand für Hülle, Anschlüsse, Sonne und Strömung.
 use crate::{
     app::Plan,
     detail::Book,
@@ -357,12 +357,14 @@ struct Run {
     heat: Result<Heat, String>,
     sun: Result<Sun, String>,
     flow: Result<Flows, String>,
-    /// RECH-01. Hülle und Anschlüsse mit Herkunft, Einheiten, Prüfsummen und Freigabe.
+    /// RECH-01. Alle Entwurfsrechnungen mit Herkunft, Einheiten, Prüfsummen und Freigabe.
     rechenstand: Result<crate::rechnung::Rechenstand, String>,
 }
 impl Run {
     fn new(m: &Model, s: &Settings, d: &Doc, b: &Book) -> Self {
-        Self::mit_stand(m,s,d,b,rechenstand::frisch(m,s))
+        let mut stand = crate::rechnung::Rechenstand::default();
+        let ergebnis = rechenstand::berechnen(&mut stand,m,s,d,b).map(|_|stand);
+        Self::mit_stand(m,s,d,b,ergebnis)
     }
     fn mit_stand(m:&Model,s:&Settings,d:&Doc,b:&Book,stand:Result<crate::rechnung::Rechenstand,String>) -> Self {
         Self {
@@ -370,8 +372,8 @@ impl Run {
                 Ok(r) => rechenstand::heat(r).or_else(|_| thermal(m,s)),
                 Err(_) => thermal(m,s),
             },
-            sun: sonne::calculate(m, s, d, b),
-            flow: stroemung::calculate(d, b, s),
+            sun: stand.as_ref().map_err(Clone::clone).and_then(|r| sonne::lesen(m,r)),
+            flow: stand.as_ref().map_err(Clone::clone).and_then(|r| stroemung::lesen(d,b,r)),
             rechenstand: stand,
         }
     }

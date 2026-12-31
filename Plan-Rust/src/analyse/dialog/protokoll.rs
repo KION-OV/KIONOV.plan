@@ -12,7 +12,10 @@ pub(super) struct Ansicht {
     vorschau: Option<(String, Rechenstand)>,
 }
 
-fn titel(k: &str) -> &str {
+fn titel(k: &str) -> String {
+    if let Some((id, v)) = k.strip_prefix("druck/").and_then(|k| k.split_once('/')) {
+        return format!("Druckverlust · Weg bis Strecke {id} · {}", v.to_uppercase());
+    }
     match k {
         "transmission" => "Hüllflächen und Leitwerte",
         "gradstunden" => "Gradstunden",
@@ -24,8 +27,12 @@ fn titel(k: &str) -> &str {
         "anschluesse_2" => "Decken- und Dachanschlüsse",
         "anschluesse_3" => "Öffnungsanschlüsse",
         "anschluesse" => "Anschlüsse gesamt",
+        "sonnenstand" => "Sonnenhöhe",
+        "stabschatten" => "Stabschatten",
+        "besonnung" => "Direkt besonnte Fensterfläche",
         _ => k,
     }
+    .into()
 }
 fn hauptwert(l: &Lauf) -> String {
     let name = match l.schritt.as_str() {
@@ -33,6 +40,9 @@ fn hauptwert(l: &Lauf) -> String {
         "gradstunden" => "kh",
         "energie_a" | "energie_b" => "kwh",
         "variante_a" | "variante_b" => "h",
+        "sonnenstand" => "hoehe",
+        "besonnung" => "standort",
+        k if k.starts_with("druck/") => "weg",
         _ => "laenge",
     };
     l.werte
@@ -56,7 +66,14 @@ fn belege(ui: &mut Ui, l: &Lauf) {
     }
     ui.collapsing("Ergebnisse und Zwischenwerte", |ui| {
         for (k, (v, u)) in l.werte.iter().chain(&l.zwischenwerte) {
-            ui.label(format!("{k} · {v} {u}"));
+            let fenster = k
+                .rsplit_once('/')
+                .and_then(|(teil, _)| l.eingaben.get(&format!("{teil}/flaeche")));
+            if let Some(i) = fenster {
+                ui.label(format!("{} · {} · {v} {u}", i.herkunft.objekt, feld(k)));
+            } else {
+                ui.label(format!("{} · {v} {u}", feld(k)));
+            }
         }
     });
     ui.collapsing("Eingaben und Quellen", |ui| {
@@ -72,6 +89,47 @@ fn belege(ui: &mut Ui, l: &Lauf) {
 
 fn feld(k: &str) -> &str {
     match k.rsplit('/').next().unwrap_or(k) {
+        "sonnendatum" => "Tag im Jahr",
+        "breitengrad" => "Breitengrad",
+        "laengengrad" => "Längengrad",
+        "stunde" => "Ortszeit",
+        "minute" => "Minute",
+        "utc" => "Versatz zu UTC",
+        "azimut" => "Azimut ab Nord",
+        "nord" => "Nordwinkel",
+        "dreiecke" => "Standortdreiecke",
+        "bruestung" => "Brüstung",
+        "flaeche" => "Öffnungsfläche",
+        "ax" => "Anfang X",
+        "ay" => "Anfang Y",
+        "bx" => "Ende X",
+        "by" => "Ende Y",
+        "nx" => "Außennormale X",
+        "ny" => "Außennormale Y",
+        "wanddicke" => "Wanddicke",
+        "durchmesser" => "Hydraulischer Durchmesser",
+        "reynolds" => "Reynoldszahl",
+        "reibung" => "Rohrreibungszahl",
+        "geschwindigkeit" => "Geschwindigkeit",
+        "weg" => "Druckverlust ab Zentrale",
+        "strecke" => "Druckverlust der Strecke",
+        "von" => "Anfangsknoten",
+        "nach" => "Endknoten",
+        "dichte" => "Dichte",
+        "viskositaet" => "Kinematische Viskosität",
+        "rauheit" => "Rauheit",
+        "zeta" => "Einzelverlust ζ",
+        "last" => "Entnahme",
+        "hoehe" => "Höhe",
+        "niveau" => "Geschosshöhe über Projekt-Null",
+        "huellkoerper" => "Eigenverschattung · Dreiecke",
+        "standort" => "Mit Umgebung",
+        "frei" => "Ohne Umgebung",
+        "stab" => "Höhe Vergleichsstab",
+        "nordwinkel" => "Nordwinkel",
+        "volumenstrom" => "Volumenstrom",
+        "laenge" => "Länge",
+        "querschnitt_b" => "Querschnitt B",
         "breite" => "Breite",
         "fenster" => "Fensterfläche",
         "tuer" => "Türfläche",
@@ -90,6 +148,7 @@ fn ursachen(
     stand: &Rechenstand,
     schritt: &str,
     zeige: &mut Option<(usize, u32)>,
+    strecke: &mut Option<u32>,
 ) {
     let mut offen = vec![schritt];
     let mut gesehen = BTreeSet::new();
@@ -120,16 +179,31 @@ fn ursachen(
                 ui.label(grund);
                 continue;
             };
-            let wert = |i: &Eingabe| format!("{} {}", dec(i.wert, 3), i.einheit);
+            let wert = |i: &Eingabe| {
+                if key == "sonne/sonnendatum" {
+                    i.herkunft.stand.clone()
+                } else {
+                    format!("{} {}", dec(i.wert, 3), i.einheit)
+                }
+            };
             let aenderung = match (alt, neu) {
-                (Some(a), Some(b)) if a.wert != b.wert => format!("{} → {}", wert(a), wert(b)),
+                (Some(a), Some(b)) if a.wert != b.wert || key == "sonne/sonnendatum" => {
+                    format!("{} → {}", wert(a), wert(b))
+                }
                 (Some(_), Some(_)) => "Geometrie oder Quelle geändert".into(),
                 (Some(a), None) => format!("{} entfernt", wert(a)),
                 _ => format!("{} neu", wert(i)),
             };
             let token = &i.herkunft.objekt;
             ui.label(format!("{} · {aenderung}", feld(key)));
-            if let Some((geschoss, item)) = m.trace.bauteil(token) {
+            if let Some(id) = token
+                .strip_prefix("netz/leitung/")
+                .and_then(|n| n.parse::<u32>().ok())
+            {
+                if ui.link(format!("Strecke {id} im Netz zeigen")).clicked() {
+                    *strecke = Some(id);
+                }
+            } else if let Some((geschoss, item)) = m.trace.bauteil(token) {
                 if ui
                     .link(format!(
                         "{} {} im Plan zeigen",
@@ -159,7 +233,8 @@ impl Editor {
                 .is_none_or(|(h, _)| h != &hash)
             {
                 let mut v = self.stand.clone();
-                match rechenstand::abgleichen(&mut v, &self.model, &self.draft) {
+                let Some((d, b)) = &self.base else { return };
+                match rechenstand::abgleichen(&mut v, &self.model, &self.draft, d, b) {
                     Ok(()) => self.protokoll.vorschau = Some((hash, v)),
                     Err(e) => self.error = e,
                 }
@@ -167,8 +242,13 @@ impl Editor {
         } else {
             self.protokoll.vorschau = None;
         }
-        if self.protokoll.schritt.is_empty() {
-            self.protokoll.schritt = "transmission".into();
+        if !self.stand.ergebnisse.contains_key(&self.protokoll.schritt) {
+            self.protokoll.schritt = if self.stand.ergebnisse.contains_key("transmission") {
+                "transmission"
+            } else {
+                "gradstunden"
+            }
+            .into();
         }
     }
 
@@ -185,6 +265,12 @@ impl Editor {
                 "Kein belegter Rechenstand. Eingaben und Quellen prüfen, berechnen und übernehmen.",
             );
         }
+        if !s.ergebnisse.is_empty() && !s.ergebnisse.contains_key("transmission") {
+            if let Err(grund) = rechenstand::modell(&self.model, &self.draft) {
+                note(ui, &grund);
+            }
+        }
+        let mut erster_weg = true;
         for k in [
             "transmission",
             "variante_a",
@@ -196,10 +282,40 @@ impl Editor {
             "anschluesse_2",
             "anschluesse_3",
             "anschluesse",
-        ] {
+            "sonnenstand",
+            "stabschatten",
+            "besonnung",
+        ]
+        .into_iter()
+        .chain(
+            s.ergebnisse
+                .keys()
+                .filter(|k| k.starts_with("druck/"))
+                .map(String::as_str),
+        ) {
             let Some(e) = s.ergebnisse.get(k) else {
                 continue;
             };
+            if k == "sonnenstand" {
+                ui.separator();
+                ui.label(bold("Sonnenlicht", 18.));
+                if let Err(grund) = self.draft.check(3, true) {
+                    note(ui, &grund);
+                }
+            }
+            if k.starts_with("druck/") && erster_weg {
+                erster_weg = false;
+                ui.separator();
+                ui.label(bold("Luft und Wasser", 18.));
+                ui.label(txt(
+                    "A mit gezeichnetem Querschnitt, B mit geänderten Abmessungen.",
+                ));
+                if self.draft.groups[4].source.trim().is_empty()
+                    || self.draft.groups[4].version.trim().is_empty()
+                {
+                    note(ui, "Netzannahmen · Quelle und Version ergänzen.");
+                }
+            }
             let (status, farbe) = match &e.zustand {
                 Zustand::Gueltig if e.freigegeben() => ("Persönlich freigegeben", TEAL),
                 Zustand::Gueltig => ("Gültig", NAVY),
@@ -230,8 +346,11 @@ impl Editor {
                 note(ui, meldung);
             }
             if v.schritt == k {
-                ursachen(ui, &self.model, s, k, &mut self.zeige);
+                ursachen(ui, &self.model, s, k, &mut self.zeige, &mut self.strecke);
             }
+        }
+        for hinweis in &self.netze.hinweise {
+            ui.label(txt(hinweis));
         }
         ui.separator();
         ui.collapsing(format!("Archiv · {} Läufe", s.archiv.len()), |ui| {
@@ -263,6 +382,26 @@ impl Editor {
             return;
         };
         ui.label(bold(titel(&k), 16.).color(TEAL));
+        if let Some(id) = k
+            .strip_prefix("druck/")
+            .and_then(|k| k.split_once('/'))
+            .and_then(|(id, _)| id.parse::<u32>().ok())
+        {
+            if let Some((name, _)) = self
+                .netze
+                .strecken
+                .iter()
+                .find(|(_, ids)| ids.contains(&id))
+            {
+                ui.label(txt(name));
+            }
+            if ui.link(format!("Strecke {id} im Netz zeigen")).clicked() {
+                self.strecke = Some(id);
+            }
+        }
+        if let Zustand::Fehler { meldung } = &e.zustand {
+            note(ui, meldung);
+        }
         let Some(l) = &e.lauf else { return };
         let wert = hauptwert(l);
         let wert = if k == "transmission" {
@@ -323,7 +462,7 @@ impl Editor {
         }
         let mut stand = Rechenstand::aus_projekt(&p.book, rechenstand::FACH)?;
         let m = rechenstand::planmodell(&p.doc, &p.book);
-        rechenstand::abgleichen(&mut stand, &m, &p.book.analysis)?;
+        rechenstand::abgleichen(&mut stand, &m, &p.book.analysis, &p.doc, &p.book)?;
         let l = stand
             .ergebnisse
             .get(k)
