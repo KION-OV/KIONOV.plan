@@ -387,11 +387,31 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
     let is_match = |n: &str| {
         !n.trim().is_empty() && padded.contains(&format!(" {} ", n.trim().to_lowercase()))
     };
-    let zones = model
+    // Stable room keys include slashes. Match them before splitting names
+    // into storey and room number. A number may repeat on several floors.
+    let keys = lower
+        .split_whitespace()
+        .map(|t| t.trim_matches(|c| matches!(c, '.' | ':' | '?' | '!' | ';')))
+        .collect::<Vec<_>>();
+    let mut zones = model
         .zones
         .iter()
-        .filter(|z| is_match(&z.id) || is_match(&z.name))
+        .filter(|z| keys.contains(&z.id.to_lowercase().as_str()))
         .collect::<Vec<_>>();
+    if zones.is_empty() {
+        zones = model.zones.iter().filter(|z| is_match(&z.name)).collect();
+        if zones.is_empty() {
+            zones = model
+                .zones
+                .iter()
+                .filter(|z| {
+                    z.name
+                        .rsplit_once(" · ")
+                        .is_some_and(|(_, name)| is_match(name))
+                })
+                .collect();
+        }
+    }
     if !matches!(v, 2 | 3 | 4 | 12) && (hat(&["raum", "zone"]) || !zones.is_empty()) {
         return q(
             "Dieses Verfahren verwendet keinen einzelnen Raum. Welches Verfahren ist gemeint?",
@@ -429,7 +449,7 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
         }
     }
     if rechnen && (d.stand.quelle[i].trim().is_empty() || d.stand.ausgabe[i].trim().is_empty()) {
-        return q("Welche Quelle und Ausgabe gelten? Bitte zuerst „Bauphysik Variante A Quelle … Ausgabe … als Annahme“ oder die Angaben im Fachformular ergänzen.");
+        return q(&format!("Welche Quelle und Ausgabe gelten? Bitte zuerst „Bauphysik Variante {fall} Quelle … Ausgabe … als Annahme“ oder die Angaben im Fachformular ergänzen."));
     }
     Some(antwort(obj))
 }

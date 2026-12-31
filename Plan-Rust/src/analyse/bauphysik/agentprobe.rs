@@ -18,7 +18,20 @@ pub(crate) fn abgleich(p: &Plan, v: usize) -> R<()> {
     if v == 9 {
         d.pruefung.vorlage = Some(vorlagenschluessel(None)?)
     }
-    let karte = pruefkarte(p, &sprache::antwort(obj))?;
+    let room = obj["raum"]
+        .as_str()
+        .map(|id| format!(" für Raum {id}"))
+        .unwrap_or_default();
+    let text = format!("Vergleiche {} für Variante A und B{room}", NAMEN[v]);
+    let lokaltext = lokal(p, &text, false).ok_or("Sprachauftrag fehlt")?;
+    let parsed: Value = serde_json::from_str(&lokaltext).map_err(|e| e.to_string())?;
+    if parsed["auftrag"] != obj {
+        return Err(format!(
+            "{} · Zuordnung der Spracheingabe prüfen · {lokaltext}",
+            NAMEN[v]
+        ));
+    }
+    let karte = pruefkarte(p, &lokaltext)?;
     let werte = auswertung::zeilen(&d, v);
     if werte.is_empty()
         || !karte.auskunft

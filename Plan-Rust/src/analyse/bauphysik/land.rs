@@ -18,6 +18,7 @@ use eframe::egui::{ComboBox, DragValue, Ui};
 pub(super) struct Arbeit {
     pub(super) lauf: [Option<(String, Box<kh::Run>)>; 2],
     fach: bauphysik_formulare::Forms,
+    rueckimport: super::rueckimport::Vergleich,
     pub(super) dateien: super::dateien::Kontrolle,
     produkte: Vec<kh::environment::Slot>,
     stand: String,
@@ -232,6 +233,18 @@ impl Arbeit {
             d.studie.case().name
         ))
         .on_hover_text(&t.sha256);
+        if let Some((path, _)) = &d.pruefung.vorlage {
+            let l = d.studie.lang;
+            ui.collapsing(
+                l.t(
+                    "Rückimport prüfen · XLSX und XLSM",
+                    "Verifica reimportazione · XLSX e XLSM",
+                ),
+                |ui| {
+                    self.rueckimport.zeigen(ui, l, t.clone(), path);
+                },
+            );
+        }
         let next = self.fach.show(ui, &d.studie, t, run, &key, |i| {
             let q = super::auswertung::aktuell(d, i, 9)?;
             serde_json::from_value::<kh::ResultSet>(q.werte.clone())

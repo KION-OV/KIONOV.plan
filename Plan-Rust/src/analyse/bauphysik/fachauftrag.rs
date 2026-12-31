@@ -82,6 +82,7 @@ fn schema() -> Value {
     let v = json!({"type":"string","enum":["A","B"]});
     let m = json!({"type":"string","enum":VERFAHREN});
     let t = json!({"type":"string","minLength":1,"maxLength":160});
+    let raum = json!({"type":"string","minLength":1});
     let mut list = vec![
         variante(
             "vorgang",
@@ -101,7 +102,7 @@ fn schema() -> Value {
             "vorgang",
             "vergleich",
             &["verfahren"],
-            json!({"verfahren":m,"raum":t}),
+            json!({"verfahren":m,"raum":raum}),
         ),
     ];
     for q in ["rechnen", "ergebnis"] {
@@ -109,7 +110,7 @@ fn schema() -> Value {
             "vorgang",
             q,
             &["verfahren", "variante"],
-            json!({"variante":v,"verfahren":m,"raum":t}),
+            json!({"variante":v,"verfahren":m,"raum":raum}),
         ));
     }
     json!({"anyOf":list})
@@ -238,23 +239,15 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
             breite_m,
         } => {
             fenster(p, *id)?;
-            let (f, o) = d.studie.case().model.opening(*id).ok_or("Fenster fehlt.")?;
+            let (_, o) = d.studie.case().model.opening(*id).ok_or("Fenster fehlt.")?;
             if (o.width() - breite_m).abs() < 0.00001 {
                 return Err("Das Fenster hat bereits diese Breite.".into());
             }
-            a.betroffen
-                .push(format!("F{id} · W{} · {}", f.wall, o.token));
             d.fenster(p, *id, *breite_m)?;
-            for line in d.vorher.iter().skip(1) {
-                if let Some((name, rest)) = line.split_once("   ") {
-                    if let Some((vor, nach)) = rest.split_once(" → ") {
-                        a.aenderungen.push(zeile(
-                            name,
-                            Some(vor.replace('.', ",")),
-                            Some(nach.replace('.', ",")),
-                        ));
-                    }
-                }
+            a.betroffen.push(d.vorher.bezug.clone());
+            for f in &d.vorher.folgen {
+                let (vor, nach) = f.werte(d.studie.lang);
+                a.aenderungen.push(zeile(&f.titel, Some(vor), Some(nach)));
             }
             if a.aenderungen.is_empty() {
                 return Err("Fensteränderung nicht eindeutig.".into());

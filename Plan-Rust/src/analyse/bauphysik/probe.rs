@@ -866,6 +866,7 @@ fn klima_probe() -> R<()> {
         if t.sha256 != expected {
             return Err("Vorlage gewechselt".into());
         }
+        super::super::rueckimport::probe(&t, &path)?;
         kh_aussen(&mut d, &t)?;
     }
     let ctx = egui::Context::default();
