@@ -1,8 +1,8 @@
 //! Lokale Zuordnung zum selben Auftragsschema wie eine geprüfte Modellantwort.
 use super::*;
 
-pub(super) fn antwort(obj: Value) -> String {
-    json!({"fachauftrag":"bauphysik","anlass":"Am aktuellen Plan mit den vorhandenen Facheingaben prüfen.","unsicherheiten":[],"auftrag":obj}).to_string()
+pub(super) fn antwort(sp: Lang, obj: Value) -> String {
+    json!({"fachauftrag":"bauphysik","anlass":sp.t("Am aktuellen Plan mit den vorhandenen Facheingaben prüfen.","Verificare con i dati disponibili nel piano attuale."),"unsicherheiten":[],"auftrag":obj}).to_string()
 }
 fn frage(text: &str) -> String {
     json!({"fachauftrag":"bauphysik","frage":text}).to_string()
@@ -22,9 +22,13 @@ fn zahl(t: &str) -> Option<f64> {
     }
 }
 fn breite(p: &Plan, woerter: &[&str]) -> String {
-    let nachfrage="Auf welche absolute Breite in m, cm oder mm soll ich das einzelne markierte Fenster setzen?";
+    let sp = sprache(p);
+    let nachfrage=sp.t("Auf welche absolute Breite in m, cm oder mm soll ich das einzelne markierte Fenster setzen?","Quale larghezza finale in m, cm o mm devo applicare alla finestra selezionata?");
     let Some(id) = p.sel else {
-        return frage("Welches Fenster meinst du? Bitte zuerst ein Fenster auswählen.");
+        return frage(sp.t(
+            "Welches Fenster meinst du? Bitte zuerst ein Fenster auswählen.",
+            "Quale finestra intendi? Seleziona prima una finestra.",
+        ));
     };
     if let Err(e) = fenster(p, id) {
         return frage(&e);
@@ -32,11 +36,40 @@ fn breite(p: &Plan, woerter: &[&str]) -> String {
     let mut wert = None;
     let mut mass = None;
     let mut ziel_id = None;
-    let mut objekt = false;
+    let hat = |q: &[&str]| q.iter().any(|k| woerter.contains(k));
+    let plus = hat(&[
+        "verbreitern",
+        "verbreitere",
+        "breiter",
+        "vergrößern",
+        "vergrößere",
+    ]);
+    let minus = hat(&[
+        "verschmälern",
+        "verschmälere",
+        "schmaler",
+        "verkleinern",
+        "verkleinere",
+    ]);
+    let delta = hat(&["um"]);
+    if (plus && minus)
+        || delta && (plus == minus || hat(&["auf"]))
+        || !delta && hat(&["breiter", "schmaler"])
+        || !delta && (plus || minus) && !hat(&["auf"])
+    {
+        return frage(sp.t(
+            "Meinst du ein Zielmaß oder eine Änderung? Bitte Richtung, Maß und Einheit angeben.",
+            "Intendi la larghezza finale o la differenza? Indica direzione, misura e unità.",
+        ));
+    }
+    let mut objekt = hat(&["hier", "dieses", "dasjenige", "diese"]);
     for &w in woerter {
         if let Some(f) = ziel(w) {
             if f != id || ziel_id.replace(f).is_some() {
-                return frage("Ist das genannte Fenster einzeln im aktuellen Geschoss markiert?");
+                return frage(sp.t(
+                    "Ist das genannte Fenster einzeln im aktuellen Geschoss markiert?",
+                    "La finestra indicata è l’unica selezionata nel piano attivo?",
+                ));
             }
             objekt = true;
             continue;
@@ -47,7 +80,27 @@ fn breite(p: &Plan, woerter: &[&str]) -> String {
         }
         if matches!(
             w,
-            "mach"
+            "um" | "was"
+                | "heißt"
+                | "heisst"
+                | "bedeutet"
+                | "bleibt"
+                | "für"
+                | "wand"
+                | "außenwand"
+                | "aussenwand"
+                | "wenn"
+                | "wir"
+                | "der"
+                | "dann"
+                | "verbreitern"
+                | "vergrößern"
+                | "verkleinern"
+                | "verschmälern"
+                | "verschmälere"
+                | "breiter"
+                | "schmaler"
+                | "mach"
                 | "mache"
                 | "bitte"
                 | "hier"
@@ -118,9 +171,17 @@ fn breite(p: &Plan, woerter: &[&str]) -> String {
         }
     }
     match (wert, mass) {
-        (Some(v), Some(m)) if objekt => {
-            antwort(json!({"vorgang":"fensterbreite","fenster":id,"breite_m":v*m}))
+        (Some(v), Some(m)) if objekt && delta => {
+            let change = if minus { -v * m } else { v * m };
+            antwort(
+                sp,
+                json!({"vorgang":"fensterdelta","fenster":id,"delta_m":change}),
+            )
         }
+        (Some(v), Some(m)) if objekt => antwort(
+            sp,
+            json!({"vorgang":"fensterbreite","fenster":id,"breite_m":v*m}),
+        ),
         _ => frage(nachfrage),
     }
 }
@@ -153,6 +214,7 @@ const BEGRIFFE: [&[&str]; 14] = [
     &["gutachten", "bauteilfeuchte"],
 ];
 pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
+    let sp = sprache(p);
     if text.starts_with('{') {
         return serde_json::from_str::<Value>(text)
             .ok()
@@ -166,8 +228,25 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
         .filter(|t| !t.is_empty())
         .collect::<Vec<_>>();
     let hat = |q: &[&str]| q.iter().any(|k| w.contains(k));
-    let fen = hat(&["fenster", "fensters", "fensterbreite"]) || w.iter().any(|q| ziel(q).is_some());
-    let mass = hat(&["breite", "breit", "fensterbreite", "breiter", "schmaler"]);
+    let hinweis = hat(&["hier", "dieses", "diese"])
+        && hat(&["breit", "breite", "breiter", "schmaler"])
+        && (gewaehlt
+            || hat(&["wand", "außenwand", "aussenwand"])
+            || p.sel.is_some_and(|id| fenster(p, id).is_ok()));
+    let fen = hinweis
+        || hat(&["fenster", "fensters", "fensterbreite"])
+        || w.iter().any(|q| ziel(q).is_some());
+    let mass = hat(&[
+        "verbreitern",
+        "verbreitere",
+        "verschmälern",
+        "verschmälere",
+        "breite",
+        "breit",
+        "fensterbreite",
+        "breiter",
+        "schmaler",
+    ]);
     let mut verfahren = (0..14)
         .filter(|i| hat(BEGRIFFE[*i]) || w.contains(&VERFAHREN[*i]))
         .collect::<Vec<_>>();
@@ -236,10 +315,28 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
         "normgerecht",
         "genehmigen",
     ]) {
-        return Some(frage("Welche einzelne Aktion soll ich ausführen? Fachliche Freigaben kann ich nicht erteilen."));
+        return Some(frage(sp.t("Welche einzelne Aktion soll ich ausführen? Fachliche Freigaben kann ich nicht erteilen.","Quale singola azione devo eseguire? Non posso rilasciare approvazioni tecniche.")));
     }
     if fen && mass {
+        if hat(&["außenwand", "aussenwand"]) {
+            let d = match laden(p) {
+                Ok(d) => d,
+                Err(e) => return Some(frage(&e)),
+            };
+            if !p
+                .sel
+                .and_then(|id| d.studie.case().model.opening(id))
+                .is_some_and(|(f, _)| f.to.is_none())
+            {
+                return Some(frage(sp.t("Welches Fenster an der Außenwand ist gemeint? Bitte ein einzelnes Außenfenster markieren.","Quale finestra della parete esterna intendi? Seleziona una sola finestra esterna.")));
+            }
+        }
         if !hat(&[
+            "verbreitern",
+            "verschmälern",
+            "verschmälere",
+            "breiter",
+            "schmaler",
             "mach",
             "mache",
             "setze",
@@ -257,15 +354,16 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
             "machen",
             "bringen",
         ]) {
-            return Some(frage(
+            return Some(frage(sp.t(
                 "Soll ich die Breite ändern? Bitte die gewünschte Zielbreite mit Einheit angeben.",
-            ));
+                "Devo cambiare la larghezza? Indica la misura finale con l’unità.",
+            )));
         }
         return Some(breite(p, &w));
     }
     let q = |s: &str| Some(frage(s));
     if fen && !mass && !matches!(verfahren.as_slice(), [2 | 3 | 4 | 12]) {
-        return q("Welches Fenstermaß soll sich ändern? Bitte die Zielbreite mit Einheit angeben.");
+        return q(sp.t("Welches Fenstermaß soll sich ändern? Bitte die Zielbreite mit Einheit angeben.","Quale dimensione della finestra deve cambiare? Indica la larghezza finale con l’unità."));
     }
     if rechnen
         && (hat(&[
@@ -285,15 +383,16 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
                 .is_some_and(|s| s.parse::<u32>().is_ok())
         }))
     {
-        return q("Die Rechnung verwendet die gespeicherten Facheingaben. Bitte erst das gewünschte Bauteil und seine Werte im Fachbereich prüfen. Welches einzelne Verfahren soll ich danach berechnen?");
+        return q(sp.t("Die Rechnung verwendet die gespeicherten Facheingaben. Bitte erst das gewünschte Bauteil und seine Werte im Fachbereich prüfen. Welches einzelne Verfahren soll ich danach berechnen?","Il calcolo usa i dati salvati. Verifica prima componente e valori. Quale singolo metodo devo applicare?"));
     }
     if verfahren.len() > 1
         || rechnen && vergleich
         || wechseln && (rechnen || vergleich || quelle || !verfahren.is_empty())
     {
-        return q(
+        return q(sp.t(
             "Welches einzelne Verfahren oder welche einzelne Änderung soll ich zuerst prüfen?",
-        );
+            "Quale metodo o modifica devo verificare per primo?",
+        ));
     }
     let d = match laden(p) {
         Ok(v) => v,
@@ -314,7 +413,10 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
         || w.windows(2)
             .any(|s| s[0] == "variante" && !matches!(s[1], "a" | "b" | "ist" | "gilt"))
     {
-        return q("Welche Variante soll ich verwenden, A oder B?");
+        return q(sp.t(
+            "Welche Variante soll ich verwenden, A oder B?",
+            "Quale variante devo usare, A o B?",
+        ));
     }
     if a || b {
         i = b as usize
@@ -327,7 +429,10 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
                 .count()
                 != 1
         {
-            return q("Welche einzelne Quelle und welche Ausgabe gelten für die Variante?");
+            return q(sp.t(
+                "Welche einzelne Quelle und welche Ausgabe gelten für die Variante?",
+                "Quale fonte e quale edizione valgono per la variante?",
+            ));
         }
         let original = text
             .split_whitespace()
@@ -360,23 +465,27 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
             }
         }
         if werte.iter().any(|v| v.is_empty()) || hat(&["eingabe"]) && hat(&["annahme"]) {
-            return q("Welche Quelle und Ausgabe gelten? Zum Beispiel „Bauphysik Variante A Quelle Planstand Ausgabe 2 als Annahme“.");
+            return q(sp.t("Welche Quelle und Ausgabe gelten? Zum Beispiel „Bauphysik Variante A Quelle Planstand Ausgabe 2 als Annahme“.","Quale fonte ed edizione valgono? Inserirle prima nel modulo."));
         }
         return Some(antwort(
+            sp,
             json!({"vorgang":"quelle","variante":fall,"quelle":werte[0],"ausgabe":werte[1],"annahme":!hat(&["eingabe"])}),
         ));
     }
     if wechseln && variante {
-        return Some(antwort(json!({"vorgang":"variante","variante":fall})));
+        return Some(antwort(sp, json!({"vorgang":"variante","variante":fall})));
     }
     let Some(&v) = verfahren.first() else {
         if zeigen && !rechnen && !vergleich && (quelle || variante || hat(&["stand", "status"])) {
-            return Some(antwort(json!({"vorgang":"stand"})));
+            return Some(antwort(sp, json!({"vorgang":"stand"})));
         }
-        return q("Welches Verfahren soll ich berechnen oder anzeigen? Für KlimaHaus bitte Monatsbilanz oder Rechenblatt angeben.");
+        return q(sp.t("Welches Verfahren soll ich berechnen oder anzeigen? Für KlimaHaus bitte Monatsbilanz oder Rechenblatt angeben.","Quale metodo devo calcolare o mostrare? Per CasaClima scegli il bilancio mensile o il foglio di calcolo."));
     };
     if !rechnen && !vergleich && !zeigen || quelle && rechnen {
-        return q("Soll ich berechnen, ein vorhandenes Ergebnis zeigen oder A und B vergleichen?");
+        return q(sp.t(
+            "Soll ich berechnen, ein vorhandenes Ergebnis zeigen oder A und B vergleichen?",
+            "Devo calcolare, mostrare un risultato disponibile o confrontare A e B?",
+        ));
     }
     let mut obj = json!({"vorgang":if vergleich{"vergleich"}else if rechnen{"rechnen"}else{"ergebnis"},"verfahren":VERFAHREN[v]});
     if !vergleich {
@@ -413,9 +522,10 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
         }
     }
     if !matches!(v, 2 | 3 | 4 | 12) && (hat(&["raum", "zone"]) || !zones.is_empty()) {
-        return q(
+        return q(sp.t(
             "Dieses Verfahren verwendet keinen einzelnen Raum. Welches Verfahren ist gemeint?",
-        );
+            "Questo metodo non riguarda un singolo locale. Quale metodo intendi?",
+        ));
     }
     if matches!(v, 2 | 3 | 4 | 12) {
         if fen
@@ -423,7 +533,10 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
                 .filter_map(|s| ziel(s))
                 .any(|id| fenster(p, id).is_err())
         {
-            return q("Welches Fenster ist gemeint? Bitte ein einzelnes Fenster markieren.");
+            return q(sp.t(
+                "Welches Fenster ist gemeint? Bitte ein einzelnes Fenster markieren.",
+                "Quale finestra intendi? Seleziona una sola finestra.",
+            ));
         }
         if let [z] = zones.as_slice() {
             obj["raum"] = json!(z.id)
@@ -434,7 +547,7 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
                     .is_some_and(|s| s.parse::<usize>().is_ok())
             })
         {
-            return q("Welcher Raum ist gemeint? Bitte einen eindeutigen Namen oder die Raumkennung angeben.");
+            return q(sp.t("Welcher Raum ist gemeint? Bitte einen eindeutigen Namen oder die Raumkennung angeben.","Quale locale intendi? Indica un nome univoco o il codice del locale."));
         } else if matches!(v, 3 | 4 | 12) && model.zones.len() > 1 {
             if let Some((f, _)) = p
                 .sel
@@ -444,12 +557,12 @@ pub(crate) fn lokal(p: &Plan, text: &str, gewaehlt: bool) -> Option<String> {
             {
                 obj["raum"] = json!(model.zones[f.from].id)
             } else {
-                return q("Für welchen Raum? Bitte die Raumkennung angeben oder „hier“ am einzeln ausgewählten Fenster verwenden.");
+                return q(sp.t("Für welchen Raum? Bitte die Raumkennung angeben oder „hier“ am einzeln ausgewählten Fenster verwenden.","Per quale locale? Indica il codice del locale o seleziona una sola finestra."));
             }
         }
     }
     if rechnen && (d.stand.quelle[i].trim().is_empty() || d.stand.ausgabe[i].trim().is_empty()) {
-        return q(&format!("Welche Quelle und Ausgabe gelten? Bitte zuerst „Bauphysik Variante {fall} Quelle … Ausgabe … als Annahme“ oder die Angaben im Fachformular ergänzen."));
+        return q(&fachtext!(sp,"Welche Quelle und Ausgabe gelten? Bitte zuerst „Bauphysik Variante {fall} Quelle … Ausgabe … als Annahme“ oder die Angaben im Fachformular ergänzen.","Quale fonte ed edizione valgono? Completa i dati della variante {fall} nel modulo."));
     }
-    Some(antwort(obj))
+    Some(antwort(sp, obj))
 }

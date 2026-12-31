@@ -10,8 +10,31 @@ impl Plan {
         if text.starts_with('{') && selected.is_some() {
             return false;
         }
-        let Some(answer) = physik::lokal(self, &text, selected.is_some()) else {
+        // An explicitly selected discipline is sufficient context for free
+        // language. Keep deterministic commands and pasted answers offline.
+        let direct = physik::lokal(self, &text, false);
+        let domain = selected.is_some()
+            || direct.is_some()
+            || matches!(grenze::vorab(None, &text), Some(grenze::Thema::Bauphysik));
+        if !domain {
             return false;
+        }
+        // Do not reinterpret a specific local clarification as permission
+        // to infer a missing unit, object, source or second operation.
+        let local = direct.is_some();
+        let probe =
+            std::env::args_os().any(|a| a == "--bp-feldvergleich" || a == "--bauphysikprobe");
+        let model = !probe
+            && !text.starts_with('{')
+            && !local
+            && matches!(
+                Einstellung::aus(&self.konto).weg(crate::lokal::available),
+                Ok(Weg::Lokal)
+            );
+        let answer = if model {
+            None
+        } else {
+            direct.or_else(|| physik::lokal(self, &text, true))
         };
         let kontext = self.agent_kontext();
         let a = &mut self.rahmen.agent;
@@ -24,11 +47,95 @@ impl Plan {
         });
         a.unten = true;
         self.prompt.clear();
-        if let Err(e) = self.fach_empfangen(&physik::AUFTRAG, Some(&text), &answer, None) {
+        let result = if model {
+            self.fach_starten(&physik::AUFTRAG, &text, c)
+        } else if let Some(answer) = answer {
+            self.fach_empfangen(&physik::AUFTRAG, Some(&text), &answer, None)
+        } else {
+            Err("Bitte einen einzelnen Bauphysikauftrag angeben.".into())
+        };
+        if let Err(e) = result {
+            self.fach_eingabe_zurueck(&text);
             self.rahmen.agent.sagen(Rolle::Fehler, e);
         }
         self.agent_abgleichen();
         true
+    }
+    // A follow-up never replaces a pending proposal and cannot commit it.
+    pub(in super::super) fn sommerfrage(&self, text: &str) -> bool {
+        let a = &self.rahmen.agent.fach;
+        if a.arbeitet() || a.gewaehlt.is_some_and(|f| f.name != physik::AUFTRAG.name) {
+            return false;
+        }
+        let lower = text.to_lowercase();
+        let words = lower
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|x| !x.is_empty())
+            .collect::<Vec<_>>();
+        let season = words
+            .iter()
+            .any(|w| matches!(*w, "sommer" | "sommerlich" | "estate"));
+        if !season
+            || !words.iter().any(|w| {
+                matches!(
+                    *w,
+                    "dann"
+                        | "damit"
+                        | "dadurch"
+                        | "passiert"
+                        | "ändert"
+                        | "folgen"
+                        | "bedeutet"
+                        | "effekt"
+                        | "effetti"
+                        | "cambia"
+                        | "succede"
+                )
+            })
+        {
+            return false;
+        }
+        if let Some(o) = &a.offen {
+            return o.fach.name == physik::AUFTRAG.name;
+        }
+        a.letzte
+            .as_ref()
+            .is_some_and(|o| o.fach.name == physik::AUFTRAG.name)
+            || a.gewaehlt.is_some()
+            || self.sel.is_some_and(|id| {
+                self.doc
+                    .items
+                    .iter()
+                    .any(|q| q.id == id && q.kind == crate::kern::Kind::Window)
+            })
+    }
+    pub(in super::super) fn sommerantwort(&mut self, text: &str) {
+        let a = &self.rahmen.agent.fach;
+        let stale = if a.offen.is_some() {
+            !self.fach_aktuell()
+        } else {
+            a.letzte
+                .as_ref()
+                .is_some_and(|x| x.fach.name == physik::AUFTRAG.name)
+                && self.fach_ruecknehmbar().is_none()
+        };
+        let antwort = if stale {
+            physik::sprache(self).t("Auswahl oder Planstand geändert. Welche aktuelle Öffnung soll ich untersuchen?","Selezione o piano modificato. Quale apertura attuale devo analizzare?").into()
+        } else {
+            physik::sommer(self, a.offen.as_ref().map(|o| o.json.as_str())).unwrap_or_else(|e| e)
+        };
+        let kontext = self.agent_kontext();
+        let a = &mut self.rahmen.agent;
+        a.verlauf.push(Eintrag {
+            rolle: Rolle::Nutzer,
+            text: text.into(),
+            kontext,
+            karte: None,
+        });
+        a.sagen(Rolle::Agent, antwort);
+        a.unten = true;
+        self.prompt.clear();
+        self.agent_abgleichen();
     }
     pub(crate) fn bauphysik_job(&mut self) -> (&mut Option<Box<physik::Rechnung>>, Context) {
         let fach = &mut self.rahmen.agent.fach;
