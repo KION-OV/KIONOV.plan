@@ -217,18 +217,20 @@ impl Wirkung {
     }
     /// Was der Satz nicht beziffern kann, je Grund einmal.
     pub fn hinweise(&self) -> Vec<String> {
-        let mut gruppen: [(&str, Vec<&str>); 5] = [
+        let mut gruppen: [(&str, Vec<&str>); 6] = [
             ("Rechnet noch", vec![]),
             ("Alter Stand", vec![]),
             ("Nicht gerechnet", vec![]),
             ("Ohne Vergleich, weil Angaben fehlen", vec![]),
             ("Weiterhin unvollständig", vec![]),
+            ("Preisbasis oder Bauphase prüfen", vec![]),
         ];
         for f in &self.vergleich.faecher {
             let ix = match &f.grund {
                 Some(Grund::Ausstehend(_)) => 0,
                 Some(Grund::Veraltet(_)) => 1,
                 Some(Grund::Fehler(_)) => 2,
+                Some(Grund::Preisbasis) => 5,
                 Some(Grund::Luecke(_)) => 3,
                 None if !f.gemeinsam_offen.is_empty() => 4,
                 None => continue,

@@ -63,7 +63,9 @@ fn zelle(s: &Spalte, bezug: Option<&Fachvergleich>, f: Fach, name: &str, einheit
     };
     let betrag = zahl::betrag(k.wert, einheit);
     let mut hinweis = (!s.offen.is_empty()).then(|| kurz(&s.offen));
-    if hinweis.is_none() && bezug.is_some_and(|b| matches!(b.grund, Some(Grund::Luecke(_)))) {
+    if let Some(b)=bezug.filter(|b|matches!(b.grund,Some(Grund::Preisbasis))){
+        hinweis=b.grundtext(["Vorher","Nachher"]);
+    } else if hinweis.is_none() && bezug.is_some_and(|b| matches!(b.grund, Some(Grund::Luecke(_)))) {
         hinweis = Some("Kein Vergleich: Im Bezug fehlen Angaben".into());
     }
     Zelle {

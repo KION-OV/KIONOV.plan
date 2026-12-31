@@ -262,7 +262,7 @@ fn check_shape(i: &Item) -> Result<(), String> {
 }
 
 // Öffnungen werden als geschlossene Intervalle entlang der Wandachse geprüft.
-fn interval(w: &Item, i: &Item) -> Result<(f64, f64), String> {
+pub(crate) fn interval(w: &Item, i: &Item) -> Result<(f64, f64), String> {
     if i.height < MIN_LEN || i.height + i.sill > w.height + EPS {
         return Err(format!(
             "Öffnung {} passt mit dieser Höhe und Brüstung nicht in Wand {}.",

@@ -569,6 +569,13 @@ impl Plan {
             ui.label(txt("Änderungen gelten zuerst nur für den Vorschlag."));
             return;
         }
+        if item.kind==Kind::Wall || item.kind.is_opening(){
+            ui.horizontal_wrapped(|ui|{
+                for (titel,aktion) in [("Folgen",Action::Impact),("Preisbasis",Action::Costs),("Varianten",Action::Entscheidungen)]{
+                    if ui.small_button(titel).clicked(){befehl=Some(Befehl::Aktion(aktion));}
+                }
+            });
+        }
         match befehl {
             Some(Befehl::Aktion(action)) => {
                 self.run_entry_action(action);
@@ -665,6 +672,8 @@ impl Plan {
                 }
                 if item.kind == Kind::Wall || item.kind.is_opening() {
                     punkt(ui, folgen, Befehl::Aktion(Action::Impact));
+                    punkt(ui,"Kosten und Preisabdeckung",Befehl::Aktion(Action::Costs));
+                    punkt(ui,"Folgen und Varianten",Befehl::Aktion(Action::Entscheidungen));
                 }
                 if item.kind == Kind::Wall {
                     ui.checkbox(&mut linked, "Wandanschlüsse mitziehen")
