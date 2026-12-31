@@ -1,8 +1,8 @@
 //! RECH-01 · Hülle und Anschlüsse als erste Verbraucher des Rechenstands.
 //!
 //! Das Rechenmodell zerlegt die bisherige Transmissionsrechnung `thermal` in
-//! Rechenschritte mit eigenen Eingaben. Die Reihenfolge der Summen bleibt
-//! dieselbe, daher sind die Ergebnisse bitgleich. Eine geänderte Dämmstärke
+//! Rechenschritte mit eigenen Eingaben. Beide Wege summieren nach stabilen
+//! Bauteilschlüsseln. Eine geänderte Dämmstärke
 //! betrifft nur ihre Variante, eine geänderte Raumtemperatur nur Gradstunden
 //! und Energie, ein geändertes Fenster nur Transmission und Öffnungsanschlüsse.
 use super::*;
@@ -12,14 +12,26 @@ use crate::rechnung::{
 use std::collections::{BTreeMap, BTreeSet};
 
 const REGEL: (&str, &str) = ("KIONOV.plan Entwurfsrechnung ohne Nachweis", SCHEMA);
-const TRANSMISSION: (&str, u32) = ("Hüllflächen und Leitwerte", 1);
+const TRANSMISSION: (&str, u32) = ("Hüllflächen und Leitwerte", 2);
 const VARIANTE: (&str, u32) = ("Außenwand mit Dämmvariante", 1);
 const GRADSTUNDEN: (&str, u32) = ("Gradstunden im Zeitfenster", 1);
 const ENERGIE: (&str, u32) = ("Transmissionsenergie", 1);
-const ANSCHLUSS: (&str, u32) = ("Anschlusslängen", 1);
+const ANSCHLUSS: (&str, u32) = ("Anschlusslängen", 2);
 const ANSCHLUSS_SUMME: (&str, u32) = ("Summe der Anschlusslängen", 1);
 
 pub(super) const VERFAHREN: &[Verfahren] = &[
+    // V1 aus früheren Studien verwendet nummerierte Eingaben. Die
+    // Summenfunktionen können auch diese archivierten Schlüssel lesen.
+    Verfahren {
+        name: TRANSMISSION.0,
+        version: 1,
+        rechne: transmission,
+    },
+    Verfahren {
+        name: ANSCHLUSS.0,
+        version: 1,
+        rechne: anschluesse,
+    },
     Verfahren {
         name: TRANSMISSION.0,
         version: TRANSMISSION.1,
@@ -55,11 +67,62 @@ pub(super) const VERFAHREN: &[Verfahren] = &[
 fn stand(data: &impl Serialize) -> String {
     hash(data)[..16].to_string()
 }
-fn objekt(token: &str, fallback: String) -> String {
-    if token.trim().is_empty() {
-        fallback
-    } else {
-        token.to_string()
+// Dieselbe feste Summenfolge auch für die Gegenrechnung. Wände können
+// mehrere Abschnitte haben, eine Öffnung mehrere Teilflächen.
+pub(super) fn abschnitt(f: &huelle::Face) -> String {
+    hash(&(&f.token, f.a, f.b))
+}
+pub(super) fn decke(m: &Model, d: &huelle::Deck) -> String {
+    hash(&(&m.zones[d.from].id, d.top))
+}
+
+pub(super) const FACH: &str = "analyse";
+
+pub(super) fn planmodell(d: &Doc, b: &Book) -> Model {
+    let mut m = Model::from_plan(d, b);
+    m.teilwaende_zuordnen();
+    m
+}
+
+/// Beim Bearbeiten und Öffnen nur die Eingaben vergleichen, nie rechnen.
+pub(super) fn abgleichen(stand: &mut Rechenstand, m: &Model, s: &Settings) -> Result<(), String> {
+    if stand.modell.schritte.is_empty() {
+        return Ok(());
+    }
+    match modell(m, s) {
+        Ok(neu) => {
+            stand.uebernehme(neu)?;
+        }
+        Err(grund) => {
+            // Die unabhängige Nutzung bleibt auch bei einer offenen Hülle prüfbar.
+            let mut neu = stand.modell.clone();
+            neu.eingaben
+                .retain(|k, _| !k.starts_with("nutzung/") && !k.starts_with("klima/"));
+            nutzung(&mut neu, s);
+            stand.uebernehme(neu)?;
+            for (k, e) in &mut stand.ergebnisse {
+                if k != "gradstunden" && e.lauf.is_some() {
+                    e.zustand = Zustand::Veraltet {
+                        ursachen: vec![grund.clone()],
+                    };
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn nachfuehren(d: &Doc, b: &mut Book) {
+    if !b.rechenstaende.enthaelt(FACH) {
+        return;
+    }
+    // Unbekannte Fassungen weder ersetzen noch als gültig ausgeben.
+    let Ok(mut stand) = Rechenstand::aus_projekt(b, FACH) else {
+        return;
+    };
+    let m = planmodell(d, b);
+    if abgleichen(&mut stand, &m, &b.analysis).is_ok() {
+        let _ = stand.auswahl_sichern(b, FACH);
     }
 }
 
@@ -71,12 +134,8 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
     let fixed = m.assigned_u()?;
     let mut r = Rechenmodell {
         fachmodell: Some(Herkunft {
-            objekt: format!("Modell {}", &m.fingerprint[..m.fingerprint.len().min(16)]),
-            stand: if m.revision.trim().is_empty() {
-                "ohne Planindex".into()
-            } else {
-                m.revision.clone()
-            },
+            objekt: m.projekt.clone(),
+            stand: format!("{} · {}", m.revision.trim(), m.fingerprint),
         }),
         ..Default::default()
     };
@@ -93,64 +152,85 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
     let wert = |k: usize, i: usize| s.groups[k].values.get(i).and_then(|v| v.number);
     let gruppe0 = !(fixed.is_empty() && s.check(0, true).is_err()) && doc_ok(0);
     let dokumentiert = |i: usize, art: Art| -> Option<Eingabe> {
-        let (name, unit, ..) = DATA[0].1[i];
+        let (_, unit, ..) = DATA[0].1[i];
+        let feld = [
+            "lambda",
+            "restwiderstand",
+            "daemmung_a",
+            "daemmung_b",
+            "u_fenster",
+            "u_tuer",
+            "u_boden",
+            "u_dach",
+        ][i];
         let v = wert(0, i).filter(|_| gruppe0)?;
         Some(Eingabe::neu(
             art,
             v,
             unit,
-            &format!("Eingaben/{}/{name}", DATA[0].0),
+            &format!("huelle/{feld}"),
             &quelle(0),
         ))
     };
-    let gebunden = |key: &str| -> Option<Eingabe> {
+    let gebunden = |key: &str, objekt: &str| -> Option<Eingabe> {
         let u = *fixed.get(key)?;
         let spec = m.parts.get(key)?;
         Some(
-            Eingabe::neu(Art::Kennwert, u, "W/(m²K)", key, &stand(spec)).mit_material(
+            Eingabe::neu(Art::Kennwert, u, "W/(m²K)", objekt, &stand(spec)).mit_material(
                 &spec.part.id,
                 &format!("{} · {}", spec.part.revision, stand(spec)),
             ),
         )
     };
     use crate::library::components::{deck, door, wall, window};
-    let mut n = 0usize;
-    let mut naechste = || {
-        n += 1;
-        format!("e{n:06}")
+    let tokens = m.trace.kennungen();
+    let token = |id: u32| {
+        tokens
+            .get(&id)
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("item/{id}"))
     };
     let mut pauschal = 0.;
     let mut wand = 0.;
     for f in m.faces.iter().filter(|f| f.to.is_none()) {
-        let k = naechste();
-        let quelle_f = objekt(&f.token, format!("item/{}", f.wall));
+        let teil = abschnitt(f);
+        let k = format!("e{teil}-aussenwand");
+        if r.eingaben.contains_key(&format!("{k}/wand")) {
+            return Err("Wandabschnitt nicht eindeutig. Zonen prüfen.".into());
+        }
+        let quelle_f = token(f.wall);
         let geo = stand(&(f.a, f.b, f.gross, f.opaque));
         r.eingabe(
             format!("{k}/wand"),
             Eingabe::neu(Art::Geometrie, f.opaque, "m²", &quelle_f, &geo),
         );
         wand += f.opaque;
-        match gebunden(&wall(f.wall, true)) {
+        match gebunden(&wall(f.wall, true), &quelle_f) {
             Some(u) => r.eingabe(format!("{k}/u"), u),
             None => pauschal += f.opaque,
         }
         for o in &f.openings {
-            let k = naechste();
+            let quelle_o = token(o.id);
+            let k = format!("e{teil}-fenster_tuer-{}", hash(&o.token));
+            if r.eingaben.contains_key(&format!("{k}/breite")) {
+                return Err("Öffnungsabschnitt nicht eindeutig. Zuordnung prüfen.".into());
+            }
             let glas = o.kind == crate::kern::Kind::Window;
             let geo = stand(&(o.a, o.b, o.sill, o.height));
             r.eingabe(
                 format!("{k}/{}", if glas { "fenster" } else { "tuer" }),
-                Eingabe::neu(
-                    Art::Geometrie,
-                    o.area,
-                    "m²",
-                    &objekt(&o.token, format!("item/{}", o.id)),
-                    &geo,
-                ),
+                Eingabe::neu(Art::Geometrie, o.area, "m²", &quelle_o, &geo),
             );
+            if let Some((_, item)) = m.trace.bauteil(&quelle_o) {
+                let breite = item.a.dist(item.b);
+                r.eingabe(
+                    format!("{k}/breite"),
+                    Eingabe::neu(Art::Geometrie, breite, "m", &quelle_o, &stand(&breite)),
+                );
+            }
             let key = if glas { window(o.id) } else { door(o.id) };
-            if let Some(u) =
-                gebunden(&key).or_else(|| dokumentiert(if glas { 4 } else { 5 }, Art::Kennwert))
+            if let Some(u) = gebunden(&key, &quelle_o)
+                .or_else(|| dokumentiert(if glas { 4 } else { 5 }, Art::Kennwert))
             {
                 r.eingabe(format!("{k}/u"), u);
             }
@@ -161,20 +241,31 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
         .iter()
         .filter(|d| d.to.is_none() && !d.junction)
     {
-        let k = naechste();
+        let k = format!("ez{}", decke(m, d));
         let z = &m.zones[d.from].id;
+        if r.eingaben.contains_key(&format!("{k}/boden"))
+            || r.eingaben.contains_key(&format!("{k}/dach"))
+        {
+            return Err("Deckenabschnitt nicht eindeutig. Raumzuordnung prüfen.".into());
+        }
         let seite = if d.top { "oben" } else { "unten" };
+        let objekt = if d.top && m.zones[d.from].floor + 1 == m.shell.levels.len() {
+            m.shell
+                .boundary
+                .insulated_roof
+                .as_ref()
+                .map(|id| format!("koerper/{id}"))
+        } else {
+            None
+        }
+        // Die Raumkennung kann alle Wandtoken der Kontur enthalten.
+        // Vollständig prüfen, ohne die Herkunft am Feldlimit abzuschneiden.
+        .unwrap_or_else(|| format!("zone/{}/{seite}", hash(z)));
         r.eingabe(
             format!("{k}/{}", if d.top { "dach" } else { "boden" }),
-            Eingabe::neu(
-                Art::Geometrie,
-                d.area,
-                "m²",
-                &format!("zone/{z}/{seite}"),
-                &stand(&d.area),
-            ),
+            Eingabe::neu(Art::Geometrie, d.area, "m²", &objekt, &stand(&d.area)),
         );
-        if let Some(u) = gebunden(&deck(z, None, d.top))
+        if let Some(u) = gebunden(&deck(z, None, d.top), &objekt)
             .or_else(|| dokumentiert(if d.top { 7 } else { 6 }, Art::Kennwert))
         {
             r.eingabe(format!("{k}/u"), u);
@@ -186,8 +277,8 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
             Art::Kennwert,
             fixed.len() as f64,
             "1",
-            "Bauteilbibliothek",
-            &stand(&m.parts),
+            "bibliothek/zuordnungen",
+            &stand(&fixed.len()),
         ),
     );
     let mut flaechen: Vec<String> = r.eingaben.keys().cloned().collect();
@@ -254,40 +345,7 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
             &[("mm", "mm"), ("u_wand", "W/(m²K)"), ("h", "W/K")],
         );
     }
-    // Nutzung und Klima.
-    for (k, i, key, art) in [
-        (1usize, 0usize, "nutzung/raumtemperatur", Art::Randbedingung),
-        (1, 1, "nutzung/stunden", Art::Annahme),
-        (2, 0, "klima/aussen", Art::Randbedingung),
-        (2, 1, "klima/tage", Art::Annahme),
-    ] {
-        if s.check(k, true).is_ok() {
-            if let Some(v) = wert(k, i) {
-                let (name, unit, ..) = DATA[k].1[i];
-                r.eingabe(
-                    key,
-                    Eingabe::neu(
-                        art,
-                        v,
-                        unit,
-                        &format!("Eingaben/{}/{name}", DATA[k].0),
-                        &quelle(k),
-                    ),
-                );
-            }
-        }
-    }
-    let gs: Vec<String> = [
-        "nutzung/raumtemperatur",
-        "nutzung/stunden",
-        "klima/aussen",
-        "klima/tage",
-    ]
-    .into_iter()
-    .filter(|k| r.eingaben.contains_key(*k))
-    .map(String::from)
-    .collect();
-    r.schritt("gradstunden", GRADSTUNDEN, REGEL, gs, &[("kh", "Kh")]);
+    nutzung(&mut r, s);
     for v in ["a", "b"] {
         r.schritt(
             &format!("energie_{v}"),
@@ -298,28 +356,53 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
         );
     }
     // Anschlüsse aus der gemeinsamen Bibliothek, getrennt nach Gruppe.
-    let mut zaehler = [0usize; 3];
+
     let mut gruppen: [Vec<String>; 3] = Default::default();
     for l in &m.joints.lines {
         let g = l.kind.group().clamp(1, 3) - 1;
-        zaehler[g] += 1;
+
         let art = serde_json::to_value(l.kind)
             .ok()
             .and_then(|v| v.as_str().map(String::from))
             .unwrap_or_else(|| "linie".into());
-        let key = format!("anschluss{}/{:04}/{art}", g + 1, zaehler[g]);
-        let quelle_l = if l.parts.is_empty() {
-            format!("Geschoss {} · {}", l.floor, l.kind.name(false))
-        } else {
-            l.parts.join(" / ")
+        // Bauteilschlüssel der Bibliothek auf die PLAN-Identität abbilden.
+        let teile: Vec<_> = l
+            .parts
+            .iter()
+            .map(|p| match p.split_once('-') {
+                Some(("W" | "I" | "F" | "T", id)) => {
+                    id.parse().map(&token).unwrap_or_else(|_| p.clone())
+                }
+                Some(("D" | "B" | "R", _)) => format!("decke/{}", hash(p)),
+                _ => p.clone(),
+            })
+            .collect();
+        let quelle = if g == 2 { teile.last() } else { teile.first() }
+            .cloned()
+            .unwrap_or_else(|| format!("storey/{}", m.shell.levels[l.floor].id));
+        let lage = (l.a, l.b);
+        let abschnitt = match l.kind {
+            crate::library::joints::Kind::Head
+            | crate::library::joints::Kind::DoorHead
+            | crate::library::joints::Kind::Sill
+            | crate::library::joints::Kind::Threshold => None,
+            _ => Some(lage),
         };
+        let key = format!("anschluss{}/{}/{art}", g + 1, hash(&(&teile, abschnitt)));
         r.eingabe(
             key.clone(),
-            Eingabe::neu(Art::Geometrie, l.metres, "m", &quelle_l, &stand(l)),
+            Eingabe::neu(
+                Art::Geometrie,
+                l.metres,
+                "m",
+                &quelle,
+                &stand(&(&teile, lage, l.angle)),
+            ),
         );
         gruppen[g].push(key);
     }
-    for (g, keys) in gruppen.into_iter().enumerate() {
+    for (g, mut keys) in gruppen.into_iter().enumerate() {
+        keys.sort();
         r.schritt(
             &format!("anschluesse_{}", g + 1),
             ANSCHLUSS,
@@ -338,13 +421,54 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
     Ok(r)
 }
 
+fn nutzung(r: &mut Rechenmodell, s: &Settings) {
+    // Nutzung und Klima.
+    for (k, i, key, art) in [
+        (1usize, 0usize, "nutzung/raumtemperatur", Art::Randbedingung),
+        (1, 1, "nutzung/stunden", Art::Annahme),
+        (2, 0, "klima/aussen", Art::Randbedingung),
+        (2, 1, "klima/tage", Art::Annahme),
+    ] {
+        if s.check(k, true).is_ok() {
+            if let Some(v) = s.groups[k].values.get(i).and_then(|v| v.number) {
+                let (_, unit, ..) = DATA[k].1[i];
+                r.eingabe(
+                    key,
+                    Eingabe::neu(
+                        art,
+                        v,
+                        unit,
+                        key,
+                        &format!(
+                            "{} · {}",
+                            s.groups[k].source.trim(),
+                            s.groups[k].version.trim()
+                        ),
+                    ),
+                );
+            }
+        }
+    }
+    let gs: Vec<String> = [
+        "nutzung/raumtemperatur",
+        "nutzung/stunden",
+        "klima/aussen",
+        "klima/tage",
+    ]
+    .into_iter()
+    .filter(|k| r.eingaben.contains_key(*k))
+    .map(String::from)
+    .collect();
+    r.schritt("gradstunden", GRADSTUNDEN, REGEL, gs, &[("kh", "Kh")]);
+}
+
 fn transmission(w: &Werte) -> Result<Ausgabe, String> {
     let (mut wand, mut tuer, mut fenster, mut boden, mut dach) = (0., 0., 0., 0., 0.);
     let (mut gebunden, mut pauschal, mut sonst) = (0., 0., 0.);
     let mut elemente = BTreeSet::new();
     for k in w.schluessel() {
         if let Some((e, art)) = k.split_once('/') {
-            if e.starts_with('e') && art != "u" {
+            if e.starts_with('e') && !matches!(art, "u" | "breite") {
                 elemente.insert((e.to_string(), art.to_string()));
             }
         }
@@ -487,7 +611,7 @@ pub(super) fn fortschreiben(
     s: &Settings,
 ) -> Result<BTreeSet<String>, String> {
     let betroffen = stand.uebernehme(modell(m, s)?)?;
-    stand.rechne(VERFAHREN)?;
+    stand.rechne_im_projekt(VERFAHREN)?;
     Ok(betroffen)
 }
 pub(super) fn frisch(m: &Model, s: &Settings) -> Result<Rechenstand, String> {

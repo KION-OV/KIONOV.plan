@@ -1,7 +1,7 @@
 //! Rechenstand mit Abhängigkeitsgraph, Laufprotokoll und Freigabe.
 use super::*;
 
-/// Obergrenze des Laufarchivs. Freigegebene Läufe werden zuletzt verdrängt.
+/// Obergrenze des Laufarchivs. Projektläufe und Freigaben bleiben erhalten.
 const ARCHIV: usize = 400;
 
 /// Ein abgeschlossener Lauf eines Rechenschritts. Er enthält alles, was für
@@ -40,6 +40,22 @@ impl Lauf {
             &self.zwischenwerte,
             &self.warnungen,
         ))
+    }
+    /// Der erste Beleg behält Revision und Freigabe. Die Projektkennung
+    /// dagegen gehört zum Vergleich, auch wenn sie nicht in die Lauf-ID eingeht.
+    pub(super) fn gleiche_rechnung(&self, neu: &Self) -> bool {
+        self.id == neu.id
+            && self.fachmodell.as_ref().map(|h| &h.objekt)
+                == neu.fachmodell.as_ref().map(|h| &h.objekt)
+            && self.schritt == neu.schritt
+            && self.methode == neu.methode
+            && self.regel == neu.regel
+            && self.eingaben == neu.eingaben
+            && self.eingabe_hash == neu.eingabe_hash
+            && self.programmversion == neu.programmversion
+            && self.werte == neu.werte
+            && self.zwischenwerte == neu.zwischenwerte
+            && self.warnungen == neu.warnungen
     }
     /// Unverändertes Protokoll? Prüft Eingaben, Prüfsumme und Kennung.
     pub fn pruefe(&self) -> R<()> {
@@ -170,6 +186,13 @@ impl Rechenstand {
                     ursachen.push(format!("{i} entfernt"));
                 }
             }
+            if let Zustand::Veraltet { ursachen: bisher } = &e.zustand {
+                for grund in bisher {
+                    if !ursachen.contains(grund) {
+                        ursachen.push(grund.clone());
+                    }
+                }
+            }
             ursachen.dedup();
             e.zustand = match &e.zustand {
                 Zustand::Gueltig | Zustand::Veraltet { .. } => Zustand::Veraltet { ursachen },
@@ -183,6 +206,13 @@ impl Rechenstand {
     /// Alle nicht gültigen Schritte in Abhängigkeitsreihenfolge rechnen.
     /// Liefert die neu gerechneten Schritte. Fehler bleiben je Schritt stehen.
     pub fn rechne(&mut self, verfahren: &[Verfahren]) -> R<Vec<String>> {
+        self.berechne(verfahren, false)
+    }
+    /// Historische Laufbezüge aus dem Projektjournal müssen auflösbar bleiben.
+    pub(crate) fn rechne_im_projekt(&mut self, verfahren: &[Verfahren]) -> R<Vec<String>> {
+        self.berechne(verfahren, true)
+    }
+    fn berechne(&mut self, verfahren: &[Verfahren], projekt: bool) -> R<Vec<String>> {
         let ordnung = self.modell.pruefe()?;
         let mut neu = Vec::new();
         for k in ordnung {
@@ -209,6 +239,12 @@ impl Rechenstand {
                     // Gleicher Lauf wie früher, etwa nach einer Rücknahme:
                     // Protokoll und Freigabe des Archivs gelten weiter.
                     if let Some(alt) = self.archiv.iter().find(|a| a.id == l.id) {
+                        if !alt.gleiche_rechnung(&l) {
+                            return Err(
+                                "Die Laufkennung gehört zu einem anderen Projekt oder Ergebnis."
+                                    .into(),
+                            );
+                        }
                         l = alt.clone();
                     } else {
                         self.archiv.push(l.clone());
@@ -220,7 +256,9 @@ impl Rechenstand {
                 Err(meldung) => e.zustand = Zustand::Fehler { meldung },
             }
         }
-        self.kuerze();
+        if !projekt {
+            self.kuerze();
+        }
         Ok(neu)
     }
     fn eingaben_fuer(&self, s: &Schritt) -> R<BTreeMap<String, Eingabe>> {
@@ -268,8 +306,8 @@ impl Rechenstand {
             let pos = self
                 .archiv
                 .iter()
-                .position(|l| l.freigabe.is_none() && !aktiv.contains(&l.id))
-                .unwrap_or(0);
+                .position(|l| l.freigabe.is_none() && !aktiv.contains(&l.id));
+            let Some(pos) = pos else { break };
             self.archiv.remove(pos);
         }
     }
@@ -335,8 +373,24 @@ impl Rechenstand {
                 }
                 l.pruefe()?;
             }
-            if e.zustand == Zustand::Gueltig && e.lauf.is_none() {
-                return Err(format!("Gültiges Ergebnis {k} ohne Lauf."));
+            if e.zustand == Zustand::Gueltig {
+                let l = e
+                    .lauf
+                    .as_ref()
+                    .ok_or_else(|| format!("Gültiges Ergebnis {k} ohne Lauf."))?;
+                let s = &self.modell.schritte[k];
+                if l.methode != s.methode
+                    || l.regel != s.regel
+                    || l.eingaben != self.eingaben_fuer(s)?
+                    || l.werte.len() != s.ergebnisse.len()
+                    || s.ergebnisse
+                        .iter()
+                        .any(|(n, u)| l.werte.get(n).is_none_or(|v| &v.1 != u))
+                {
+                    return Err(format!(
+                        "{k} passt nicht zu Eingaben, Vorstufen oder Verfahren."
+                    ));
+                }
             }
         }
         for l in &self.archiv {

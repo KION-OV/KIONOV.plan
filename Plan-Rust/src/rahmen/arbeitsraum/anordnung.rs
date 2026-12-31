@@ -208,7 +208,10 @@ impl Plan {
             self.analysis.liste_frei = f.raeume;
         } else if self.analysis.open && !self.analysis.pending() {
             if let Some((tab, raum)) = &f.analyse {
-                self.analysis.tab = (*tab).min(5);
+                self.analysis.tab = match *tab {
+                    0..=5 | crate::analyse::PROTOKOLL => *tab,
+                    _ => 0,
+                };
                 if let Some(id) = raum {
                     self.analysis.raum_waehlen(id);
                 }

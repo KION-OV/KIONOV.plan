@@ -161,6 +161,7 @@ impl BuildingModel {
         book.network = network;
         crate::raumdaten::reconcile(&self.doc, &self.book, &doc, &mut book);
         book.sync(&doc);
+        crate::analyse::nachfuehren(&doc, &mut book); // RECH-01
         let mut next = Self::new(&doc, &book)?;
         for (a, want) in changes {
             let got = next.at(a);

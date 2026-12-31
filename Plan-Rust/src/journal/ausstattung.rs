@@ -13,7 +13,7 @@ macro_rules! fields {
         enum Section { $($tag(Box<[$ty;2]>),)* }
         impl Section {
             fn changes(a:&Book,b:&Book)->Vec<Self>{
-                let Book { $($key:_,)* house:_, identity:_, sketches:_, solids:_, cuts:_, feet:_, walls:_, windows:_, profiles:_, history:_, releases:_, agent:_, tragwerksstand:_ } =a;
+                let Book { $($key:_,)* house:_, identity:_, sketches:_, solids:_, cuts:_, feet:_, walls:_, windows:_, profiles:_, history:_, releases:_, agent:_, tragwerksstand:_, rechenarchiv:_ } =a;
                 let mut out=vec![];
                 $(if a.$key!=b.$key{out.push(Self::$tag(Box::new([a.$key.clone(),b.$key.clone()])))})*
                 out
@@ -105,6 +105,7 @@ fields! {
     Rooms(rooms : crate::raumdaten::RoomBook) => "Raumbuch",
     Constraints(constraints : crate::bindungen::Constraints) => "Maßbindungen",
     Field(field : crate::baustelle::Field) => "Baustelle",
+    Rechenstand(rechenstaende : crate::rechnung::Ablage) => "Rechenstand",
     Analysis(analysis : crate::analyse::Settings) => "Analyse",
     Office(office : crate::buero::Office) => "Bürostandard",
     Costs(costs : crate::kosten::Costs) => "Kosten",

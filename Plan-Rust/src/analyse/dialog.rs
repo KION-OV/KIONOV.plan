@@ -3,6 +3,8 @@ mod anschluss;
 mod auswahl;
 mod fachbereich;
 mod planbild;
+mod protokoll;
+pub(crate) const PROTOKOLL: usize = 7;
 const BAUPHYSIK: usize = 6;
 use crate::{
     app::{bold, sem, txt, EDGE, NAVY, PAPER, RED, SOFT, SUB, TEAL, WHITE},
@@ -34,6 +36,9 @@ pub struct Editor {
     /// RECH-01. Bleibt über mehrere Rechnungen erhalten, damit nur abhängige
     /// Ergebnisse neu entstehen und frühere Läufe im Archiv bleiben.
     stand: crate::rechnung::Rechenstand,
+    berechnet: bool,
+    gesperrt: Option<String>,
+    protokoll: protokoll::Ansicht,
     review: folgen::Review,
     message: String,
     error: String,
@@ -46,14 +51,27 @@ impl Editor {
         self
                 .base
                 .as_ref()
-                .is_some_and(|(_, b)| self.draft != b.analysis)
+                .is_some_and(|(_, b)| self.berechnet || self.draft != b.analysis)
     }
     pub(super) fn start(d: &Doc, b: &Book) -> Self {
-        let model = Model::from_plan(d, b);
+        let model = rechenstand::planmodell(d,b);
         let draft = b.analysis.clone();
-        let run = draft
-            .current(&model)
-            .then(|| Run::new(&model, &draft, d, b));
+        let geladen = crate::rechnung::Rechenstand::aus_projekt(b,rechenstand::FACH)
+            .and_then(|mut stand| {
+                rechenstand::abgleichen(&mut stand,&model,&draft)?;
+                Ok(stand)
+            });
+        let gesperrt = geladen.as_ref().err().cloned();
+        let stand = geladen.unwrap_or_default();
+        let run = draft.current(&model).then(|| {
+            if let Some(grund) = &gesperrt {
+                Run::mit_stand(&model,&draft,d,b,Err(grund.clone()))
+            } else if stand.ergebnisse.is_empty() {
+                Run::new(&model,&draft,d,b)
+            } else {
+                Run::mit_stand(&model,&draft,d,b,Ok(stand.clone()))
+            }
+        });
         let floor = b.index();
         let choice = model
             .zones
@@ -66,6 +84,8 @@ impl Editor {
             floor,
             choice,
             draft,
+            stand,
+            gesperrt,
             model,
             run,
             ..Self::default()
@@ -79,14 +99,19 @@ impl Editor {
     pub(super) fn calculate(&mut self) -> Result<(), String> {
         self.draft.validate()?;
         let (d, b) = self.base.as_ref().ok_or("Kein Modell geladen.")?;
-        let mut run = Run::new(&self.model, &self.draft, d, b);
-        run.rechenstand = rechenstand::fortschreiben(&mut self.stand, &self.model, &self.draft)
-            .map(|_| self.stand.clone());
+        if let Some(grund) = &self.gesperrt { return Err(grund.clone()); }
+        let status = rechenstand::fortschreiben(&mut self.stand, &self.model, &self.draft);
+        if status.is_err() {
+            rechenstand::abgleichen(&mut self.stand, &self.model, &self.draft)?;
+        }
+        self.berechnet |= status.is_ok();
+        let run = Run::mit_stand(&self.model, &self.draft, d, b,status.map(|_|self.stand.clone()));
+        self.protokoll = Default::default();
         self.draft.history = b.analysis.history.clone();
         self.draft.mark(&self.model);
         self.run = Some(run);
         self.message.clear();
-        self.error.clear();
+        self.error = self.run.as_ref().and_then(|r| r.rechenstand.as_ref().err()).cloned().unwrap_or_default();
         Ok(())
     }
     pub(super) fn apply(&self, p: &mut Plan) -> Result<(), String> {
@@ -97,6 +122,9 @@ impl Editor {
         self.draft.validate()?;
         let mut b = p.book.clone();
         b.analysis = self.draft.clone();
+        if self.berechnet {
+            self.stand.ins_projekt(&mut b,rechenstand::FACH)?;
+        }
         p.try_commit_all(p.doc.clone(), b, false)?;
         Ok(())
     }
@@ -126,6 +154,7 @@ impl Editor {
         Ok("Analysemodell lokal gespeichert.".into())
     }
     fn hint(&self) -> (&str, Color32) {
+        if let Some(grund) = &self.gesperrt { return (grund,RED); }
         if !self.error.is_empty() {
             return (&self.error, RED);
         }
@@ -134,7 +163,7 @@ impl Editor {
         }
         if !self.draft.model_hash.is_empty() && !self.draft.current(&self.model) {
             return (
-                "Ergebnis veraltet. Modell oder Eingaben wurden geändert. Bitte neu berechnen.",
+                "Studie veraltet. Unter Rechenstand stehen die betroffenen Werte und Ursachen.",
                 RED,
             );
         }
@@ -902,6 +931,16 @@ fn output(ui: &mut Ui, e: &mut Editor, h: f32) {
     }
 }
 impl Plan {
+    pub(crate) fn analyse_abgleichen(&mut self) {
+        if self.analysis.open && !self.analysis.pending() {
+            let tab = self.analysis.tab;
+            let schritt = self.analysis.protokoll.schritt.clone();
+            *self.analysis = Editor::start(&self.doc, &self.book);
+            self.analysis.tab = tab;
+            self.analysis.protokoll.schritt = schritt;
+        }
+    }
+
     pub fn open_analysis(&mut self) {
         if self.analysis.fach.is_some() {
             self.analysis.open=true;
@@ -950,7 +989,7 @@ impl Plan {
                 }
             });
             ui.horizontal_wrapped(|ui|{
-                for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse","Bauphysik"].iter().enumerate(){
+                for (i,t) in ["Zonen","Hülle und Nutzung","Sonnenlicht","Luft und Wasser","Änderungen","Anschlüsse","Bauphysik","Rechenstand"].iter().enumerate(){
                     if ui.add_enabled(e.fach.is_none() || i == BAUPHYSIK, SelectableLabel::new(e.tab == i, *t))
                         .on_disabled_hover_text("Zuerst die Bauphysik übernehmen oder verwerfen.")
                         .clicked()
@@ -987,7 +1026,7 @@ impl Plan {
                 if w>=850. {
                     ui.label(txt(format!("Modell {} · {} Zonen",&e.model.fingerprint[..8],e.model.zones.len())));
                 }else{
-                    ui.toggle_value(&mut e.eingaben_klein,"Eigenschaften");
+                    ui.toggle_value(&mut e.eingaben_klein,if e.tab == PROTOKOLL { "Details" } else { "Eigenschaften" });
                 }
                 if !e.model.gaps.is_empty(){ui.label(bold(format!("{} offen",e.model.gaps.len()),12.).color(RED));}
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
@@ -999,12 +1038,13 @@ impl Plan {
                         }else if ui.add_enabled((1..=24).contains(&e.review.list.rows.len()),Button::new("Lokal priorisieren")).on_hover_text("Lokaler Agent ordnet bis zu 24 Änderungen. Keine Modelländerung.").clicked(){
                             e.review.start(c,self);
                         }
-                    }else if ui.button("Beispieldaten einsetzen").on_hover_text("Ersetzt alle Eingaben im Entwurf. Das Gebäudemodell bleibt unverändert.").clicked(){
+                    }else if e.tab!=PROTOKOLL && ui.button("Beispieldaten einsetzen").on_hover_text("Ersetzt alle Eingaben im Entwurf. Das Gebäudemodell bleibt unverändert.").clicked(){
                         let sample=Settings::example();e.draft.groups=sample.groups;e.draft.date=sample.date;e.error.clear();e.message.clear();if e.tab==0{e.tab=1;}
                     }
                     if ui.button("Zurücksetzen").on_hover_text("Eingaben auf den bestätigten Stand zurücksetzen").clicked(){*e=Editor::start(&self.doc,&self.book);}
                 });
             });
+            if e.tab == PROTOKOLL { e.vorschau(); }
             ui.add_space(6.);
             ui.horizontal_top(|ui|{
                 for right in [false,true]{
@@ -1015,7 +1055,9 @@ impl Plan {
                     ui.allocate_ui_with_layout(vec2(width,h),Layout::top_down(Align::Min),|ui|{
                         ScrollArea::vertical().id_salt(("studie",e.tab,right,if e.tab==0 && right {Some(e.choice)}else{None})).max_height(h).auto_shrink([false,false]).show(ui,|ui|{
                             ui.set_width(width-20.);
-                            if right{
+                            if e.tab == PROTOKOLL {
+                                if right { e.details(ui,self); } else { e.protokoll_liste(ui,w); }
+                            } else if right{
                                 if e.tab==1{
                                     ui.label(bold("Eingaben · gesamtes Gebäude",15.).color(TEAL));
                                     ui.label(txt("Werte und Quelle eintragen, dann berechnen. Übernehmen schreibt den Entwurf ins Projekt."));
@@ -1053,7 +1095,7 @@ impl Plan {
             ui.horizontal(|ui|{
                 if e.tab==1{
                     if ui.add_enabled(!e.pending(),Button::new("Bauteilbibliothek")).on_disabled_hover_text("Zuerst die Eingaben übernehmen oder verwerfen.").clicked(){parts=true;}
-                }else{ui.label(txt("Entwurfsrechnung · kein Nachweis"));}
+                }else if w>=850.{ui.label(txt("Entwurfsrechnung · kein Nachweis"));}
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
                     apply=ui.add_enabled_ui(e.pending(),|ui|button(ui,134.,"Übernehmen",true)).inner.clicked();
                     if button(ui,125.,"Berechnen",false).clicked(){if let Err(msg)=e.calculate(){e.error=msg;}}
@@ -1157,7 +1199,7 @@ fn junction_inputs(ui:&mut Ui,e:&mut Editor,p:&Plan){
     if *b!=old{
         if let Some((d,prior))=&e.base{
             let mut book=prior.clone();book.analysis=e.draft.clone();
-            e.model=Model::from_plan(d,&book);e.run=None;e.error.clear();e.message.clear();
+            e.model=rechenstand::planmodell(d,&book);e.run=None;e.error.clear();e.message.clear();
         }
     }
 }

@@ -11,11 +11,12 @@
 //! Das Modul rechnet nichts Fachliches. Die Fachverfahren liegen bei den
 //! Verbrauchern, etwa in `analyse::rechenstand`. Der Hygrothermik-Solver ist
 //! nicht angebunden.
-// Freigabe, Wiederholung und Vergleich nutzt die Oberfläche noch nicht.
 #![cfg_attr(not(test), allow(dead_code))]
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod ablage;
+pub(crate) use ablage::Ablage;
 mod stand;
 #[cfg(test)]
 mod tests;
@@ -34,6 +35,7 @@ pub(crate) const PROGRAMMVERSION: &str = concat!("KIONOV.plan ", env!("CARGO_PKG
 pub(crate) const EINHEITEN: &[&str] = &[
     "1", "m", "mm", "m²", "m³", "W/(m·K)", "m²K/W", "W/(m²K)", "W/K", "°C", "K", "Kh", "h", "h/d",
     "d", "min", "°", "kWh", "kg/m³", "mm²/s", "%", "Pa",
+    "kN", "kNm", "kN/m", "kN/m²", "kNm/m", "kN/m³", // Tragwerk
     // Elektro, Lüftung, Trinkwasser und Regenwasser
     "W", "VA", "V", "A", "m³/h", "1/h", "m/s", "l/s", "l/(s·ha)", "Pa/m",
     "mm²", // ELT-05
