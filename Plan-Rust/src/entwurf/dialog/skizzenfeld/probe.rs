@@ -3,6 +3,7 @@
 use super::*;
 use crate::{entwurf::kontrollmass::Wahl, modellkern};
 use std::path::PathBuf;
+mod verbindung;
 
 impl Plan {
     pub(crate) const SKIZZENBILDER: [&'static str; 24] = [
@@ -32,11 +33,16 @@ impl Plan {
         "Diele-Modell",
     ];
 
+    fn probe_mit_innentuer() -> bool {
+        std::env::var_os("PLAN_TEST_SKIZZEN_ZUGANG").is_some_and(|v| v == "1")
+    }
     fn probe_mit_massketten() -> bool {
         std::env::var_os("PLAN_TEST_SKIZZEN_MASSE").is_some_and(|v| v == "1")
     }
     pub(crate) fn skizzenbilder() -> &'static [&'static str] {
-        if Self::probe_mit_massketten() {
+        if Self::probe_mit_innentuer() {
+            &["Zugang-Erkennung", "Zugang-Vorschlag", "Zugang-Alternative", "Zugang-Raumbuch", "Zugang-Projekt"]
+        } else if Self::probe_mit_massketten() {
             &[
                 "Eckraum-Summe",
                 "Eckraum-Masse",
@@ -67,6 +73,9 @@ impl Plan {
         );
         if n == 0 {
             std::fs::create_dir(&ziel).map_err(|e| e.to_string())?;
+        }
+        if Self::probe_mit_innentuer() {
+            return self.bild_zugang(n, &ziel);
         }
         if Self::probe_mit_massketten() {
             return self.bild_eckraum(n, &eingang, &ziel);

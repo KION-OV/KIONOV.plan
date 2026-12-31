@@ -7,6 +7,7 @@ use freiraum::Feld;
 
 struct Abschnitt {
     wand: usize,
+    id: u32,
     mitte: f64,
     pixel: f64,
     laenge: f64,
@@ -28,14 +29,28 @@ pub(super) fn frei(d: &Doc) -> bool {
     true
 }
 
-pub(super) fn verbinden(
-    s: &mut Sketch,
+mod ergaenzen;
+
+enum Aufgabe<'a> {
+    Aufteilen,
+    Ergaenzen(&'a Doc),
+}
+struct Auswahl {
+    optionen: Vec<Abschnitt>,
+    eingang: Vec<usize>,
+    belegt: Vec<Feld>,
+}
+
+/// Im Vorschaufenster enthält das Geschoss auch Bauteile aus dem Bestand.
+/// Nur neu gezeichnete Innenwände dürfen eine zusätzliche Tür erhalten.
+fn orte(
+    s: &Sketch,
     v: &Vorlage,
     d: &Doc,
     r: &[crate::raeume::Raum],
-    kosten: &[f64],
     breite: f64,
-) -> R<f64> {
+    aufgabe: Aufgabe<'_>,
+) -> R<Auswahl> {
     let n = s.lines.ring.len();
     let mut optionen = Vec::new();
     let room = |p: Pt| {
@@ -49,7 +64,7 @@ pub(super) fn verbinden(
     let mut belegt = Vec::<Feld>::new();
     for t in d.items.iter().filter(|w| w.kind == Kind::Door) {
         let feld = Feld::bestand(t);
-        if !feld.frei(d, t.host) {
+        if matches!(aufgabe, Aufgabe::Aufteilen) && !feld.frei(d, t.host) {
             return Err("Eine Wand liegt vor der vorhandenen Tür.".into());
         }
         belegt.push(feld);
@@ -64,6 +79,21 @@ pub(super) fn verbinden(
         if laenge < breite {
             continue;
         }
+        let host = n + j;
+        let id = match aufgabe {
+            Aufgabe::Aufteilen => host as u32 + 1,
+            Aufgabe::Ergaenzen(alt) => {
+                let mut passende = d
+                    .items
+                    .iter()
+                    .filter(|w| w.kind == Kind::Wall && w.a.dist(a) < 1e-6 && w.b.dist(b) < 1e-6);
+                let Some(w) = passende.next() else { continue };
+                if passende.next().is_some() || alt.items.iter().any(|o| o.id == w.id) {
+                    continue;
+                }
+                w.id
+            }
+        };
         let mut trennung = vec![0., 1.];
         for &p in s.lines.inside.iter().flatten() {
             let q = v.world(p);
@@ -82,7 +112,6 @@ pub(super) fn verbinden(
             // letzten freien Position testen. Die übrigen Wände können
             // vor einer Laibung näher als eine Flügelbreite liegen.
             let halb = (b - a) * (breite * 0.5 / laenge);
-            let host = n + j;
             let mitte = (grenzen[1] + grenzen[0]) * 0.5;
             let platz_frei = (platz - breite - s.widths[1] - 0.12) * 0.5;
             let schritte = (platz_frei / 0.12).ceil().clamp(1., 16.) as i32;
@@ -94,20 +123,18 @@ pub(super) fn verbinden(
                 let randfrei = [p - halb, p + halb].into_iter().all(|q| {
                     d.items
                         .iter()
-                        .filter(|o| o.kind == Kind::Wall && o.id != host as u32 + 1)
+                        .filter(|o| o.kind == Kind::Wall && o.id != id)
                         .all(|o| quelle::distance(q, o.a, o.b) >= o.thick * 0.5 + 0.06 - 1e-7)
                 });
                 let feld = Feld::beide(p, halb);
-                if !randfrei
-                    || !feld.frei(d, host as u32 + 1)
-                    || !belegt.iter().all(|&q| feld.getrennt(q))
-                {
+                if !randfrei || !feld.frei(d, id) || !belegt.iter().all(|&q| feld.getrennt(q)) {
                     continue;
                 }
                 let seiten = room(p);
                 let &[l, r] = seiten.as_slice() else { continue };
                 optionen.push(Abschnitt {
                     wand: host,
+                    id,
                     mitte: stelle,
                     pixel: breite / s.wandmass(paar)?,
                     laenge: platz,
@@ -118,6 +145,26 @@ pub(super) fn verbinden(
             }
         }
     }
+    Ok(Auswahl {
+        optionen,
+        eingang,
+        belegt,
+    })
+}
+
+pub(super) fn verbinden(
+    s: &mut Sketch,
+    v: &Vorlage,
+    d: &Doc,
+    r: &[crate::raeume::Raum],
+    kosten: &[f64],
+    breite: f64,
+) -> R<f64> {
+    let Auswahl {
+        optionen,
+        eingang,
+        mut belegt,
+    } = orte(s, v, d, r, breite, Aufgabe::Aufteilen)?;
     // Einen Weg vom Zugang aufbauen. Wohnräume sind als Verteiler günstiger
     // als Schlafräume oder Bäder. Ohne Außentür bleibt die Zugangsfrage offen.
     let wurzel = eingang

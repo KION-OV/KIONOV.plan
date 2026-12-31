@@ -90,3 +90,17 @@ pub(in crate::entwurf) fn wege(d: &Doc, raeume: &[Raum]) -> Vec<Weg> {
     }
     ergebnis
 }
+
+/// Eine zusätzliche Innentür als Entwurfsidee. Der ursprüngliche
+/// Erkennungsbefund bleibt bis zur ausdrücklichen Auswahl unverändert.
+#[derive(Clone, Debug)]
+pub(in crate::entwurf) struct Tuerort {
+    pub(in crate::entwurf) schnitt: (usize, f64, f64, bool),
+    pub(in crate::entwurf) von: usize,
+    pub(in crate::entwurf) nach: usize,
+    pub(in crate::entwurf) zusaetzlich: usize,
+    pub(in crate::entwurf) laengster: usize,
+    pub(in crate::entwurf) summe: usize,
+    /// Band, freies Türende in geschlossener und geöffneter Lage.
+    pub(in crate::entwurf) fluegel: [crate::kern::Pt; 3],
+}

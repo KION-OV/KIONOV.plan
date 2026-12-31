@@ -97,6 +97,44 @@ fn pruefen(quelle: &Path, fall: &Blatt) -> R<(usize, usize, usize)> {
         .into_iter()
         .filter(|art| *art != zugang::Verbindung::Zugang)
         .count();
+    if offen > 0 {
+        // Der Befund bleibt ein Befund. Nur in einer gesonderten Kopie
+        // eine vorgeschlagene, in der Zeichnung fehlende Verbindung prüfen.
+        let s = &pad.state.0;
+        let namen = vec![""; raeume.len()];
+        let orte = s.innentueren(&p.doc, &Doc::default(), &raeume, &namen, 0.9)?;
+        let t = orte.first().ok_or("Zusätzliche Verbindung fehlt.")?;
+        let mut neu = s.clone();
+        neu.lines.cuts.push(t.schnitt);
+        let original = p.doc.clone();
+        if !p.apply_step(false)? || !p.doc.items.is_empty() {
+            return Err("Rücknahme des Ausgangsstands prüfen.".into());
+        }
+        let b = neu.prepare(&p, None, None)?;
+        if !p.apply_step(true)? || p.doc != original {
+            return Err("Wiederholung des Ausgangsstands prüfen.".into());
+        }
+        let nach = crate::raeume::erkennen(&b.doc);
+        if t.zusaetzlich != offen
+            || t.laengster != 4
+            || b.doc.items.len() != p.doc.items.len() + 1
+            || nach.len() != raeume.len()
+            || zugang::verbindungen(&b.doc, &nach)
+                .iter()
+                .any(|a| *a != zugang::Verbindung::Zugang)
+            || raeume
+                .iter()
+                .zip(&nach)
+                .any(|(a, b)| (a.flaeche - b.flaeche).abs() > 1e-6)
+        {
+            return Err("Raumaufteilung und Innentür vergleichen.".into());
+        }
+        println!(
+            "Ergänzung separat · {} Orte · {} weitere Räume erreichbar",
+            orte.len(),
+            t.zusaetzlich
+        );
+    }
     Ok((raeume.len(), tueren, offen))
 }
 
@@ -130,7 +168,7 @@ fn handzeichnungen_aus_dem_archiv_ins_modell() {
     }
     println!("{} Zeichnungen · {auswahl} mit Auswahl · {zimmer} Räume · {tueren} Türen · {unklar} Zugänge offen", alle.len());
     assert!(fehler.is_empty(), "{}", fehler.join("\n"));
-    assert_eq!((zimmer, auswahl), (204, 3));
+    assert_eq!((zimmer, auswahl, tueren, unklar), (204, 3, 223, 9));
 }
 
 #[test]

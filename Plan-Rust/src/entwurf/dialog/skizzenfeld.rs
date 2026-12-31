@@ -24,6 +24,7 @@ mod raumliste;
 mod raumplan;
 mod rechteck;
 mod stellen;
+mod zugangswahl;
 mod wunsch;
 // Skizze, sichtbarer Ausschnitt und dazugehöriges Original bilden
 // auch beim Zurückgehen über einen Bildwechsel einen gemeinsamen Stand.
@@ -76,6 +77,7 @@ pub(super) struct Pad {
     varianten: Option<aufteilungen::Vergleich>,
     hilfe: wunsch::Hilfe,
     bilanz: Option<raumplan::Bilanz>,
+    tuerwahl: Option<zugangswahl::Auswahl>,
     blatt: ausschnitt::Ausschnitt,
     ausstattung: einrichtung::Ausstattung,
 }
@@ -89,6 +91,7 @@ impl Pad {
             || self.spur.take().is_some()
             || self.rechteck.take().is_some()
             || self.masseingabe.take().is_some()
+            || self.tuerwahl.take().is_some()
         {
             return true;
         }
@@ -251,6 +254,9 @@ impl Pad {
     }
 
     fn uebernehmen(&mut self, p: &mut Plan) -> R<()> {
+        if self.tuerwahl.is_some() {
+            return Err("Die neue Innentür zuerst prüfen oder verwerfen.".into());
+        }
         if self.ausstattung.laeuft() {
             return Err("Die Einrichtung läuft noch. Ergebnis abwarten oder abbrechen.".into());
         }
@@ -287,6 +293,7 @@ impl Pad {
         self.tool = tool;
     }
     fn record(&mut self, before: State) {
+        self.tuerwahl = None;
         self.teilung.ersetzen = false;
         self.bilanz = None;
         if self.past.len() >= 40 {
@@ -297,6 +304,7 @@ impl Pad {
         self.preview = None;
     }
     fn history(&mut self, redo: bool) {
+        self.tuerwahl = None;
         self.teilung.ersetzen = false;
         self.bilanz = None;
         let (from, to) = if redo {
@@ -322,6 +330,7 @@ impl Pad {
         self.spur = None;
         self.rechteck = None;
         self.masseingabe = None;
+        self.tuerwahl = None;
         self.bilanz = None;
         self.blatt = Default::default();
         self.folge = false;
@@ -385,7 +394,7 @@ impl Pad {
         );
         fuss.spacing_mut().item_spacing.y = 6.;
         let result = egui::ScrollArea::vertical()
-            .id_salt(("Handskizze", vorschau, self.gebunden(), self.folge, self.masseingabe.is_some()))
+            .id_salt(("Handskizze", vorschau, self.gebunden(), self.folge, self.masseingabe.is_some(), self.tuerwahl.is_some()))
             .max_height((unten.top() - platz.top() - 4.).max(1.))
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -412,6 +421,7 @@ impl Pad {
         ui.label(bold("Handskizze", 18.));
         if let Some(b) = self.preview.as_mut() {
             if b.epoch != p.revision.epoch() {
+                self.tuerwahl = None;
                 self.preview = None;
                 self.ausstattung = Default::default();
                 self.bilanz = None;
@@ -422,6 +432,10 @@ impl Pad {
             }
         } else {
             self.ausstattung = Default::default();
+            self.tuerwahl = None;
+        }
+        if self.tuer_zeigen(ui, fuss, p, plot.as_ref())? {
+            return Ok(false);
         }
         if self.arbeit.is_some() {
             self.fortsetzen(ui, p, plot.as_ref())?;
@@ -471,6 +485,17 @@ impl Pad {
                 .bilanz
                 .get_or_insert_with(|| raumplan::Bilanz::neu(&self.state.0, plan, &built.book, ix));
             bilanz.kopf(ui, &built.book.level_name(ix));
+            if !self.state.0.room
+                && !self.state.0.innen
+                && !self.state.0.lines.inside.is_empty()
+                && bilanz.getrennt()
+                && ui.button("Innentür vorschlagen …")
+                    .on_hover_text("Eine neue Verbindung zwischen Raumgruppen prüfen. Bereits gezeichnete Türen bleiben erhalten.")
+                    .clicked()
+            {
+                self.tuer_suchen(p, self.teilung.innentuer.unwrap_or(0.90))?;
+                return Ok(false);
+            }
             ui.label(format!(
                 "Neu · {} Wände und {} Öffnungen",
                 plan.items
@@ -1275,6 +1300,9 @@ impl Pad {
         }
         for k in s.kontrollpunkte.windows(2) {
             painter.line_segment([pos(k[0]), pos(k[1])], Stroke::new(1.6_f32, blau));
+        }
+        if let (Some(w), Ok(v)) = (&self.tuerwahl, s.placement()) {
+            w.zeichnen(&painter, |p| pos(v.bildpunkt(p)), &mut texte);
         }
         texte.zeichnen(&painter);
         self.kanten_zeigen(&painter, pos);

@@ -231,6 +231,11 @@ impl Bilanz {
         Self { raeume, schmal }
     }
 
+    pub(super) fn getrennt(&self) -> bool {
+        self.raeume.iter().any(|r| r.weg.art == Verbindung::Zugang)
+            && self.raeume.iter().any(|r| r.weg.art != Verbindung::Zugang)
+    }
+
     pub(super) fn stempel(&self) -> impl Iterator<Item = (Pt, &str, f64)> {
         self.raeume
             .iter()
