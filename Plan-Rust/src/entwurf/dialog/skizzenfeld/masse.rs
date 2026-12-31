@@ -38,7 +38,7 @@ impl Pad {
         let mass = s.scale();
         match &mass {
             Ok(f) => {
-                ui.small(format!("Bezug · {:.2} mm je Bildpunkt", 1000. * f));
+                ui.small(format!("Bezug · {:.2} mm je Bildpunkt", 1000. * f).replace('.', ","));
             }
             Err(e) => {
                 ui.small(e.as_str());
@@ -85,11 +85,16 @@ impl Pad {
                     let Ok(f)=mass.as_ref().copied() else {return};
                     let roh=k.skizze(f);
                     let d=roh-k.laenge;
-                    ui.label(format!("Im Bild {roh:.3} m · Abweichung {:+.1} mm ({:+.1} %)",d*1000.,100.*d/k.laenge));
+                    let bild = format!("Im Bild {roh:.3} m").replace('.', ",");
+                    let differenz = format!("Abweichung {:+.1} mm ({:+.1} %)", d*1000., 100.*d/k.laenge).replace('.', ",");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(bild);
+                        ui.label(bold(&differenz, 14.));
+                    });
                     ui.radio_value(&mut s.wahl,Some(Wahl::NurBezug),"Nur das Bezugsmaß verwenden");
                     match k.streckung(f) {
                         Ok(q)=>{
-                            ui.radio_value(&mut s.wahl,Some(Wahl::QuerAnpassen),format!("Quer um {:+.2} % anpassen",(q-1.)*100.));
+                            ui.radio_value(&mut s.wahl,Some(Wahl::QuerAnpassen),format!("Quer um {:+.2} % anpassen",(q-1.)*100.).replace('.', ","));
                             ui.small("Die Korrektur wirkt rechtwinklig zum Bezug auf Wände, Öffnungen und Bild. Die Originaldatei bleibt unverändert.");
                         }
                         Err(e)=>{ui.small(e);}

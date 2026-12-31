@@ -661,11 +661,30 @@ impl Studio {
                 return;
             }
         }
+        let skizzieren = self.mode == Mode::Sketch && !self.classic && !recording && !busy;
+        let breite = if narrow {
+            288.
+        } else if skizzieren {
+            (c.screen_rect().width() * 0.21).clamp(354., 476.)
+        } else {
+            354.
+        };
         egui::SidePanel::right("Konzeptwerte")
             .resizable(false)
-            .exact_width(if narrow { 288. } else { 354. })
+            .exact_width(breite)
             .frame(egui::Frame::NONE.fill(WHITE).inner_margin(14.))
             .show(c, |ui| {
+                if skizzieren {
+                    if ui.input(|i| i.pointer.any_pressed()) {
+                        self.error.clear();
+                    }
+                    match self.pad.controls(ui, p, &mut self.plot) {
+                        Ok(true) => self.open = false,
+                        Err(e) => self.error = e,
+                        Ok(false) => {}
+                    }
+                    return;
+                }
                 egui::ScrollArea::vertical()
                     .id_salt(("EntwurfScroll",self.pad.gebunden()))
                     .auto_shrink([false, false])
@@ -768,11 +787,6 @@ impl Studio {
         }
     }
     fn controls(&mut self, p: &mut Plan, c: &Context, ui: &mut Ui) -> R<()> {
-        if self.mode==Mode::Sketch&&!self.classic{
-            if ui.input(|i|i.pointer.any_pressed()){self.error.clear();}
-            if self.pad.controls(ui,p,&mut self.plot)? {self.open=false;}
-            return Ok(())
-        }
         if self.edit {
             ui.label(bold("Geometrie korrigieren", 17.));
             ui.label("Koordinaten in Metern. Öffnungen als Wandnummer, Abstand zur Mitte und Breite. Zuerst Außenwände, dann Innenwände.");

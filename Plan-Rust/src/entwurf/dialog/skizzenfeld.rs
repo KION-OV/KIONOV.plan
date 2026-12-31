@@ -363,7 +363,29 @@ impl Pad {
         let before = self.state.clone();
         let epoch = p.revision.epoch();
         let folge = self.folge;
-        let result = self.fields(ui, p, plot);
+        // Die nächste Aktion bleibt auch bei langen Raumlisten außerhalb des
+        // Scrollbereichs. Erst die aktiven Felder geben sie tatsächlich frei.
+        let vorschau = self.preview.is_some();
+        let platz = ui.available_rect_before_wrap();
+        let hoehe = if vorschau { 92. } else { 56. };
+        let mut unten = platz;
+        unten.min.y = (unten.max.y - hoehe).max(platz.min.y);
+        let mut fuss = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt(("Skizzenaktion", vorschau))
+                .max_rect(unten),
+        );
+        fuss.spacing_mut().item_spacing.y = 6.;
+        let result = egui::ScrollArea::vertical()
+            .id_salt(("Handskizze", vorschau, self.gebunden(), self.folge))
+            .max_height((unten.top() - platz.top() - 4.).max(1.))
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 9.;
+                self.fields(ui, &mut fuss, p, plot)
+            })
+            .inner;
         if !folge
             && p.revision.epoch() == epoch
             && (self.state.0 != before.0 || !same(&before.1, &self.state.1))
@@ -372,7 +394,13 @@ impl Pad {
         }
         result
     }
-    fn fields(&mut self, ui: &mut Ui, p: &mut Plan, plot: &mut Option<Plot>) -> R<bool> {
+    fn fields(
+        &mut self,
+        ui: &mut Ui,
+        fuss: &mut Ui,
+        p: &mut Plan,
+        plot: &mut Option<Plot>,
+    ) -> R<bool> {
         ui.label(bold("Handskizze", 18.));
         if let Some(b) = self.preview.as_mut() {
             if b.epoch != p.revision.epoch() {
@@ -406,7 +434,8 @@ impl Pad {
             if self.state.0.assumed {
                 ui.colored_label(RED, "Der Maßstab beruht weiter auf einer Annahme.");
             }
-            return Ok(ui.button("Fertig").clicked());
+            fuss.separator();
+            return Ok(primary(fuss, "Fertig"));
         }
         if self.vorschau_kanten(ui) || self.rechteck_zeigen(ui) {
             return Ok(false);
@@ -474,7 +503,7 @@ impl Pad {
                 ui.colored_label(RED, "Maßstab angenommen");
             }
             if let (Ok(Some(k)), Ok(f)) = (self.state.0.abgleich(), self.state.0.scale()) {
-                ui.label(k.hinweis(f));
+                ui.label(k.hinweis(f).replace('.', ","));
             }
             if self.state.1.is_some() {
                 ui.label("Der sichtbare Bildausschnitt wird lokal im Projekt gespeichert.");
@@ -492,8 +521,12 @@ impl Pad {
             {
                 return Ok(false);
             }
-            ui.checkbox(&mut self.spatial, "3D-Vorschau");
-            let done = primary(ui, "Ins Modell übernehmen");
+            fuss.separator();
+            let weiter = fuss.horizontal(|ui| {
+                ui.checkbox(&mut self.spatial, "3D-Vorschau");
+                ui.button("Weiterzeichnen").clicked()
+            }).inner;
+            let done = primary(fuss, "Ins Modell übernehmen");
             let more = !haus
                 && self.state.2.is_some()
                 && ui.button("Übernehmen und nächsten Plan wählen").clicked();
@@ -520,7 +553,7 @@ impl Pad {
                 }
                 return Ok(true);
             }
-            if ui.button("Weiterzeichnen").clicked() {
+            if weiter {
                 self.preview = None;
                 self.spatial = false;
             }
@@ -851,8 +884,9 @@ impl Pad {
                 *plot = None;
             }
         }
-        ui.small(format!("Annahmen · Wände {:.0}/{:.0} cm, Höhe {:.2} m. Nummerierte Achsen und Öffnungen prüfen.",sketch.widths[0]*100.,sketch.widths[1]*100.,sketch.height));
-        if primary(ui, "Entwurf prüfen") {
+        ui.small(format!("Annahmen · Wände {:.0}/{:.0} cm, Höhe {} m. Nummerierte Achsen und Öffnungen prüfen.",sketch.widths[0]*100.,sketch.widths[1]*100.,format!("{:.2}",sketch.height).replace('.',",")));
+        fuss.separator();
+        if primary(fuss, "Entwurf prüfen") {
             if matches!(self.tool, Tool::Measure | Tool::Kontrolle) && !self.pending.is_empty() {
                 return Err("Zweiten Messpunkt setzen oder die Eingabe abbrechen.".into());
             }
@@ -1433,7 +1467,19 @@ fn number(ui: &mut Ui, name: &str, x: &mut f64, range: std::ops::RangeInclusive<
             egui::DragValue::new(x)
                 .range(range)
                 .speed(0.01)
-                .max_decimals(4),
+                .max_decimals(4)
+                .custom_formatter(|n, _| {
+                    let mut text = format!("{n:.4}");
+                    for _ in 0..2 {
+                        if text.ends_with('0') {
+                            text.pop();
+                        }
+                    }
+                    text.replace('.', ",")
+                })
+                .custom_parser(|s| {
+                    s.trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite())
+                }),
         )
         .changed()
     })
