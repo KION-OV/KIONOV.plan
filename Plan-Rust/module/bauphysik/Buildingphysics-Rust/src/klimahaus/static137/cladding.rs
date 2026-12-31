@@ -292,7 +292,7 @@ pub(crate) fn active_part(base: &Spec, code: u8, outer: usize) -> Result<Spec> {
     );
     thermal(base, code, |i| i < outer)
 }
-pub(crate) fn effective<'a>(
+pub fn effective<'a>(
     base: &'a Spec,
     s: &Settings,
     key: &str,

@@ -445,6 +445,23 @@ impl Book {
     }
 }
 
+/// Additional result tables supplied by a host. The same font embedding,
+/// page layout and wrapping as the native comparison report apply.
+pub fn comparison_tables(l: Lang, tag: String, sections: &[(String,String,Vec<[String;5]>)]) -> Result<Vec<u8>> {
+    let mut book = Book::new(l,tag)?;
+    let widths = [190.,65.,87.,87.,88.];
+    let headings = [l.t("Kennwert", "Grandezza"),l.t("Einheit","Unità"),"A","B","A − B"];
+    for (name, context, rows) in sections {
+        book.page(name);
+        book.para(context,SLATE);
+        book.row(&headings,&widths,true);
+        for row in rows {
+            book.wrapped_row(&headings,&widths,&row.each_ref().map(String::as_str),0.);
+        }
+    }
+    book.finish()
+}
+
 pub fn render(study: &Study, l: Lang) -> Result<Vec<u8>> {
     let s = study;
     let p = &s.project;

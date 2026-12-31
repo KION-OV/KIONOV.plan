@@ -215,7 +215,9 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "egui",
+ "glam 0.30.10",
  "kionov-buildingphysics",
+ "kionov-rechenblatt",
  "rfd",
  "serde_json",
 ]
