@@ -452,13 +452,23 @@ impl Raumhuelle {
             }
         }
         let t = &book.teilebenen;
-        for z in &mut self.zonen {
-            let offen = t.abzug(z.ix, &z.kontur) + t.abzug(z.ix + 1, &z.kontur);
-            if offen > KLEIN {
-                z.unklar.push(
-                    "Luftraum oder Rücksprung. Volumen und Deckenflächen bildet die Analyse dafür nicht ab."
-                        .into(),
-                );
+        for (i, z) in self.zonen.iter_mut().enumerate() {
+            for b in t.bereiche.values().filter(|b| b.offen_auf(z.ix) || b.offen_auf(z.ix + 1)) {
+                if schnittflaeche(&b.kontur, &z.kontur) <= KLEIN {
+                    continue;
+                }
+                if let Some(a) = m.schaechte.iter().find(|a| a.raum == i && a.bereich == b.id) {
+                    z.hinweise.push(format!(
+                        "{} · {:.4} m² je Deckenöffnung. Bezugsfläche wie im Raumbuch, ohne automatischen Luftaustausch. Grube und Überfahrt außerhalb der lichten Höhe sind nicht bilanziert.",
+                        b.oeffnung(), a.flaeche
+                    ));
+                } else {
+                    z.unklar.push(match b.art {
+                        crate::teilgeschoss::Art::Schacht => format!("{} · Zuordnung der Schachtöffnung in beiden Geschossen prüfen.", b.oeffnung()),
+                        crate::teilgeschoss::Art::Rampe => format!("{} · Die Analyse bildet die Rampenöffnung nicht ab.", b.oeffnung()),
+                        _ => "Luftraum oder Rücksprung. Volumen und Deckenflächen bildet die Analyse dafür nicht ab.".into(),
+                    });
+                }
             }
             let geteilt = t
                 .teile

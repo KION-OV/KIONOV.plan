@@ -6,6 +6,8 @@ use crate::{
     raeume::Raum,
 };
 const EPS: f64 = 1e-6;
+mod schacht;
+pub(super) use schacht::Abschnitt as Schachtabschnitt;
 
 #[derive(Default, Serialize)]
 pub(super) struct Model {
@@ -28,6 +30,8 @@ pub(super) struct Model {
     /// Schnitt der beiden Raumkonturen mit den Treppenöffnungen derselben Platte.
     #[serde(skip)]
     pub treppen: Vec<Treppenauge>,
+    #[serde(skip)]
+    pub schaechte: Vec<Schachtabschnitt>,
     pub gaps: Vec<Gap>,
     /// BIM-38: Zonen unter dem Glasdach eines Wintergartens.
     #[serde(skip)]
@@ -303,6 +307,9 @@ impl Model {
             // dem Öffnen desselben Gebäudes neu berechnet werden.
             m.fingerprint = hash(&(&m.fingerprint, "Treppenluft/1"));
         }
+        if !book.teilebenen.is_empty() || !book.erschliessung.schaechte.is_empty() {
+            m.fingerprint = hash(&(&m.fingerprint, "Schachtplatten/1", &book.teilebenen, &book.erschliessung.schaechte));
+        }
         m.decks();
         let streifen = m.vorbau_huelle(); // BIM-38
         if let Some(parts)=&book.physics{
@@ -321,6 +328,7 @@ impl Model {
             }
         }
         m.envelope(book);
+        m.schachtabzug(book);
         // Erst nach den Anschlüssen: Der Streifen endet am Glasdach und nicht
         // an den Knoten des Grundrisses.
         m.faces.extend(streifen);

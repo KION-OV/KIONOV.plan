@@ -324,10 +324,12 @@ impl Editor {
             return;
         };
         let f = self.fach.as_deref().unwrap();
+        let schacht = self.model.schaechte.iter().filter(|a| a.raum == self.choice);
+        let boden = z.area - schacht.clone().map(|a| a.bodenloch()).sum::<f64>();
         let info = format!(
             "{} · Boden {} m² · Luft {} m³",
             b.level_name(self.floor),
-            dec(z.area, 2),
+            dec(boden.max(0.), 2),
             dec(z.volume, 2)
         );
         let vorschau = f.vorschau();
@@ -361,7 +363,7 @@ impl Editor {
                 .on_hover_text(&z.name);
         });
         ui.label(txt(info)).on_hover_text(
-            "Die Bodenfläche schließt Treppenöffnungen aus. Das Luftvolumen berücksichtigt auch die Luft über der Treppe.",
+            "Boden nach Abzug der Treppen- und Schachtöffnungen. Für das Luftvolumen zählen die lichte Höhe und die zusätzlichen Schachtwände.",
         );
         let vorher = ui.cursor().top();
         let mut ziel = None;
@@ -394,6 +396,29 @@ impl Editor {
                     {
                         ziel = Some(i);
                         ui.close_menu();
+                    }
+                }
+            });
+        }
+        if schacht.clone().next().is_some() {
+            ui.menu_button("Schacht · Nachbarraum", |ui| {
+                ui.set_max_width(380.);
+                ui.label(txt("Die Öffnung fehlt auf beiden Seiten der Decke. Der Luftstrom ist gesondert anzugeben."));
+                for a in schacht {
+                    ui.separator();
+                    let name = b.erschliessung.schaechte.get(&a.schacht)
+                        .map_or_else(|| format!("SC-{:02}", a.schacht), |s| s.titel());
+                    ui.strong(name);
+                    ui.label(format!("{} m² Öffnung · {} m³ zusätzliche Schachtwände",
+                        dec(a.flaeche, 4), dec(a.wand, 4)));
+                    for (seite, i) in [("Oben", a.oben), ("Unten", a.unten)] {
+                        let Some(i) = i else {continue};
+                        let name = &self.model.zones[i].name;
+                        if ui.add_enabled(f.sperre().is_none(), Button::new(format!("{seite} · {name}")))
+                            .on_disabled_hover_text(f.sperre().unwrap_or_default()).clicked() {
+                            ziel = Some(i);
+                            ui.close_menu();
+                        }
                     }
                 }
             });

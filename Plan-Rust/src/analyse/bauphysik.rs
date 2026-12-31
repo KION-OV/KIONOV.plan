@@ -63,6 +63,14 @@ fn projection(
     book: &Book,
     revision: Option<&crate::modellkern::Revision>,
 ) -> Result<Vec<u8>, String> {
+    Ok(projektion_mit_schaechten(doc, book, revision)?.0)
+}
+
+fn projektion_mit_schaechten(
+    doc: &Doc,
+    book: &Book,
+    revision: Option<&crate::modellkern::Revision>,
+) -> Result<(Vec<u8>, Vec<huelle::Schachtabschnitt>), String> {
     let mut model = Model::from_plan(doc, book);
     model.teilwaende_zuordnen();
     let mut settings = book.analysis.clone();
@@ -107,7 +115,7 @@ fn projection(
     if let Some(solar) = crate::solar::uebergabe(book) {
         data["solar"] = solar;
     }
-    serde_json::to_vec(&data).map_err(|e| e.to_string())
+    Ok((serde_json::to_vec(&data).map_err(|e| e.to_string())?, model.schaechte))
 }
 pub(crate) fn run() -> Result<(), String> {
     let paths: Vec<_> = std::env::args_os()

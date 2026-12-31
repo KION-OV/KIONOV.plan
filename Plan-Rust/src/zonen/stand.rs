@@ -713,6 +713,20 @@ fn modellbefunde(book: &Book, basis: &Zonenbasis, raeume: &[Raumwert], befunde: 
     if let Some(f) = &basis.gelaende_fehler {
         befunde.push(Befund { stufe: Stufe::Hinweis, text: format!("Gelände · {f}."), ziel: None });
     }
+    for s in &basis.schaechte {
+        let Some(u) = s.unten else { continue };
+        let (unten, oben) = (&raeume[u], &raeume[s.raum]);
+        if unten.zone.is_some() || oben.zone.is_some() {
+            befunde.push(Befund {
+                stufe: Stufe::Hinweis,
+                text: format!(
+                    "Schacht SC-{:02} zwischen {} und {}. {} m² Öffnung von beiden Deckenseiten abgezogen. Kein automatischer Luftstrom. Die Raumprofile verwenden die Bezugsfläche des Raumbuchs.",
+                    s.schacht, unten.name, oben.name, zahl(s.flaeche, 4)
+                ),
+                ziel: Some(Ziel::Ort { ix: oben.ix, punkt: oben.mitte }),
+            });
+        }
+    }
     for t in &basis.treppen {
         let (u, o) = (&raeume[t.unten], &raeume[t.oben]);
         if u.zone != o.zone && u.zone.is_some() && o.zone.is_some() {

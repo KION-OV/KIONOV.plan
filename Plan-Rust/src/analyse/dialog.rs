@@ -553,6 +553,11 @@ fn diagram(ui: &mut Ui, e: &mut Editor, h: f32) {
     if fach {
         if let Some(z) = zone {
             planbild::treppen(&p, r, &z.stair_openings, tr);
+            for s in m.schaechte.iter().filter(|s| m.zones[s.raum].floor == e.floor) {
+                if let Some(q) = b.erschliessung.schaechte.get(&s.schacht) {
+                    planbild::schacht(&p, r, &q.angabe.kontur, tr, s.raum == e.choice);
+                }
+            }
         }
     }
     for w in &walls {

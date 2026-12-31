@@ -371,6 +371,7 @@ pub(super) struct Aenderung {
 #[derive(Clone)]
 pub(super) struct Daten {
     pub planwerte: huelldaten::Planwerte,
+    pub schaechte: Vec<huelle::Schachtabschnitt>,
     pub historisch: Vec<(Herkunft, Record)>,
     pub studie: Study,
     pub zonen: Option<Uebergabe>,
@@ -399,7 +400,7 @@ impl Daten {
         };
         let rev = p.files.revision();
         let aktuell = p.saved == p.doc && *p.saved_book == p.book;
-        let bytes = projection(&p.doc, &p.book, rev.filter(|_| aktuell))?;
+        let (bytes, schaechte) = projektion_mit_schaechten(&p.doc, &p.book, rev.filter(|_| aktuell))?;
         let mut projekt = Project::from_plan(&bytes).map_err(|e| format!("{e:#}"))?;
         // Committing a file changes the CLI's source hash. The in-memory
         // physical model stays the same, including for the HAM solver.
@@ -693,6 +694,7 @@ impl Daten {
         }
         Ok(Self {
             planwerte,
+            schaechte,
             studie,
             pruefung: Default::default(),
             historisch,
@@ -881,7 +883,7 @@ impl Daten {
             breite,
         }
         .erproben(&p.doc, &p.book, p.linked)?;
-        let bytes = projection(&d, &b, None)?;
+        let (bytes, schaechte) = projektion_mit_schaechten(&d, &b, None)?;
         let mut neu = Project::from_plan(&bytes).map_err(|e| format!("{e:#}"))?;
         neu.source = bp::store::fingerprint(&(&neu.uid, &neu.cases[0].model));
         let zonen = Uebergabe::aus(&auswerten(&d, &b)?);
@@ -996,6 +998,7 @@ impl Daten {
             planwerte.abgleichen(c, links, &mut self.hinweise);
         }
         self.planwerte = planwerte;
+        self.schaechte = schaechte;
         neu.weather = alt.weather.clone();
         neu.weather_site = alt.weather_site.clone();
         self.studie.zone = zielraum;
@@ -1627,9 +1630,13 @@ mod tests {
                 nah(sum, grund * 2.73);
                 nah(sum - netto, treppe * 2.73);
             } else {
-                // Büro und Hotel haben im Eingangsgeschoss kein Untergeschoss.
-                assert!((sum - boden_mal_hoehe).abs() < 0.05, "{} · {sum}", g.name);
-                nah(sum, netto);
+                // Kein Keller. Im Büro liegt der Aufzug mit eigenen Wänden
+                // im Vorraum R10. BIM-29, E1 und G7, abzüglich der Aufzugtür.
+                let massiv = if n == 80 {
+                    (2.76 * 2.26 - 2.36 * 1.86) * 3.09 - 0.9 * 2.1 * 0.20
+                } else { 0. };
+                assert!((sum + massiv - boden_mal_hoehe).abs() < 0.05, "{} · {sum}", g.name);
+                nah(sum + massiv, netto);
             }
             let z = d.zonen.as_ref().ok_or("Zonen fehlen")?;
             assert_eq!(z.inhalt.raeume.len(), n);

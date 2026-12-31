@@ -206,6 +206,19 @@ pub(super) fn massleiste(p: &Painter, r: Rect, skala: f32) {
     p.text(b + vec2(8., 0.), Align2::LEFT_CENTER, text, sem(11.), NAVY);
 }
 
+/// Die lichte Kontur auch bei nicht rechteckigen Schächten erhalten.
+/// Namen und Maße stehen in der Raumansicht, damit die Beschriftung der
+/// Nachbarräume auch bei kleinen Öffnungen lesbar bleibt.
+pub(super) fn schacht(p: &Painter, r: Rect, ring: &[Pt], tr: impl Fn(Pt) -> Pos2, markiert: bool) {
+    if ring.len() < 3 { return; }
+    let mut pfad: Vec<_> = ring.iter().copied().map(tr).collect();
+    let umriss = Rect::from_points(&pfad);
+    if !r.intersects(umriss) || umriss.width().min(umriss.height()) < 4. { return; }
+    pfad.push(pfad[0]);
+    let farbe = if markiert { TEAL } else { SUB };
+    p.extend(Shape::dashed_line(&pfad, Stroke::new(if markiert { 2. } else { 1. }, farbe), 6., 3.));
+}
+
 /// Je Treppe einmal zeichnen. Die Liste an einer Zone gilt für das ganze
 /// Geschoss. In der Mitte bleibt der Grundriss für die Raumauswahl offen.
 pub(super) fn treppen(p: &Painter, r: Rect, loecher: &[(Pt, Pt)], tr: impl Fn(Pt) -> Pos2) {

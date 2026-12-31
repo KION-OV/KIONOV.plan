@@ -34,13 +34,39 @@ pub(super) fn modell(
     ui.heading(&z.name);
     ui.label(fachtext!(
         sp,
-        "Bodenfläche {} m² · Höhe {} m · Luftvolumen {} m³",
-        "Superficie del pavimento {} m² · altezza {} m · volume d’aria {} m³",
+        "{} {} m² · Höhe {} m · Luftvolumen {} m³",
+        "{} {} m² · altezza {} m · volume d’aria {} m³",
+        if d.schaechte.iter().any(|a| a.schluessel == z.id) {
+            sp.t("Bezugsfläche", "Superficie di riferimento")
+        } else {
+            sp.t("Bodenfläche", "Superficie del pavimento")
+        },
         s.lang.num(z.area, 4),
         s.lang.num(z.height, 3),
         s.lang.num(z.volume, 4)
     ))
     .on_hover_text(&z.id);
+    if d.schaechte.iter().any(|a| a.schluessel == z.id) {
+        let mut boden = z.area;
+        for a in d.schaechte.iter().filter(|a| a.schluessel == z.id) {
+            let wo = match (a.unten, a.oben) {
+                (Some(_), Some(_)) => sp.t("Boden und Decke", "pavimento e soffitto"),
+                (Some(_), None) => sp.t("Boden", "pavimento"),
+                _ => sp.t("Decke", "soffitto"),
+            };
+            boden -= a.bodenloch();
+            ui.label(fachtext!(sp,
+                "SC-{:02} · Öffnung {} m² · {wo} · Schachtwand {} m³",
+                "SC-{:02} · apertura {} m² · {wo} · parete del vano {} m³",
+                a.schacht, sp.num(a.flaeche, 4), sp.num(a.wand, 4)
+            ));
+        }
+        ui.small(fachtext!(sp,
+            "Boden nach Schachtabzug {} m². Die Raumprofile beziehen sich auf das Raumbuch. Kein automatischer Luftstrom. Grube und Überfahrt außerhalb der lichten Höhe sind nicht bilanziert.",
+            "Pavimento al netto delle aperture del vano {} m². I profili usano la superficie del registro locali. Nessun flusso d’aria automatico. Fossa ed extracorsa oltre l’altezza netta sono escluse.",
+            sp.num(boden.max(0.), 4)
+        ));
+    }
     for f in m.partitions.iter().filter(|f| f.from == s.zone) {
         ui.label(fachtext!(
             sp,

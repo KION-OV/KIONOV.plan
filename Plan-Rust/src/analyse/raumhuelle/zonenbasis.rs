@@ -4,7 +4,7 @@
 //! Zonenbasis offene Stellen, Innenwände im Raum, den erdberührten Teil
 //! der Außenwände und offene Treppen zwischen zwei Räumen. Gelände und
 //! Geländehöhe kommen aus denselben Quellen wie bei der Kellerabdichtung.
-use super::super::huelle::{Model, Treppenauge};
+use super::super::huelle::{Model, Schachtabschnitt, Treppenauge};
 use super::*;
 use crate::keller::stand::{felder, gelaendehoehen, summe, Feldloch};
 use std::collections::BTreeSet;
@@ -38,6 +38,7 @@ pub(crate) struct Zonenbasis {
     /// Raumindex und Wandnummer je Innenwand mit zwei Seiten im selben Raum.
     pub teilwaende: BTreeSet<(usize, u32)>,
     pub treppen: Vec<Treppenauge>,
+    pub schaechte: Vec<Schachtabschnitt>,
     /// ENE-02, ENE-03: Richtung, Neigung und Anschlusslinien.
     pub lage: Lage,
 }
@@ -80,6 +81,7 @@ impl Raumhuelle {
             luecken,
             teilwaende: m.teilwaende.iter().map(|f| (f.from, f.wall)).collect(),
             treppen: m.treppen.clone(),
+            schaechte: m.schaechte.clone(),
             lage: Lage::lesen(&m, doc, book),
             huelle,
         };
