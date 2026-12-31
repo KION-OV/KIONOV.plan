@@ -655,3 +655,67 @@ fn annahme_aus_plan_erreicht_das_tragwerk() {
     wieder_oeffnen(&mut t);
     assert!(!offen(&t));
 }
+
+#[test]
+fn cae_w42_vom_netz_zur_wand_und_zurueck() {
+    let mut t = Tisch::neu(vec2(2560., 1440.));
+    let g = &crate::referenzumbau::GEBAEUDE;
+    t.p.show_reference(g, crate::referenzgebaeude::bauen(g).unwrap());
+    t.p.entry.open = false;
+    t.p.perspective = false;
+    assert!(t.p.switch_floor(0));
+    let start = t.teil(Kind::Wall);
+    t.p.select(Some(start));
+    t.p.rahmen.cae.daten = Some(true);
+    t.p.fit = true;
+    t.ruhe();
+    let ort = (t.p.center,t.p.scale);
+    let key = tragangaben::wand(&t.p.book,42);
+    assert!(t.p.tragwerk_oeffnen());
+    t.gelesen();
+    t.taste(Key::N, Modifiers::NONE);
+    t.klick("z. B. W42");
+    t.bild(vec![Event::Text("W42".into())], Modifiers::NONE);
+    t.klick("W42 im Plan");
+    assert_eq!((t.p.book.index(), t.p.sel), (2,Some(42)));
+    assert!(t.sieht("Netzprüfung offen"));
+    assert_eq!(t.p.section.panes.fitted, Some((t.p.center,t.p.scale)));
+    t.klick("Alle ungeklärten Treffer wählen");
+    assert!(t.sieht("Tragangaben übernehmen"));
+    assert!(t.p.rahmen.cae.tragliste.markiert(&key, t.p.modellrevision()));
+    t.klick("Geschoss");
+    assert!(!t.p.rahmen.cae.tragliste.markiert(&key,t.p.modellrevision()));
+    assert!(t.sieht("Filter geändert"));
+    let schritte = t.p.back.len();
+    t.klick("tragend");
+    t.klick("Quelle, z. B. Tragwerksplan");
+    t.bild(vec![Event::Text("Referenzprobe".into())], Modifiers::NONE);
+    t.taste(Key::Enter, Modifiers::NONE);
+    assert!(t.p.book.tragangaben.zu(&key).is_none());
+    t.klick("Stand, z. B. Index B oder Datum");
+    t.bild(vec![Event::Text("Index C".into())], Modifiers::NONE);
+    t.taste(Key::Enter, Modifiers::NONE);
+    let angabe = t.p.book.tragangaben.zu(&key).unwrap();
+    assert!(angabe.tragend && angabe.quelle=="Referenzprobe" && angabe.stand=="Index C");
+    assert_eq!(t.p.back.len(),schritte+1);
+    t.taste(Key::Z, STRG);
+    assert!(t.p.book.tragangaben.zu(&key).is_none());
+    t.taste(Key::Y, STRG);
+    assert!(t.p.book.tragangaben.zu(&key).is_some());
+    t.klick("Auch geklärte Bauteile zeigen");
+    t.klick("Wand 42 einblenden · Filter lösen");
+    assert!(t.sieht("Im Plan"));
+    let wandort = (t.p.center, t.p.scale);
+    t.klick("Material im Tragwerk");
+    t.klick("Neu einlesen");
+    t.gelesen();
+    t.ruhe();
+    assert_eq!(t.planwahl(),Some(key.clone()));
+    assert!(t.sieht("Material"));
+    t.klick("Im Plan zeigen");
+    t.ruhe();
+    assert_eq!((t.p.center, t.p.scale), wandort);
+    t.klick("Zurück zum Modellort");
+    assert_eq!((t.p.book.index(), t.p.sel), (0,Some(start)));
+    assert_eq!((t.p.center,t.p.scale),ort);
+}

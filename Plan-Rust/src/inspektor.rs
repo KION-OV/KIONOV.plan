@@ -535,6 +535,33 @@ impl Plan {
         if let Some(label) = self.book.types.label(id) {
             ui.label(bold(label, 13.).color(TEAL));
         }
+        let rollen = !review && self.rahmen.cae.rollen && self.daten_sichtbar(ui.ctx()) && item.kind == Kind::Wall;
+        if rollen {
+            let key = crate::tragangaben::wand(&self.book, id);
+            ui.label(bold(format!("W{id} · {}", self.book.level_name(self.book.index())), 14.));
+            ui.label(txt(format!("Aufbau · {}", crate::tragangaben::wandkern(&self.book, id))));
+            if let Some(material) = self.tragmaterial(&key) {
+                ui.label(txt(format!("Tragwerk · {material}")).color(SUB));
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Wandaufbau").clicked() {
+                    self.open_detail(id);
+                }
+                if ui.button("Material im Tragwerk").clicked() {
+                    self.tragmaterial_zeigen(&key);
+                }
+            });
+            if let Some(a) = crate::tragangaben::eigenschaften(ui, &self.book, &key) {
+                self.tragangabe_auftrag(&a);
+                return;
+            }
+            ui.label(txt("Die Rolle allein bestätigt das Tragsystem nicht.").color(SUB));
+            if self.hat_rueckweg() && ui.button("Zurück zum Modellort").on_hover_text("Alt + ←").clicked() {
+                self.letzte_auswahl();
+                return;
+            }
+            ui.separator();
+        }
         let mut st = Stand::default();
         let doc = match &self.proposal {
             Some(pr) if review => &pr.next,
@@ -616,8 +643,10 @@ impl Plan {
             self.bestand_eigenschaften(ui, id);
             // STR-01: Tragfunktion mit Quelle.
             let key = crate::tragangaben::wand(&self.book, id);
-            if let Some(a) = crate::tragangaben::eigenschaften(ui, &self.book, &key) {
-                self.tragangabe_auftrag(&a);
+            if !rollen {
+                if let Some(a) = crate::tragangaben::eigenschaften(ui, &self.book, &key) {
+                    self.tragangabe_auftrag(&a);
+                }
             }
             // STR-10: Werte aus dem Probelauf, solange sie zum Modell passen.
             self.tragwerkslauf_eigenschaften(ui, &key);

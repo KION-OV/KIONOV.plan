@@ -1080,6 +1080,7 @@ impl App {
         };
         let alt = self.stand.clone();
         let t = &mut self.stand.system.teile[i];
+        let material_fokus = self.platz.vorlauf.material_fokus.take().as_ref() == Some(&id);
         ui.label(bold("Lokales Tragwerk", 14.));
         let mut field = None;
         ui.scope(|ui| {
@@ -1106,6 +1107,10 @@ impl App {
                     for (n, v) in [("Geschoss", &mut t.geschoss), ("Material", &mut t.material)] {
                         ui.label(n);
                         let a = ui.text_edit_singleline(v);
+                        if material_fokus && n == "Material" {
+                            a.request_focus();
+                            a.scroll_to_me(Some(Align::Center));
+                        }
                         if a.changed() {
                             field = Some(a.id)
                         }

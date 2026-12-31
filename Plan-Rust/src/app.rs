@@ -1063,7 +1063,7 @@ impl Plan {
         }
         {
             // Derselbe Bezug bleibt beim Vergleich von Vorher und Nachher markiert.
-            let vergleich=self.sel.filter(|_|self.rahmen.cae.vergleich_aktiv())
+            let vergleich=self.sel.filter(|_|self.rahmen.cae.vergleich_aktiv() || self.rahmen.cae.rollen)
                 .map(|id|(id,self.book.identity.key(&format!("item/{id}"))));
             match self.apply_step(redo) {
                 Ok(false) => return,

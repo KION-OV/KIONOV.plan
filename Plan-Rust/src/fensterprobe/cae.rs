@@ -29,6 +29,15 @@ pub(super) fn einzelbild() -> Option<usize> {
 }
 pub(super) fn vorbereiten(p: &mut Plan, c: &Context, ix: usize, breite: u32) {
     screen(p, ix, breite);
+    if ix == 2 {
+        let key = crate::tragangaben::wand(&p.book, 42);
+        let befund = p.tragwerk_bereitstellen(c).expect("Umbau einlesen")
+            .wandbefund(&key).expect("Offener Wandbefund");
+        p.tragbefund_zeigen(befund).expect("W42 aus der Netzprüfung");
+        p.rahmen.cae.tragliste.geschossprobe(&p.doc, &p.book);
+        assert_eq!(p.sel, Some(42));
+        assert!(p.rahmen.cae.tragliste.markiert(&key, p.modellrevision()));
+    }
     if ix == 5 {
         assert!(p.stabmodell.sprung_vergleichen(c, 3.), "Lastsprung an T-01");
         let vorher = p.stabmodell.station(c).expect("Gewählte Laststation");

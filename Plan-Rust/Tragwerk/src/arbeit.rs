@@ -84,7 +84,7 @@ pub struct Platz {
     sohlen: crate::sohllinie::Sicht,
     pruefplan: crate::nachweisplan::Sicht,
     pruefvorschlag: crate::nachweisplan::Vorgaben,
-    vorlauf: crate::bauwerkslauf::Vorlauf,
+    pub(crate) vorlauf: crate::bauwerkslauf::Vorlauf,
     gebaeude: crate::gebaeude::Sicht,
     stuetzen: crate::druckglied::Sicht,
     stahlbau: crate::stahlbau::Sicht,
