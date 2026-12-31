@@ -135,7 +135,11 @@ pub(super) fn archiv(ui: &mut Ui, d: &Daten, i: usize, v: usize) {
     }
 }
 #[derive(Default)]
-pub(super) struct Liste(Vec<(String, String, Option<f64>)>, BTreeMap<usize, String>);
+pub(super) struct Liste(
+    Vec<(String, String, Option<f64>)>,
+    BTreeMap<usize, String>,
+    std::collections::BTreeSet<usize>,
+);
 impl Liste {
     fn wert(&mut self, n: impl Into<String>, u: &str, a: impl Into<Option<f64>>) {
         self.0
@@ -323,6 +327,9 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
                         }
                     });
                     if let Some(text) = text {
+                        if result.errors.contains_key(m.id) {
+                            r.2.insert(r.0.len());
+                        }
                         r.1.insert(r.0.len(), text);
                         r.wert(label, m.unit, None);
                     } else {
@@ -817,7 +824,7 @@ fn stunden(ui: &mut Ui, d: &Daten) {
         let mut r = Liste::default();
         if let Some(h) = o.and_then(|e| e.zones.get(s.zone)?.get(step - 1)) {
             for (n, u, v) in [
-                (sp.t("Luft", "Aereo"), "°C", h.air),
+                (sp.t("Luft", "Aria"), "°C", h.air),
                 (sp.t("Operativ", "Operante"), "°C", h.operative),
                 (sp.t("Oberfläche", "Superficie"), "°C", h.surface),
                 (sp.t("Rel. Feuchte", "Umidità rel."), "%", h.rh),
@@ -881,7 +888,7 @@ fn paar(a: Liste, b: Liste, l: Lang, vergleichbar: bool) -> Vec<[String; 5]> {
             });
             records[id].1[i] = w;
             if let Some(text) = list.1.get(&j) {
-                texte.insert((id, i), text.clone());
+                texte.insert((id, i), (text.clone(), list.2.contains(&j)));
             }
         }
     }
@@ -889,12 +896,22 @@ fn paar(a: Liste, b: Liste, l: Lang, vergleichbar: bool) -> Vec<[String; 5]> {
         .into_iter()
         .enumerate()
         .map(|(id, ((n, u), [a, b]))| {
+            let [left, right] = [0, 1].map(|i| texte.remove(&(id, i)));
+            let delta = match (&left, &right) {
+                (Some((x, false)), Some((y, false))) if vergleichbar => if x == y {
+                    l.t("gleich", "uguale")
+                } else {
+                    l.t("abweichend", "diverso")
+                }
+                .to_owned(),
+                _ => formatwert(l, a.zip(b).filter(|_| vergleichbar).map(|(x, y)| x - y)),
+            };
             [
                 n,
                 u,
-                texte.remove(&(id, 0)).unwrap_or_else(|| formatwert(l, a)),
-                texte.remove(&(id, 1)).unwrap_or_else(|| formatwert(l, b)),
-                formatwert(l, a.zip(b).filter(|_| vergleichbar).map(|(x, y)| x - y)),
+                left.map(|t| t.0).unwrap_or_else(|| formatwert(l, a)),
+                right.map(|t| t.0).unwrap_or_else(|| formatwert(l, b)),
+                delta,
             ]
         })
         .collect()
