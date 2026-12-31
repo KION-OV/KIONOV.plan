@@ -174,7 +174,7 @@ impl Umriss {
         let f = self.zeichnen(r);
         let kanten = self.linien(r);
         let unten = f.bottom() + (self.unten / self.hoehe) as f32 * f.height();
-        let linie = Stroke::new(1., SUB);
+        let linie = Stroke::new(1_f32, SUB);
         p.rect_filled(r, 4., PAPER);
         p.rect_filled(f, 0., if self.tuer { WHITE } else { SOFT });
         let (x, y) = (f.left(), f.top());
@@ -186,7 +186,7 @@ impl Umriss {
         // Maße liegen außerhalb der Öffnung und zählen nicht als Anschluss.
         p.line_segment(
             [pos2(x - 22., unten), pos2(u + 24., unten)],
-            Stroke::new(2., SUB),
+            Stroke::new(2_f32, SUB),
         );
         for q in [x, u] {
             p.line_segment([pos2(q, y - 3.), pos2(q, y - 23.)], linie);
@@ -245,17 +245,17 @@ impl Umriss {
                     continue;
                 }
                 let schiene = if aktiv {
-                    Stroke::new(4.5, Color32::from_rgb(188, 87, 0))
+                    Stroke::new(4.5_f32, Color32::from_rgb(188, 87, 0))
                 } else if Some(k) == unter_maus {
-                    Stroke::new(4., TEAL)
+                    Stroke::new(4_f32, TEAL)
                 } else {
-                    Stroke::new(2., INK)
+                    Stroke::new(2_f32, INK)
                 };
                 p.line_segment(kanten[j], schiene);
                 if aktiv {
                     for q in kanten[j] {
                         p.circle_filled(q, 4.0, WHITE);
-                        p.circle_stroke(q, 4.0, Stroke::new(2., schiene.color));
+                        p.circle_stroke(q, 4.0, Stroke::new(2_f32, schiene.color));
                     }
                 }
             }
@@ -306,7 +306,7 @@ pub(super) fn zeigen(ui: &mut Ui, c: &Case, l: &[Line], k: usize) -> Option<usiz
         return None;
     }
     egui::Frame::new()
-        .stroke(Stroke::new(1., EDGE))
+        .stroke(Stroke::new(1_f32, EDGE))
         .inner_margin(10.)
         .corner_radius(4.)
         .show(ui, |ui| {
