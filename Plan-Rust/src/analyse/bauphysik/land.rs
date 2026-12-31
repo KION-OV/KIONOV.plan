@@ -215,6 +215,8 @@ impl Arbeit {
                 ui.spinner();
                 ui.label("Rechenblatt und Fachformulare werden geladen.");
             }
+            let next = self.fach.model_pages(ui, &d.studie);
+            self.uebernehmen(d, next);
             return;
         };
         let i = d.studie.selected;
@@ -238,6 +240,10 @@ impl Arbeit {
                 .economics
         });
         super::fenster::probe::formulare(ui.ctx(), self.fach.navigation());
+        self.uebernehmen(d, next);
+    }
+    fn uebernehmen(&mut self, d: &mut super::daten::Daten, next: Option<Settings>) {
+        let i = d.studie.selected;
         if let Some(mut next) = next {
             let c = &mut d.studie.project.cases[i];
             if c.kh_static.as_ref().map(|q| &q.stock) != Some(&next.stock)
