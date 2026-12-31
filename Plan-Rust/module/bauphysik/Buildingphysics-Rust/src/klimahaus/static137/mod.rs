@@ -124,7 +124,7 @@ impl Input {
     pub fn display(&self) -> String {
         self.value().to_string()
     }
-    pub(crate) fn check(&self) -> Result<()> {
+    pub fn check(&self) -> Result<()> {
         match self {
             Self::Number(n) => ensure!(n.is_finite() && n.abs() < 1e15, "Zahl / Numero"),
             Self::Text(s) => ensure!(

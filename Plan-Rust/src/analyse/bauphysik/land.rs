@@ -12,20 +12,16 @@ use bp::{
     model::Lang,
     study::Study,
 };
-use eframe::egui::{self, ComboBox, DragValue, Ui};
-use std::path::Path;
+use eframe::egui::{ComboBox, DragValue, Ui};
+
 #[derive(Default)]
 pub(super) struct Arbeit {
-    pub(super) lauf: Option<(String, Box<kh::Run>)>,
+    pub(super) lauf: [Option<(String, Box<kh::Run>)>; 2],
     fach: bauphysik_formulare::Forms,
-    blatt: String,
-    filter: String,
-    zellen: Vec<(String, String)>,
-    vorlage: String,
+    pub(super) dateien: super::dateien::Kontrolle,
     produkte: Vec<kh::environment::Slot>,
     stand: String,
     meldung: String,
-    editor: Option<(usize, String)>,
 }
 fn auswahl<T: Copy + PartialEq>(
     ui: &mut Ui,
@@ -203,112 +199,71 @@ impl Arbeit {
         self.fach.pending(s)
     }
     pub fn fach(&mut self, ui: &mut Ui, d: &mut super::daten::Daten) {
-        ui.collapsing("Nature, Haustechnik und Mobilität",|ui|{
-            let key=super::fenster::kennung(d,9,d.studie.selected,d.studie.zone);
-            let Some((stamp,run))=&self.lauf else{
-                ui.label("Rechenblatt mit der Originalvorlage berechnen, um die zugehörigen Fachformulare zu öffnen.");return
-            };
-            if stamp!=&key{ui.colored_label(crate::app::RED,"Berechnung für diese Variante erneuern.");return}
-            let i=d.studie.selected;
-            if let Some(next)=self.fach.show(ui,&d.studie,run,stamp){
-                d.studie.project.cases[i].kh_static=Some(next);
-                self.meldung="Facheingaben übernommen. Rechenblatt neu berechnen.".into();
+        if std::mem::take(&mut self.dateien.wechsel) {
+            self.fach.change_template();
+            self.produkte.clear();
+        }
+        let Some(t) = self.dateien.buch.clone() else {
+            if !self.dateien.meldung.is_empty() {
+                ui.colored_label(crate::app::RED, &self.dateien.meldung);
+                if ui.button("Erneut lesen").clicked() {
+                    self.dateien.meldung.clear();
+                }
+            } else if !d.pruefung.fehler.is_empty() {
+                ui.colored_label(crate::app::RED, &d.pruefung.fehler);
+            } else {
+                ui.spinner();
+                ui.label("Rechenblatt und Fachformulare werden geladen.");
             }
-        });
+            return;
+        };
+        let i = d.studie.selected;
+        let key = super::fenster::sichtkennung(d, 9, i, d.studie.zone);
+        let run = self.lauf[i]
+            .as_ref()
+            .filter(|(k, _)| !key.is_empty() && *k == key)
+            .map(|(_, r)| r.as_ref());
+        ui.label(format!(
+            "ProCasaClima {} · SHA-256 {:.12} · {}",
+            kh::VERSION,
+            t.sha256,
+            d.studie.case().name
+        ))
+        .on_hover_text(&t.sha256);
+        if let Some(mut next) = self.fach.show(ui, &d.studie, t, run, &key, |i| {
+            let q = super::auswertung::aktuell(d, i, 9)?;
+            serde_json::from_value::<kh::ResultSet>(q.werte.clone())
+                .ok()?
+                .review
+                .economics
+        }) {
+            let c = &mut d.studie.project.cases[i];
+            if c.kh_static.as_ref().map(|q| &q.stock) != Some(&next.stock)
+                && (!next.stock.items.is_empty()
+                    || c.kh_static
+                        .as_ref()
+                        .is_some_and(|q| !q.stock.items.is_empty()))
+            {
+                match kh::stock::prepare(c, &mut next) {
+                    Ok(neu) => *c = neu,
+                    Err(e) => {
+                        self.meldung = e.to_string();
+                        return;
+                    }
+                }
+            } else {
+                c.kh_static = Some(next);
+            }
+            self.meldung = "Facheingaben übernommen. Rechenblatt neu berechnen.".into();
+        }
     }
-    pub fn zeigen(&mut self, ui: &mut Ui, s: &mut Study, path: Option<&Path>) {
+    pub fn zeigen(&mut self, ui: &mut Ui, s: &mut Study) {
         let i = s.selected;
         let l = s.lang;
         let p = &s.project;
         let c = &p.cases[i];
         let mut cfg = Settings::for_case(p, c);
         let mut anhang = None;
-        ui.collapsing("Eingabezellen aus der Originalvorlage auswählen", |ui| {
-            if ui.button("Blattverzeichnis und Zellwerte laden").clicked() {
-                self.zellen.clear();
-                self.vorlage.clear();
-                match kh::Template::load(path) {
-                    Ok(t) => {
-                        self.vorlage = t.sha256.clone();
-                        for name in t.book.sheets().iter().filter(|n| kh::is_input_sheet(n)) {
-                            if let Ok(keys) = t.inputs(name) {
-                                for k in keys {
-                                    self.zellen
-                                        .push((t.book.label(k), t.book.stored(k).to_string()));
-                                }
-                            }
-                        }
-                        self.meldung.clear();
-                    }
-                    Err(e) => self.meldung = e.to_string(),
-                }
-            }
-            if self.zellen.is_empty() {
-                return;
-            }
-            if !super::fenster::vorlagenschluessel(path).is_ok_and(|(_, h)| h == self.vorlage) {
-                self.zellen.clear();
-                ui.label("Vorlage geändert. Verzeichnis neu laden.");
-                return;
-            }
-            let namen = self
-                .zellen
-                .iter()
-                .filter_map(|(adr, _)| adr.rsplit_once('!').map(|x| x.0))
-                .collect::<std::collections::BTreeSet<_>>();
-            ComboBox::from_id_salt("kh-blatt")
-                .selected_text(if self.blatt.is_empty() {
-                    "Alle Blätter"
-                } else {
-                    self.blatt.as_str()
-                })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.blatt, String::new(), "Alle Blätter");
-                    for name in namen {
-                        ui.selectable_value(&mut self.blatt, name.to_owned(), name);
-                    }
-                });
-            ui.horizontal(|ui| {
-                ui.label("Adresse suchen");
-                ui.text_edit_singleline(&mut self.filter);
-            });
-            let filter = self.filter.to_lowercase();
-            let zeilen = self
-                .zellen
-                .iter()
-                .filter(|(k, _)| {
-                    (self.blatt.is_empty()
-                        || k.rsplit_once('!')
-                            .is_some_and(|(name, _)| name == self.blatt))
-                        && k.to_lowercase().contains(&filter)
-                })
-                .collect::<Vec<_>>();
-            ui.label(format!(
-                "{} Eingabezellen · Vorlagenwerte zur Orientierung",
-                zeilen.len()
-            ));
-            egui::ScrollArea::vertical()
-                .id_salt("kh-zellen")
-                .max_height(225.)
-                .show_rows(ui, 30., zeilen.len(), |ui, range| {
-                    for n in range {
-                        let (adr, wert) = zeilen[n];
-                        ui.horizontal(|ui| {
-                            if ui
-                                .add_enabled(
-                                    !cfg.fields.contains_key(adr),
-                                    egui::Button::new("Ergänzen"),
-                                )
-                                .clicked()
-                            {
-                                cfg.fields.insert(adr.clone(), kh::Input::Blank);
-                            }
-                            ui.label(adr);
-                            ui.add(egui::Label::new(wert).truncate());
-                        });
-                    }
-                });
-        });
         ui.horizontal_wrapped(|ui| {
             use kh::review::Target;
             ui.label("Prüfziel");
@@ -388,7 +343,13 @@ impl Arbeit {
                 .button("Produktzeilen aus Modell und Rechenblatt bestimmen")
                 .clicked()
             {
-                match kh::Template::load(path).and_then(|t| kh::plan(&t, p, c, &cfg)) {
+                match self
+                    .dateien
+                    .buch
+                    .as_deref()
+                    .ok_or("Vorlage noch nicht geladen".to_string())
+                    .and_then(|t| kh::plan(t, p, c, &cfg).map_err(|e| e.to_string()))
+                {
                     Ok(plan) => {
                         self.produkte = plan.products;
                         self.meldung.clear();
@@ -473,30 +434,17 @@ impl Arbeit {
                 });
             }
         });
-        ui.collapsing("Weitere Fachdaten und vollständiger Eingabestand",|ui|{
-            ui.label("Fachspezifische Eingaben einschließlich Wasser, Holz, Radon, Raumluft, Schall, Haustechnik und Mobilität im Originalformat. Nur geprüfte Werte werden übernommen.");
-            if ui.button("Aktuelle Eingaben einlesen").clicked(){self.editor=serde_json::to_string_pretty(&cfg).ok().map(|t|(i,t));}
-            if let Some((j,text))=&mut self.editor{
-                if *j==i{
-                    ui.add(egui::TextEdit::multiline(text).code_editor().desired_rows(12).desired_width(f32::INFINITY));
-                    if ui.button("Eingaben prüfen und einsetzen").clicked(){
-                        let pruefen=||->Result<Settings,String>{
-                            let mut v:Settings=serde_json::from_str(text).map_err(|e|e.to_string())?;
-                            v.example=cfg.example;
-                            v.reference=cfg.reference.clone();
-                            v.audit.evidence=cfg.audit.evidence.clone();
-                            v.cad=cfg.cad.clone();
-                            v.application.form=cfg.application.form.clone();
-                            v.application.validate().map_err(|e|e.to_string())?;
-                            v.audit.validate().map_err(|e|e.to_string())?;
-                            let t=kh::Template::load(path).map_err(|e|e.to_string())?;
-                            kh::plan(&t,p,c,&v).map_err(|e|e.to_string())?;
-                            Ok(v)
-                        };
-                        match pruefen(){Ok(v)=>{cfg=v;self.meldung.clear();}Err(e)=>self.meldung=e}
-                    }
-                }
-            }
+        ui.collapsing("Weitere Modellangaben", |ui| {
+            ui.checkbox(
+                &mut cfg.internal_mass,
+                "Innenbauteile für Speichermasse berücksichtigen",
+            );
+            ui.checkbox(
+                &mut cfg.envelope_manual,
+                "Hülle vollständig aus manuellen Rechenblattangaben beziehen",
+            );
+            ui.label("Annahmen und Grenzen");
+            ui.text_edit_multiline(&mut cfg.notes);
         });
         s.project.cases[i].kh_static = Some(cfg);
         if let Some(beleg) = anhang {

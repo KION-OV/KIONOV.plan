@@ -268,6 +268,9 @@ struct ResultSet {
 struct Reading {
     end: DateTime<Utc>,
     values: Vec<[f64; 3]>,
+    // Solver64 omits empty vectors when the construction has no interface.
+    // A requested interface must still supply an actual reading for h95.
+    #[serde(default)]
     face_states: Vec<Option<[f64; 2]>>,
 }
 pub fn solve(a: &Assembly, s: &Scenario, cancel: &AtomicBool) -> Result<Run> {
@@ -388,6 +391,7 @@ pub(super) fn execute(
         cmd.creation_flags(0x08000000);
     }
     let mut child = cmd
+        .current_dir(&root)
         .arg("--detail-run")
         .arg(&input)
         .arg(hours.to_string())
@@ -402,7 +406,11 @@ pub(super) fn execute(
             anyhow::bail!("Abbruch / Interrotto")
         }
         if let Some(status) = child.try_wait()? {
-            ensure!(status.success(), "Solver · {}", root.display());
+            if !status.success() {
+                let reason = fs::read_to_string(root.join("solver.log")).unwrap_or_default();
+                let reason: String = reason.lines().next().unwrap_or_default().chars().take(360).collect();
+                anyhow::bail!("Solver · {reason} · {}", root.display());
+            }
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(150));

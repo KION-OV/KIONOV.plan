@@ -16,7 +16,7 @@ pub(super) struct Eingabe {
     pub leitwert: Option<f64>,
 }
 impl Eingabe {
-    fn aus(c: &Case) -> Self {
+    pub(super) fn aus(c: &Case) -> Self {
         let f = &c.fabric;
         let h = c.detail.height;
         let mut x = 0.;
@@ -267,8 +267,9 @@ pub(super) fn ausgabe(ui: &mut Ui, x: &Value) {
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
             (a.min(v), b.max(v))
         });
+    super::ergebnis::legende(ui, a, b, "°C");
     let (r, response) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width().min(640.), 245.),
+        egui::vec2(ui.available_width().min(920.), 275.),
         egui::Sense::hover(),
     );
     let xx = |i: usize| xs[i].as_f64().unwrap_or_default();

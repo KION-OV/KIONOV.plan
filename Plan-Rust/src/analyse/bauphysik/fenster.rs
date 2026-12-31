@@ -35,6 +35,7 @@ pub(in crate::analyse) struct Arbeitsplatz {
     daten: Option<Daten>,
     entwurf: Option<(Doc, Book)>,
     lauf: Option<Lauf>,
+    ausgabe: Option<std::thread::JoinHandle<R<String>>>,
     hintergrund: bool,
     meldung: String,
     seite: usize,
@@ -80,12 +81,34 @@ fn signatur(d: &Daten, v: usize) -> String {
     kennung(d, v, d.studie.selected, d.studie.zone)
 }
 pub(super) fn kennung(d: &Daten, v: usize, i: usize, z: usize) -> String {
+    hash(
+        d,
+        v,
+        i,
+        z,
+        if v == 9 {
+            vorlagenschluessel(d.vorlage.as_deref()).ok()
+        } else {
+            None
+        },
+    )
+}
+pub(super) fn sichtkennung(d: &Daten, v: usize, i: usize, z: usize) -> String {
+    hash(d, v, i, z, d.pruefung.vorlage.clone())
+}
+fn hash(
+    d: &Daten,
+    v: usize,
+    i: usize,
+    z: usize,
+    blatt: Option<(std::path::PathBuf, String)>,
+) -> String {
     let s = &d.studie;
     let c = &s.project.cases[i];
     let stempel = if let Some(m) = Method::ALL.get(v) {
         m.stamp(&s.project, i, m.zone(z))
     } else if v == 9 {
-        let Ok((pfad, hash)) = vorlagenschluessel(d.vorlage.as_deref()) else {
+        let Some((pfad, hash)) = blatt else {
             return String::new();
         };
         bp::store::fingerprint(&(
@@ -149,7 +172,7 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
     } else {
         None
     };
-    let signatur = signatur(d, v);
+    let signatur = hash(d, v, i, z, vorlage.clone());
     if signatur.is_empty() {
         return Err("Rechenblattvorlage prüfen.".into());
     }
@@ -202,8 +225,35 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
                         let t=Template::load(Some(pfad))?;
                         if &t.sha256!=hash{return Err("Die Vorlage hat sich beim Laden geändert.".into())}
                         let settings = c.kh_static.as_ref().ok_or("Rechenblatt zuordnen")?;
-                        let run = static137::calculate(&t, &p, c, settings, true)?;
+                        let run = static137::calculate(&t,&p,c,settings,true).map_err(|e|{
+                            let mut message=format!("{e:#}");
+                            if message.contains(static137::DOORS)||message.contains(static137::WINDOWS) {
+                                let mut keys=std::collections::BTreeSet::new();
+                                for (f,o) in c.model.openings().filter(|(f,_)|f.to.is_none()){
+                                    let key=format!("{}-{}",if o.window(){"F"}else{"T"},o.id);
+                                    for k in [key,format!("W-{}",f.wall)]{
+                                        if c.parts.get(&k).is_none(){keys.insert(k);}
+                                    }
+                                }
+                                if !keys.is_empty(){
+                                    message.push_str(&format!(" · Bauteilzuordnung im Modell prüfen · {}",keys.into_iter().collect::<Vec<_>>().join(", ")));
+                                }
+                            }
+                            message
+                        })?;
                         let mut wert=serde_json::to_value(&run.result)?;
+                        let mut offen=Vec::new();
+                        for row in 8..=107 {
+                            let cell=|col:&str|run.plan.fields.get(&format!("{}!{col}{row}",static137::OUTSIDE));
+                            if let Some(objekt)=cell("C"){
+                                for (col,name) in [("H","Absorption"),("I","Emissionsgrad"),("J","Winter"),("K","Sommer"),("L","Himmelsanteil")]{
+                                    if cell(col).and_then(static137::Input::number).is_none(){
+                                        offen.push(format!("{} · {name} · {}!{col}{row}",objekt.display(),static137::OUTSIDE));
+                                    }
+                                }
+                            }
+                        }
+                        wert["aussen_offen"]=serde_json::json!(offen);
                         wert["vorlage_sha256"]=serde_json::json!(hash);
                         wert["vorlage"]=serde_json::json!(pfad.file_name().unwrap_or_default().to_string_lossy());
                         Ausgang::Blatt(Box::new(run),wert)
@@ -266,33 +316,53 @@ impl Arbeitsplatz {
             }
             return false;
         }
+        let kh = self.verfahren == 9 || d.zusatz.iter().any(|q| q.v == 9);
+        if kh || matches!(self.verfahren, 5 | 7 | 13) || self.seite == 3 {
+            self.auswahl.land.dateien.tick(
+                ui.ctx(),
+                d.vorlage.as_deref(),
+                &mut d.pruefung,
+                self.verfahren == 9 && self.seite == 1,
+                kh,
+            );
+        }
+        probe::vorbereitete_flaechen(ui.ctx(), d, self.auswahl.land.dateien.buch.as_deref());
+        if self.ausgabe.as_ref().is_some_and(|job| job.is_finished()) {
+            self.meldung = match self.ausgabe.take().unwrap().join() {
+                Ok(Ok(q)) | Ok(Err(q)) => q,
+                Err(_) => "Ausgabe unerwartet beendet.".into(),
+            };
+        }
         if let Some(l) = &self.lauf {
             let msg = match l.post.try_recv() {
                 Ok(Ok(_)) if l.signatur != signatur(d, self.verfahren) => {
                     Some("Eingaben geändert. Lauf verworfen.".into())
                 }
                 Ok(Ok(Ausgang::Rechnung(r))) => Some(
-                    if d.studie.insert(r) {
+                    if super::auswertung::eintragen(d, r) {
                         "Berechnet · Entwurf"
                     } else {
                         "Eingaben geändert · bitte neu berechnen"
                     }
                     .into(),
                 ),
-                Ok(Ok(Ausgang::Feuchte(r))) => Some(
-                    d.studie
-                        .accept_survey(r)
-                        .map_or_else(|e| e.to_string(), |_| "Anschlussfeuchte berechnet".into()),
-                ),
+                Ok(Ok(Ausgang::Feuchte(r))) => {
+                    let daten = super::auswertung::anschluss(&r, d.studie.lang);
+                    match d.studie.accept_survey(r) {
+                        Ok(()) => {
+                            d.zusatz_abgeben(7, l.signatur.clone(), daten);
+                            Some("Anschlussfeuchte berechnet".into())
+                        }
+                        Err(e) => Some(e.to_string()),
+                    }
+                }
                 Ok(Ok(Ausgang::Blatt(run, v))) => {
-                    self.auswahl.land.lauf = Some((l.signatur.clone(), run));
-                    d.zusatz
-                        .insert((d.studie.selected, 9), (l.signatur.clone(), v));
+                    self.auswahl.land.lauf[d.studie.selected] = Some((l.signatur.clone(), run));
+                    d.zusatz_abgeben(9, l.signatur.clone(), v);
                     Some("Rechenblatt berechnet · Fachformulare unter Eingaben".into())
                 }
                 Ok(Ok(Ausgang::Zusatz(v))) => {
-                    d.zusatz
-                        .insert((d.studie.selected, self.verfahren), (l.signatur.clone(), v));
+                    d.zusatz_abgeben(self.verfahren, l.signatur.clone(), v);
                     Some("Berechnet · Entwurf".into())
                 }
                 Ok(Err(e)) => Some(e),
@@ -344,8 +414,14 @@ impl Arbeitsplatz {
                     .hint_text("Dokument, Autor oder Annahme"),
             );
             ui.label("Ausgabe");
-            ui.add(egui::TextEdit::singleline(&mut d.stand.ausgabe[i]).desired_width(98.));
+            ui.add(egui::TextEdit::singleline(&mut d.stand.ausgabe[i]).desired_width(150.));
             ui.checkbox(&mut d.stand.annahme[i], "Annahme");
+            if d.stand.quelle[i].trim().is_empty() {
+                ui.colored_label(crate::app::RED, "Quelle fehlt");
+            }
+            if d.stand.ausgabe[i].trim().is_empty() {
+                ui.colored_label(crate::app::RED, "Ausgabe fehlt");
+            }
         });
         ui.separator();
         d.quellwechsel(i, bisher);
@@ -353,7 +429,7 @@ impl Arbeitsplatz {
         ScrollArea::vertical()
             .id_salt(("bp", self.seite, self.verfahren))
             .auto_shrink([false, false])
-            .max_height((h - 76.).max(125.))
+            .max_height(h)
             .show(ui, |ui| match self.seite {
                 0 => vorschau = eingabe::modell(ui, d, &mut self.breite, self.entwurf.is_some()),
                 1 if self.verfahren == 11 && breite_offen(d, self.breite) => {
@@ -369,14 +445,16 @@ impl Arbeitsplatz {
                     &mut self.eingabefehler,
                 ),
                 2 => {
-                    let extra = d
-                        .zusatz
-                        .get(&(d.studie.selected, self.verfahren))
-                        .filter(|(k, _)| *k == signatur(d, self.verfahren))
-                        .map(|(_, v)| v);
-                    if self.verfahren==9 && d.zusatz.contains_key(&(d.studie.selected,9)){
-                        ui.ctx().request_repaint_after(std::time::Duration::from_secs(2));
-                        if extra.is_none(){ui.colored_label(crate::app::RED,"Rechenblatt oder Eingaben geändert. Vorlage prüfen und neu berechnen.");}
+                    let extra = super::auswertung::aktuell(d, i, self.verfahren).map(|q| &q.werte);
+                    super::auswertung::archiv(ui, d, i, self.verfahren);
+                    if self.verfahren == 9
+                        && extra.is_none()
+                        && d.zusatz.iter().any(|q| q.i == i && q.v == 9)
+                    {
+                        ui.colored_label(
+                            crate::app::RED,
+                            "Rechenblatt oder Eingaben geändert. Vorlage prüfen und neu berechnen.",
+                        );
                     }
                     ergebnis::zeigen(
                         ui,
@@ -387,7 +465,7 @@ impl Arbeitsplatz {
                         extra,
                     );
                 }
-                3 => ergebnis::vergleich(ui, &d.studie),
+                3 => ergebnis::vergleich(ui, d, self.verfahren),
                 5 => self.import.zeigen(ui, d),
                 6 => eingabe::geltung(ui, d, &mut self.eingabefehler),
                 _ => eingabe::offen(ui, d),
@@ -419,6 +497,9 @@ impl Arbeitsplatz {
                     self.lauf = None;
                     self.meldung = "Abgebrochen".into();
                 }
+            } else if self.ausgabe.is_some() {
+                ui.spinner();
+                ui.label("Ausgabe wird geprüft und geschrieben …");
             } else if breite_offen(d, self.breite) {
                 ui.label("Die eingegebene Breite ist noch nicht geprüft.");
                 if ui.button("Zum Fenster").clicked() {
@@ -427,6 +508,8 @@ impl Arbeitsplatz {
                 if ui.button("Breite zurücksetzen").clicked() {
                     self.breite = None;
                 }
+            } else if self.auswahl.land.offen(&d.studie) {
+                ui.colored_label(crate::app::RED, "Offene KlimaHaus-Eingaben im Fachformular übernehmen oder verwerfen.");
             } else {
                 let grenze = if self.verfahren == 11 && self.seite == 1 { self.auswahl.grenze_2d } else { None };
                 let rechnen = ui.add_enabled(grenze.is_none(), egui::Button::new("Berechnen"))
@@ -440,24 +523,42 @@ impl Arbeitsplatz {
                         Err(e) => self.meldung = e,
                     }
                 }
-                if self.auswahl.land.offen(&d.studie){
-                    ui.colored_label(crate::app::RED,"Offene KlimaHaus-Eingaben im Fachformular übernehmen oder verwerfen.");
-                }else if ui.button("Übernehmen").clicked() {
+                if ui.button("Übernehmen").clicked() {
                     match d.speichern(p, self.entwurf.clone()) {
                         Ok(()) => close = true,
                         Err(e) => self.meldung = e,
                     }
                 }
-                if ui.button("Bericht …").clicked() {
-                    if let Some(dir) = rfd::FileDialog::new().pick_folder() {
-                        let ziel = dir.join(format!("Bauphysik-{}", bp::store::unique()));
-                        self.meldung = ergebnis::bericht(d, &ziel)
-                            .map_or_else(|e| e, |_| format!("Bericht in {}", ziel.display()));
+                let mut aktion=None;
+                ui.menu_button("Ausgabe …",|ui|{
+                    for (art, name) in [(0,"Bericht und Tabellen"),(1,"KlimaHaus-Ausgabe"),(3,"Dossier"),(4,"XLSM abgleichen"),(5,"Fachpläne"),(2,"Studie sichern")]{
+                        if (matches!(art,1|3|4) && self.verfahren!=9) || (art==5 && !matches!(self.verfahren,8|9)){continue}
+                        let mut button=ui.button(name);
+                        if art==4{button=button.on_hover_text("Separate lokale Vergleichsdatei für die aktive Variante. Die Quelle bleibt unverändert.");}
+                        if button.clicked(){aktion=Some(art);ui.close_menu();}
+                    }
+                });
+                if let Some(art)=aktion{
+                    let quelle=if art==4{rfd::FileDialog::new().add_filter("ProCasaClima 1.3.7",&["xlsm"]).pick_file()}else{None};
+                    if art==4 && quelle.is_none(){return}
+                    if let Some(dir)=rfd::FileDialog::new().pick_folder(){
+                        let stand=d.clone();
+                        let ctx=ui.ctx().clone();
+                        match std::thread::Builder::new().name("Bauphysik-Ausgabe".into()).stack_size(96*1024*1024).spawn(move||{
+                            let out=super::auswertung::mit_abgleich(&stand,&dir,art,quelle.as_deref());
+                            ctx.request_repaint();out
+                        }){
+                            Ok(job)=>self.ausgabe=Some(job),
+                            Err(e)=>self.meldung=e.to_string(),
+                        }
                     }
                 }
             }
-            ui.selectable_value(&mut d.studie.lang, Lang::De, "DE");
-            ui.selectable_value(&mut d.studie.lang, Lang::It, "IT");
+            ui.horizontal(|ui|{
+                ui.label("Fachformulare und Bericht");
+                ui.selectable_value(&mut d.studie.lang, Lang::De, "DE");
+                ui.selectable_value(&mut d.studie.lang, Lang::It, "IT");
+            });
             if ui.button("Verwerfen und schließen").clicked() {
                 close = true;
             }
@@ -467,6 +568,7 @@ impl Arbeitsplatz {
             self.entwurf.is_some() && self.breite == Some((13, 3.)),
             self.seite,
             &self.meldung,
+            self.auswahl.land.dateien.buch.is_some(),
         );
         close
     }

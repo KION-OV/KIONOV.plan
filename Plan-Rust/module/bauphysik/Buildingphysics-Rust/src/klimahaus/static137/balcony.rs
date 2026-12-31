@@ -8,7 +8,7 @@ pub(super) fn allowed(k: Key) -> bool {
     matches!((k.row, k.col), (193..=198, 5) | (204..=207, 5 | 7..=9 | 39))
 }
 
-pub(crate) fn check(k: Key, value: &Input) -> Result<()> {
+pub fn check(k: Key, value: &Input) -> Result<()> {
     value.check()?;
     ensure!(
         allowed(k)

@@ -148,7 +148,7 @@ impl Inventory {
     }
 }
 
-pub(crate) fn area(poly: &[Pt]) -> f64 {
+pub fn area(poly: &[Pt]) -> f64 {
     poly.iter()
         .zip(poly.iter().cycle().skip(1))
         .map(|(a, b)| a.x * b.y - b.x * a.y)

@@ -237,7 +237,7 @@ struct Side {
 /// Free room grids in buildingphysics use clear interior lengths. Split
 /// partition thickness between adjacent rooms and insert the slab thickness
 /// once between storeys. Imported Plan drawings already have their own axes.
-pub(crate) fn measured_model(c: &Case) -> Result<Option<Model>> {
+pub fn measured_model(c: &Case) -> Result<Option<Model>> {
     if !c.model.free_depth {
         return Ok(None);
     }
