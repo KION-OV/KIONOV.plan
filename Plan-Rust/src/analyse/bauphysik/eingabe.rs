@@ -22,13 +22,10 @@ pub(super) fn modell(
     let mut neu = None;
     if vorschau {
         ui.heading("Änderung im Entwurf");
-        for (i, t) in d.vorher.iter().enumerate() {
-            if i == 0 {
-                ui.strong(t.split(" · ").take(2).collect::<Vec<_>>().join(" an "))
-                    .on_hover_text(t);
-            } else {
-                ui.label(t.replace('.', ","));
-            }
+        ui.strong(&d.vorher.bezug).on_hover_text(&d.vorher.token);
+        for f in &d.vorher.folgen {
+            let (vor, nach) = f.werte(s.lang);
+            ui.label(format!("{}   {vor} → {nach}", f.titel));
         }
         ui.label("Sturz und Schwelle prüfen. Die Vorschau enthält keine statische Freigabe.");
         ui.separator();

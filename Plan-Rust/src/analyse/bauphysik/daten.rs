@@ -328,6 +328,35 @@ impl Zusatz {
     }
 }
 
+#[derive(Clone, Debug)]
+pub(super) struct Fensterfolge {
+    pub titel: String,
+    pub vorher: f64,
+    pub nachher: f64,
+    pub einheit: &'static str,
+}
+impl Fensterfolge {
+    pub fn werte(&self, l: bp::model::Lang) -> (String, String) {
+        let u = self.einheit;
+        let delta = self.nachher - self.vorher;
+        let vor = format!("{} {u}", l.num(self.vorher, 4));
+        let mut nach = format!("{} {u}", l.num(self.nachher, 4));
+        if delta.abs() > 1e-6 {
+            nach.push_str(&format!(
+                "   ({}{} {u})",
+                if delta > 0. { "+" } else { "" },
+                l.num(delta, 4)
+            ));
+        }
+        (vor, nach)
+    }
+}
+#[derive(Clone, Debug, Default)]
+pub(super) struct Aenderung {
+    pub bezug: String,
+    pub token: String,
+    pub folgen: Vec<Fensterfolge>,
+}
 #[derive(Clone)]
 pub(super) struct Daten {
     pub planwerte: huelldaten::Planwerte,
@@ -342,7 +371,7 @@ pub(super) struct Daten {
     pub konflikte: Vec<Konflikt>,
     verwaist: std::collections::BTreeMap<(usize, String), Vec<Wert>>,
     ziele: std::collections::BTreeMap<(usize, String), BTreeSet<String>>,
-    pub vorher: Vec<String>,
+    pub vorher: Aenderung,
     pub revision: u64,
     pub datei: Option<u64>,
     pub gespeichert: Option<String>,
@@ -597,7 +626,7 @@ impl Daten {
             verwaist,
             ziele: Default::default(),
             basis,
-            vorher: vec![],
+            vorher: Default::default(),
             revision: p.revision.current(),
             datei: rev.map(|r| r.number),
             gespeichert: rev.map(|r| r.digest.clone()),
@@ -768,20 +797,23 @@ impl Daten {
         if fen.token != neu_fen.token || vor.token != nach.token {
             return Err("Objektbezug geändert.".into());
         }
-        let mut vorher = vec![format!(
-            "F{id} · W{} · {} · {}",
-            vor.wall, fen.token, vor.token
-        )];
+        let mut vorher = Aenderung {
+            bezug: format!("F{id} an W{} · {}", vor.wall, m.zones[vor.from].name),
+            token: format!("{} · {}", fen.token, vor.token),
+            folgen: vec![],
+        };
         for (titel, a, b, einheit) in [
             ("Breite", fen.width(), neu_fen.width(), "m"),
             ("Öffnung", fen.area, neu_fen.area, "m²"),
             ("Wand opak", vor.opaque, nach.opaque, "m²"),
             ("Wand brutto", vor.gross, nach.gross, "m²"),
         ] {
-            vorher.push(format!(
-                "{titel}   {a:.4} → {b:.4} {einheit}   ({:+.4} {einheit})",
-                b - a
-            ));
+            vorher.folgen.push(Fensterfolge {
+                titel: titel.into(),
+                vorher: a,
+                nachher: b,
+                einheit,
+            });
         }
         let kanten = |c: &bp::model::Case| {
             let mut liste = std::collections::BTreeMap::<String, f64>::new();
@@ -804,7 +836,12 @@ impl Daten {
             let a = vorher_l.get(k).copied().unwrap_or_default();
             let b = nachher_l.get(k).copied().unwrap_or_default();
             if (a - b).abs() > 1e-6 {
-                vorher.push(format!("{k}   {a:.4} → {b:.4} m"));
+                vorher.folgen.push(Fensterfolge {
+                    titel: k.clone(),
+                    vorher: a,
+                    nachher: b,
+                    einheit: "m",
+                });
             }
         }
         let zielraum = nach.from;
