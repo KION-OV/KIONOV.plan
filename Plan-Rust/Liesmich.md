@@ -95,7 +95,7 @@ Lege unter **Bestand und Umbau** mit **Bestand festhalten** die Ausgangslage fes
 - **Planbuch** platziert Ansichten und Details auf Blättern. Öffne dazu die vier Beispielblätter (`Test/Architektur-Planbuch.json`, lokal). Im Ausgabestand zuerst Änderungen und Index prüfen. Das Ausgabeprotokoll erkennt fehlende oder veränderte Dateien. PDF Deutsch (`Test/Architektur-Planbuch-DE.pdf`, lokal) · PDF Italiano (`Test/Architektur-Planbuch-IT.pdf`, lokal)
 - **Baustelle** bereitet ein lokales Paket aus einem überprüften Ausgabestand vor. Die Rückmeldungen aus **Start.html** werden als Datei eingelesen. Prüfe den Bezug zum Planstand, bevor du sie in das Journal übernimmst.
 
-**F1** öffnet die Tastaturhilfe. Für die Bedienprobe gibt es eine [deutsch-italienische Pilotmappe](Test/Pilot/Start.md).
+**F1** öffnet die Tastaturhilfe. Die [Bedienhilfe für den CAE-Arbeitsplatz](Test/UX-03/CAE-Arbeitsplatz.md) beschreibt geteilte Ansichten, Mehrfachauswahl, Preisvergleich und Raumprofile. Für die Bedienprobe gibt es eine [deutsch-italienische Pilotmappe](Test/Pilot/Start.md).
 
 ## Zeichnen und Kopieren
 

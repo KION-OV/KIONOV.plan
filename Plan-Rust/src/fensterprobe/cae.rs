@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 8] = [
+pub(super) const NAMEN: [&str; 10] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -12,6 +12,8 @@ pub(super) const NAMEN: [&str; 8] = [
     "Buero-Traeger",
     "Buero-beweglich",
     "Wohnhaus-Anschluesse",
+    "Wohnhaus-Gruppe",
+    "Hotel-Profil",
 ];
 
 /// Für eine einzelne Sichtprüfung gezielt nur die benannte Aufnahme schreiben.
@@ -100,6 +102,16 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
             {
                 p.gebaeudehuelle.anschluss_zeigen(a.ix, 13);
             }
+        }
+        8 => {
+            referenzbild::screen(p, 4);
+            p.rahmen.cae.daten = Some(true);
+            p.gruppenprobe(&[9, 10, 12, 3], "81,5 cm")
+                .expect("Brüstung im Wohnhaus");
+        }
+        9 => {
+            hotelbild::screen(p, 3);
+            p.hotelprofil_probe();
         }
         _ => return,
     }

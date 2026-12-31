@@ -58,6 +58,10 @@ const EDIT: &[KeyRow] = &[
         "Auswahl ändern",
         "Aggiungi o togli dalla selezione",
     ),
+    ("Ctrl + Klick", "Tabellenzeile zur Auswahl hinzufügen oder lösen", "Aggiungi o togli una riga dalla selezione"),
+    ("Enter", "Gruppenmaß oder Raumprofil prüfen", "Verifica misura di gruppo o profilo locali"),
+    ("Ctrl + Alt + T", "Modelltabelle ein- oder ausblenden", "Mostra o nascondi la tabella del modello"),
+    ("Ctrl + Alt + Pos1", "Fenster zurückholen", "Riporta le finestre nella vista principale"),
     ("Entf", "Auswahl löschen", "Elimina selezione"),
     (
         "Esc",
