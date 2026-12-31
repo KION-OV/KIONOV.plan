@@ -5,7 +5,7 @@ use crate::library::components::Kind;
 const ROWS: usize = 14;
 
 #[derive(Serialize)]
-pub(crate) struct Panel {
+pub struct Panel {
     pub index: usize,
     pub product: String,
     /// Zero-based range of layers on this page, end exclusive.

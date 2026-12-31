@@ -5,7 +5,7 @@ use super::*;
 use envelope::{Kind, Row};
 
 #[derive(Serialize)]
-pub(crate) struct Panel {
+pub struct Panel {
     pub id: String,
     pub source: String,
     pub boundary: String,

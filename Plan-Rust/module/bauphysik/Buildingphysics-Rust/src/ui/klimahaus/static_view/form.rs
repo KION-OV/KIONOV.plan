@@ -68,6 +68,7 @@ mod overview {
 
 #[derive(Default)]
 pub struct Forms {
+    plans: crate::plans::Plans,
     rules: review::Drafts,
     application: application::Editor,
     costs: economics::View,
@@ -98,7 +99,8 @@ impl Forms {
         (self.page, &self.navigation)
     }
     pub fn pending(&self, s: &Study) -> bool {
-        !self.application.pending(s).is_empty()
+        self.plans.pending()
+            || !self.application.pending(s).is_empty()
             || self.guide.working()
             || !self.guide.owners(s).is_empty()
             || !self.rules.pending(s).0.is_empty()
@@ -113,6 +115,42 @@ impl Forms {
             || !self.district.pending(s).is_empty()
             || !self.renewables.pending(s).is_empty()
             || !self.claims.pending(s).is_empty()
+    }
+    /// Drawings and site evidence depend on the open model and remain
+    /// available while an optional local workbook is missing or loading.
+    pub fn model_pages(&mut self, ui: &mut Ui, s: &Study) -> Option<Settings> {
+        let l = s.lang;
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .selectable_value(&mut self.page, 38, l.t("Fachpläne", "Tavole tecniche"))
+                .clicked()
+            {
+                self.initialized = true;
+            }
+            if ui
+                .selectable_value(
+                    &mut self.page,
+                    39,
+                    l.t("Unterlagen und Fotos", "Documenti e foto"),
+                )
+                .clicked()
+            {
+                self.initialized = true;
+            }
+        });
+        if !matches!(self.page, 38 | 39) {
+            return None;
+        }
+        let width = ui.available_width().max(884.);
+        let height = (ui.clip_rect().bottom() - ui.cursor().top() - 12.).clamp(390., 1200.);
+        let pending = self.pending(s);
+        ScrollArea::horizontal()
+            .id_salt("kh-form")
+            .show(ui, |ui| {
+                let (_, r) = ui.allocate_space(egui::vec2(width, height));
+                self.plans.show(ui, r, s, self.page, pending)
+            })
+            .inner
     }
     pub fn change_template(&mut self) {
         self.inputs.invalidate();
@@ -151,6 +189,8 @@ impl Forms {
             });
         }
         let pages = [
+            (38, "Fachpläne", "Tavole tecniche"),
+            (39, "Unterlagen und Fotos", "Documenti e foto"),
             (0, "Jahresbilanz", "Bilancio annuale"),
             (1, "Gebäude und Lasten", "Edificio e carichi"),
             (2, "Nature und DLH", "Nature e DPP"),
@@ -203,7 +243,7 @@ impl Forms {
             (
                 "Prüfung und Antrag",
                 "Verifiche e domanda",
-                &[10, 11, 33, 34, 35],
+                &[10, 11, 33, 34, 35, 38, 39],
             ),
             ("Kosten", "Costi", &[14, 36, 3]),
             ("Ergebnisse", "Risultati", &[0, 1, 2, 4]),
@@ -264,6 +304,11 @@ impl Forms {
         ScrollArea::horizontal().id_salt("kh-form").show(ui, |ui| {
             let (_, r) = ui.allocate_space(egui::vec2(width, height));
             let focus = match self.page {
+                38 | 39 => {
+                    let pending = self.pending(s);
+                    next = self.plans.show(ui, r, s, self.page, pending);
+                    None
+                }
                 page if services::guided(page) => {
                     next = self.guide.show(ui, r, l, t, run, page, s);
                     None

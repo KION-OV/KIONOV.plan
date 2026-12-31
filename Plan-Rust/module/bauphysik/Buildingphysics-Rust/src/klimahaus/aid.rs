@@ -8,24 +8,24 @@ use takeoff::{
     envelope::{Kind, Row, close},
 };
 
-pub(crate) mod air;
+pub mod air;
 mod draw;
 mod dxf;
 mod files;
-pub(crate) mod illumination;
+pub mod illumination;
 mod labels;
 mod model;
 mod radon;
 #[cfg(test)]
 mod workbook;
-pub(crate) use draw::Page;
+pub use draw::Page;
 #[cfg(test)]
 pub(crate) use workbook::ventilated;
 
 pub const CODE: &str = "KH-31-";
 
 #[derive(Serialize)]
-pub(crate) struct Layer {
+pub struct Layer {
     pub number: u8,
     pub dxf: String,
     pub menu: String,
@@ -35,7 +35,7 @@ pub(crate) struct Layer {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Level {
+pub struct Level {
     pub floor: usize,
     pub row: usize,
     pub name: Option<String>,
@@ -54,7 +54,7 @@ pub(crate) struct Level {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Element {
+pub struct Element {
     pub id: String,
     pub floor: usize,
     pub row: usize,
@@ -79,7 +79,7 @@ pub(crate) struct Element {
     pub drawn: bool,
 }
 #[derive(Serialize)]
-pub(crate) struct StairCheck {
+pub struct StairCheck {
     pub room: usize,
     pub cut: String,
     pub cut_m2: f64,
@@ -92,7 +92,7 @@ impl Element {
     }
 }
 #[derive(Serialize)]
-pub(crate) struct Aperture {
+pub struct Aperture {
     pub id: String,
     pub floor: usize,
     pub wall: String,
@@ -103,7 +103,7 @@ pub(crate) struct Aperture {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Aid {
+pub struct Aid {
     pub schema: &'static str,
     pub source_id: &'static str,
     pub source_sha256: &'static str,

@@ -5,7 +5,7 @@ use super::*;
 const EPS: f64 = 1e-8;
 
 #[derive(Clone, Copy, Debug, Serialize)]
-pub(crate) struct Strip {
+pub struct Strip {
     pub x0: f64,
     pub x1: f64,
     pub bottom: [f64; 2],

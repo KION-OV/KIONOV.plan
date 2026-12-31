@@ -18,10 +18,10 @@ pub mod cad;
 pub mod nature;
 mod offline;
 pub mod phase;
-pub(crate) mod annotations;
+pub mod annotations;
 pub(crate) mod assemblies;
-pub(crate) mod submission;
-pub(crate) mod takeoff;
+pub mod submission;
+pub mod takeoff;
 
 #[derive(Default, Serialize, Clone)]
 pub struct Quantities {

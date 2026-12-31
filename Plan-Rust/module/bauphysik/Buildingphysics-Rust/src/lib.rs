@@ -27,6 +27,7 @@ pub mod weather;
 pub mod link;
 pub mod junctions;
 mod plan;
+pub use plan::Revision;
 
 #[cfg(feature = "desktop")]
 pub(crate) use egui as library_egui;

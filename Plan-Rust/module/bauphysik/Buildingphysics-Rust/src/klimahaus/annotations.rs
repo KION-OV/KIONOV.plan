@@ -3,7 +3,7 @@
 use super::*;
 use glam::DVec2;
 
-pub(crate) mod chain;
+pub mod chain;
 
 /// Two edge lines with a common key describe each stair. The upper floor
 /// has its own opening polygon, which may be shorter than the flight.

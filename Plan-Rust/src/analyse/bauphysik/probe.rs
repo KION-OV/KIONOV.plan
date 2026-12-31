@@ -206,9 +206,9 @@ const TITEL: [&str; 18] = [
     "17-Geltung",
     "18-Eingaben",
 ];
-const FORMULARE: [usize; 35] = [
+const FORMULARE: [usize; 37] = [
     5, 7, 23, 24, 25, 26, 32, 17, 18, 15, 16, 22, 13, 19, 20, 21, 28, 29, 30, 31, 10, 11, 33, 34,
-    35, 14, 36, 3, 0, 1, 2, 4, 6, 8, 37,
+    35, 38, 39, 14, 36, 3, 0, 1, 2, 4, 6, 8, 37,
 ];
 fn titel(i: usize) -> String {
     if i < TITEL.len() {
@@ -1206,6 +1206,31 @@ fn fachwege() -> R<()> {
         eingabe::referenzwand(&mut d.studie.project.cases[0], &e)?;
         d.stand.quelle[0] = e.wall.source.clone();
         d.stand.ausgabe[0] = e.wall.revision.to_string();
+        use bp::klimahaus::static137::{
+            review::{self, photos},
+            Settings,
+        };
+        // Test the evidence pipeline with a local synthetic swatch only.
+        let swatch = dir.join("Testmuster.png");
+        let mut png = png::Encoder::new(
+            std::fs::File::create(&swatch).map_err(|e| e.to_string())?,
+            8,
+            8,
+        );
+        png.set_color(png::ColorType::Rgb);
+        png.set_depth(png::BitDepth::Eight);
+        png.write_header()
+            .and_then(|mut w| {
+                w.write_image_data(&[56, 128, 178].repeat(64))?;
+                w.finish()
+            })
+            .map_err(|e| e.to_string())?;
+        let variant = d.studie.project.cases[0].name.clone();
+        let data = [(variant, "phase".into(), "Testmuster#1".into(), swatch)];
+        photos::attach(&mut d.studie, &data).map_err(|e| e.to_string())?;
+        if photos::attach(&mut d.studie, &data).is_ok() {
+            return Err("Doppelte Bildzuordnung".into());
+        }
         d.speichern(&mut p, None)?;
         let pfad = dir.join("Wand.kplan");
         crate::modellkern::save(&pfad, &p.doc, &p.book, None)?;
@@ -1218,7 +1243,32 @@ fn fachwege() -> R<()> {
         if fingerprint(q) != fingerprint(&e) || d.stand.quelle[0] != e.wall.source {
             return Err("Bibliothekswand und Quellen prüfen".into());
         }
-        println!("Wandbibliothek · Aufbau, Produktdaten und Quelle nach Öffnen identisch");
+        let project = &d.studie.project;
+        let c = &project.cases[0];
+        let cfg = Settings::for_case(project, c);
+        let scope = review::scope(project, c, &cfg);
+        let bilder = cfg.audit.evidence.get(photos::KEY).ok_or("Foto fehlt")?;
+        let index = photos::Index::new(c);
+        if bilder.len() != 1
+            || bilder[0].scope != scope
+            || bilder[0].file().is_err()
+            || bilder[0]
+                .photo
+                .as_ref()
+                .is_none_or(|b| b.subject != photos::Subject::Phase)
+            || photos::rows(&index, bilder, "neuer Stand", false)
+                .iter()
+                .any(|r| r.issue.is_none())
+            || Settings::for_case(project, &project.cases[1])
+                .audit
+                .evidence
+                .contains_key(photos::KEY)
+        {
+            return Err("Bildbeleg nach Öffnen".into());
+        }
+        println!(
+            "Wandbibliothek · Aufbau, Produktdaten, Quelle und Phasenbild nach Öffnen identisch"
+        );
     }
     for v in [2, 7] {
         if let Err(e) = zonenfall(v, &dir) {

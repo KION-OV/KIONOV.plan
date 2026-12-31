@@ -10,7 +10,7 @@ const DY: f64 = 74.;
 const LIMIT: usize = 6;
 
 #[derive(Serialize)]
-pub(crate) struct Page {
+pub struct Page {
     pub code: String,
     pub floor: usize,
     pub scale: f64,
@@ -21,7 +21,7 @@ pub(crate) struct Page {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Wall {
+pub struct Wall {
     pub id: String,
     pub key: String,
     pub gross_m2: f64,

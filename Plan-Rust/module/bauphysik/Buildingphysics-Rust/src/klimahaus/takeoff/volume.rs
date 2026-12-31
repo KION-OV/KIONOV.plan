@@ -13,7 +13,7 @@ pub(crate) use projection::projections;
 #[cfg(test)]
 mod tests;
 
-pub(crate) struct Cell {
+pub struct Cell {
     pub index: usize,
     pub key: String,
     pub floor: usize,
@@ -28,7 +28,7 @@ fn close(x: f64, expected: f64) -> bool {
 }
 
 #[derive(Clone, Copy, Serialize, Debug)]
-pub(crate) struct Profile {
+pub struct Profile {
     pub base_m: f64,
     pub top_m: f64,
     pub normal: [f64; 2],
@@ -54,7 +54,7 @@ impl Profile {
 }
 
 #[derive(Serialize, Debug)]
-pub(crate) struct Part {
+pub struct Part {
     pub id: String,
     pub room: Option<usize>,
     pub strip: Strip,
@@ -192,14 +192,14 @@ fn sources(inv: &Inventory, floor: usize) -> Option<Vec<Base<'_>>> {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Air {
+pub struct Air {
     pub room: usize,
     pub enclosed: bool,
     pub volume_m3: f64,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Gap {
+pub struct Gap {
     pub id: String,
     pub projection_m2: f64,
     pub gap_m: f64,
@@ -207,7 +207,7 @@ pub(crate) struct Gap {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Sheet {
+pub struct Sheet {
     pub code: String,
     pub floor: usize,
     pub exterior: bool,
