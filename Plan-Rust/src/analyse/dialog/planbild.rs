@@ -210,13 +210,22 @@ pub(super) fn massleiste(p: &Painter, r: Rect, skala: f32) {
 /// Namen und Maße stehen in der Raumansicht, damit die Beschriftung der
 /// Nachbarräume auch bei kleinen Öffnungen lesbar bleibt.
 pub(super) fn schacht(p: &Painter, r: Rect, ring: &[Pt], tr: impl Fn(Pt) -> Pos2, markiert: bool) {
-    if ring.len() < 3 { return; }
+    if ring.len() < 3 {
+        return;
+    }
     let mut pfad: Vec<_> = ring.iter().copied().map(tr).collect();
     let umriss = Rect::from_points(&pfad);
-    if !r.intersects(umriss) || umriss.width().min(umriss.height()) < 4. { return; }
+    if !r.intersects(umriss) || umriss.width().min(umriss.height()) < 4. {
+        return;
+    }
     pfad.push(pfad[0]);
     let farbe = if markiert { TEAL } else { SUB };
-    p.extend(Shape::dashed_line(&pfad, Stroke::new(if markiert { 2. } else { 1. }, farbe), 6., 3.));
+    p.extend(Shape::dashed_line(
+        &pfad,
+        Stroke::new(if markiert { 2_f32 } else { 1_f32 }, farbe),
+        6.,
+        3.,
+    ));
 }
 
 /// Je Treppe einmal zeichnen. Die Liste an einer Zone gilt für das ganze

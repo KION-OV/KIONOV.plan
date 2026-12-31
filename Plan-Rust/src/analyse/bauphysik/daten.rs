@@ -1751,13 +1751,13 @@ mod tests {
                 let schutz = &mut daten.stand.schutz[0];
                 schutz.insert(ids[2].clone());
                 assert!(super::super::eingabe::profil(
-                    c,
+                    daten.studie.lang, c,
                     z,
                     &ids.iter().cloned().collect(),
                     schutz
                 )
                 .is_err());
-                super::super::eingabe::profil(c, z, &ids[..2].iter().cloned().collect(), schutz)?;
+                super::super::eingabe::profil(daten.studie.lang, c, z, &ids[..2].iter().cloned().collect(), schutz)?;
                 assert_eq!(c.per_zone[&ids[0]].start_hour, 9);
                 assert_eq!(c.per_zone[&ids[1]].start_hour, 9);
                 assert_eq!(c.per_zone[&ids[2]].start_hour, vorher);
