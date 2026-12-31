@@ -67,13 +67,14 @@ fn vier_ecken_aus_plan_nur_mit_passendem_massbezug() -> Result<(), String> {
 /// Schlüssel im Fachmodell → Typ der Gebäudehülle, je Variante.
 pub(super) type Bindungen = BTreeMap<String, String>;
 
+#[derive(Clone)]
 struct Quelle {
     typ: String,
     regel: Rule,
     strecken: Vec<String>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Planwerte {
     pub text: String,
     gruppen: BTreeMap<String, Result<Quelle, &'static str>>,
