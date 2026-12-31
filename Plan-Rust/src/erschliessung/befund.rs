@@ -274,7 +274,7 @@ impl<'a> Sammler<'a> {
     /// Was die freie Fläche vor der Tür in Geschoss `i` stört.
     fn vorplatz(&self, s: &Schacht, i: usize) -> R<Option<&'static str>> {
         let doc = plan(self.doc, self.book, i);
-        let Some(v) = s.angabe.vorplatz_hinter(s.angabe.schachtwand(doc)) else { return Ok(None) };
+        let Some(v) = s.angabe.vorplatz_im_plan(doc) else { return Ok(None) };
         let v = [v.to_vec()];
         if trifft_wand(doc, &v) {
             return Ok(Some("Eine Wand steht"));

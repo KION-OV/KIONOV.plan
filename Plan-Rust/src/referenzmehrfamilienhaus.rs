@@ -333,6 +333,7 @@ fn treppen(p: &mut Plan) -> R<()> {
             grubenwand: Some(0.25),
             kopf: 3.4,
             vorplatz: 1.5,
+            vorplatzhoehe: None,
         }),
     };
     erschliessung::Auftrag::Schacht { bauteil: None, angabe }.ausfuehren(p).map(|_| ())

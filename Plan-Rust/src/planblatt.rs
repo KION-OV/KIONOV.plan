@@ -1171,7 +1171,7 @@ fn bauteile(d: &mut Drawing, doc: &Doc, book: &Book, model: &Doc, m: &Meta, ix: 
         }
     }
     fassaden(d, doc, book, ix, v); // BIM-15
-    crate::erschliessung::drucken(d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::erschliessung::drucken(d, model, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
     crate::vorbau::drucken(d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
     crate::balkon::drucken(d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
     crate::aussenleitungen::drucken(d, doc, book, ix, |p| v.at(p)); // LAND-10
@@ -1258,7 +1258,7 @@ fn compose(doc: &Doc, book: &Book, m: &Meta, ix: usize) -> Result<Page, String> 
     let mut blocked = structures(&mut d, model, book, &v, m);
     blocked.extend(hallen);
     fassaden(&mut d, doc, book, ix, &v); // BIM-15
-    crate::erschliessung::drucken(&mut d, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
+    crate::erschliessung::drucken(&mut d, model, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-16
     crate::vorbau::drucken(&mut d, doc, book, ix, v.mm, |p| v.at(p)); // BIM-38
     crate::balkon::drucken(&mut d, doc, book, ix, v.mm, &mut blocked, |p| v.at(p)); // BIM-32
     crate::aussenleitungen::drucken(&mut d, doc, book, ix, |p| v.at(p)); // LAND-10

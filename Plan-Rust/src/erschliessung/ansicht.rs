@@ -1,6 +1,7 @@
 //! Darstellung von Rampen, Schächten und Aufzügen: Grundriss am Bildschirm
 //! und im Druck, Körper für 3D, Schnittflächen und Mengentabelle.
 use super::rampe::Stueck;
+use crate::kern::Doc;
 use super::*;
 use super::grube::Grube;
 use crate::ausgabe::Meta;
@@ -46,7 +47,7 @@ fn strecke(a: Pt, b: Pt, farbe: u32, gestrichelt: bool) -> Form {
 }
 
 /// Zeichnung aller Bauteile, die auf `ebene` zu sehen sind.
-pub(super) fn zeichnung(book: &Book, ebene: usize) -> Vec<(Bauteil, Vec<Form>)> {
+pub(super) fn zeichnung(doc: &Doc, book: &Book, ebene: usize) -> Vec<(Bauteil, Vec<Form>)> {
     let h = Hoehen::aus(book);
     let e = &book.erschliessung;
     let mut out = Vec::new();
@@ -57,7 +58,7 @@ pub(super) fn zeichnung(book: &Book, ebene: usize) -> Vec<(Bauteil, Vec<Form>)> 
         }
     }
     for s in e.schaechte.values().filter(|s| (s.angabe.von..=s.angabe.bis).contains(&ebene)) {
-        out.push((s.bauteil(), schachtplan(&s.angabe, &s.bauteil().kennung(), ebene, &h)));
+        out.push((s.bauteil(), schachtplan(&s.angabe, &s.bauteil().kennung(), ebene, &h, doc)));
     }
     out
 }
@@ -129,7 +130,7 @@ fn rampenplan(f: &mut Vec<Form>, book: &Book, h: &Hoehen, r: &Rampe, ebene: usiz
     Ok(())
 }
 
-fn schachtplan(a: &Schachtangabe, kennung: &str, ebene: usize, h: &Hoehen) -> Vec<Form> {
+fn schachtplan(a: &Schachtangabe, kennung: &str, ebene: usize, h: &Hoehen, doc: &Doc) -> Vec<Form> {
     let mut f = Vec::new();
     for w in a.waende(ebene, h).into_iter().filter(|w| w.oben[0] > h.z(ebene) + EPS) {
         // Über der Tür liegt nur der Sturz, die Öffnung bleibt im Plan frei.
@@ -171,7 +172,7 @@ fn schachtplan(a: &Schachtangabe, kennung: &str, ebene: usize, h: &Hoehen) -> Ve
         f.push(strecke(t[1], t[2], TINTE, false));
         f.push(Form::Linie { punkte: vec![t[0], t[1]], farbe: BLAU, kraeftig: true, gestrichelt: false });
     }
-    if let Some(v) = a.vorplatz().filter(|_| x.halte.contains(&ebene)) {
+    if let Some(v) = a.vorplatz_im_plan(doc).filter(|_| x.halte.contains(&ebene)) {
         f.push(kante(&v, GRAU, false, true));
     }
     f
@@ -188,8 +189,8 @@ fn breite(p: &[Pt]) -> f64 {
 }
 
 /// Umschließendes Rechteck je sichtbarem Bauteil, für freie Textplätze.
-pub(crate) fn rechtecke(book: &Book, ebene: usize) -> Vec<(Pt, Pt)> {
-    zeichnung(book, ebene)
+pub(crate) fn rechtecke(doc: &Doc, book: &Book, ebene: usize) -> Vec<(Pt, Pt)> {
+    zeichnung(doc, book, ebene)
         .into_iter()
         .map(|(_, f)| {
             let p: Vec<Pt> = f
@@ -231,8 +232,8 @@ fn konvex(k: Vec<Pt>) -> Vec<Vec<Pt>> {
 }
 
 /// Zeichnet am Bildschirm. `wahl` hebt ein Bauteil hervor.
-pub(super) fn malen(p: &Painter, book: &Book, ebene: usize, scale: f32, wahl: Option<Bauteil>, map: impl Fn(Pt) -> Pos2) {
-    for (b, formen) in zeichnung(book, ebene) {
+pub(super) fn malen(p: &Painter, doc:&Doc, book: &Book, ebene: usize, scale: f32, wahl: Option<Bauteil>, map: impl Fn(Pt) -> Pos2) {
+    for (b, formen) in zeichnung(doc, book, ebene) {
         formen_malen(p, formen, scale, wahl == Some(b), &map);
     }
 }
@@ -277,8 +278,8 @@ pub(crate) fn formen_malen(p: &Painter, formen: Vec<Form>, scale: f32, betont: b
 }
 
 /// Grundriss auf Papier. `mm` sind Millimeter je Meter.
-pub(crate) fn drucken(d: &mut Drawing, book: &Book, ebene: usize, mm: f32, avoid: &mut Vec<Rect>, at: impl Fn(Pt) -> Pos2) {
-    for (_, formen) in zeichnung(book, ebene) {
+pub(crate) fn drucken(d: &mut Drawing, doc: &Doc, book: &Book, ebene: usize, mm: f32, avoid: &mut Vec<Rect>, at: impl Fn(Pt) -> Pos2) {
+    for (_, formen) in zeichnung(doc, book, ebene) {
         formen_drucken(d, formen, mm, &at);
     }
     avoid.extend(rechtecke(book, ebene).into_iter().map(|(lo, hi)| Rect::from_two_pos(at(lo), at(hi))));

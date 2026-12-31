@@ -403,7 +403,7 @@ fn messen(hit: &dyn Fn(f64) -> Option<f64>, reserve: f64, genau: bool) -> Option
     Some((stelle, Some(nah)))
 }
 fn findings(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book) -> Vec<Hit> {
-    befunde(e, c, g, d, b, false, &koerper::Modell::direkt(b))
+    befunde(e, c, g, d, b, false, &koerper::Modell::direkt(d, b))
 }
 /// `genau` misst bei jeder Unterschreitung auch den Abstand.
 fn befunde(e: Edge, c: Config, g: &Network, d: &Doc, b: &Book, genau: bool, modell: &koerper::Modell) -> Vec<Hit> {

@@ -225,7 +225,7 @@ impl Feder<'_> {
         let (doc, book, ix, mm) = (self.doc, self.book, self.ix, je_m as f32);
         let hallen = crate::halle::drucken(&mut self.d, (doc, book), ix, mm, at);
         self.belegt.extend(hallen);
-        crate::erschliessung::drucken(&mut self.d, book, ix, mm, &mut self.belegt, at);
+        crate::erschliessung::drucken(&mut self.d, book.house.as_ref().map_or(doc,|h| h.doc(doc,ix)), book, ix, mm, &mut self.belegt, at);
         crate::vorbau::drucken(&mut self.d, doc, book, ix, mm, at);
         crate::balkon::drucken(&mut self.d, doc, book, ix, mm, &mut self.belegt, at);
         crate::keller::drucken(&mut self.d, doc, book, ix, mm, &mut self.belegt, at);

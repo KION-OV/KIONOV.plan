@@ -339,7 +339,7 @@ fn oeffnung_in_der_geschossplatte() {
     assert!(schluessel(&p).is_empty());
     // Dieselbe Stelle lässt sich nicht noch einmal öffnen.
     let teil = Teil::neu(&x.bauteil, &p.doc, &p.book).unwrap();
-    assert!(teil.passt(&x.lage, 2, &x.bauteil, &p.book).unwrap_err().contains("DB-01"));
+    assert!(teil.passt(&x.lage, 2, &x.bauteil, &p.doc, &p.book).unwrap_err().contains("DB-01"));
     // Die Zustimmung gehört nur der ersten Leitung. Für sie bleiben 50 mm frei.
     let rohr = gesamt::strecken(&p.book).0[0].rohr();
     let objekt = x.bauteil.objekt(&p.book);

@@ -159,6 +159,28 @@ pub struct Rampe {
     pub steigung: f64,
 }
 
+/// Lichte Höhe des Schutzbereichs am Halt. Die Angabe bezieht sich auf den
+/// jeweiligen Fußboden und kommt aus der Projektplanung.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Vorplatzhoehe {
+    pub hoehe: f64,
+    pub quelle: String,
+    pub stand: String,
+}
+
+impl Vorplatzhoehe {
+    pub(crate) fn pruefen(&self) -> R<()> {
+        mass(self.hoehe, 0.05, 20., "Die freie Höhe am Aufzugsvorplatz")?;
+        for (t, feld) in [(&self.quelle, "Quelle"), (&self.stand, "Stand der Quelle")] {
+            if t.trim().is_empty() || t.chars().count()>192 || t.chars().any(char::is_control) {
+                return Err(format!("Für die freie Höhe am Aufzugsvorplatz {feld} mit höchstens 192 Zeichen eingeben."));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Kabine, Tür und Halte eines Aufzugs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -186,6 +208,9 @@ pub struct Aufzug {
     pub kopf: f64,
     /// Seitenlänge der freien Fläche vor jeder Tür.
     pub vorplatz: f64,
+    /// Leer bei bisherigen Projekten und solange die Vorgabe fehlt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vorplatzhoehe: Option<Vorplatzhoehe>,
 }
 
 /// Alles, was Hand oder Agent zu einem Schacht eingibt.
@@ -349,6 +374,7 @@ impl Schachtangabe {
         }
         mass(a.kopf, 0., 20., "Der Schachtkopf")?;
         mass(a.vorplatz, 0.3, 10., "Die freie Fläche vor der Tür")?;
+        if let Some(h) = &a.vorplatzhoehe { h.pruefen()?; }
         let halte = &a.halte;
         if halte.len() < 2 || halte.windows(2).any(|w| w[0] >= w[1]) {
             return Err("Ein Aufzug hält in mindestens zwei Geschossen, von unten nach oben genannt.".into());

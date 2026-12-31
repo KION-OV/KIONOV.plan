@@ -6,11 +6,13 @@ use crate::netze::gesamt;
 use eframe::egui::*;
 
 const ID: &str = "kollisionen";
+mod lage;
 
 #[derive(Default)]
 pub(crate) struct Editor {
     pub open: bool,
     pub(super) dienst: Dienst,
+    lage: lage::Karte,
     /// Schlüssel des gewählten Befunds.
     pub(super) wahl: Option<String>,
     /// Zuletzt ausgewerteter Planstand und die damals verfallenen Ausnahmen.
@@ -274,7 +276,12 @@ impl Plan {
             return;
         }
         let id = Id::new(ID);
-        let flaeche = vec2(crate::bereich::breite(c, 600.), crate::bereich::hoehe(c, id, 170., 300.));
+        let breite = if self.kollision.durchbruch.offen {
+            crate::bereich::breite(c, 600.)
+        } else {
+            crate::bereich::arbeitsbreite(c, 600.)
+        };
+        let flaeche = vec2(breite, crate::bereich::hoehe(c, id, 170., 300.));
         let revision = self.modellrevision();
         self.durchbruch_nachfuehren(revision); // KOD-06
         let mut e = std::mem::take(&mut self.kollision);
@@ -332,7 +339,7 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 
             if ui.button("Prüfbericht kopieren").clicked() {
                 c.copy_text(r.bericht(book));
             }
-            ui.label(txt(format!("{} Strecken · {} Wartungsbereiche geprüft", r.strecken, r.bereiche)).size(13.));
+            ui.label(txt(r.umfang()).size(13.));
         }
     });
     if !e.fehler.is_empty() {
@@ -358,13 +365,44 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 
         e.dienst = dienst;
         return tat;
     }
-    if flaeche.x < 860. {
+    let aktuell = dienst.aktuell(revision).is_some() && (r.strecken>0 || r.bereiche>0 || !r.befunde.is_empty());
+    let mit_karte = aktuell && flaeche.x >= 1410.;
+    let kompakt = |ui:&mut Ui,e:&mut Editor| {
+        let mut tat=rechts(ui,book,e,r);
+        if aktuell && !mit_karte && e.formular.is_none() {
+            ui.separator();
+            CollapsingHeader::new("Fundstellen im Geschoss")
+                .default_open(flaeche.x>=860. && flaeche.y>=475.)
+                .show(ui, |ui| {
+                    tat = lage::zeichnen(ui,plan,e,r,(flaeche.y*0.68).clamp(380.,690.)).or(tat.take());
+                });
+        }
+        tat
+    };
+    if mit_karte {
+        let links = (flaeche.x * 0.26).clamp(350.,630.);
+        let details = (flaeche.x * 0.285).clamp(385.,650.);
+        let bild = flaeche.x - links - details - 4. * ui.spacing().item_spacing.x - 26.;
+        ui.horizontal_top(|ui| {
+            spalte(ui, "befunde", vec2(links, flaeche.y), |ui| {
+                tat = liste(ui, book, e, r).or(tat.take());
+            });
+            ui.separator();
+            spalte(ui, "lage", vec2(bild, flaeche.y), |ui| {
+                tat = lage::zeichnen(ui, plan,e,r,flaeche.y).or(tat.take());
+            });
+            ui.separator();
+            spalte(ui, "rechts", vec2(details, flaeche.y), |ui| {
+                tat = rechts(ui,book,e,r).or(tat.take());
+            });
+        });
+    } else if flaeche.x < 860. {
         spalte(ui, "befunde", vec2(flaeche.x, flaeche.y * 0.42), |ui| {
             tat = liste(ui, book, e, r).or(tat.take());
         });
         ui.separator();
         spalte(ui, "rechts", vec2(flaeche.x, flaeche.y * 0.52), |ui| {
-            tat = rechts(ui, book, e, r).or(tat.take());
+            tat = kompakt(ui,e).or(tat.take());
         });
     } else {
         ui.horizontal_top(|ui| {
@@ -373,7 +411,7 @@ fn inhalt(ui: &mut Ui, c: &Context, flaeche: Vec2, plan: &Plan, revision: [u64; 
             });
             ui.separator();
             spalte(ui, "rechts", vec2(flaeche.x * 0.52, flaeche.y), |ui| {
-                tat = rechts(ui, book, e, r).or(tat.take());
+                tat = kompakt(ui,e).or(tat.take());
             });
         });
     }
@@ -421,7 +459,7 @@ fn liste(ui: &mut Ui, book: &Book, e: &mut Editor, r: &Ergebnis) -> Option<Tat> 
     }
     if !r.luecken.is_empty() {
         ui.add_space(8.);
-        ui.label(bold("Nicht vollständig geprüft", 14.).color(WARNUNG));
+        ui.label(bold(format!("Nicht vollständig geprüft · {}", r.luecken.len()), 14.).color(WARNUNG));
         for l in &r.luecken {
             ui.label(txt(l).size(13.));
         }

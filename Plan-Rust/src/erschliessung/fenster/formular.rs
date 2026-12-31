@@ -126,6 +126,8 @@ struct Schachtform {
     zahlen: [String; 7],
     /// Dicke von Grubensohle und Grubenwänden, leer ist offen.
     grubenbau: [String; 2],
+    /// Leere Eingaben erhalten die offene Prüfung älterer Projekte.
+    schutzraum: [String; 3],
     tuerseite: usize,
     /// Zwischengeschosse ohne Halt.
     ohne: Vec<usize>,
@@ -153,6 +155,18 @@ impl Schachtform {
                 grubenwand: wahlweise(&self.grubenbau[1], "Dicke der Grubenwände")?,
                 kopf: zahl_lesen(k, "Schachtkopf")?,
                 vorplatz: zahl_lesen(v, "Freie Fläche vor der Tür")?,
+                vorplatzhoehe: if self.schutzraum.iter().all(|w| w.trim().is_empty()) {
+                    None
+                } else {
+                    let [hoehe, quelle, stand] = &self.schutzraum;
+                    let wert = Vorplatzhoehe {
+                        hoehe: zahl_lesen(hoehe, "Freie Höhe am Aufzugsvorplatz")?,
+                        quelle: quelle.trim().to_owned(),
+                        stand: stand.trim().to_owned(),
+                    };
+                    wert.pruefen()?;
+                    Some(wert)
+                },
             })
         } else {
             None
@@ -276,6 +290,9 @@ impl Formular {
                     }),
                     grubenbau: x.map_or(Default::default(), |x| {
                         [x.sohle, x.grubenwand].map(|d| d.map_or(String::new(), komma))
+                    }),
+                    schutzraum: x.and_then(|a| a.vorplatzhoehe.as_ref()).map_or_else(Default::default, |w| {
+                        [komma(w.hoehe), w.quelle.clone(), w.stand.clone()]
                     }),
                     tuerseite: x.map_or(0, |x| x.tuerseite),
                     ohne: x.map_or_else(Vec::new, |x| (a.von..=a.bis).filter(|i| !x.halte.contains(i)).collect()),
@@ -531,7 +548,17 @@ fn schachtfelder(ui: &mut Ui, b: &Book, f: &mut Schachtform) {
             }
         });
     }
-    textfeld(ui, "Freie Fläche vor der Tür in m", "Seitenlänge", platz);
+    textfeld(ui, "Freie Fläche vor der Tür in m", "Tiefe, mindestens Türbreite quer dazu", platz);
+    abschnitt(ui, "Vorplatz an allen Halten");
+    let [hoehe, quelle, stand] = &mut f.schutzraum;
+    textfeld(ui, "Freie Höhe über Fußboden in m", "Ohne Angabe offen", hoehe);
+    textfeld(ui, "Quelle der freien Höhe", "Dokument oder Projektvorgabe", quelle);
+    textfeld(ui, "Stand der Quelle", "Datum oder Ausgabe", stand);
+    if f.schutzraum.iter().all(|wert|wert.trim().is_empty()) {
+        ui.label(txt("Die Fläche bleibt eingezeichnet. Die Kollisionsprüfung kennt noch keine freie Höhe.").color(WARNUNG));
+    } else if ui.button("Angabe zur Höhe entfernen").clicked() {
+        f.schutzraum = Default::default();
+    }
     abschnitt(ui, "Halte");
     for i in (f.von..=f.bis.max(f.von)).rev().filter(|i| *i < n) {
         let ende = i == f.von || i == f.bis;

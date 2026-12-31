@@ -100,8 +100,18 @@ impl Ergebnis {
         self.befunde.iter().filter(|b| b.zustand.offen()).count()
     }
     pub fn text(&self) -> String {
-        let teile = Art::ALLE.map(|a| format!("{}: {}", a.titel(), self.zahl(a)));
-        format!("{} · offen: {}", teile.join(" · "), self.offen())
+        let teile = Art::ALLE.map(|a| format!("{} {}", a.titel(), self.zahl(a)));
+        let rest = if self.luecken.is_empty() {
+            String::new()
+        } else {
+            format!(" · Nicht vollständig geprüft ({})", self.luecken.len())
+        };
+        format!("{} · Offene Befunde {}{rest}", teile.join(" · "), self.offen())
+    }
+    pub fn umfang(&self) -> String {
+        let leitungen = if self.strecken == 1 { "Strecke" } else { "Strecken" };
+        let bereiche = if self.bereiche == 1 { "Wartungsbereich" } else { "Wartungsbereiche" };
+        format!("{} {leitungen} · {} {bereiche}", self.strecken, self.bereiche)
     }
 }
 
@@ -118,7 +128,20 @@ impl Ergebnis {
     /// gehören zur Ausgabe, unabhängig vom gerade gewählten Listenfilter.
     pub fn bericht(&self, b: &Book) -> String {
         let mut zeilen = vec!["Kollisionen und Wartungsräume".to_owned(), self.text(),
-            format!("{} Strecken · {} Wartungsbereiche · Maße je Achse", self.strecken, self.bereiche)];
+            format!("{} · Maße je Achse", self.umfang())];
+        // Die Vorgabe gehört auch in einen Bericht ohne Treffer. Der Beleg
+        // bleibt hier vor Ort und erscheint nicht im übertragbaren Titel.
+        for s in b.erschliessung.schaechte.values() {
+            let Some(aufzug) = s.angabe.aufzug.as_ref() else { continue };
+            let Some(h) = aufzug.vorplatzhoehe.as_ref().filter(|h| h.pruefen().is_ok()) else { continue };
+            let hoehe = format!("{:.3}", h.hoehe).replace('.', ",");
+            let tiefe = format!("{:.3}", aufzug.vorplatz).replace('.', ",");
+            let breite = format!("{:.3}", aufzug.vorplatz.max(aufzug.tuer_breite)).replace('.', ",");
+            zeilen.push(format!(
+                "Vorgabe · {} · Vorplatz an {} Halten · Breite {breite} m · Tiefe {tiefe} m · freie Höhe {hoehe} m · {} · {}",
+                s.titel(), aufzug.halte.len(), h.quelle.trim(), h.stand.trim()
+            ));
+        }
         for f in &self.befunde {
             zeilen.push(format!("\n{} · {} · {}", f.art.titel(), f.zustand.titel(), f.schluessel));
             zeilen.push(f.titel.clone());
@@ -243,7 +266,7 @@ impl Fund<'_> {
 
 /// Prüft das Modell. `None` nach einem Abbruch.
 pub(crate) fn pruefen(d: &Doc, b: &Book, umfang: Umfang, stop: &AtomicBool) -> Option<Ergebnis> {
-    let modell = gesamt::Modell::neu(b, stop)?;
+    let modell = gesamt::Modell::neu(d, b, stop)?;
     let angaben = &b.kollisionen;
     let (strecken, ohne_lage) = gesamt::strecken(b);
     let mut e = Ergebnis { strecken: strecken.len(), bereiche: angaben.bereiche.len(), ..Default::default() };

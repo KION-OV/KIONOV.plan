@@ -123,6 +123,12 @@ impl Schachtangabe {
     pub fn vorplatz(&self) -> Option<[Pt; 4]> {
         self.vorplatz_hinter(0.)
     }
+    /// Der Vorplatz beginnt außen an der zusätzlichen Wand, wenn die
+    /// gezeichnete Tür über die ganze benötigte Breite und Höhe reicht.
+    pub(crate) fn vorplatz_im_plan(&self, doc:&crate::kern::Doc) -> Option<[Pt;4]> {
+        let zusatz = self.schachtwand(doc);
+        if zusatz > 0. { self.vorplatz_hinter(zusatz) } else { self.vorplatz() }
+    }
     /// Freie Fläche hinter einer gezeichneten Schachtwand dieser Tiefe.
     pub(super) fn vorplatz_hinter(&self, tiefe: f64) -> Option<[Pt; 4]> {
         let a = self.aufzug.as_ref()?;

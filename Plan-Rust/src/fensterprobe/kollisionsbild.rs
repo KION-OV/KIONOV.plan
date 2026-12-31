@@ -69,6 +69,20 @@ pub(super) fn hotel(p: &mut Plan, ix: usize, breite: u32, dir: &std::path::Path)
         // keine Bestätigung der Anforderungen an Abstände.
         let bericht = e.bericht(&p.book);
         assert!(!e.luecken.is_empty());
+        assert!(e.text().contains("Nicht vollständig geprüft"));
+        if matches!(tag, "Schacht" | "Technikraum") {
+            if let Some(dir) = std::env::var_os("PLAN_TEST_KOLL_AUSGABE") {
+                let pfad = std::path::Path::new(&dir).join(format!("{tag}.kplan"));
+                assert!(!pfad.exists(), "Leeres Prüfverzeichnis für die Hotelfälle wählen");
+                let gespeichert = crate::modellkern::save(&pfad, &p.doc, &p.book, None).unwrap();
+                let (d, buch, stand) = crate::modellkern::load(&pfad).unwrap();
+                assert_eq!(gespeichert.revision, stand);
+                let erneut = crate::kollision::pruefen(&d,&buch,crate::kollision::Umfang::Alles,
+                    &std::sync::atomic::AtomicBool::new(false)).unwrap();
+                assert_eq!(erneut.bericht(&buch),bericht);
+                println!("{tag} · Bericht nach Wiederöffnen des Hotels identisch");
+            }
+        }
         std::fs::write(ort.join(format!("{tag}.txt")), bericht).unwrap();
         gewaehlt
     }

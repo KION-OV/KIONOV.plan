@@ -16,7 +16,7 @@ pub(crate) static FACHAUFTRAG: Fachauftrag = Fachauftrag {
     name: "erschliessung",
     titel: "Rampen, Schächte und Aufzüge",
     beschreibung: "Rampen, Installationsschächte und Aufzüge anlegen, ändern oder entfernen und ihre Deckenöffnungen nachführen. Die Vorschau nennt Steigung, Lauflänge, Öffnungen, offene Punkte und erreichbare Ebenen.",
-    anleitung: "Fachauftrag Erschließung. Alle Maße in Metern, die größte Steigung in Prozent. Geschosse zählen von unten ab 0, siehe „ebenen“. Koordinaten wie im Plan, y zeigt nach unten. Fehlende Maße erfragen, nie übliche Werte oder Normwerte aus dem Gedächtnis eintragen.\nOhne „bauteil“ entsteht ein neues Bauteil. Mit „bauteil“, etwa RA-01 oder SC-01, nennst du nur die Angaben, die sich ändern. Eine Rampe folgt „punkte“ vom unteren zum oberen Ende, waagrecht oder senkrecht im Plan. „lauf“ ist die größte Lauflänge zwischen Podesten, „dicke“ lotrecht gemessen. Ohne „hoehe“ führt sie ins Geschoss darüber. „grenze“ braucht „quelle“ und „stand“. Ein Schacht reicht von „von“ bis „bis“, „kontur“ ist die lichte Kontur, „wand“ 0 bei vorhandenen Wänden. Ohne „aufzug“ ist es ein Installationsschacht. „tuerseite“ zählt die Kanten der Kontur ab 0. „halte“ nennt alle Geschosse mit Tür, das erste ist „von“, das letzte „bis“. Die Grube schneidet die Platte des untersten Halts aus. „sohle“ und „grubenwand“ sind die Dicken von Grubensohle und Grubenwänden, ohne Angabe im Auftrag weglassen. Ohne „grubenwand“ gilt „wand“. „nachfuehren“ passt Öffnungen und Steigung an geänderte Decken und Geschosshöhen an. Genau ein Auftrag je Antwort. Keine Aussage zu Zulässigkeit, Nachweis oder Freigabe.",
+    anleitung: "Fachauftrag Erschließung. Alle Maße in Metern, die größte Steigung in Prozent. Geschosse zählen von unten ab 0, siehe „ebenen“. Koordinaten wie im Plan, y zeigt nach unten. Fehlende Maße erfragen, nie übliche Werte oder Normwerte aus dem Gedächtnis eintragen.\nOhne „bauteil“ entsteht ein neues Bauteil. Mit „bauteil“, etwa RA-01 oder SC-01, nennst du nur die Angaben, die sich ändern. Eine Rampe folgt „punkte“ vom unteren zum oberen Ende, waagrecht oder senkrecht im Plan. „lauf“ ist die größte Lauflänge zwischen Podesten, „dicke“ lotrecht gemessen. Ohne „hoehe“ führt sie ins Geschoss darüber. „grenze“ braucht „quelle“ und „stand“. Ein Schacht reicht von „von“ bis „bis“, „kontur“ ist die lichte Kontur, „wand“ 0 bei vorhandenen Wänden. Ohne „aufzug“ ist es ein Installationsschacht. „tuerseite“ zählt die Kanten der Kontur ab 0. „halte“ nennt alle Geschosse mit Tür, das erste ist „von“, das letzte „bis“. Die Grube schneidet die Platte des untersten Halts aus. „sohle“ und „grubenwand“ sind die Dicken von Grubensohle und Grubenwänden, ohne Angabe im Auftrag weglassen. Ohne „grubenwand“ gilt „wand“. „vorplatzhoehe“ ist die projektbezogene freie Höhe über dem Fußboden an allen Halten. Nur mit „hoehe“ in Metern, „quelle“ und „stand“ zusammen setzen. Nie aus der Türhöhe ableiten. Weglassen erhält die bisherige Angabe, null entfernt sie auf Wunsch. „nachfuehren“ passt Öffnungen und Steigung an geänderte Decken und Geschosshöhen an. Genau ein Auftrag je Antwort. Keine Aussage zu Zulässigkeit, Nachweis oder Freigabe.",
     schema,
     auszug,
     vorschau,
@@ -47,7 +47,10 @@ fn schema() -> Value {
         json!({"kabine_breite": zahl, "kabine_tiefe": zahl, "tuerseite": nr, "tuer_breite": zahl,
             "tuer_hoehe": zahl, "halte": {"type": "array", "items": nr}, "grube": zahl, "kopf": zahl,
             "sohle": {"type": ["number", "null"]}, "grubenwand": {"type": ["number", "null"]},
-            "vorplatz": zahl}),
+            "vorplatz": zahl, "vorplatzhoehe": {"anyOf": [
+                {"type": "null"},
+                objekt(&["hoehe","quelle","stand"], json!({"hoehe": zahl, "quelle": text, "stand": text}))
+            ]}}),
     );
     let schacht = objekt(
         &[],
@@ -84,7 +87,8 @@ fn auszug(p: &Plan) -> R<Value> {
     // Quellen bleiben auf dem Rechner.
     let ohne_quelle = |v: Value| {
         let mut v = v;
-        if let Some(g) = v.get_mut("grenze").and_then(Value::as_object_mut) {
+        for pfad in ["/grenze", "/aufzug/vorplatzhoehe"] {
+            let Some(g) = v.pointer_mut(pfad).and_then(Value::as_object_mut) else { continue };
             g.remove("quelle");
             g.remove("stand");
         }
@@ -94,7 +98,7 @@ fn auszug(p: &Plan) -> R<Value> {
     let rampen = e.rampen.values().map(|r| {
         json!({"bauteil": r.bauteil().kennung(), "angabe": ohne_quelle(json!(r.angabe)), "steigung": rund(r.steigung * 100.)})
     });
-    let schaechte = e.schaechte.values().map(|s| json!({"bauteil": s.bauteil().kennung(), "angabe": s.angabe}));
+    let schaechte = e.schaechte.values().map(|s| json!({"bauteil": s.bauteil().kennung(), "angabe": ohne_quelle(json!(s.angabe))}));
     let offen = befunde(&p.doc, b);
     Ok(json!({
         "ebenen": liste(ebenen, 1700),
@@ -171,11 +175,10 @@ fn vollstaendig(v: &Value) -> R<()> {
 fn lesen(b: &Book, text: &str) -> R<(Auftrag, Vec<String>)> {
     let mut v: Value =
         serde_json::from_str(text).map_err(|e| format!("Auftrag zur Erschließung unlesbar: {e}"))?;
-    let g = &v["angabe"]["grenze"];
-    let quellen = match (g["quelle"].as_str(), g["stand"].as_str()) {
-        (Some(q), Some(s)) => vec![format!("{} · {}", q.trim(), s.trim())],
-        _ => Vec::new(),
-    };
+    let quellen = [&v["angabe"]["grenze"], &v["angabe"]["aufzug"]["vorplatzhoehe"]]
+        .into_iter()
+        .filter_map(|g| Some(format!("{} · {}", g["quelle"].as_str()?.trim(), g["stand"].as_str()?.trim())))
+        .collect();
     if let (Some(t), Some(_)) = (v["bauteil"].as_str(), v["angabe"].as_object()) {
         let e = &b.erschliessung;
         let alt = match Bauteil::try_from(t.to_owned())? {
@@ -238,6 +241,11 @@ fn eintraege(b: &Book) -> Vec<Eintrag> {
                         zahl(x.vorplatz, 2)
                     );
                     neu("halte", format!("{titel} · Haltestellen"), text);
+                    let licht = x.vorplatzhoehe.as_ref().map_or_else(
+                        || "offen".to_string(),
+                        |h| format!("{} m · {} · {}", zahl(h.hoehe, 3), h.quelle, h.stand),
+                    );
+                    neu("vorplatzhoehe", format!("{titel} · Freie Höhe an allen Halten"), licht);
                 }
             }
         }

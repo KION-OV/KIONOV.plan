@@ -68,7 +68,7 @@ pub(super) fn evaluate(
     d: &Doc,
     b: &Book,
 ) -> Resultat {
-    auswerten(via, axis, c, g, d, b, &koerper::Modell::direkt(b))
+    auswerten(via, axis, c, g, d, b, &koerper::Modell::direkt(d, b))
 }
 
 fn auswerten(via: &[Pt], axis: Edge, c: Config, g: &Network, d: &Doc, b: &Book, modell: &koerper::Modell) -> Resultat {
@@ -224,7 +224,7 @@ pub(super) fn candidates(c: Config, e: Edge, d: &Doc, b: &Book, g: &Network) -> 
 }
 pub(super) fn paths(c: Config, e: Edge, g: &Network, d: &Doc, b: &Book) -> Vec<Way> {
     let mut valid = vec![];
-    let modell = koerper::Modell::direkt(b);
+    let modell = koerper::Modell::direkt(d, b);
     for via in candidates(c, e, d, b, g) {
         let q = auswerten(&via, e, c, g, d, b, &modell);
         if q.free() && q.bends == via.len() {

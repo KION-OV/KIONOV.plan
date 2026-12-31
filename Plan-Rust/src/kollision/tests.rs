@@ -470,3 +470,43 @@ fn schachtbezug_abstand_wartung_und_ruecknahme() {
     assert_eq!(alles(&p),gueltig);
     assert!(pruefen(&p.doc,&p.book,Umfang::Alles,&AtomicBool::new(true)).is_none());
 }
+
+/// Kabelkanal 100 × 100 mm in der Mitte des Vorplatzes. Bei 2,249 m
+/// Achshöhe ragt er 1 mm hinein. Bei 2,250 m berührt er nur die Grenze.
+/// Der freizuhaltende Bereich enthält das Schutzmaß schon.
+#[test]
+fn vorplatz_an_den_halten_ohne_zweite_zugabe() {
+    use crate::fensterprobe::erschliessungsbild as haus;
+    let (d, b) = haus::modell();
+    let mut p = Box::new(Plan::new(&Context::default()));
+    p.load_project(d, b, "Vorplatz");
+    p.entry.open = false;
+    p.konto.ohne_ki();
+    let mut lift = haus::aufzug();
+    lift["angabe"]["aufzug"]["halte"] = json!([0,2,3]);
+    lift["angabe"]["aufzug"]["vorplatzhoehe"] = json!({
+        "hoehe": 2.2, "quelle": "Vorgabe zur Vorplatzhöhe", "stand": "Revision A"
+    });
+    haus::auftrag(&lift).ausfuehren(&mut p).unwrap();
+    let [abstand, _] = vorgaben(Fall { kanal: 0, filter: 0, kabel: 0 });
+    abstand.ausfuehren(&mut p).unwrap();
+    for (ix, z, treffer) in [(0, 1.8, true), (1, 1.8, false), (2, 2.249, true),
+                              (2, 2.250, false), (2, 2.260, false), (3, 1.8, true)] {
+        let mut b = p.book.clone();
+        let [_,_,kabel] = beispielstrecke(&mut b,"power",1,ix,
+            [Pt::new(9.4,9.6),Pt::new(10.,9.6)],z,[100.,100.]).unwrap();
+        let e = pruefen(&p.doc, &b, Umfang::Alles, &AtomicBool::new(false)).unwrap();
+        let bericht = e.bericht(&b);
+        assert!(bericht.contains("Vorgabe zur Vorplatzhöhe · Revision A"), "{bericht}");
+        assert!(!e.luecken.iter().any(|t| t.contains("nur die Grundfläche")), "{bericht}");
+        let k = format!("/{kabel}/schacht/1");
+        let funde: Vec<_> = e.befunde.iter().filter(|f| f.schluessel.ends_with(&k)).collect();
+        assert_eq!(funde.len(), usize::from(treffer), "Halt {ix}, z {z}, {bericht}");
+        if let Some(f) = funde.first() {
+            assert_eq!(f.ix, ix);
+            assert_eq!(f.art, Art::Ueberschneidung);
+            assert!(f.titel.contains("Vorplatz freihalten") && !f.titel.contains("Revision A"));
+            assert!(f.abstand.is_none());
+        }
+    }
+}

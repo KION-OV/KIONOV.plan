@@ -323,6 +323,7 @@ fn erschliessen(p: &mut Plan) -> R<()> {
         grubenwand: Some(0.25),
         kopf: HOEHE_OG,
         vorplatz: 1.5,
+        vorplatzhoehe: None,
     };
     schacht(p, "Personenaufzug", rechteck(15.1, 3.9, 16.9, 5.9), Some(aufzug))?;
     schacht(p, "Installation", rechteck(15.2, 0.3, 16., 0.9), None)

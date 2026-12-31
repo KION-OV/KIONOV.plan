@@ -221,7 +221,7 @@ impl Plan {
     pub(crate) fn erschliessung_zeichnen(&self, p: &Painter, o: Pos2, scale: f32) {
         if !self.book.erschliessung.is_empty() {
             let map = |a: Pt| o + vec2(a.x as f32, a.y as f32) * scale;
-            ansicht::malen(p, &self.book, self.book.index(), scale, None, map);
+            ansicht::malen(p, &self.doc, &self.book, self.book.index(), scale, None, map);
         }
     }
 

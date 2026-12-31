@@ -143,9 +143,9 @@ pub(super) fn zeigen(ui: &mut Ui, groesse: Vec2, u: &Umfeld, e: &mut Editor) -> 
         _ => (u.book, None),
     };
     let doc = u.book.house.as_ref().map_or(u.doc, |h| h.doc(u.doc, ebene));
-    let t = Tafel::neu(ui, groesse, blick, rahmen(doc, u.book, ebene, ansicht::rechtecke(u.book, ebene)));
+    let t = Tafel::neu(ui, groesse, blick, rahmen(doc, u.book, ebene, ansicht::rechtecke(doc, u.book, ebene)));
     unterlage(&t, doc, u.book, ebene);
-    ansicht::malen(&t.p, book, ebene, t.scale, neu.or(*wahl), |q| t.map(q));
+    ansicht::malen(&t.p, doc, book, ebene, t.scale, neu.or(*wahl), |q| t.map(q));
     if let Some(f) = formular {
         let k: Vec<Pos2> = f.punkte().into_iter().map(|q| t.map(q)).collect();
         for q in &k {

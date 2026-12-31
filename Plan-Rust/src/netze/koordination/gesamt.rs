@@ -347,7 +347,7 @@ pub(crate) fn plattenoeffnungen(b: &Book, ix: usize) -> Vec<Vec<Pt>> {
 /// Bauteil nicht mehr gibt.
 pub(crate) fn fingerabdruck(objekt: &str, d: &Doc, b: &Book) -> Option<String> {
     let wert = if let Some((art, id)) = objekt.split_once('/').filter(|(a, _)| EIGENE.contains(a)) {
-        eigener_stand(art, id, b)?
+        eigener_stand(art, id, d, b)?
     } else if let Some((ix, plan, w)) = wand(d, b, objekt) {
         let offen: Vec<&Item> = plan.items.iter().filter(|o| o.host == w.id && o.kind.is_opening()).collect();
         json!([w, offen, b.walls.get(&w.id), geschosshoehe(b, ix)])
@@ -360,7 +360,7 @@ pub(crate) fn eigener_koerper(key: &str) -> bool {
     matches!(key.split_once('/'), Some(("schornstein" | "schacht" | "rampe", _)))
 }
 const EIGENE: [&str; 7] = ["route", "stuetze", "traeger", "moebel", "schornstein", "schacht", "rampe"];
-fn eigener_stand(art: &str, id: &str, b: &Book) -> Option<serde_json::Value> {
+fn eigener_stand(art: &str, id: &str, d: &Doc, b: &Book) -> Option<serde_json::Value> {
     if art == "moebel" {
         let m = b.volumes.furniture.iter().find(|m| m.id == id)?;
         return Some(json!([m, geschosshoehe(b, m.ix(b)?)]));
@@ -370,7 +370,7 @@ fn eigener_stand(art: &str, id: &str, b: &Book) -> Option<serde_json::Value> {
     Some(match art {
         "stuetze" => b.tragwerk.stuetzen.get(&id).map(|s| json!([s, s.z(&hoehen)]))?,
         "traeger" => b.tragwerk.traeger.get(&id).map(|t| json!([t, t.z(&hoehen)]))?,
-        "schornstein" | "schacht" | "rampe" => koerper::stand(art, id, b)?, // KOD-06
+        "schornstein" | "schacht" | "rampe" => koerper::stand(art, id, d, b)?, // KOD-06
         _ => {
             let l = b.network.links.get(&id)?;
             let ende = |id: Id| b.network.points.get(&id).filter(|n| n.level_ok(b)).map(|n| (n.p, n.height(b)));

@@ -223,7 +223,7 @@ impl Teil {
     }
     /// Die Öffnung liegt im Bauteil und trifft keine andere. `nr` ist die
     /// eigene Nummer.
-    pub fn passt(&self, l: &Lage, nr: u32, teil: &Bauteil, b: &Book) -> R<()> {
+    pub fn passt(&self, l: &Lage, nr: u32, teil: &Bauteil, d: &Doc, b: &Book) -> R<()> {
         let (f, name) = (self.feld(l), &self.name);
         match &self.form {
             Form::Stab { laenge, profil, .. } => {
@@ -249,7 +249,7 @@ impl Teil {
                 if treppe || andere.iter().any(|k| crate::teilgeschoss::schnittflaeche(&ring, k) > T * T) {
                     return Err(format!("An dieser Stelle hat {name} schon eine Öffnung."));
                 }
-                if let Some(teil) = gesamt::hindernis(b, l.p, [l.breite, l.hoehe], self.unten, self.oben) {
+                if let Some(teil) = gesamt::hindernis(d, b, l.p, [l.breite, l.hoehe], self.unten, self.oben) {
                     return Err(format!("Die Öffnung in {name} trifft {teil}. Die Leitung umlegen."));
                 }
             }

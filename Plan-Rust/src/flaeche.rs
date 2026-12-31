@@ -1158,7 +1158,7 @@ impl Plan {
                         });
                     }
                     // BIM-16: Rampen und Schächte behalten ihren Platz.
-                    for (a, b) in crate::erschliessung::rechtecke(&self.book, self.book.index()) {
+                    for (a, b) in crate::erschliessung::rechtecke(&self.doc, &self.book, self.book.index()) {
                         layout.to_mut().items.push(Item { kind: Kind::Line, a, b, ..Item::default() });
                     }
                     // BIM-42: Stellplatzreihen.

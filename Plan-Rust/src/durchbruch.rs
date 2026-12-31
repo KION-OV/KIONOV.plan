@@ -329,7 +329,7 @@ impl Anfrage {
         mass.pruefe()?;
         let (rohr, teil) = self.stelle(d, b)?;
         let lage = teil.lage(&rohr, mass)?;
-        teil.passt(&lage, nr, &self.bauteil, b)?;
+        teil.passt(&lage, nr, &self.bauteil, d, b)?;
         Ok(lage)
     }
     /// Leitung und Bauteil mit ihrem heutigen Stand.

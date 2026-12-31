@@ -116,7 +116,8 @@ fn grundriss_zeigt_lauflinie_und_sichtbaren_teil() {
     let mut p = leer();
     tu(&mut p, &probe::rampe());
     let linien = |ebene: usize| -> Vec<Vec<Pt>> {
-        let plan = zeichnung(&p.book, ebene);
+        let doc = p.book.house.as_ref().map_or(&p.doc, |h| h.doc(&p.doc, ebene));
+        let plan = zeichnung(doc, &p.book, ebene);
         assert_eq!(plan.len(), 1);
         let formen = plan.into_iter().flat_map(|(_, f)| f);
         formen

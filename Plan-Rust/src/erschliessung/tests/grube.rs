@@ -113,7 +113,7 @@ fn alte_und_neue_datei() {
     let mut p = leer();
     tu(&mut p, &ohne_waende());
     let alt = encode(&p.doc, &p.book);
-    assert!(!alt.contains("\"sohle\"") && !alt.contains("\"grubenwand\""));
+    assert!(!alt.contains("\"sohle\"") && !alt.contains("\"grubenwand\"") && !alt.contains("\"vorplatzhoehe\""));
     let (d, b) = decode(alt.as_bytes()).unwrap();
     assert!(encode(&d, &b) == alt);
     aendern(&mut p, json!({"sohle": 0.25, "grubenwand": 0.3}));
@@ -136,6 +136,28 @@ fn grube_im_fachauftrag() {
     assert_eq!(p.book.erschliessung.schaechte[&1].angabe, soll);
     p.history(false);
     assert_eq!(p.book.erschliessung.schaechte[&1].angabe, vorher);
+
+    // Höhe und Quelle sind eine Angabe. Eine Teiländerung erbt keinen Beleg.
+    let mut neu = json!({"auftrag": "schacht", "bauteil": "SC-01",
+        "angabe": {"aufzug": {"vorplatzhoehe": {"hoehe": 2.2, "quelle": "", "stand": "Revision B"}}}});
+    let e = abgelehnt(&mut p, &neu);
+    assert!(e.contains("Quelle"), "{e}");
+    neu["angabe"]["aufzug"]["vorplatzhoehe"]["quelle"] = json!("Prüfprotokoll Vorplatz");
+    let v = (FACHAUFTRAG.vorschau)(&p, &neu.to_string()).unwrap();
+    assert!(v.unsicher.iter().any(|t| t.contains("Prüfprotokoll Vorplatz") && t.contains("Revision B")));
+    (FACHAUFTRAG.ausfuehren)(&mut p, &neu.to_string()).unwrap();
+    let auszug = (FACHAUFTRAG.auszug)(&p).unwrap().to_string();
+    assert!(auszug.contains("vorplatzhoehe") && !auszug.contains("Prüfprotokoll Vorplatz") && !auszug.contains("Revision B"));
+    let stand = p.book.erschliessung.schaechte[&1].angabe.clone();
+    neu["angabe"]["aufzug"]["vorplatzhoehe"] = json!({"hoehe": 2.5});
+    abgelehnt(&mut p, &neu);
+    aendern(&mut p, json!({"sohle": 0.25}));
+    let wert = |p: &Plan| p.book.erschliessung.schaechte[&1].angabe.aufzug.as_ref().unwrap().vorplatzhoehe.clone();
+    assert_eq!(wert(&p), stand.aufzug.unwrap().vorplatzhoehe);
+    aendern(&mut p, json!({"vorplatzhoehe": null}));
+    assert!(wert(&p).is_none());
+    p.history(false);
+    assert_eq!(wert(&p).unwrap().hoehe, 2.2);
 }
 
 /// Meldungen vor der Aufzugtür mit einer Wand auf `y` und einer Tür darin.

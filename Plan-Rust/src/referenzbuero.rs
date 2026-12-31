@@ -267,6 +267,7 @@ fn schaechte(p: &mut Plan) -> R<()> {
         grubenwand: None,
         kopf: 3.,
         vorplatz: 1.5,
+        vorplatzhoehe: None,
     };
     for angabe in [
         Schachtangabe {

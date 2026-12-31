@@ -8,6 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 struct Teil {
     was: &'static str,
     form: Prisma,
+    /// Ein mit Quelle bemaßter Freiraum enthält bereits das freie Maß.
+    /// Bei einer Messung gegen Festkörper darf er nicht mitwachsen.
+    schutz: Option<usize>,
 }
 
 impl Teil {
@@ -17,7 +20,7 @@ impl Teil {
         ring.dedup_by(|p, q| p.dist(*q) < EPS);
         let achse = [(a + b) * 0.5, (c + d) * 0.5];
         let z = |v: [f64; 4]| [null + v[0], null + v[2]];
-        Self { was, form: Prisma::neu(ring, achse, z(k.unten), z(k.oben)) }
+        Self { was, form: Prisma::neu(ring, achse, z(k.unten), z(k.oben)), schutz: None }
     }
 }
 
@@ -35,7 +38,7 @@ impl Bauteil {
     }
     fn gerade(&mut self, was: &'static str, ring: Vec<Pt>, u: f64, o: f64) {
         if o > u + EPS {
-            self.teile.push(Teil { was, form: Prisma::gerade(ring, u, o) });
+            self.teile.push(Teil { was, form: Prisma::gerade(ring, u, o), schutz: None });
         }
     }
 
@@ -46,7 +49,9 @@ impl Bauteil {
     }
 
     fn schnitt(&self, e: Edge, r: f64, h: f64, c: f64) -> Option<(f64, &Teil)> {
-        let mut hits = self.teile.iter().filter_map(|k| Some((k.form.treffer(e, r, h, c)?, k)));
+        let mut hits = self.teile.iter()
+            .filter(|k| c<=0. || k.schutz.is_none())
+            .filter_map(|k| Some((k.form.treffer(e, r, h, c)?, k)));
         let ([mut a, mut b], teil) = hits.next()?;
         // Die Diagonalen der Dreiecke sind keine Plattenkanten.
         if self.platte.is_some() && e.a.dist(e.b) >= EPS {
@@ -71,11 +76,11 @@ pub(crate) struct Modell {
 }
 
 impl Modell {
-    pub(super) fn direkt(b: &Book) -> Self {
-        Self::neu(b, &AtomicBool::new(false)).expect("Kein Abbruch angefordert")
+    pub(super) fn direkt(d: &Doc, b: &Book) -> Self {
+        Self::neu(d, b, &AtomicBool::new(false)).expect("Kein Abbruch angefordert")
     }
 
-    pub(crate) fn neu(b: &Book, stop: &AtomicBool) -> Option<Self> {
+    pub(crate) fn neu(d: &Doc, b: &Book, stop: &AtomicBool) -> Option<Self> {
         let mut m = Self { teile: vec![], luecken: vec![] };
         let weiter = || (!stop.load(Ordering::Relaxed)).then_some(());
         weiter()?;
@@ -120,7 +125,7 @@ impl Modell {
             }
             m.oeffnung(b, &h, s.bauteil(), Some(s.bereich));
             let null = h.z(a.von);
-            if x.vorplatz > EPS {
+            if x.vorplatz > EPS && x.vorplatzhoehe.is_none() {
                 m.luecken.push(format!("{} · Für den Vorplatz ist nur die Grundfläche angegeben. Die freie Höhe vor den Türen ist nicht geprüft.", k.titel));
             }
             if x.kopf > h.decke_unten(a.bis) - h.z(a.bis) + EPS {
@@ -170,6 +175,36 @@ impl Modell {
                     k.teile.extend(g.sohle.iter().map(|t| Teil::aus("Grubensohle", t, 0.)));
                 } else {
                     m.luecken.push(format!("{} · Bezug der Grube zur Platte fehlt.", k.titel));
+                }
+            }
+            // An jedem Halt von der tatsächlichen Wandaußenseite aus.
+            // Bei demselben Leitungsstück hat ein Treffer am Schacht selbst Vorrang.
+            if let Some(wert) = &x.vorplatzhoehe {
+                if let Err(fehler) = wert.pruefen() {
+                    m.luecken.push(format!("{} · {fehler}", k.titel));
+                } else {
+                    for &i in &x.halte {
+                        weiter()?;
+                        if i<a.von || i>a.bis {
+                            m.luecken.push(format!("{} · Geschoss des Halts prüfen.",k.titel));
+                            continue;
+                        }
+                        let doc = b.house.as_ref().map_or(d,|haus|haus.doc(d,i));
+                        let Some(ring) = a.vorplatz_im_plan(doc) else {
+                            m.luecken.push(format!("{} · Vorplatz in {} fehlt.",k.titel,b.level_name(i)));
+                            continue;
+                        };
+                        let von=h.z(i);
+                        let bis=von+wert.hoehe;
+                        if bis > h.decke_unten(i)+EPS {
+                            m.luecken.push(format!("{} · Die freie Höhe des Vorplatzes in {} übersteigt die lichte Geschosshöhe. Deckenlage prüfen.", k.titel,b.level_name(i)));
+                        }
+                        k.teile.push(Teil {
+                            was: "Vorplatz freihalten",
+                            form: Prisma::gerade(ring.to_vec(),von,bis),
+                            schutz: Some(i),
+                        });
+                    }
                 }
             }
             m.teile.push(k);
@@ -298,6 +333,7 @@ impl Modell {
                     })
                 })
                 .unwrap_or(0);
+            let ix = teil.schutz.unwrap_or(ix);
             let title = if k.platte.is_some() {
                 k.titel.clone()
             } else {
@@ -345,7 +381,7 @@ fn platte(p: &crate::gebaeude::Plate, top: f64, treppe: &[(Pt, Pt)], offen: &[Ve
     let offen = offen.iter().cloned().map(crate::platte::decke::werkzeug::ausrichten).collect::<Vec<_>>();
     dreiecke(&ringe(&p.outline, treppe, &offen))
         .into_iter()
-        .map(|t| Teil { was: "Platte", form: Prisma::gerade(t.to_vec(), top - p.depth(), top) })
+        .map(|t| Teil { was: "Platte", form: Prisma::gerade(t.to_vec(), top - p.depth(), top), schutz: None })
         .collect()
 }
 
@@ -388,7 +424,7 @@ pub(super) fn zugoeffnungen(b: &Book, ix: usize, top: f64, dicke: f64) -> Vec<Ve
 
 /// Bezug der Öffnung, aller Höhen und der zugehörigen Geschosse.
 /// Die Lage der Grubenwände hängt zusätzlich von der Platte am ersten Halt ab.
-pub(super) fn stand(art: &str, id: u32, b: &Book) -> Option<serde_json::Value> {
+pub(super) fn stand(art: &str, id: u32, d: &Doc, b: &Book) -> Option<serde_json::Value> {
     use serde_json::json;
     let h = b.house.as_ref()?;
     let ebenen = |von: usize, bis: usize| {
@@ -422,9 +458,19 @@ pub(super) fn stand(art: &str, id: u32, b: &Book) -> Option<serde_json::Value> {
         }
         "schacht" => {
             let s = b.erschliessung.schaechte.get(&id)?;
-            s.angabe.aufzug.as_ref()?;
+            let a = s.angabe.aufzug.as_ref()?;
             let loch = bereich(s.bereich)?;
-            json!([s, loch, ebenen(s.angabe.von, s.angabe.bis)?])
+            let grund = ebenen(s.angabe.von, s.angabe.bis)?;
+            if a.vorplatzhoehe.is_some() {
+                let flaechen = a.halte.iter().map(|&i|{
+                    h.levels.get(i)?;
+                    s.angabe.vorplatz_im_plan(h.doc(d,i))
+                }).collect::<Option<Vec<_>>>()?;
+                json!([s, loch, grund, flaechen])
+            } else {
+                // Alte Ausnahmen ohne Vorplatz behalten ihren ursprünglichen Stand.
+                json!([s, loch, grund])
+            }
         }
         "rampe" => {
             let r = b.erschliessung.rampen.get(&id)?;
@@ -436,11 +482,11 @@ pub(super) fn stand(art: &str, id: u32, b: &Book) -> Option<serde_json::Value> {
     })
 }
 
-pub(crate) fn hindernis(b: &Book, p: Pt, mass: [f64; 2], z0: f64, z1: f64) -> Option<String> {
+pub(crate) fn hindernis(d: &Doc, b: &Book, p: Pt, mass: [f64; 2], z0: f64, z1: f64) -> Option<String> {
     if b.erschliessung.is_empty() && b.schornsteine.zuege.is_empty() {
         return None;
     }
-    Modell::direkt(b).hindernis(Edge { a: p, b: p, z0, z1 }, mass[0] * 0.5, mass[1] * 0.5).map(str::to_owned)
+    Modell::direkt(d, b).hindernis(Edge { a: p, b: p, z0, z1 }, mass[0] * 0.5, mass[1] * 0.5).map(str::to_owned)
 }
 
 #[cfg(test)]

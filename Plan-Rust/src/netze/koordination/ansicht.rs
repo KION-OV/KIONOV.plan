@@ -394,7 +394,7 @@ fn panel(ui: &mut Ui, state: &mut State, action: &mut Action, g: &Network, d: &D
         }
     });
     ui.separator();
-    let modell = koerper::Modell::direkt(b);
+    let modell = koerper::Modell::direkt(d, b);
     let hits = befunde(axis, *c, g, d, b, true, &modell);
     if !modell.luecken.is_empty() {
         ui.collapsing(format!("Nicht vollständig geprüft · {}", modell.luecken.len()), |ui| {
