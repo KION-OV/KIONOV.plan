@@ -4,6 +4,10 @@
 //! für freie Grundrisse zuständig.
 use super::{Lines, P};
 mod fluegel;
+pub(super) mod kontur;
+pub(super) fn einzelkontur(maske:&[bool],w:usize,h:usize,wahl:Option<u32>)->Option<Lines>{
+    kontur::lesen(maske,w,h,wahl)
+}
 mod netz;
 mod raster;
 

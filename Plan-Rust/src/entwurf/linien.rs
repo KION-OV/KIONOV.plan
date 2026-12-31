@@ -253,6 +253,25 @@ fn outline(xs: &[Band], ys: &[Band], d: f64) -> Vec<P> {
     }
     best
 }
+/// Eine helle Zeichnung auf dunklem Hintergrund braucht die umgekehrte
+/// Strichsuche. Die Prüfung umfasst Blattrand und Bildmitte. Ein dunkler
+/// Bildrahmen oder einzelne Lichtpunkte sollen dafür nicht reichen.
+fn dunkles_blatt(img: &GrayImage) -> bool {
+    let (w,h) = img.dimensions();
+    if w<64 || h<64 {return false;}
+    let mut hell=0;
+    let mut rand=0;
+    for i in 0..24 {
+        for j in 0..24 {
+            let v=img.get_pixel((2*i+1)*w/48,(2*j+1)*h/48)[0];
+            if v>102 {
+                hell+=1;
+                if i==0||j==0||i==23||j==23 {rand+=1;}
+            }
+        }
+    }
+    hell<=130 && rand<=22
+}
 fn kontrastmaske(img: &GrayImage) -> (Vec<bool>, usize) {
     let (w, h) = (img.width() as usize, img.height() as usize);
     let mut hist = [0usize; 256];
@@ -270,6 +289,21 @@ fn kontrastmaske(img: &GrayImage) -> (Vec<bool>, usize) {
     };
     let ink = percentile(8);
     let paper = percentile(600);
+    if paper <= 102 && dunkles_blatt(img) {
+        let hell=percentile(999);
+        let kontrast=hell.saturating_sub(paper);
+        if hell>=159 && kontrast>=86 {
+            let schwelle=paper+kontrast/2;
+            let maske=img.as_raw().iter().map(|&v|(v as usize)>schwelle).collect();
+            return (maske,kontrast);
+        }
+    }
+    // Bei einer Kontur aus dünnen Stiftstrichen kann schon das
+    // achte Promille zum Papier gehören.
+    let fein = percentile(1);
+    let ink = if paper.saturating_sub(ink)<52 && paper.saturating_sub(fein)>90 {
+        fein
+    } else { ink };
     let threshold = (ink + paper) / 2;
     let mask: Vec<bool> = img
         .as_raw()
@@ -295,6 +329,7 @@ pub(super) fn waehlen(img: &GrayImage, p: P, einzel: bool) -> Result<Lines, Stri
         return Err("In eine freie Fläche zwischen den Wänden klicken.".into());
     }
     raumzug::lesen(&maske,w as usize,h as usize,w.min(h) as f64,Some((start,einzel)))
+        .or_else(||raumzug::einzelkontur(&maske, w as usize, h as usize, Some(start)).map(Ok))
         .ok_or("Hier ist kein geschlossener Raum erkennbar. Freie Bodenfläche anklicken, den Ausschnitt verkleinern oder Ecken setzen.")?
 }
 
@@ -388,6 +423,11 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
         einzellinie(&mut ring, &mask, w, h, d);
     }
     if ring.len() < 3 {
+        if kontrast >= 80 {
+            if let Some(umriss) = raumzug::einzelkontur(&mask, w, h, None) {
+                return Ok(umriss);
+            }
+        }
         return Err(
             "Kein geschlossener Umriss. Ausschnitt eingrenzen oder die Ecken selbst setzen.".into(),
         );
@@ -549,6 +589,7 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
             }
         }
     }
+    let duenn = !paired && mask.iter().filter(|&&b| b).take(w*h/18).count() < w*h/18;
     for (i, [a, b]) in lines.edges().collect::<Vec<_>>().into_iter().enumerate() {
         if lines.cuts.iter().any(|c| c.0 == i) {
             continue;
@@ -619,6 +660,7 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
                     && start > r as usize
                     && j < n
                     && (!room || paired)
+                    && (paired || !duenn)
                     && width > d * 0.065
                     && width < d * 0.4
                 {
@@ -634,5 +676,6 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
     if room {
         tuerzeichen(&mut lines, &mask, w, h, d)
     }
+    if duenn {raumzug::kontur::offene_stellen(&mut lines,&mask,w,h);}
     Ok(lines)
 }

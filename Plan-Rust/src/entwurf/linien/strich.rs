@@ -207,6 +207,13 @@ fn pruefen(img: &GrayImage, ecken: &[P], bleistift: bool) -> Result<Vorschlag, S
     {
         return Err("Drei bis 32 Ecken nahe an den Wänden setzen.".into());
     }
+    // Die Vorschau und das gespeicherte Bild zeigen immer das Original.
+    let negativ = super::dunkles_blatt(img).then(|| {
+        let mut kopie = img.clone();
+        image::imageops::invert(&mut kopie);
+        kopie
+    });
+    let img = negativ.as_ref().unwrap_or(img);
     let polygon = |r: &[P]| r.iter().copied().map(punkt).collect::<Vec<_>>();
     let alt = polygon(ecken);
     crate::platte::pruefe(&alt)
