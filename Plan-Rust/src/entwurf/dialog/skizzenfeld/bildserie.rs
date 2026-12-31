@@ -132,3 +132,113 @@ fn handzeichnungen_aus_dem_archiv_ins_modell() {
     assert!(fehler.is_empty(), "{}", fehler.join("\n"));
     assert_eq!((zimmer, auswahl), (204, 3));
 }
+
+#[test]
+fn raster_allein_ergibt_keinen_raum() {
+    // Das Raster ist in horizontaler und vertikaler Richtung unterschiedlich.
+    let mut blatt = image::GrayImage::from_fn(540, 422, |x, y| {
+        image::Luma([if x % 17 == 8 || y % 21 == 9 { 179 } else { 255 }])
+    });
+    for einzeln in [true, false] {
+        assert!(linien::detect(&blatt, einzeln).is_err());
+        assert!(linien::waehlen(&blatt, [212., 212.], einzeln).is_err());
+    }
+    for x in 68..=462 {
+        for y in 73..=351 {
+            if x < 71 || x > 459 || y < 76 || (y > 348 && !(158..187).contains(&x)) {
+                blatt.put_pixel(x, y, image::Luma([33]));
+            }
+        }
+    }
+    let l = linien::waehlen(&blatt, [212., 212.], true).unwrap();
+    assert_eq!((l.ring.len(), l.luecken.len(), l.cuts.len()), (4, 1, 0));
+}
+
+#[test]
+#[ignore = "Erfordert die beiden separat gerenderten Blätter von New Westminster. Siehe ENT-03."]
+fn karopapier_fuenf_raeume_und_leeres_blatt() {
+    let quelle = std::env::var_os("PLAN_TEST_SKIZZEN").expect("Eingangsordner fehlt");
+    let laden = |nr: u8, erwartet: &str| {
+        let datei = Path::new(&quelle).join(format!("New-Westminster-120-{nr}.png"));
+        let bytes = std::fs::read(datei).expect("Gerenderte Seite");
+        assert_eq!(format!("{:x}", Sha256::digest(&bytes)), erwartet);
+        Arc::new(Photo::load(&bytes).unwrap())
+    };
+    let leer = laden(
+        4,
+        "d7493ba2626928ec36e4732e9d90014c1ed2b7c738fa5880a2f788b8d48825b3",
+    );
+    let ohne_text = image::imageops::crop_imm(&leer.gray, 110, 110, 768, 696).to_image();
+    for g in [&leer.gray, &ohne_text] {
+        assert!(linien::detect(g, true).is_err());
+        assert!(linien::detect(g, false).is_err());
+        assert!(linien::waehlen(g, [299., 377.], true).is_err());
+    }
+    let cafe = laden(
+        3,
+        "e1386109fa26dc5cad48922f11c56298974dad482de59b7b67e98618109af248",
+    );
+    assert!(linien::detect(&cafe.gray, false).is_err());
+    for punkt in [[480., 885.], [216., 881.]] {
+        assert!(linien::waehlen(&cafe.gray, punkt, true).is_err());
+    }
+    // Die Testmaße sind bewusst vorgegeben. Sie stammen nicht aus dem Raster.
+    for (p, masse, soll) in [
+        ([450., 356.], ["6", "3,5"], 21.),
+        ([682., 409.], ["4", "2,50"], 10.),
+        ([732., 478.], ["4", "1,5"], 6.),
+        ([711., 586.], ["3", "2,5"], 7.5),
+        ([727., 1011.], ["3,5", "2,50"], 8.75),
+    ] {
+        let mut pad = Pad::default();
+        pad.state.1 = Some(cafe.clone());
+        pad.state.0 = Sketch {
+            room: true,
+            innen: true,
+            assumed: true,
+            ..Default::default()
+        };
+        pad.reset_tool(Tool::Teil);
+        pad.gefunden(linien::waehlen(&cafe.gray, p, true).unwrap());
+        let s = &mut pad.state.0;
+        assert_eq!(
+            (
+                s.lines.ring.len(),
+                s.lines.luecken.len(),
+                s.lines.cuts.len()
+            ),
+            (4, 1, 0)
+        );
+        assert!(s.bemassen(masse, "m").is_err());
+        s.zuordnen(Some(false)).unwrap();
+        *s = s.bemassen(masse, "m").unwrap();
+        let mut plan = Plan::new(&Default::default());
+        plan.replace(Doc::default(), "Einzelraum");
+        uebernehmen(&mut plan, &mut pad).unwrap();
+        let raeume = crate::raeume::erkennen(&plan.doc);
+        assert_eq!(raeume.len(), 1);
+        assert!((raeume[0].flaeche - soll).abs() < 1e-6);
+        assert_eq!(plan.doc.items.len(), 5);
+        assert_eq!(
+            plan.doc
+                .items
+                .iter()
+                .filter(|o| o.kind == Kind::Door)
+                .count(),
+            1
+        );
+        assert!(plan.book.skizzen[0].assumed && plan.book.skizzen[0].innen);
+        println!(
+            "Klick {p:?} · {:.2} m² · eine bestätigte Tür",
+            raeume[0].flaeche
+        );
+    }
+    for (x, y, w, h) in [(275, 296, 344, 211), (620, 930, 234, 184)] {
+        let bild = image::imageops::crop_imm(&cafe.gray, x, y, w, h).to_image();
+        let linien = linien::detect(&bild, true).unwrap();
+        assert_eq!(
+            (linien.ring.len(), linien.luecken.len(), linien.cuts.len()),
+            (4, 1, 0)
+        );
+    }
+}

@@ -711,11 +711,11 @@ impl Pad {
         }
         ui.separator();
         self.oeffnung_beziehen(ui)?;
+        self.stellen(ui)?;
         if self.masskette_anbieten(ui)? {
             return Ok(false);
         }
         self.masse(ui);
-        self.stellen(ui)?;
         if self.rechteck_anbieten(ui)? {
             return Ok(false);
         }

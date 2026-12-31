@@ -1,5 +1,6 @@
 //! ENT-03. Alle Griffe bleiben bis zur Kalibrierung in Bildkoordinaten.
 use image::GrayImage;
+mod karo;
 mod mauerwerk;
 mod raumkante;
 mod raumzug;
@@ -272,7 +273,7 @@ fn dunkles_blatt(img: &GrayImage) -> bool {
     }
     hell<=130 && rand<=22
 }
-fn kontrastmaske(img: &GrayImage) -> (Vec<bool>, usize) {
+fn kontrastmaske(img: &GrayImage) -> (Vec<bool>, usize, Option<karo::Karo>) {
     let (w, h) = (img.width() as usize, img.height() as usize);
     let mut hist = [0usize; 256];
     for &v in img.as_raw() {
@@ -295,7 +296,7 @@ fn kontrastmaske(img: &GrayImage) -> (Vec<bool>, usize) {
         if hell>=159 && kontrast>=86 {
             let schwelle=paper+kontrast/2;
             let maske=img.as_raw().iter().map(|&v|(v as usize)>schwelle).collect();
-            return (maske,kontrast);
+            return (maske,kontrast,None);
         }
     }
     // Bei einer Kontur aus dünnen Stiftstrichen kann schon das
@@ -304,13 +305,17 @@ fn kontrastmaske(img: &GrayImage) -> (Vec<bool>, usize) {
     let ink = if paper.saturating_sub(ink)<52 && paper.saturating_sub(fein)>90 {
         fein
     } else { ink };
-    let threshold = (ink + paper) / 2;
+    let raster=karo::Karo::suchen(img,paper);
+    let normal=(ink+paper)/2;
+    // Bei deutlich dunkleren Strichen liegt das Raster schon außerhalb
+    // der Wandmaske. Die Kontrastreserve erhält fein gezeichnete Türen.
+    let threshold=raster.filter(|q|q.grenze+18<normal).map_or(normal,|r|r.grenze);
     let mask: Vec<bool> = img
         .as_raw()
         .iter()
         .map(|&v| (v as usize) < threshold.min(paper.saturating_sub(26)))
         .collect();
-    (mask, paper.saturating_sub(ink))
+    (mask, paper.saturating_sub(ink),raster)
 }
 
 /// Die freie Fläche unter dem Zeiger bestimmt die Auswahl. Der Punkt
@@ -320,7 +325,7 @@ pub(super) fn waehlen(img: &GrayImage, p: P, einzel: bool) -> Result<Lines, Stri
     if !(0.0..w as f64).contains(&p[0]) || !(0.0..h as f64).contains(&p[1]) {
         return Err("Innerhalb der Zeichnung in den gewünschten Raum klicken.".into());
     }
-    let (maske, kontrast) = kontrastmaske(img);
+    let (maske, kontrast, raster) = kontrastmaske(img);
     if kontrast < 52 {
         return Err("Die Linien sind zu blass. Einen kleineren Ausschnitt wählen oder die Ecken nachzeichnen.".into());
     }
@@ -329,21 +334,46 @@ pub(super) fn waehlen(img: &GrayImage, p: P, einzel: bool) -> Result<Lines, Stri
         return Err("In eine freie Fläche zwischen den Wänden klicken.".into());
     }
     raumzug::lesen(&maske,w as usize,h as usize,w.min(h) as f64,Some((start,einzel)))
-        .or_else(||raumzug::einzelkontur(&maske, w as usize, h as usize, Some(start)).map(Ok))
+        .or_else(||{
+            if let Some(karo)=raster{
+                if einzel{return karo.raum(&maske,w as usize,h as usize,Some(p)).map(Ok);}
+                return karo.raum(&maske,w as usize,h as usize,None).filter(|l|{
+                    l.edges().filter(|[a,b]|(a[1]>p[1])!=(b[1]>p[1]) && p[0]<a[0]+(p[1]-a[1])*(b[0]-a[0])/(b[1]-a[1])).count()%2==1
+                }).map(Ok);
+            }
+            raumzug::einzelkontur(&maske,w as usize,h as usize,Some(start)).map(Ok)
+        })
         .ok_or("Hier ist kein geschlossener Raum erkennbar. Freie Bodenfläche anklicken, den Ausschnitt verkleinern oder Ecken setzen.")?
 }
 
 pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
     let (w, h) = (img.width() as usize, img.height() as usize);
     let d = w.min(h) as f64;
-    let (mask, kontrast) = kontrastmaske(img);
+    let (mask, kontrast, raster) = kontrastmaske(img);
     if !room && kontrast >= 80 {
         if let Some(grundriss) = raumzug::lesen(&mask, w, h, d, None) {
             return grundriss;
         }
     }
-    let mut xs = bands(&mask, w, h, true, d);
-    let mut ys = bands(&mask, w, h, false, d);
+    if let Some(karo)=raster{
+        if let Some(raum)=karo.raum(&mask,w,h,None){return Ok(raum);}
+        // Eine freie Raumkontur mit Versprüngen ist kein Rechteck.
+        // Für die alternative Lesart muss ein Türzeichen nachweisbar sein.
+        if room {
+            if let Ok(raum)=kanten(&mask,w,h,kontrast,room){
+                if raum.ring.len()>4 && raum.luecken.is_empty() && raum.cuts.iter().any(|q|!q.3){
+                    return Ok(raum);
+                }
+            }
+        }
+        return Err("Karopapier erkannt. Kein eindeutiger Umriss für das ganze Blatt. Einen einzelnen Raum im Bild wählen, den Ausschnitt eingrenzen oder die Ecken setzen.".into());
+    }
+    kanten(&mask,w,h,kontrast,room)
+}
+fn kanten(mask:&[bool],w:usize,h:usize,kontrast:usize,room:bool)->Result<Lines,String>{
+    let d=w.min(h)as f64;
+    let mut xs = bands(mask, w, h, true, d);
+    let mut ys = bands(mask, w, h, false, d);
     // Der fotografierte Blattrand ist keine Gebäudekante.
     for (lines, len) in [(&mut xs, w), (&mut ys, h)] {
         lines.retain(|b| b.u > d * 0.016 && b.u < (len as f64 - d * 0.016));
@@ -418,13 +448,13 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
         }
     }
     let mut ring = outline(&xs, &ys, d);
-    schwelle(&mut ring, &mask, w, h, d);
+    schwelle(&mut ring, mask, w, h, d);
     if room && !(double(&xs) && double(&ys)) {
-        einzellinie(&mut ring, &mask, w, h, d);
+        einzellinie(&mut ring, mask, w, h, d);
     }
     if ring.len() < 3 {
         if kontrast >= 80 {
-            if let Some(umriss) = raumzug::einzelkontur(&mask, w, h, None) {
+            if let Some(umriss) = raumzug::einzelkontur(mask, w, h, None) {
                 return Ok(umriss);
             }
         }
@@ -451,10 +481,10 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
     if d < 220. {
         return Ok(lines);
     }
-    if massiv(&mut lines, &mask, w, h, d, room)? {
+    if massiv(&mut lines, mask, w, h, d, room)? {
         return Ok(lines);
     }
-    konturpruefung(&lines, &mask, w, h, d)?;
+    konturpruefung(&lines, mask, w, h, d)?;
     let paired = lines
         .edges()
         .filter(|[a, b]| {
@@ -674,8 +704,8 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
         }
     }
     if room {
-        tuerzeichen(&mut lines, &mask, w, h, d)
+        tuerzeichen(&mut lines, mask, w, h, d)
     }
-    if duenn {raumzug::kontur::offene_stellen(&mut lines,&mask,w,h);}
+    if duenn {raumzug::kontur::offene_stellen(&mut lines,mask,w,h);}
     Ok(lines)
 }
