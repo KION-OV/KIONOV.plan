@@ -33,6 +33,18 @@ impl Plan {
     ];
 
     pub(crate) fn skizzenprobe(&mut self, n: usize) -> R<()> {
+        // Nur den Arbeitsgang im Programm messen. Das Rendering und die
+        // Wartezeit zwischen den Bildschirmaufnahmen gehören nicht dazu.
+        let titel = Self::SKIZZENBILDER
+            .get(n)
+            .ok_or("Unbekannte Skizzenansicht.")?;
+        let start = std::time::Instant::now();
+        self.skizzenbild(n)?;
+        println!("ENT-03 · {titel} · {} µs", start.elapsed().as_micros());
+        Ok(())
+    }
+
+    fn skizzenbild(&mut self, n: usize) -> R<()> {
         let eingang =
             PathBuf::from(std::env::var_os("PLAN_TEST_SKIZZEN").ok_or("Skizzenordner fehlt.")?);
         let ziel = PathBuf::from(

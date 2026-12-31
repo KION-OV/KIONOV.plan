@@ -36,7 +36,7 @@ impl Vergleich {
                     };
                     let d = q.book.house.as_ref().map_or(&q.doc, |h| h.doc(&q.doc, ix));
                     let bilanz = raumplan::Bilanz::neu(&s, d, &q.book, ix);
-                    let (info, hinweise) = bilanz.unterschiede(&s);
+                    let (info, hinweise) = bilanz.unterschiede();
                     muster.push(Muster {
                         vorschlag: s,
                         info,

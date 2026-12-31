@@ -143,6 +143,7 @@ fn dezimal(x: f64) -> String {
 }
 struct Zeile {
     name: String,
+    benannt: bool,
     soll: f64,
     ist: f64,
     innen: bool,
@@ -178,11 +179,22 @@ impl Bilanz {
         let raeume = crate::raeume::im_projekt(d, b, ix);
         let namen = crate::raumdaten::stamps(b, ix, &raeume);
         let wege = wege(d, &raeume);
+        // Auch im Bestand kann es schon eine Küche mit demselben Namen
+        // geben. Für die Aufteilung zählt der gesetzte Punkt im Raum.
+        let lage = s.placement().ok();
+        let marken = s
+            .labels
+            .iter()
+            .filter_map(|(p, _)| lage.as_ref().map(|v| v.world(*p)))
+            .collect::<Vec<_>>();
         let raeume = raeume
             .iter()
             .zip(namen)
             .zip(wege)
             .map(|((r, stempel), weg)| Zeile {
+                benannt: marken
+                    .iter()
+                    .any(|q| crate::gelaende::contains_path(&r.punkte, &[*q])),
                 name: if stempel.info.name.is_empty() {
                     stempel.info.number
                 } else {
@@ -213,18 +225,32 @@ impl Bilanz {
         Self { raeume, schmal }
     }
 
-    pub(super) fn unterschiede(&self, s: &Sketch) -> (String, Vec<String>) {
-        let zeilen: Vec<_> = self
-            .raeume
-            .iter()
-            .filter(|r| s.labels.iter().any(|(_, name)| name == &r.name))
-            .collect();
+    fn restflaeche(&self) -> Option<String> {
+        let teile = || self.raeume.iter().filter(|r| r.benannt);
+        let mut ohne = teile().filter(|r| r.soll <= 0.);
+        let frei = ohne.next()?;
+        if ohne.next().is_some()
+            || !teile().any(|r| r.soll > 0.)
+            || !matches!(frei.name.split_whitespace().next(), Some("Diele" | "Flur"))
+            || teile().any(|r| r.soll > 0. && r.ist >= frei.ist - 0.005)
+        {
+            return None;
+        }
+        Some(format!(
+            "Die größte Fläche geht an „{}“ ({} m²). Für einen kleineren Flur dessen Fläche festlegen und bei einem anderen Zimmer die Fläche offenlassen.",
+            frei.name, dezimal(frei.ist)
+        ))
+    }
+
+    pub(super) fn unterschiede(&self) -> (String, Vec<String>) {
+        let zeilen: Vec<_> = self.raeume.iter().filter(|r| r.benannt).collect();
         let info = zeilen
             .iter()
             .map(|r| format!("{} {} m²", r.name, dezimal(r.ist)))
             .collect::<Vec<_>>()
             .join(" · ");
         let mut hinweise = zeilen.iter().flat_map(|r| r.eng()).collect::<Vec<_>>();
+        hinweise.extend(self.restflaeche());
         let mut durchgang = std::collections::BTreeSet::new();
         for r in &zeilen {
             if let Some(i) = r.weg.von {
@@ -278,9 +304,17 @@ impl Bilanz {
         let n = self.raeume.len();
         let flaeche = dezimal(self.raeume.iter().map(|r| r.ist).sum());
         ui.label(format!(
-            "{geschoss} · {n} {} · {flaeche} m²",
+            "{geschoss} gesamt · {n} {} · {flaeche} m²",
             if n == 1 { "Raum" } else { "Räume" }
         ));
+        let neu = self.raeume.iter().filter(|r| r.benannt).collect::<Vec<_>>();
+        if !neu.is_empty() && neu.len() < n {
+            ui.small(format!(
+                "Davon in der Skizze benannt · {} · {} m²",
+                neu.len(),
+                dezimal(neu.iter().map(|r| r.ist).sum())
+            ));
+        }
     }
 
     pub(super) fn zeigen(&self, ui: &mut Ui) -> Option<usize> {
@@ -295,6 +329,9 @@ impl Bilanz {
             }
         }
         let ziele = self.raeume.iter().any(|r| r.soll > 0.);
+        if let Some(text) = self.restflaeche() {
+            ui.label(text);
+        }
         egui::CollapsingHeader::new("Raumflächen in m²")
             .default_open(ziele || self.raeume.len() <= 6)
             .show(ui, |ui| {
@@ -394,4 +431,44 @@ impl Bilanz {
         }
         praezisieren
     }
+}
+
+#[test]
+fn skizze_bilanz_trennt_gleichnamige_raeume_im_bestand() {
+    let mut p = Plan::new(&Default::default());
+    p.replace(Doc::default(), "Anbau");
+    let mut s = Sketch {
+        lines: linien::Lines {
+            ring: vec![[0., 0.], [800., 0.], [800., 500.], [0., 500.]],
+            ..Default::default()
+        },
+        length: 8.,
+        reference: vec![[0., 0.], [800., 0.]],
+        labels: vec![([150., 230.], "Küche".into())],
+        shift: [1., 1.],
+        ..Default::default()
+    };
+    let alt = s.prepare(&p, None, None).unwrap();
+    p.commit_identified(alt.doc, alt.book, false).unwrap();
+    s.shift = [10., 1.];
+    s.lines.inside.push([[300., 0.], [300., 500.]]);
+    s.labels.push(([500., 200.], "Diele".into()));
+    s.soll = vec![13., 0.];
+    let neu = s.prepare(&p, None, None).unwrap();
+    let mut bilanz = Bilanz::neu(&s, &neu.doc, &neu.book, 0);
+    assert_eq!(bilanz.raeume.len(), 3);
+    assert_eq!(
+        bilanz.raeume.iter().filter(|r| r.name == "Küche").count(),
+        2
+    );
+    let (aufteilung, hinweise) = bilanz.unterschiede();
+    assert_eq!(aufteilung.matches("Küche").count(), 1);
+    assert!(hinweise.iter().any(|q| q.contains("größte Fläche")));
+    let diele = bilanz
+        .raeume
+        .iter_mut()
+        .find(|r| r.name == "Diele")
+        .unwrap();
+    diele.soll = diele.ist;
+    assert!(bilanz.restflaeche().is_none());
 }
