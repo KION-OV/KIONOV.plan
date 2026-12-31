@@ -32,10 +32,25 @@ impl Plan {
         "Diele-Modell",
     ];
 
+    fn probe_mit_massketten() -> bool {
+        std::env::var_os("PLAN_TEST_SKIZZEN_MASSE").is_some_and(|v| v == "1")
+    }
+    pub(crate) fn skizzenbilder() -> &'static [&'static str] {
+        if Self::probe_mit_massketten() {
+            &[
+                "Eckraum-Summe",
+                "Eckraum-Masse",
+                "Eckraum-Modell",
+                "Eckraum-Projekt",
+            ]
+        } else {
+            &Self::SKIZZENBILDER
+        }
+    }
     pub(crate) fn skizzenprobe(&mut self, n: usize) -> R<()> {
         // Nur den Arbeitsgang im Programm messen. Das Rendering und die
         // Wartezeit zwischen den Bildschirmaufnahmen gehören nicht dazu.
-        let titel = Self::SKIZZENBILDER
+        let titel = Self::skizzenbilder()
             .get(n)
             .ok_or("Unbekannte Skizzenansicht.")?;
         let start = std::time::Instant::now();
@@ -52,6 +67,9 @@ impl Plan {
         );
         if n == 0 {
             std::fs::create_dir(&ziel).map_err(|e| e.to_string())?;
+        }
+        if Self::probe_mit_massketten() {
+            return self.bild_eckraum(n, &eingang, &ziel);
         }
         if matches!(n, 11 | 16..=23) {
             self.replace(Doc::default(), "Handskizze");
@@ -102,6 +120,112 @@ impl Plan {
         if !matches!(n, 3 | 14) {
             self.concept = studio;
         }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_eckraum(
+        &mut self,
+        n: usize,
+        eingang: &std::path::Path,
+        ziel: &std::path::Path,
+    ) -> R<()> {
+        use sha2::{Digest, Sha256};
+        if n == 0 {
+            self.replace(Doc::default(), "Handskizze");
+            self.run_entry_action(crate::einstieg::Action::Handskizze);
+            let bytes = quelle::read(&eingang.join("Eckraum-Dunkel.jpg"), 20 * 1024 * 1024)?;
+            if format!("{:x}", Sha256::digest(&bytes))
+                != "b200a062da9febd2bf4c5460e6080a2f7fc021ec0b8643654e8beced0a00bec5"
+            {
+                return Err("Prüfsumme der L-Skizze weicht ab.".into());
+            }
+            let img = Arc::new(Photo::load(&bytes)?);
+            let pad = &mut self.concept.pad;
+            pad.state.2 = Some(img.clone());
+            pad.source(Some(img), 0);
+            pad.initialized = true;
+            pad.state.0.room = true;
+            pad.state.0.innen = true;
+            pad.erkennen()?;
+            let s = &pad.state.0;
+            assert_eq!(s.lines.ring.len(), 6);
+            assert!(
+                s.lines.inside.is_empty() && s.lines.luecken.is_empty() && s.lines.cuts.is_empty()
+            );
+            pad.masskette_start()?;
+            assert!(pad
+                .masskette_beispiel("120 + 100 = 230", "50 + 60 = 110")
+                .is_err());
+            assert!(self.doc.items.is_empty());
+            println!("Eckraum · 6 Ecken · abweichende Summe gestoppt.");
+            return Ok(());
+        }
+        let mut studio = std::mem::take(&mut self.concept);
+        let pad = &mut studio.pad;
+        match n {
+            1 => {
+                pad.masskette_beispiel("120 + ? = 220", "50 + 60 = 110")?;
+                assert!(self.doc.items.is_empty() && pad.state.0.reference.is_empty());
+            }
+            2 => {
+                let vor = pad.state.clone();
+                let v = pad.masseingabe.take().ok_or("Vorschau fehlt.")?;
+                pad.masskette_einsetzen(v)?;
+                pad.record(vor.clone());
+                let neu = pad.state.0.clone();
+                pad.history(false);
+                assert_eq!(pad.state.0, vor.0);
+                pad.history(true);
+                assert_eq!(pad.state.0, neu);
+                assert!(neu.assumed && neu.innen);
+                let b = neu.prepare(self, pad.state.1.as_deref(), None)?;
+                let r = crate::raeume::erkennen(&b.doc);
+                assert_eq!(b.doc.items.len(), 6);
+                assert_eq!(r.len(), 1);
+                assert!((r[0].flaeche - 1.92).abs() < 1e-6);
+                assert!(b.doc.items.iter().all(|i| i.kind == Kind::Wall));
+                assert!(self.doc.items.is_empty());
+                pad.preview = Some(b);
+                pad.spatial = true;
+            }
+            3 => {
+                pad.uebernehmen(self)?;
+                let d = self.doc.clone();
+                assert!(self.apply_step(false)? && self.doc.items.is_empty());
+                assert!(self.apply_step(true)? && self.doc == d);
+                let path = ziel.join("Eckraum.kplan");
+                if path.exists() {
+                    return Err("Vorhandene Datei bleibt unverändert.".into());
+                }
+                let rev = modellkern::save(&path, &d, &self.book, None)?.revision;
+                let (doc, book, stand) = modellkern::load(&path)?;
+                assert_eq!(stand, rev);
+                assert_eq!(doc, d);
+                assert_eq!(book.skizzen.len(), 1);
+                let basis = &book.skizzen[0];
+                assert!(
+                    basis.innen
+                        && basis.assumed
+                        && basis.abgleich.is_some()
+                        && !basis.png.is_empty()
+                );
+                let bauteile = modellkern::BuildingModel::new(&doc, &book)?;
+                for i in &doc.items {
+                    bauteile.reference(i.id)?;
+                }
+                let r = crate::raeume::erkennen(&doc);
+                assert_eq!(r.len(), 1);
+                assert!((r[0].flaeche - 1.92).abs() < 1e-6);
+                self.load_project(doc, book, "Eckraum");
+                self.single_plan();
+                self.fit = true;
+                println!("Eckraum · 6 referenzierbare Wände · 1,92 m² licht · Einheit cm als Annahme · zweimal Rücknahme und Wiederholung · gespeichert und wieder geöffnet.");
+                return Ok(());
+            }
+            _ => return Err("Unbekannte Ansicht der Maßketten.".into()),
+        }
+        self.concept = studio;
         Ok(())
     }
 

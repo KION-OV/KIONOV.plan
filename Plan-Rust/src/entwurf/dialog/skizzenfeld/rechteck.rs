@@ -124,6 +124,9 @@ impl Pad {
         let Some(Ok(s)) = self.rechteck.as_ref().map(|q| q.ergebnis.as_ref()) else {
             return;
         };
+        self.kontur_zeichnen(s, p, pos);
+    }
+    pub(super) fn kontur_zeichnen(&self, s: &Sketch, p: &egui::Painter, pos: impl Fn(XY) -> Pos2) {
         let farbe = Color32::from_rgb(0, 115, 81);
         for [a, b] in s.lines.edges() {
             p.line_segment([pos(a), pos(b)], Stroke::new(2.5_f32, farbe));

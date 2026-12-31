@@ -621,7 +621,7 @@ impl Plan {
         if r.aufzug {
             names = kollisionsbild::AUFZUG.to_vec();
         } else if r.skizze {
-            names = Plan::SKIZZENBILDER.to_vec();
+            names = Plan::skizzenbilder().to_vec();
         } else if r.cae {
             names = cae::NAMEN.to_vec();
             if let Some(ix)=cae::einzelbild(){

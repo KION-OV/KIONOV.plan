@@ -14,7 +14,9 @@ mod einrichtung;
 use bildarbeit::Schritt;
 mod aufteilungen;
 mod bleistift;
+mod beschriftung;
 mod masse;
+mod masskette;
 mod moebelauswahl;
 mod oeffnung;
 mod probe;
@@ -58,8 +60,11 @@ pub(super) struct Pad {
     hidden: bool,
     folge: bool,
     kontrast: bool,
+    texte: beschriftung::Umfang,
+    zeige_oeffnung: bool,
     spur: Option<linien::strich::Vorschlag>,
     rechteck: Option<rechteck::Vorschau>,
+    masseingabe: Option<masskette::Vorschau>,
     ratio: f64,
     use_ratio: bool,
     selected: Option<usize>,
@@ -83,6 +88,7 @@ impl Pad {
             || self.arbeit.take().is_some()
             || self.spur.take().is_some()
             || self.rechteck.take().is_some()
+            || self.masseingabe.take().is_some()
         {
             return true;
         }
@@ -111,6 +117,7 @@ impl Pad {
             || self.folge
             || self.spur.is_some()
             || self.rechteck.is_some()
+            || self.masseingabe.is_some()
             || self.drag.is_some()
             || self.preview.is_some()
         {
@@ -314,6 +321,7 @@ impl Pad {
         self.hilfe = Default::default();
         self.spur = None;
         self.rechteck = None;
+        self.masseingabe = None;
         self.bilanz = None;
         self.blatt = Default::default();
         self.folge = false;
@@ -367,7 +375,7 @@ impl Pad {
         // Scrollbereichs. Erst die aktiven Felder geben sie tatsächlich frei.
         let vorschau = self.preview.is_some();
         let platz = ui.available_rect_before_wrap();
-        let hoehe = if vorschau { 92. } else { 56. };
+        let hoehe = if vorschau || self.masseingabe.is_some() { 92. } else { 56. };
         let mut unten = platz;
         unten.min.y = (unten.max.y - hoehe).max(platz.min.y);
         let mut fuss = ui.new_child(
@@ -377,7 +385,7 @@ impl Pad {
         );
         fuss.spacing_mut().item_spacing.y = 6.;
         let result = egui::ScrollArea::vertical()
-            .id_salt(("Handskizze", vorschau, self.gebunden(), self.folge))
+            .id_salt(("Handskizze", vorschau, self.gebunden(), self.folge, self.masseingabe.is_some()))
             .max_height((unten.top() - platz.top() - 4.).max(1.))
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -437,7 +445,7 @@ impl Pad {
             fuss.separator();
             return Ok(primary(fuss, "Fertig"));
         }
-        if self.vorschau_kanten(ui) || self.rechteck_zeigen(ui) {
+        if self.masskette_zeigen(ui, fuss) || self.vorschau_kanten(ui) || self.rechteck_zeigen(ui) {
             return Ok(false);
         }
         if let Some(built) = &mut self.preview {
@@ -703,6 +711,9 @@ impl Pad {
         }
         ui.separator();
         self.oeffnung_beziehen(ui)?;
+        if self.masskette_anbieten(ui)? {
+            return Ok(false);
+        }
         self.masse(ui);
         self.stellen(ui)?;
         if self.rechteck_anbieten(ui)? {
@@ -767,7 +778,7 @@ impl Pad {
             let count = sketch.lines.cuts.len();
             let i = self.selected.unwrap_or(0).min(count - 1);
             let mut choice = i;
-            egui::ComboBox::from_id_salt("skizze_loch")
+            let wahl = egui::ComboBox::from_id_salt("skizze_loch")
                 .selected_text(format!("Öffnung {} von {count}", i + 1))
                 .show_ui(ui, |ui| {
                     for (j, (host, _, _, window)) in sketch.lines.cuts.iter().enumerate() {
@@ -783,6 +794,9 @@ impl Pad {
                         );
                     }
                 });
+            if std::mem::take(&mut self.zeige_oeffnung) {
+                wahl.response.scroll_to_me(Some(egui::Align::Center));
+            }
             self.selected = Some(choice);
             if oeffnung::feld(ui, sketch, choice) {
                 sketch.oeffnung_entfernen(choice);
@@ -922,7 +936,7 @@ impl Pad {
                 return Ok(());
             }
         }
-        let live = self.preview.is_none() && !self.gebunden() && self.spur.is_none() && self.rechteck.is_none();
+        let live = self.preview.is_none() && !self.gebunden() && self.spur.is_none() && self.rechteck.is_none() && self.masseingabe.is_none();
         if live {
             view.pick(None);
             // Auch ohne Fensterauswahl kann die Geometrie geändert worden sein.
@@ -971,6 +985,7 @@ impl Pad {
                 if !self.hidden && self.state.1.is_some() && ui.checkbox(&mut self.kontrast,"Bleistift verstärken").on_hover_text("Nur die Darstellung, die Bilddatei bleibt unverändert.").changed(){self.texture=None;}
             }
             self.blatt.leiste(ui);
+            if self.masseingabe.is_none() { self.texte.wahl(ui); }
             if live && self.blatt.zeichnen() {
                 ui.label(match self.tool {
                     Tool::Pen => "Umriss in einem Zug zeichnen und nahe dem Startpunkt schließen.",
@@ -1096,17 +1111,14 @@ impl Pad {
             }
         }
         let s = &self.state.0;
-        let label = |p: XY, msg: String, color| {
-            let q = pos(p);
-            painter.circle_filled(q, 4., color);
-            painter.text(
-                q + vec2(4., -4.),
-                Align2::LEFT_BOTTOM,
-                msg,
-                FontId::proportional(14.),
-                color,
-            );
-        };
+        if self.masskette_zeichnen(&painter, pos) {
+            return Ok(());
+        }
+        let mut texte = beschriftung::Schrift::neu(r, self.texte);
+        let aufteilung = self.varianten.as_ref().and_then(|v| v.bild(p, s, &self.teilung));
+        let fertiger_plan = self.preview.is_some() || aufteilung.is_some();
+        let papier = !self.hidden && self.state.1.is_some();
+        let mut beschriftet = false;
         if let Ok(v) = s.placement() {
             let inv = |a: Pt| pos(v.bildpunkt(a));
             if let Some(b) = &self.preview {
@@ -1117,11 +1129,22 @@ impl Pad {
                 };
                 let d = b.book.house.as_ref().map_or(&b.doc, |h| h.doc(&b.doc, ix));
                 crate::moebel::draw(&painter, &b.book, ix, inv);
-                for o in d.items.iter().filter(|i| i.kind == Kind::Door) {
-                    oeffnung::tuer(&painter, o, inv, NAVY);
+                beschriftung::grundriss(&painter, d, inv, papier);
+            } else if let Some((d,_)) = aufteilung {
+                beschriftung::grundriss(&painter,d,inv,papier);
+            }
+            let bilanz = if self.preview.is_some() {
+                self.bilanz.as_ref()
+            } else {
+                aufteilung.map(|(_,b)| b)
+            };
+            if let Some(b) = bilanz {
+                for (ort,name,wert) in b.stempel() {
+                    texte.raum(inv(ort), name, Some(wert));
+                    beschriftet = true;
                 }
             }
-            if s.innen {
+            if s.innen && !fertiger_plan {
                 if let Ok(achsen) = s.wandachsen(&v) {
                     painter.add(egui::Shape::closed_line(
                         achsen.into_iter().map(inv).collect(),
@@ -1140,7 +1163,7 @@ impl Pad {
                 None if s.level == 0 => Some(&p.doc),
                 _ => None,
             };
-            if let Some(d) = doc {
+            if let Some(d) = doc.filter(|_| !fertiger_plan) {
                 for i in &d.items {
                     if i.kind == Kind::Wall || i.kind.is_opening() {
                         painter.line_segment(
@@ -1151,27 +1174,32 @@ impl Pad {
                 }
             }
         }
+        let windung = if s.lines.edges().take(s.lines.ring.len())
+            .map(|[a,b]|a[0]*b[1]-b[0]*a[1]).sum::<f64>() < 0. { -1. } else { 1. };
         for (i, [a, b]) in s.lines.edges().enumerate() {
             let color = if s.locked && i < s.lines.ring.len() {
                 NAVY
             } else {
                 TEAL
             };
-            painter.line_segment([pos(a), pos(b)], Stroke::new(2_f32, color));
-            painter.circle_filled(pos(a), 4., color);
-            painter.circle_filled(pos(b), 4., color);
-            let m = pos(a).lerp(pos(b), 0.5);
-            let length = s
-                .wandmass([a, b])
+            if !fertiger_plan {
+                painter.line_segment([pos(a), pos(b)], Stroke::new(2_f32, color));
+            }
+            if live {
+                for ort in [pos(a),pos(b)] {
+                    painter.circle_filled(ort, 3.8, WHITE);
+                    painter.circle_stroke(ort, 3.8, Stroke::new(1.7_f32, color));
+                }
+            }
+            let mass = s.wandmass([a, b]).ok();
+            let length = mass
                 .map(|scale| format!(" · {:.2} m", scale * dist(a, b)).replace('.', ","))
                 .unwrap_or_default();
-            painter.text(
-                m,
-                Align2::CENTER_BOTTOM,
-                format!("{}{length}", i + 1),
-                FontId::proportional(13.),
-                color,
-            );
+            let rand = if fertiger_plan {
+                let k = usize::from(i >= s.lines.ring.len());
+                (0.5 * s.widths[k] / mass.unwrap_or(1.).max(1e-8)) as f32 * z
+            } else { 1. };
+            texte.wand([pos(a),pos(b)],rand,i+1,length,color,windung);
         }
         // Ein Wandende ohne Anschluss kann Absicht sein. Die konkrete
         // Stelle markieren, ohne die Zeichnung künstlich zu schließen.
@@ -1183,12 +1211,14 @@ impl Pad {
                     .enumerate()
                     .any(|(j, e)| j != i + s.lines.ring.len() && dist(project(e, q).0, q) < 0.01)
                 {
-                    label(q, "Anschluss?".into(), RED);
+                    texte.punkt(&painter,pos(q), "Anschluss?".into(), RED, true);
                 }
             }
         }
         if let Some(&first) = s.lines.ring.first() {
-            label(first, "1".into(), NAVY);
+            if live && !s.reference.contains(&first) && !s.kontrollpunkte.contains(&first) {
+                texte.punkt(&painter,pos(first), "1".into(), NAVY, false);
+            }
         }
         for (i, &[a, b]) in s.lines.luecken.iter().enumerate() {
             let farbe = if i == 0 {
@@ -1201,32 +1231,39 @@ impl Pad {
                 Stroke::new(if i == 0 { 7_f32 } else { 3_f32 }, farbe),
             );
             if i == 0 {
-                label(lerp(a, b, 0.5), "A · Öffnung?".into(), farbe);
+                texte.punkt(&painter,pos(lerp(a,b,0.5)), "A · Öffnung?".into(), farbe, true);
             }
         }
         for (j, &(i, t, width, window)) in s.lines.cuts.iter().enumerate() {
             if let Some([a, b]) = s.lines.edges().nth(i) {
                 let center = pos(a).lerp(pos(b), t as f32);
                 let half = (pos(b) - pos(a)).normalized() * (width as f32 * z / 2.);
-                let c = if self.selected == Some(j) {
-                    RED
+                let aktiv = live && self.selected == Some(j);
+                let c = if aktiv {
+                    Color32::from_rgb(151,65,4)
+                } else if fertiger_plan {
+                    if window {TEAL} else {NAVY}
                 } else {
                     Color32::from_rgb(145, 71, 7)
                 };
-                painter.line_segment([center - half, center + half], Stroke::new(5_f32, c));
-                label(
-                    pixel(center),
-                    format!("{} · {}?", j + 1, if window { "Fenster" } else { "Tür" }),
-                    c,
-                );
+                if !fertiger_plan || aktiv {
+                    painter.line_segment([center-half,center+half], Stroke::new(5_f32,c));
+                }
+                if live {
+                    painter.circle_filled(center,4.0, c);
+                }
+                let breite = s.wandmass([a,b]).ok().map(|m| m*width);
+                texte.oeffnung(j+1,center,half,window,c,aktiv,breite);
             }
         }
-        for (q, n) in &s.labels {
-            label(*q, n.clone(), INK);
+        for (q,n) in &s.labels {
+            if live { painter.circle_filled(pos(*q),3.0,INK); }
+            if !beschriftet { texte.raum(pos(*q),n,None); }
         }
-        for list in [&self.pending, &s.reference] {
+        let bezug = if fertiger_plan { &[][..] } else { s.reference.as_slice() };
+        for list in [self.pending.as_slice(), bezug] {
             for (i, &q) in list.iter().enumerate() {
-                label(q, (i + 1).to_string(), RED);
+                texte.punkt(&painter,pos(q),(i+1).to_string(), RED, !self.pending.is_empty());
             }
             for e in list.windows(2) {
                 painter.line_segment([pos(e[0]), pos(e[1])], Stroke::new(1.5_f32, RED));
@@ -1234,11 +1271,12 @@ impl Pad {
         }
         let blau = Color32::from_rgb(35, 83, 164);
         for (i, &q) in s.kontrollpunkte.iter().enumerate() {
-            label(q, format!("K{}", i + 1), blau);
+            texte.punkt(&painter,pos(q),format!("K{}", i+1),blau,false);
         }
         for k in s.kontrollpunkte.windows(2) {
             painter.line_segment([pos(k[0]), pos(k[1])], Stroke::new(1.6_f32, blau));
         }
+        texte.zeichnen(&painter);
         self.kanten_zeigen(&painter, pos);
         self.rechteck_zeichnen(&painter, pos);
         if self.tool == Tool::Pen {
@@ -1339,7 +1377,17 @@ impl Pad {
                     self.pending = vec![q];
                 }
             }
-            Tool::Move => self.selected = opening,
+            Tool::Move => {
+                // In der Zeichnung die ganze Öffnung anwählen. Das Verschieben
+                // und Löschen bleibt am Griff in der Mitte, auch an einer Ecke.
+                self.selected = opening.or_else(|| {
+                    let (wand, _, anteil, _) = edge?;
+                    let [a,b] = s.lines.edges().nth(wand)?;
+                    s.lines.cuts.iter().position(|&(i,t,w,_)|
+                        i==wand && (t-anteil).abs()*dist(a,b) <= w*0.5)
+                });
+                self.zeige_oeffnung = self.selected.is_some();
+            }
             Tool::Split if !s.locked => {
                 let Some((i, v, t, _)) = edge.filter(|e| e.0 < n) else {
                     return Err("Eine Außenkante wählen.".into());

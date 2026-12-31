@@ -144,6 +144,7 @@ fn dezimal(x: f64) -> String {
 struct Zeile {
     name: String,
     benannt: bool,
+    ort: Pt,
     soll: f64,
     ist: f64,
     innen: bool,
@@ -191,20 +192,25 @@ impl Bilanz {
             .iter()
             .zip(namen)
             .zip(wege)
-            .map(|((r, stempel), weg)| Zeile {
-                benannt: marken
+            .map(|((r, stempel), weg)| {
+                let marke = marken
                     .iter()
-                    .any(|q| crate::gelaende::contains_path(&r.punkte, &[*q])),
-                name: if stempel.info.name.is_empty() {
-                    stempel.info.number
-                } else {
-                    stempel.info.name
-                },
-                soll: stempel.info.target,
-                ist: r.flaeche,
-                innen: r.innen,
-                fenster: Sketch::fenstertiefen(d, r),
-                weg,
+                    .copied()
+                    .find(|q| crate::gelaende::contains_path(&r.punkte, &[*q]));
+                Zeile {
+                    benannt: marke.is_some(),
+                    ort: marke.unwrap_or(r.mitte),
+                    name: if stempel.info.name.is_empty() {
+                        stempel.info.number
+                    } else {
+                        stempel.info.name
+                    },
+                    soll: stempel.info.target,
+                    ist: r.flaeche,
+                    innen: r.innen,
+                    fenster: Sketch::fenstertiefen(d, r),
+                    weg,
+                }
             })
             .collect();
         // Hinweis zur Lesbarkeit kleiner Zeichnungen. Ersetzt keine Fachprüfung.
@@ -223,6 +229,13 @@ impl Bilanz {
             })
             .collect();
         Self { raeume, schmal }
+    }
+
+    pub(super) fn stempel(&self) -> impl Iterator<Item = (Pt, &str, f64)> {
+        self.raeume
+            .iter()
+            .filter(|r| r.innen || r.benannt)
+            .map(|r| (r.ort, r.name.as_str(), r.ist))
     }
 
     fn restflaeche(&self) -> Option<String> {

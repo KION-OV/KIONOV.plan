@@ -6,6 +6,8 @@ struct Muster {
     vorschlag: Sketch,
     info: String,
     hinweise: Vec<String>,
+    bild: Doc,
+    bilanz: raumplan::Bilanz,
 }
 
 pub(super) struct Vergleich {
@@ -41,6 +43,8 @@ impl Vergleich {
                         vorschlag: s,
                         info,
                         hinweise,
+                        bild: d.clone(),
+                        bilanz,
                     });
                 }
                 Err(e) => {
@@ -60,6 +64,17 @@ impl Vergleich {
             tuer: e.innentuer,
             muster,
         })
+    }
+    /// Zeichnung und Flächen stammen aus demselben bereits geprüften Modell.
+    /// Bei einer Änderung bleibt nur die aktuelle Handskizze sichtbar.
+    pub(super) fn bild(
+        &self,
+        p: &Plan,
+        s: &Sketch,
+        e: &raumplan::Eingabe,
+    ) -> Option<(&Doc, &raumplan::Bilanz)> {
+        let q = self.muster.get(self.aktuell(p, s, e)?)?;
+        Some((&q.bild, &q.bilanz))
     }
     pub(super) fn erste(&self) -> Sketch {
         self.muster[0].vorschlag.clone()
