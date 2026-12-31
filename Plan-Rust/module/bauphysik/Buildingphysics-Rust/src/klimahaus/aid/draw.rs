@@ -11,28 +11,28 @@ pub(super) struct Trace {
     pub area_m2: f64,
     pub sign: i8,
 }
-pub(crate) struct Caption {
+pub struct Caption {
     pub key: String,
     pub layer: String,
     pub text: String,
     pub at: Pt,
     pub height: f64,
 }
-pub(crate) struct Page {
+pub struct Page {
     pub code: String,
     pub title: String,
     pub floor: usize,
     pub vertical: bool,
     pub shapes: Vec<Shape>,
     pub(super) traces: Vec<Trace>,
-    pub(crate) captions: Vec<Caption>,
-    pub(crate) size: DVec2,
+    pub captions: Vec<Caption>,
+    pub size: DVec2,
 }
 impl Page {
-    pub(crate) fn shows(&self, id: &str) -> bool {
+    pub fn shows(&self, id: &str) -> bool {
         self.traces.iter().any(|r| r.source == id && r.sign > 0)
     }
-    pub(crate) fn preview(&self) -> Vec<Shape> {
+    pub fn preview(&self) -> Vec<Shape> {
         let mut v = self.shapes.clone();
         let legend = labels::fixed_layers(Lang::De)[10];
         let key = labels::fixed_layers(Lang::It)[10];

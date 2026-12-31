@@ -3,7 +3,7 @@
 use super::*;
 use crate::library::components::{Kind, Spec};
 #[derive(Serialize)]
-pub(crate) struct Position {
+pub struct Position {
     pub key: String,
     pub floor: usize,
     pub location: String,
@@ -11,7 +11,7 @@ pub(crate) struct Position {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Component {
+pub struct Component {
     pub product: String,
     pub name: String,
     pub kind: Kind,
@@ -22,14 +22,14 @@ pub(crate) struct Component {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Course {
+pub struct Course {
     pub number: usize,
     pub mm: f64,
     pub paths: Vec<Constituent>,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Constituent {
+pub struct Constituent {
     pub material: String,
     pub name: String,
     pub source: String,
@@ -40,7 +40,7 @@ pub(crate) struct Constituent {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Schedule {
+pub struct Schedule {
     pub components: Vec<Component>,
     pub unassigned: Vec<Position>,
 }

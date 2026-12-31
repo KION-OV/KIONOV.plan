@@ -5,9 +5,10 @@ use super::*;
 use serde::Deserialize;
 
 mod layout;
-pub(crate) use layout::{Page, pages};
+pub use layout::Page;
+pub(crate) use layout::pages;
 
-pub(crate) struct Facet {
+pub struct Facet {
     first: usize,
     count: usize,
     pub key: String,
@@ -43,7 +44,7 @@ impl Facet {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Kind {
+pub enum Kind {
     Wall,
     Window,
     Door,
@@ -52,7 +53,7 @@ pub(crate) enum Kind {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(crate) struct Row {
+pub struct Row {
     pub id: String,
     pub floor: usize,
     pub zone: String,
@@ -102,7 +103,7 @@ fn projected(s: &Shape) -> Option<f64> {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(crate) struct Summary {
+pub struct Summary {
     pub floor: usize,
     pub wall_m2: f64,
     pub openings_m2: f64,
@@ -115,7 +116,7 @@ pub(crate) struct Summary {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(crate) struct Schedule {
+pub struct Schedule {
     pub schema: String,
     pub model: String,
     pub case: String,

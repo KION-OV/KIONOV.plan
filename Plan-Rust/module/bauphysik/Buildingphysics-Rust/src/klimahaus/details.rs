@@ -10,7 +10,7 @@ mod raft;
 pub use intersection::HeightSlice;
 pub(crate) use intersection::{HEIGHT_TEXT_M, Intersection, Slice};
 mod thermal;
-pub(crate) mod wb;
+pub mod wb;
 pub use locators::Locator;
 use static137::cladding::Placements;
 use static137::review::joint::{placement, plinth};

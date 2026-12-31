@@ -1,9 +1,9 @@
 use super::*;
-pub(crate) const WIDTH: f64 = 594.;
-pub(crate) const HEIGHT: f64 = 420.;
+pub const WIDTH: f64 = 594.;
+pub const HEIGHT: f64 = 420.;
 
 #[derive(Clone, Copy, Serialize)]
-pub(crate) enum Ink {
+pub enum Ink {
     Main,
     Secondary,
     Rule,
@@ -111,7 +111,7 @@ impl Box2 {
 }
 
 #[derive(Serialize)]
-pub(crate) struct PathItem {
+pub struct PathItem {
     pub key: String,
     pub layer: &'static str,
     pub ink: Ink,
@@ -122,7 +122,7 @@ pub(crate) struct PathItem {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Caption {
+pub struct Caption {
     pub key: String,
     pub at: Pt,
     pub text: String,
@@ -146,14 +146,14 @@ impl Caption {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Link {
+pub struct Link {
     pub code: String,
     pub rect_mm: [f64; 4],
     pub title: String,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Page {
+pub struct Page {
     pub code: String,
     pub scale: usize,
     pub size_mm: [f64; 2],

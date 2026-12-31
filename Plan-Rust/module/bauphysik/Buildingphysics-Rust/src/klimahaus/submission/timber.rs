@@ -5,7 +5,7 @@ use static137::review::timber::Summary;
 mod tiles;
 
 #[derive(Serialize)]
-pub(crate) struct Panel {
+pub struct Panel {
     pub code: String,
     pub floor: Option<usize>,
     /// View-local coordinates, lower left + size in metres.

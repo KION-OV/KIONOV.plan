@@ -179,7 +179,7 @@ fn local(l: Lang) -> PathBuf {
         .join(format!("{}.zip", super::super::source_pin(l)))
 }
 
-pub(crate) fn register(path: &Path, l: Lang) -> Result<()> {
+pub fn register(path: &Path, l: Lang) -> Result<()> {
     let raw = store::read(path, 6)?;
     Lookup::parse(&raw, l)?;
     let dst = local(l);

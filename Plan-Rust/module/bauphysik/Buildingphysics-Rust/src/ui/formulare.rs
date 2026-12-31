@@ -28,6 +28,9 @@ mod glaser {
 mod view;
 pub use view::Forms;
 mod library_editor;
+mod plan { pub use bp::Revision; }
+#[path="klimahaus/plan.rs"]
+mod plans;
 
 /// The host owns the wall assignment. This only exports an explicit four-layer
 /// draft to a new local library and never writes to the model.

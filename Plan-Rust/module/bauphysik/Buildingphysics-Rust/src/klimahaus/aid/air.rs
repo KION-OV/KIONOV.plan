@@ -16,10 +16,10 @@ use std::collections::BTreeSet;
 mod files;
 mod lookup;
 use lookup::Lookup;
-pub(crate) use lookup::register;
+pub use lookup::register;
 
 #[derive(Default, Serialize)]
-pub(crate) struct Ventilation {
+pub struct Ventilation {
     pub units: Vec<Dwelling>,
     pub other_units: usize,
     pub missing_rooms: Vec<usize>,
@@ -29,7 +29,7 @@ pub(crate) struct Ventilation {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Dwelling {
+pub struct Dwelling {
     pub id: u32,
     pub name: String,
     pub row: usize,
@@ -44,7 +44,7 @@ pub(crate) struct Dwelling {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Device {
+pub struct Device {
     pub number: u8,
     pub row: usize,
     pub quantity: Option<u32>,

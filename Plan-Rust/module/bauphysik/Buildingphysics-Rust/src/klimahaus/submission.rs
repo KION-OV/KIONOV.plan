@@ -15,11 +15,11 @@ mod paper;
 mod phases;
 mod timber;
 use paper::{Box2, Sketch};
-pub(crate) use paper::{HEIGHT, Ink, Page, WIDTH};
+pub use paper::{HEIGHT, Ink, Page, WIDTH};
 
 #[derive(Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Basis {
+pub enum Basis {
     Exterior,
     Axis,
     Interior,
@@ -28,7 +28,7 @@ pub(crate) enum Basis {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Deck {
+pub struct Deck {
     pub floor: usize,
     pub id: String,
     pub key: String,
@@ -41,7 +41,7 @@ pub(crate) struct Deck {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Set {
+pub struct Set {
     pub schema: &'static str,
     pub model: String,
     pub project: String,

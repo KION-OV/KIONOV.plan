@@ -1,3 +1,10 @@
+pub(super) fn band(ui: &Ui, r: &mut Rect, id: &str, labels: &[&str], idx: &mut usize) {
+    let b = boxat(r.left(), r.top(), r.width().min(740.), 37.);
+    if let Some(i) = tabs(ui, b, id, labels, *idx) {
+        *idx = i
+    }
+    r.min.y += 50.;
+}
 pub(super) fn summary(ui: &Ui, r: &mut Rect, pairs: &[(&str, String)]) {
     let p = ui.painter();
     let k = pairs.len() as f32;

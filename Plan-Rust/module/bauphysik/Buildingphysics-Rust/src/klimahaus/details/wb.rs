@@ -2,12 +2,12 @@
 //! A slot selects a filename, never a catalogue assessment or a thermal credit.
 use super::*;
 
-pub(crate) const GUIDE: &str = "https://www.klimahaus.it/de/vorlage-excel-zu-den-details-des-klimahaus-katalogs-beispiele-gaengiger-bauteilanschluesse--10-1193.html";
+pub const GUIDE: &str = "https://www.klimahaus.it/de/vorlage-excel-zu-den-details-des-klimahaus-katalogs-beispiele-gaengiger-bauteilanschluesse--10-1193.html";
 
 /// Order in the selector; the file number for 1B starts at 014.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Slot(pub(crate) &'static str, u8);
-pub(crate) const SLOTS: [Slot; 16] = [
+pub struct Slot(pub &'static str, u8);
+pub const SLOTS: [Slot; 16] = [
     Slot("1A", 1),
     Slot("1B", 14),
     Slot("1C", 15),
@@ -27,12 +27,12 @@ pub(crate) const SLOTS: [Slot; 16] = [
 ];
 
 impl Slot {
-    pub(crate) fn file(self) -> String {
+    pub fn file(self) -> String {
         format!("Det._H_{:03}.jpg", self.1)
     }
 }
 
-pub(crate) fn suggest(d: &Section) -> Option<Slot> {
+pub fn suggest(d: &Section) -> Option<Slot> {
     let has = |name: &str| d.shapes.iter().any(|s| s.layer == name);
     if has("KH-OPEN") {
         return None;
@@ -59,24 +59,24 @@ pub(crate) fn suggest(d: &Section) -> Option<Slot> {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(crate) enum Choice {
+pub enum Choice {
     #[default]
     Suggest,
     Named(Option<Slot>),
 }
 impl Choice {
-    pub(crate) fn slot(self, d: &Section) -> Option<Slot> {
+    pub fn slot(self, d: &Section) -> Option<Slot> {
         match self {
             Self::Suggest => suggest(d),
             Self::Named(q) => q,
         }
     }
-    pub(crate) fn filename(self, d: &Section) -> String {
+    pub fn filename(self, d: &Section) -> String {
         self.slot(d)
             .map(Slot::file)
             .unwrap_or_else(|| format!("{}.jpg", d.code))
     }
-    pub(crate) fn status(self, d: &Section, l: Lang) -> &'static str {
+    pub fn status(self, d: &Section, l: Lang) -> &'static str {
         match self.slot(d) {
             None => l.t("Ohne Zuordnung", "Senza associazione"),
             Some(_) if matches!(self, Self::Suggest) => {
@@ -192,11 +192,11 @@ pub(crate) fn export(s: &Study, dir: &Path, l: Lang) -> Result<()> {
     })
 }
 
-pub(crate) fn variant(dir: &Path, s: &Schedule, sample: bool, l: Lang) -> Result<()> {
+pub fn variant(dir: &Path, s: &Schedule, sample: bool, l: Lang) -> Result<()> {
     super::super::new_directory(dir, |tmp| table(tmp, s, sample, None, l))
 }
 
-pub(crate) fn selected(
+pub fn selected(
     dir: &Path,
     s: &Schedule,
     sample: bool,

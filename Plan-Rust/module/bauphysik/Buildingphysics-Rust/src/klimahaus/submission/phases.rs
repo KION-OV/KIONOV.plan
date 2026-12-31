@@ -8,7 +8,7 @@ const ROWS: usize = 22;
 const NOTES: usize = 7;
 
 #[derive(Serialize)]
-pub(crate) struct Panel {
+pub struct Panel {
     pub code: String,
     pub floor: usize,
     pub title: String,

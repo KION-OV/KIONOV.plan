@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod files;
 
 #[derive(Serialize, Default)]
-pub(crate) struct Daylight {
+pub struct Daylight {
     pub use_code: Option<u8>,
     pub apartments: Option<u32>,
     pub single_from_use: bool,
@@ -18,7 +18,7 @@ pub(crate) struct Daylight {
     pub warnings: Vec<String>,
 }
 #[derive(Serialize)]
-pub(crate) struct Room {
+pub struct Room {
     pub unit: Option<u32>,
     pub index: usize,
     pub id: String,
@@ -33,7 +33,7 @@ pub(crate) struct Room {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Pane {
+pub struct Pane {
     pub aperture: String,
     pub row: usize,
     pub number: Option<u32>,

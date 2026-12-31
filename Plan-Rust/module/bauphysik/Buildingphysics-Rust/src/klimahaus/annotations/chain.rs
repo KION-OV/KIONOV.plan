@@ -81,7 +81,7 @@ fn parts(mut bays: Vec<Bay>, lo: f64, hi: f64) -> Option<Vec<Part>> {
     Some(result)
 }
 
-pub(crate) fn decimals(len: f64) -> usize {
+pub fn decimals(len: f64) -> usize {
     if (len * 100. - (len * 100.).round()).abs() < 1e-6 {
         2
     } else {
@@ -369,7 +369,7 @@ pub(in crate::klimahaus) fn wall(
 }
 
 /// The source strings are generated here, never taken from CAD text.
-pub(crate) fn identity(s: &Shape) -> Option<(&str, &str, &str)> {
+pub fn identity(s: &Shape) -> Option<(&str, &str, &str)> {
     if s.layer != "KH-CHAIN" {
         return None;
     }

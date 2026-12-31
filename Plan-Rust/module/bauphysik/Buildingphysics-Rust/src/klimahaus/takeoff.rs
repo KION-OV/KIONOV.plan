@@ -1,11 +1,11 @@
 //! Quantity sheets for the application drawings. A projection is always
 //! recomputed from polygons; reductions are never inferred from a residual.
 use super::*;
-pub(crate) mod envelope;
-pub(crate) mod volume;
+pub mod envelope;
+pub mod volume;
 mod partition;
 
-pub(crate) struct Sheets {
+pub struct Sheets {
     pub floors: Vec<Floor>,
     pub volumes: Vec<volume::Sheet>,
     pub shell: envelope::Schedule,
@@ -25,11 +25,11 @@ impl Sheets {
         })
     }
 }
-pub(crate) use partition::Strip;
+pub use partition::Strip;
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Reason {
+pub enum Reason {
     Height,
     Atrium,
     Enclosed,
@@ -45,21 +45,21 @@ impl Reason {
 }
 
 #[derive(Serialize)]
-pub(crate) struct Reduction {
+pub struct Reduction {
     pub id: String,
     pub reason: Reason,
     pub m2: f64,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Piece {
+pub struct Piece {
     pub id: String,
     pub strip: Strip,
     pub m2: f64,
 }
 
 #[derive(Serialize)]
-pub(crate) struct Floor {
+pub struct Floor {
     pub code: String,
     pub floor: usize,
     pub exterior: bool,
