@@ -22,9 +22,12 @@ impl Stand {
     }
 }
 pub(super) fn solver() -> Result<String, String> {
+    solver_mit_sprache(bp::model::Lang::De)
+}
+pub(super) fn solver_mit_sprache(l: bp::model::Lang) -> Result<String, String> {
     let s = Solver::local();
     if !s.path.is_file() {
-        return Err("Solver fehlt".into());
+        return Err(l.t("Solver fehlt", "Solutore mancante").into());
     }
     s.checked().map_err(|e| e.to_string())?;
     Ok(s.digest)
@@ -63,6 +66,7 @@ impl Kontrolle {
         stand: &mut Stand,
         blatt: bool,
         kh_aktiv: bool,
+        l: bp::model::Lang,
     ) {
         ctx.request_repaint_after(Duration::from_secs(2));
         if self.pfad.as_deref() != p {
@@ -97,7 +101,14 @@ impl Kontrolle {
                     self.meldung.clear();
                 }
                 Ok(Err(e)) => self.meldung = e,
-                _ => self.meldung = "Vorlage während des Ladens geändert. Erneut öffnen.".into(),
+                _ => {
+                    self.meldung = l
+                        .t(
+                            "Vorlage während des Ladens geändert. Erneut öffnen.",
+                            "Modello modificato durante il caricamento. Riaprire.",
+                        )
+                        .into()
+                }
             }
         }
         if blatt && self.buch.is_none() && self.laden.is_none() && self.meldung.is_empty() {
@@ -161,12 +172,12 @@ impl Kontrolle {
             .name("Fachdateien prüfen".into())
             .spawn(move || {
                 let mut out = Stand::default();
-                match solver() {
+                match solver_mit_sprache(l) {
                     Ok(hash) => out.solver = Some(hash),
                     Err(e) => out.programm = e,
                 }
                 if kh_aktiv {
-                    match super::fenster::vorlagenschluessel(vorlage.as_deref()) {
+                    match super::fenster::vorlage_mit_sprache(l, vorlage.as_deref()) {
                         Ok(q) => out.vorlage = Some(q),
                         Err(e) => out.fehler = e,
                     }

@@ -3,7 +3,7 @@ use super::{
     dateien,
     daten::{Daten, Zusatz},
     ergebnis,
-    fenster::{sichtkennung, NAMEN},
+    fenster::{sichtkennung, verfahren},
 };
 use bp::{
     klimahaus::static137 as kh,
@@ -57,23 +57,35 @@ pub(super) fn aktuell(d: &Daten, i: usize, v: usize) -> Option<&Zusatz> {
     })
 }
 pub(super) fn archiv(ui: &mut Ui, d: &Daten, i: usize, v: usize) {
+    let sp = d.studie.lang;
     let teil = aktuell(d, i, v);
     let s = &d.studie;
     let c = &s.project.cases[i];
     let ort = match v {
-        3 | 4 | 12 => format!(
+        3 | 4 | 12 => fachtext!(
+            sp,
             "Raum {} · Nordrichtung {}°",
+            "Locale {} · Nord {}°",
             c.model.zones[s.zone].name,
             s.lang.num(s.project.site.north, 1)
         ),
-        2 => format!("Gebäude und Raum {}", c.model.zones[s.zone].name),
-        1 | 5 | 6 | 13 => format!(
-            "Bauteil · {}",
-            c.section.as_deref().unwrap_or("Referenzaufbau")
+        2 => fachtext!(
+            sp,
+            "Gebäude und Raum {}",
+            "Edificio e locale {}",
+            c.model.zones[s.zone].name
         ),
-        7 | 11 => "Modellanschlüsse".to_owned(),
-        10 => "FEM-Schnitt".to_owned(),
-        _ => format!("Gebäude · {}", s.project.name),
+        1 | 5 | 6 | 13 => fachtext!(
+            sp,
+            "Bauteil · {}",
+            "Componente · {}",
+            c.section
+                .as_deref()
+                .unwrap_or(sp.t("Referenzaufbau", "Stratigrafia di riferimento"))
+        ),
+        7 | 11 => sp.t("Modellanschlüsse", "Nodi del modello").to_owned(),
+        10 => sp.t("FEM-Schnitt", "Sezione FEM").to_owned(),
+        _ => fachtext!(sp, "Gebäude · {}", "Edificio · {}", s.project.name),
     };
     ui.strong(format!("{} · {}", c.name, ort));
     if v < 6 {
@@ -87,23 +99,34 @@ pub(super) fn archiv(ui: &mut Ui, d: &Daten, i: usize, v: usize) {
         .filter(|(_, q)| q.i == i && q.v == v)
     {
         if teil.is_some_and(|k| std::ptr::eq(k, q)) {
-            ui.small(format!(
+            ui.small(fachtext!(
+                sp,
                 "Eingabe {} · {} · {} · {:.12}",
-                q.eingabe, q.quelle.0, q.quelle.1, q.kennung
+                "Dati {} · {} · {} · {:.12}",
+                q.eingabe,
+                q.quelle.0,
+                q.quelle.1,
+                q.kennung
             ))
             .on_hover_text(&q.kennung);
             continue;
         }
         ui.push_id(n, |ui| {
             ui.collapsing(
-                format!(
+                fachtext!(
+                    sp,
                     "Archiv · {} · {} · {} · {:.12}",
-                    q.objekt, q.quelle.0, q.quelle.1, q.kennung
+                    "Archivio · {} · {} · {} · {:.12}",
+                    q.bezug(sp),
+                    q.quelle.0,
+                    q.quelle.1,
+                    q.kennung
                 ),
                 |ui| {
-                    ui.label(
+                    ui.label(sp.t(
                         "Außerhalb des aktuellen Vergleichs · Eingaben und Datenquellen prüfen.",
-                    );
+                        "Escluso dal confronto attuale. Verificare dati e fonti.",
+                    ));
                     ui.monospace(&q.kennung);
                     tabelle(ui, &werte(v, &q.werte, s.lang), s.lang);
                 },
@@ -128,7 +151,15 @@ impl Liste {
         }
     }
 }
+pub(super) fn blatttext(l: Lang, s: &str) -> &str {
+    match s {
+        "Non soddisfatto" => l.t("nicht erfüllt", "Non soddisfatto"),
+        "Soddisfatto" => l.t("erfüllt", "Soddisfatto"),
+        _ => s,
+    }
+}
 fn werte(v: usize, x: &Value, l: Lang) -> Liste {
+    let sp = l;
     let mut r = Liste::default();
     if v == 13 && x["weitere"].as_array().is_some_and(|q| !q.is_empty()) {
         for q in std::iter::once(x).chain(x["weitere"].as_array().into_iter().flatten()) {
@@ -136,7 +167,7 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
             if let Some(m) = einzel.as_object_mut() {
                 m.remove("weitere");
             }
-            let name = q["name"].as_str().unwrap_or("Szenario");
+            let name = q["name"].as_str().unwrap_or(sp.t("Szenario", "Scenario"));
             for (n, u, w) in werte(13, &einzel, l).0 {
                 r.wert(format!("{name} · {n}"), &u, w);
             }
@@ -150,20 +181,24 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
                 x,
                 "",
                 &[
-                    ("/monat/condensed", "Kondensat", "kg/m²"),
-                    ("/monat/month", "Monat", ""),
+                    ("/monat/condensed", sp.t("Kondensat", "Condensa"), "kg/m²"),
+                    ("/monat/month", sp.t("Monat", "Mese"), ""),
                 ],
             );
             for (j, p) in items(&x["profil"]["nodes"]).iter().enumerate() {
-                let n = format!("Grenze {} · ", j + 1);
-                r.gruppe(p, &n, &[("/mm", "Lage", "mm"), ("/sd", "sd", "m")]);
+                let n = fachtext!(sp, "Grenze {} · ", "Interfaccia {} · ", j + 1);
+                r.gruppe(
+                    p,
+                    &n,
+                    &[("/mm", sp.t("Lage", "Posizione"), "mm"), ("/sd", "sd", "m")],
+                );
                 r.wert(
-                    format!("{n}Temperatur"),
+                    fachtext!(sp, "{n}Temperatur", "{n}Temperatura"),
                     "°C",
                     x["monat"]["temperature"][j].as_f64(),
                 );
                 r.wert(
-                    format!("{n}Dampfdruck"),
+                    fachtext!(sp, "{n}Dampfdruck", "{n}Pressione di vapore"),
                     "Pa",
                     x["monat"]["pressure"][j].as_f64(),
                 );
@@ -173,20 +208,32 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
             for q in items(&x["rows"]) {
                 let ort = format!(
                     "{} · {:.10} · ",
-                    q["label"].as_str().unwrap_or("Anschluss"),
+                    q["label"].as_str().unwrap_or(sp.t("Anschluss", "Nodo")),
                     q["key"].as_str().unwrap_or("")
                 );
                 r.gruppe(
                     &q,
                     &ort,
                     &[
-                        ("/metres", "Länge", "m"),
-                        ("/reading/t", "Temperatur", "°C"),
-                        ("/reading/rh", "Feuchte", "%"),
-                        ("/reading/peak_hour", "Zeitpunkt", "h"),
-                        ("/reading/delta_kg", "Wasseränderung", "kg"),
-                        ("/reading/balance_kg", "Wasserrest", "kg"),
-                        ("/reading/balance_j", "Wärmerest", "J"),
+                        ("/metres", sp.t("Länge", "Lunghezza"), "m"),
+                        ("/reading/t", sp.t("Temperatur", "Temperatura"), "°C"),
+                        ("/reading/rh", sp.t("Feuchte", "Umidità"), "%"),
+                        ("/reading/peak_hour", sp.t("Zeitpunkt", "Istante"), "h"),
+                        (
+                            "/reading/delta_kg",
+                            sp.t("Wasseränderung", "Variazione acqua"),
+                            "kg",
+                        ),
+                        (
+                            "/reading/balance_kg",
+                            sp.t("Wasserrest", "Residuo idrico"),
+                            "kg",
+                        ),
+                        (
+                            "/reading/balance_j",
+                            sp.t("Wärmerest", "Residuo termico"),
+                            "J",
+                        ),
                     ],
                 );
             }
@@ -196,12 +243,20 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
                 x,
                 "",
                 &[
-                    ("/heating_kwh", "Heizen", "kWh"),
-                    ("/cooling_kwh", "Kühlen", "kWh"),
-                    ("/plant/nonrenewable_kwh", "Nicht erneuerbar", "kWh"),
-                    ("/plant/renewable_kwh", "Erneuerbar", "kWh"),
+                    ("/heating_kwh", sp.t("Heizen", "Riscaldamento"), "kWh"),
+                    ("/cooling_kwh", sp.t("Kühlen", "Raffrescamento"), "kWh"),
+                    (
+                        "/plant/nonrenewable_kwh",
+                        sp.t("Nicht erneuerbar", "Non rinnovabile"),
+                        "kWh",
+                    ),
+                    (
+                        "/plant/renewable_kwh",
+                        sp.t("Erneuerbar", "Rinnovabile"),
+                        "kWh",
+                    ),
                     ("/plant/co2_kg", "CO₂", "kg"),
-                    ("/plant/cost_eur", "Kosten", "EUR"),
+                    ("/plant/cost_eur", sp.t("Kosten", "Costi"), "EUR"),
                 ],
             );
             for m in items(&x["months"]) {
@@ -213,17 +268,33 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
                         m["month"].as_u64().unwrap_or_default()
                     ),
                     &[
-                        ("/hours", "Dauer", "h"),
-                        ("/outdoor_c", "Außen", "°C"),
-                        ("/solar_kwh", "Solar", "kWh"),
-                        ("/internal_kwh", "Innen", "kWh"),
-                        ("/heating_loss_kwh", "Heizverluste", "kWh"),
-                        ("/cooling_loss_kwh", "Kühlverluste", "kWh"),
-                        ("/heating_kwh", "Heizen", "kWh"),
-                        ("/cooling_kwh", "Kühlen", "kWh"),
-                        ("/services/electric_kwh", "Strom", "kWh"),
-                        ("/services/grid_kwh", "Netz", "kWh"),
-                        ("/services/pv_used_kwh", "PV genutzt", "kWh"),
+                        ("/hours", sp.t("Dauer", "Durata"), "h"),
+                        ("/outdoor_c", sp.t("Außen", "Esterno"), "°C"),
+                        ("/solar_kwh", sp.t("Solar", "Solare"), "kWh"),
+                        ("/internal_kwh", sp.t("Innen", "Interno"), "kWh"),
+                        (
+                            "/heating_loss_kwh",
+                            sp.t("Heizverluste", "Perdite in riscaldamento"),
+                            "kWh",
+                        ),
+                        (
+                            "/cooling_loss_kwh",
+                            sp.t("Kühlverluste", "Perdite in raffrescamento"),
+                            "kWh",
+                        ),
+                        ("/heating_kwh", sp.t("Heizen", "Riscaldamento"), "kWh"),
+                        ("/cooling_kwh", sp.t("Kühlen", "Raffrescamento"), "kWh"),
+                        (
+                            "/services/electric_kwh",
+                            sp.t("Strom", "Elettricità"),
+                            "kWh",
+                        ),
+                        ("/services/grid_kwh", sp.t("Netz", "Rete"), "kWh"),
+                        (
+                            "/services/pv_used_kwh",
+                            sp.t("PV genutzt", "FV utilizzato"),
+                            "kWh",
+                        ),
                         ("/services/co2_kg", "CO₂", "kg"),
                     ],
                 );
@@ -237,11 +308,9 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
                     // a failed or blank formula into a numeric comparison.
                     let text = result.errors.get(m.id).cloned().or_else(|| {
                         match result.values.get(m.id)? {
-                            kh::Input::Text(s) if !s.trim().is_empty() => Some(match s.as_str() {
-                                "Non soddisfatto" => l.t("nicht erfüllt", "Non soddisfatto").into(),
-                                "Soddisfatto" => l.t("erfüllt", "Soddisfatto").into(),
-                                _ => s.clone(),
-                            }),
+                            kh::Input::Text(s) if !s.trim().is_empty() => {
+                                Some(blatttext(l, s).into())
+                            }
                             kh::Input::Flag(v) => Some(
                                 if *v {
                                     l.t("Ja", "Sì")
@@ -260,21 +329,55 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
                         r.wert(label, m.unit, result.num(m.id));
                     }
                 }
+                if let Some(w) = &result.review.water {
+                    r.wert(
+                        l.t(
+                            "Wasser · aus I79/J79 vor Rundung",
+                            "Acqua · da I79/J79 prima dell’arrotondamento",
+                        ),
+                        "%",
+                        w.improvement_pct,
+                    );
+                    r.wert(
+                        l.t("Wasser · Anzeige B83", "Acqua · valore visualizzato B83"),
+                        "%",
+                        w.displayed_pct,
+                    );
+                    r.1.insert(r.0.len(), w.index().label(l).to_string());
+                    r.wert(
+                        l.t("Wasser · Prüfstand", "Acqua · stato di verifica"),
+                        "",
+                        None,
+                    );
+                }
                 for m in result.months {
-                    for (n, w) in [
-                        ("Heizen", m.heating),
-                        ("Kühlen", m.cooling),
-                        ("Heizen Referenz", m.heating_ref),
-                        ("Kühlen Referenz", m.cooling_ref),
-                        ("Warmwasser", m.hot_water),
+                    for (art, (n, w)) in [
+                        (sp.t("Heizen", "Riscaldamento"), m.heating),
+                        (sp.t("Kühlen", "Raffrescamento"), m.cooling),
+                        (
+                            sp.t("Heizen Referenz", "Riscaldamento di riferimento"),
+                            m.heating_ref,
+                        ),
+                        (
+                            sp.t("Kühlen Referenz", "Raffrescamento di riferimento"),
+                            m.cooling_ref,
+                        ),
+                        (sp.t("Warmwasser", "Acqua calda"), m.hot_water),
                         ("PV", m.pv),
-                    ] {
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
                         let sommer = kh::production::summer(m.month as u8);
-                        let info = match n {
-                            "Heizen" | "Heizen Referenz" if sommer => " · außerhalb der Heizzeit",
-                            "Kühlen" | "Kühlen Referenz" if !sommer => {
-                                " · außerhalb der Kühlzeit"
-                            }
+                        let info = match art {
+                            0 | 2 if sommer => sp.t(
+                                " · außerhalb der Heizzeit",
+                                " · fuori stagione di riscaldamento",
+                            ),
+                            1 | 3 if !sommer => sp.t(
+                                " · außerhalb der Kühlzeit",
+                                " · fuori stagione di raffrescamento",
+                            ),
                             _ => "",
                         };
                         r.wert(format!("{:02} · {n}{info}", m.month), "kWh", w);
@@ -287,37 +390,64 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
             "",
             &[
                 ("/psi", "ψ", "W/(mK)"),
-                ("/vergleich/fine/surface/c", "Oberfläche", "°C"),
+                (
+                    "/vergleich/fine/surface/c",
+                    sp.t("Oberfläche", "Superficie"),
+                    "°C",
+                ),
                 ("/vergleich/fine/surface/factor", "fRsi", "–"),
                 ("/vergleich/fine/flux/l2d_w_mk", "L₂D", "W/(mK)"),
-                ("/vergleich/fine/flux/imbalance", "Bilanzrest", "W/m"),
-                ("/vergleich/fine/elements", "Elemente", ""),
-                ("/vergleich/surface_delta_k", "Netzvergleich", "K"),
+                (
+                    "/vergleich/fine/flux/imbalance",
+                    sp.t("Bilanzrest", "Residuo del bilancio"),
+                    "W/m",
+                ),
+                ("/vergleich/fine/elements", sp.t("Elemente", "Elementi"), ""),
+                (
+                    "/vergleich/surface_delta_k",
+                    sp.t("Netzvergleich", "Confronto delle mesh"),
+                    "K",
+                ),
             ],
         ),
         11 => r.gruppe(
             x,
             "",
             &[
-                ("/linie/metres", "Länge", "m"),
+                ("/linie/metres", sp.t("Länge", "Lunghezza"), "m"),
                 ("/ergebnis/psi", "ψ", "W/(mK)"),
                 ("/ergebnis/l2d", "L₂D", "W/(mK)"),
                 ("/ergebnis/factor", "fRsi", "–"),
-                ("/ergebnis/cells", "Zellen", ""),
-                ("/ergebnis/delta", "Netzvergleich", "W/(mK)"),
-                ("/ergebnis/imbalance", "Rest", ""),
+                ("/ergebnis/cells", sp.t("Zellen", "Celle"), ""),
+                (
+                    "/ergebnis/delta",
+                    sp.t("Netzvergleich", "Confronto delle mesh"),
+                    "W/(mK)",
+                ),
+                ("/ergebnis/imbalance", sp.t("Rest", "Residuo"), ""),
             ],
         ),
         12 => {
             if let Ok(m) = serde_json::from_value::<bp::engine::light::Map>(x["total"].clone()) {
                 let (lo, avg, hi) = m.stats();
-                for (k, v) in [("Minimum", lo), ("Mittel", avg), ("Maximum", hi)] {
+                for (k, v) in [
+                    (sp.t("Minimum", "Minimo"), lo),
+                    (sp.t("Mittel", "Media"), avg),
+                    (sp.t("Maximum", "Massimo"), hi),
+                ] {
                     r.wert(k, "%", v)
                 }
                 for (i, q) in m.values.iter().enumerate() {
                     if q.is_some() {
                         r.wert(
-                            format!("Raster {} × {} · Punkt {}", m.cols, m.rows, i + 1),
+                            fachtext!(
+                                sp,
+                                "Raster {} × {} · Punkt {}",
+                                "Griglia {} × {} · Punto {}",
+                                m.cols,
+                                m.rows,
+                                i + 1
+                            ),
                             "%",
                             *q,
                         )
@@ -330,25 +460,52 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
                 x,
                 "",
                 &[
-                    ("/hours", "Dauer", "h"),
-                    ("/cells", "Zellen", ""),
-                    ("/peak", "Maximum", "Masse-%"),
-                    ("/mean", "Mittel", "Masse-%"),
-                    ("/last", "Endwert", "Masse-%"),
-                    ("/rolling", "Höchstes Mittel über 720 h", "Masse-%"),
-                    ("/h95", "Grenzfläche über 95 % r. F.", "h"),
-                    ("/control/steps", "Adaptive Schritte", ""),
-                    ("/control/min_s", "Kleinster Zeitschritt", "s"),
-                    ("/control/max_s", "Größter Zeitschritt", "s"),
-                    ("/mass_error_kg", "Wasserrest", "kg"),
-                    ("/heat_error_j", "Wärmerest", "J"),
+                    ("/hours", sp.t("Dauer", "Durata"), "h"),
+                    ("/cells", sp.t("Zellen", "Celle"), ""),
+                    ("/peak", sp.t("Maximum", "Massimo"), "Masse-%"),
+                    ("/mean", sp.t("Mittel", "Media"), "Masse-%"),
+                    ("/last", sp.t("Endwert", "Valore finale"), "Masse-%"),
+                    (
+                        "/rolling",
+                        sp.t("Höchstes Mittel über 720 h", "Massima media su 720 h"),
+                        "Masse-%",
+                    ),
+                    (
+                        "/h95",
+                        sp.t(
+                            "Grenzfläche über 95 % r. F.",
+                            "Interfaccia sopra il 95 % UR",
+                        ),
+                        "h",
+                    ),
+                    (
+                        "/control/steps",
+                        sp.t("Adaptive Schritte", "Passi adattivi"),
+                        "",
+                    ),
+                    (
+                        "/control/min_s",
+                        sp.t("Kleinster Zeitschritt", "Passo minimo"),
+                        "s",
+                    ),
+                    (
+                        "/control/max_s",
+                        sp.t("Größter Zeitschritt", "Passo massimo"),
+                        "s",
+                    ),
+                    ("/mass_error_kg", sp.t("Wasserrest", "Residuo idrico"), "kg"),
+                    ("/heat_error_j", sp.t("Wärmerest", "Residuo termico"), "J"),
                 ],
             );
             for (i, q) in items(&x["maxima"]).iter().enumerate() {
                 r.wert(
-                    format!(
+                    fachtext!(
+                        sp,
                         "{} · Maximum",
-                        x["climates"][i][0].as_str().unwrap_or("Messung")
+                        "{} · Massimo",
+                        x["climates"][i][0]
+                            .as_str()
+                            .unwrap_or(sp.t("Messung", "Misura"))
                     ),
                     "Masse-%",
                     q.as_f64(),
@@ -374,14 +531,15 @@ fn daten(d: &Daten, i: usize, v: usize) -> Liste {
     basis(d, q, false)
 }
 fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
+    let sp = d.studie.lang;
     let mut r = Liste::default();
     let s = &d.studie;
     match &q.result {
         Output::Heat(h) => {
-            r.wert("Leitwert", "W/K", h.h);
-            r.wert("Hülle", "m²", h.envelope);
-            r.wert("Wand", "W/(m²K)", h.u);
-            r.wert("Grenzschichten", "m", h.sd);
+            r.wert(sp.t("Leitwert", "Conduttanza"), "W/K", h.h);
+            r.wert(sp.t("Hülle", "Involucro"), "m²", h.envelope);
+            r.wert(sp.t("Wand", "Parete"), "W/(m²K)", h.u);
+            r.wert(sp.t("Grenzschichten", "Strati limite"), "m", h.sd);
             let labels = s.project.cases[q.case].model.deck_labels();
             for w in &h.components {
                 let id = if archiv {
@@ -389,84 +547,130 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
                 } else {
                     labels.get(&w.key).unwrap_or(&w.key)
                 };
-                r.wert(format!("{id} · Fläche"), "m²", w.area);
+                r.wert(fachtext!(sp, "{id} · Fläche", "{id} · Area"), "m²", w.area);
                 r.wert(format!("{id} · U"), "W/(m²K)", w.u);
-                r.wert(format!("{id} · Leitwert"), "W/K", w.h);
+                r.wert(
+                    fachtext!(sp, "{id} · Leitwert", "{id} · Conduttanza"),
+                    "W/K",
+                    w.h,
+                );
             }
         }
         Output::Bridge(b) => {
             r.wert("ψ", "W/(mK)", b.psi);
             r.wert("χ", "W/K", b.chi);
-            r.wert("Oberfläche minimal", "°C", b.field.surface_min);
+            r.wert(
+                sp.t("Oberfläche minimal", "Minimo superficiale"),
+                "°C",
+                b.field.surface_min,
+            );
             r.wert("fRsi", "–", b.factor);
-            r.wert("Rest", "–", b.field.residual);
+            r.wert(sp.t("Rest", "Residuo"), "–", b.field.residual);
         }
         Output::Energy(e) => {
-            r.wert("Heizen", "kWh", e.heat);
-            r.wert("Kühlen", "kWh", e.cool);
-            r.wert("Spitze Heizen", "kW", e.peak_heat);
-            r.wert("Spitze Kühlen", "kW", e.peak_cool);
+            r.wert(sp.t("Heizen", "Riscaldamento"), "kWh", e.heat);
+            r.wert(sp.t("Kühlen", "Raffrescamento"), "kWh", e.cool);
+            r.wert(
+                sp.t("Spitze Heizen", "Picco di riscaldamento"),
+                "kW",
+                e.peak_heat,
+            );
+            r.wert(
+                sp.t("Spitze Kühlen", "Picco di raffrescamento"),
+                "kW",
+                e.peak_cool,
+            );
             for m in &e.monthly {
-                for (n, x) in [("Heizen", m.heat), ("Kühlen", m.cool), ("Solar", m.solar)] {
+                for (n, x) in [
+                    (sp.t("Heizen", "Riscaldamento"), m.heat),
+                    (sp.t("Kühlen", "Raffrescamento"), m.cool),
+                    (sp.t("Solar", "Solare"), m.solar),
+                ] {
                     r.wert(
                         format!("{:02}/{} · {n}", m.month, m.year),
                         "kWh",
-                        (n != "Solar" || e.solar_available).then_some(x),
+                        (n != sp.t("Solar", "Solare") || e.solar_available).then_some(x),
                     )
                 }
             }
             if let Some(hours) = e.zones.get(s.zone).filter(|h| !archiv && !h.is_empty()) {
                 let z = &s.project.cases[q.case].model.zones[s.zone].name;
                 for (n, x) in [
-                    ("Heizen", hours.iter().map(|h| h.heat).sum::<f64>()),
-                    ("Kühlen", hours.iter().map(|h| h.cool).sum::<f64>()),
-                    ("Solar", hours.iter().map(|h| h.solar).sum::<f64>()),
+                    (
+                        sp.t("Heizen", "Riscaldamento"),
+                        hours.iter().map(|h| h.heat).sum::<f64>(),
+                    ),
+                    (
+                        sp.t("Kühlen", "Raffrescamento"),
+                        hours.iter().map(|h| h.cool).sum::<f64>(),
+                    ),
+                    (
+                        sp.t("Solar", "Solare"),
+                        hours.iter().map(|h| h.solar).sum::<f64>(),
+                    ),
                 ] {
                     r.wert(
                         format!("{z} · {n}"),
                         "kWh",
-                        (n != "Solar" || e.solar_available).then_some(x),
+                        (n != sp.t("Solar", "Solare") || e.solar_available).then_some(x),
                     )
                 }
             }
         }
         Output::Light(o) => {
-            r.wert("Direkt beleuchtet", "m²", o.direct_area_m2);
+            r.wert(
+                sp.t("Direkt beleuchtet", "Illuminazione diretta"),
+                "m²",
+                o.direct_area_m2,
+            );
             for (n, x) in [
-                ("Gesamt", &o.total),
-                ("Direkt", &o.direct),
-                ("Diffus", &o.diffuse),
-                ("Reflektiert", &o.reflected),
+                (sp.t("Gesamt", "Totale"), &o.total),
+                (sp.t("Direkt", "Diretta"), &o.direct),
+                (sp.t("Diffus", "Diffusa"), &o.diffuse),
+                (sp.t("Reflektiert", "Riflessa"), &o.reflected),
             ] {
                 let (min, avg, max) = x.stats();
-                for (t, w) in [("Minimum", min), ("Mittel", avg), ("Maximum", max)] {
+                for (t, w) in [
+                    (sp.t("Minimum", "Minimo"), min),
+                    (sp.t("Mittel", "Media"), avg),
+                    (sp.t("Maximum", "Massimo"), max),
+                ] {
                     r.wert(format!("{n} · {t}"), "lx", w)
                 }
             }
             if let Some(e) = &o.electric {
-                r.wert("Mit Kunstlicht", "lx", e.mean_lux);
-                r.wert("Leistung", "W", e.power_w);
-                r.wert("Dimmfaktor", "–", e.dim);
+                r.wert(
+                    sp.t("Mit Kunstlicht", "Con luce artificiale"),
+                    "lx",
+                    e.mean_lux,
+                );
+                r.wert(sp.t("Leistung", "Potenza"), "W", e.power_w);
+                r.wert(sp.t("Dimmfaktor", "Fattore di regolazione"), "–", e.dim);
             }
             if !archiv {
                 let height = s.project.cases[q.case].optics.workplane;
                 for (n, m) in [
-                    ("Tageslicht", &o.total),
-                    ("Direkt", &o.direct),
-                    ("Diffus", &o.diffuse),
-                    ("Reflektiert", &o.reflected),
+                    (sp.t("Tageslicht", "Luce naturale"), &o.total),
+                    (sp.t("Direkt", "Diretta"), &o.direct),
+                    (sp.t("Diffus", "Diffusa"), &o.diffuse),
+                    (sp.t("Reflektiert", "Riflessa"), &o.reflected),
                 ]
                 .into_iter()
                 .chain(o.electric.iter().flat_map(|e| {
                     [
-                        ("Kunstlicht", &e.artificial),
-                        ("Gesamt mit Kunstlicht", &e.combined),
+                        (sp.t("Kunstlicht", "Luce artificiale"), &e.artificial),
+                        (
+                            sp.t("Gesamt mit Kunstlicht", "Totale con luce artificiale"),
+                            &e.combined,
+                        ),
                     ]
                 })) {
                     for (j, w) in m.values.iter().enumerate().filter(|(_, w)| w.is_some()) {
                         r.wert(
-                            format!(
+                            fachtext!(
+                                sp,
                                 "{n} · {} × {} · Punkt {} · {} m",
+                                "{n} · {} × {} · Punto {} · {} m",
                                 m.cols,
                                 m.rows,
                                 j + 1,
@@ -482,18 +686,18 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
         Output::Sound(a) => {
             for b in &a.bands {
                 for (n, u, w) in [
-                    ("Nachhall", "s", b.rt),
-                    ("Luft", "dB", b.air),
-                    ("Tritt", "dB", b.impact),
-                    ("Anlage", "dB", b.plant),
-                    ("Außen", "dB", b.outdoor),
+                    (sp.t("Nachhall", "Riverberazione"), "s", b.rt),
+                    (sp.t("Luft", "Aereo"), "dB", b.air),
+                    (sp.t("Tritt", "Calpestio"), "dB", b.impact),
+                    (sp.t("Anlage", "Impianto"), "dB", b.plant),
+                    (sp.t("Außen", "Esterno"), "dB", b.outdoor),
                 ] {
                     r.wert(format!("{} Hz · {n}", b.hz), u, w);
                 }
             }
             for p in &a.pairs {
                 let name = if archiv {
-                    p.sender.as_deref().unwrap_or("Außen")
+                    p.sender.as_deref().unwrap_or(sp.t("Außen", "Esterno"))
                 } else {
                     p.sender
                         .as_ref()
@@ -504,7 +708,7 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
                                 .iter()
                                 .find(|z| &z.id == id)
                         })
-                        .map_or("Außen", |z| z.name.as_str())
+                        .map_or(sp.t("Außen", "Esterno"), |z| z.name.as_str())
                 };
                 for (j, hz) in bp::model::BANDS.iter().enumerate() {
                     r.wert(format!("{name} · {hz} Hz · D"), "dB", p.combined_db[j]);
@@ -514,25 +718,37 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
         Output::Hygro(h) => {
             if archiv || d.pruefung.passend(&h.solver) {
                 let b = &h.result;
-                r.wert("Wasserrest", "kg", b.water_balance_kg);
-                r.wert("Wärmerest", "J", b.heat_balance_j);
-                r.wert("Akzeptierte Schritte", "", b.accepted_steps as f64);
+                r.wert(
+                    sp.t("Wasserrest", "Residuo idrico"),
+                    "kg",
+                    b.water_balance_kg,
+                );
+                r.wert(sp.t("Wärmerest", "Residuo termico"), "J", b.heat_balance_j);
+                r.wert(
+                    sp.t("Akzeptierte Schritte", "Passi accettati"),
+                    "",
+                    b.accepted_steps as f64,
+                );
                 for frame in &b.frames {
-                    r.wert(format!("{} · Wasser", frame.time), "kg", frame.water_kg);
+                    r.wert(
+                        fachtext!(sp, "{} · Wasser", "{} · Acqua", frame.time),
+                        "kg",
+                        frame.water_kg,
+                    );
                     let iter = frame.fields.iter().flatten();
                     for (n, u, a) in [
                         (
-                            "min. Temperatur",
+                            sp.t("min. Temperatur", "Temperatura min."),
                             "°C",
                             iter.clone().map(|q| q.t).reduce(f64::min),
                         ),
                         (
-                            "max. Temperatur",
+                            sp.t("max. Temperatur", "Temperatura max."),
                             "°C",
                             iter.clone().map(|q| q.t).reduce(f64::max),
                         ),
                         (
-                            "max. Wassergehalt",
+                            sp.t("max. Wassergehalt", "Contenuto d’acqua max."),
                             "kg/m³",
                             iter.map(|q| q.water).reduce(f64::max),
                         ),
@@ -540,7 +756,7 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
                         r.wert(format!("{} · {n}", frame.time), u, a);
                     }
                     r.wert(
-                        format!("{} · max. Feuchte", frame.time),
+                        fachtext!(sp, "{} · max. Feuchte", "{} · Umidità max.", frame.time),
                         "%",
                         frame.fields.iter().flatten().map(|a| a.rh).reduce(f64::max),
                     );
@@ -554,11 +770,17 @@ pub(super) fn alt(ui: &mut Ui, d: &Daten, q: &Record) {
     ui.label(format!("{} · {} ms", q.version, q.elapsed_ms));
     ui.monospace(&q.stamp);
     if matches!(q.result, Output::Light(_) | Output::Sound(_)) {
-        ui.label(format!("Raumindex im Rechenstand · {}", q.zone + 1));
+        ui.label(fachtext!(
+            d.studie.lang,
+            "Raumindex im Rechenstand · {}",
+            "Indice del locale nel calcolo · {}",
+            q.zone + 1
+        ));
     }
     tabelle(ui, &basis(d, q, true), d.studie.lang);
 }
 fn stunden(ui: &mut Ui, d: &Daten) {
+    let sp = d.studie.lang;
     let s = &d.studie;
     let [a, b] = [0, 1].map(|i| {
         s.active(Method::Energy, i, s.zone)
@@ -577,10 +799,12 @@ fn stunden(ui: &mut Ui, d: &Daten) {
         .data(|d| d.get_temp::<usize>(id))
         .unwrap_or(1)
         .clamp(1, n);
-    ui.add(egui::Slider::new(&mut step, 1..=n).text("Stunde"));
+    ui.add(egui::Slider::new(&mut step, 1..=n).text(sp.t("Stunde", "Ora")));
     ui.data_mut(|d| d.insert_temp(id, step));
-    ui.label(format!(
+    ui.label(fachtext!(
+        sp,
         "Stundenende · {} · Raum {}",
+        "Fine ora · {} · Locale {}",
         s.project
             .weather
             .hours
@@ -593,20 +817,21 @@ fn stunden(ui: &mut Ui, d: &Daten) {
         let mut r = Liste::default();
         if let Some(h) = o.and_then(|e| e.zones.get(s.zone)?.get(step - 1)) {
             for (n, u, v) in [
-                ("Luft", "°C", h.air),
-                ("Operativ", "°C", h.operative),
-                ("Oberfläche", "°C", h.surface),
-                ("Rel. Feuchte", "%", h.rh),
+                (sp.t("Luft", "Aereo"), "°C", h.air),
+                (sp.t("Operativ", "Operante"), "°C", h.operative),
+                (sp.t("Oberfläche", "Superficie"), "°C", h.surface),
+                (sp.t("Rel. Feuchte", "Umidità rel."), "%", h.rh),
                 ("CO₂", "ppm", h.co2),
-                ("Kondensat", "g", h.condensate_g),
-                ("Heizen", "kWh", h.heat),
-                ("Kühlen", "kWh", h.cool),
-                ("Solar", "kWh", h.solar),
+                (sp.t("Kondensat", "Condensa"), "g", h.condensate_g),
+                (sp.t("Heizen", "Riscaldamento"), "kWh", h.heat),
+                (sp.t("Kühlen", "Raffrescamento"), "kWh", h.cool),
+                (sp.t("Solar", "Solare"), "kWh", h.solar),
             ] {
                 r.wert(
                     n,
                     u,
-                    (n != "Solar" || o.is_some_and(|e| e.solar_available)).then_some(v),
+                    (n != sp.t("Solar", "Solare") || o.is_some_and(|e| e.solar_available))
+                        .then_some(v),
                 );
             }
         }
@@ -614,12 +839,15 @@ fn stunden(ui: &mut Ui, d: &Daten) {
     });
     let ok = a.zip(b).is_some_and(|(x, y)| x.start == y.start);
     if let Some((a, b)) = a.zip(b).filter(|_| !ok) {
-        ui.label(format!(
+        ui.label(fachtext!(
+            sp,
             "Verschiedene Zeitbezüge · A {} · B {}. Differenz offen.",
-            a.start, b.start
+            "Periodi diversi · A {} · B {}. Differenza non disponibile.",
+            a.start,
+            b.start
         ));
     }
-    ui.push_id(id, |ui| grid(ui, &paar(l, r, s.lang, ok), 5));
+    ui.push_id(id, |ui| grid(sp, ui, &paar(l, r, s.lang, ok), 5));
 }
 fn formatwert(l: Lang, x: Option<f64>) -> String {
     x.map_or_else(
@@ -698,7 +926,7 @@ pub(super) fn zeilen(d: &Daten, v: usize) -> Vec<[String; 5]> {
     };
     paar(daten(d, 0, v), daten(d, 1, v), d.studie.lang, ok)
 }
-fn grid(ui: &mut Ui, rows: &[[String; 5]], cols: usize) {
+fn grid(sp: Lang, ui: &mut Ui, rows: &[[String; 5]], cols: usize) {
     let h = ui.text_style_height(&egui::TextStyle::Body) + 8.;
     let widths = [
         (ui.available_width() - if cols == 5 { 500. } else { 244. }).clamp(240., 720.),
@@ -738,9 +966,13 @@ fn grid(ui: &mut Ui, rows: &[[String; 5]], cols: usize) {
             row(
                 ui,
                 &[
-                    "Größe".into(),
-                    "Einheit".into(),
-                    if cols == 5 { "A".into() } else { "Wert".into() },
+                    sp.t("Größe", "Grandezza").into(),
+                    sp.t("Einheit", "Unità").into(),
+                    if cols == 5 {
+                        "A".into()
+                    } else {
+                        sp.t("Wert", "Valore").into()
+                    },
                     "B".into(),
                     "A − B".into(),
                 ],
@@ -770,14 +1002,20 @@ fn tabelle(ui: &mut Ui, r: &Liste, l: Lang) {
                 ]
             })
             .collect::<Vec<_>>();
-    grid(ui, &rows, 3);
+    grid(l, ui, &rows, 3);
 }
 pub(super) fn details(ui: &mut Ui, v: usize, x: &Value, l: Lang) {
-    ui.collapsing("Einzelwerte und Zeitbezug", |ui| {
-        tabelle(ui, &werte(v, x, l), l)
-    });
+    let sp = l;
+    ui.collapsing(
+        sp.t(
+            "Einzelwerte und Zeitbezug",
+            "Valori singoli e riferimento temporale",
+        ),
+        |ui| tabelle(ui, &werte(v, x, l), l),
+    );
 }
 fn kontext(d: &Daten, v: usize, i: usize) -> String {
+    let sp = d.studie.lang;
     let s = &d.studie;
     let c = &s.project.cases[i];
     let (quelle, ausgabe, annahme) = d.stand.herkunft(i);
@@ -786,7 +1024,7 @@ fn kontext(d: &Daten, v: usize, i: usize) -> String {
             .filter(|r| !matches!(&r.result,Output::Hygro(h) if !d.pruefung.passend(&h.solver)))
             .map(|r| format!("{} · {}", r.version, r.stamp))
     } else {
-        aktuell(d, i, v).map(|q| format!("{} · {}", q.objekt, q.kennung))
+        aktuell(d, i, v).map(|q| format!("{} · {}", q.bezug(sp), q.kennung))
     };
     let label = if i == 0 { "A" } else { "B" };
     let titel = if c.name == label {
@@ -798,16 +1036,30 @@ fn kontext(d: &Daten, v: usize, i: usize) -> String {
         "{titel} · {} · {} · {} · {}",
         quelle,
         ausgabe,
-        if annahme { "Annahme" } else { "Eingabe" },
-        status.unwrap_or_else(|| "offen oder archiviert".into())
+        if annahme {
+            sp.t("Annahme", "Ipotesi")
+        } else {
+            sp.t("Eingabe", "Dati")
+        },
+        status.unwrap_or_else(|| sp
+            .t("offen oder archiviert", "in sospeso o archiviato")
+            .into())
     )
 }
 pub(super) fn vergleich(ui: &mut Ui, d: &Daten, v: usize) {
-    ui.heading(format!("{} · A und B", NAMEN[v]));
+    let sp = d.studie.lang;
+    ui.heading(fachtext!(
+        sp,
+        "{} · A und B",
+        "{} · A e B",
+        verfahren(sp)[v]
+    ));
     let s = &d.studie;
     if matches!(v, 2 | 3 | 4 | 12) {
-        ui.label(format!(
+        ui.label(fachtext!(
+            sp,
             "{} · Raum {}",
+            "{} · Locale {}",
             s.project.name,
             s.case().model.zones[s.zone].name
         ));
@@ -829,23 +1081,37 @@ pub(super) fn vergleich(ui: &mut Ui, d: &Daten, v: usize) {
     if matches!(v, 5 | 7 | 13) && d.pruefung.solver.is_none() {
         ui.colored_label(
             crate::app::RED,
-            format!("Archiviert bis zur Solverprüfung · {}", d.pruefung.programm),
+            fachtext!(
+                sp,
+                "Archiviert bis zur Solverprüfung · {}",
+                "Archiviato fino alla verifica del solutore · {}",
+                d.pruefung.programm
+            ),
         );
     }
     if !d.konflikte.is_empty() {
-        ui.label("Quellkonflikte zuerst unter Offene Punkte bearbeiten.");
+        ui.label(sp.t(
+            "Quellkonflikte zuerst unter Offene Punkte bearbeiten.",
+            "Risolvere i conflitti tra fonti in Questioni aperte.",
+        ));
         return;
     }
     let r = zeilen(d, v);
     if r.is_empty() {
-        ui.label("Keine aktuellen Werte für diesen Vergleich.");
+        ui.label(sp.t(
+            "Keine aktuellen Werte für diesen Vergleich.",
+            "Nessun valore attuale da confrontare.",
+        ));
         return;
     }
     if v == 2 {
-        ui.collapsing("Stundenwerte im Raum", |ui| stunden(ui, d));
+        ui.collapsing(
+            sp.t("Stundenwerte im Raum", "Valori orari del locale"),
+            |ui| stunden(ui, d),
+        );
     }
-    grid(ui, &r, 5);
-    ui.small("A − B aus ungerundeten Werten. Unterschiedliche Bezugsstände oder fehlende Angaben bleiben offen.");
+    grid(sp, ui, &r, 5);
+    ui.small(sp.t("A − B aus ungerundeten Werten. Unterschiedliche Bezugsstände oder fehlende Angaben bleiben offen.","A − B calcolato prima degli arrotondamenti. Dati mancanti o riferimenti diversi restano in sospeso."));
 }
 fn frisch(d: &mut Daten) {
     d.pruefung.solver = dateien::solver().ok();
@@ -859,6 +1125,7 @@ pub(super) fn export(d: &Daten, dir: &Path, art: usize) -> R<String> {
     mit_abgleich(d, dir, art, None)
 }
 pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Path>) -> R<String> {
+    let sp = d.studie.lang;
     let mut neu = d.clone();
     frisch(&mut neu);
     let s = &neu.studie;
@@ -877,27 +1144,36 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
         8 => ergebnis::bericht_mit_tabellen(&neu, &ziel, true)?,
         6 | 7 => super::gutachten::export(&neu, &ziel, art == 7)?,
         1 | 3 | 4 => {
-            let (path, sha) = neu
-                .pruefung
-                .vorlage
-                .clone()
-                .ok_or("Aktuelle Vorlage und Rechenstand fehlen.")?;
+            let (path, sha) = neu.pruefung.vorlage.clone().ok_or(sp.t(
+                "Aktuelle Vorlage und Rechenstand fehlen.",
+                "Mancano il modello e il calcolo aggiornati.",
+            ))?;
             for i in 0..2 {
                 if aktuell(&neu, i, 9).is_none() {
-                    return Err(format!(
+                    return Err(fachtext!(
+                        sp,
                         "{} · vor dem gemeinsamen Export neu berechnen.",
+                        "{} · ricalcolare prima dell’esportazione congiunta.",
                         s.project.cases[i].name
                     ));
                 }
             }
             let t = kh::Template::load(Some(&path)).map_err(|e| format!("{e:#}"))?;
             if t.sha256 != sha {
-                return Err("Vorlage während des Ladens geändert".into());
+                return Err(sp
+                    .t(
+                        "Vorlage während des Ladens geändert",
+                        "Modello cambiato durante il caricamento",
+                    )
+                    .into());
             }
             let stage = dir.join(format!(".kh-{id}"));
             let mut quellen = BTreeMap::new();
             let referenz = if art == 4 {
-                let file = datei.ok_or("Lokale Vergleichsdatei fehlt")?;
+                let file = datei.ok_or(sp.t(
+                    "Lokale Vergleichsdatei fehlt",
+                    "Manca il file locale di confronto",
+                ))?;
                 if !file.is_absolute()
                     || file.to_string_lossy().starts_with(['/', '\\'])
                     || file.is_symlink()
@@ -907,7 +1183,12 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
                     || file.canonicalize().map_err(|e| e.to_string())?
                         == path.canonicalize().map_err(|e| e.to_string())?
                 {
-                    return Err("Separates lokales Rechenblatt wählen.".into());
+                    return Err(sp
+                        .t(
+                            "Separates lokales Rechenblatt wählen.",
+                            "Scegliere un foglio locale separato.",
+                        )
+                        .into());
                 }
                 let digest = bp::store::file_hash(file).map_err(|e| e.to_string())?;
                 quellen.insert(s.case().name.clone(), file.to_owned());
@@ -925,15 +1206,21 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
                     .map_err(|e| format!("{e:#}"))?;
                 stage.clone()
             };
-            if super::fenster::vorlagenschluessel(Some(&path))?.1 != sha {
-                return Err("Vorlage während der Ausgabe geändert. Arbeitsstand verworfen.".into());
+            if super::fenster::vorlage_mit_sprache(sp, Some(&path))?.1 != sha {
+                return Err(sp
+                    .t(
+                        "Vorlage während der Ausgabe geändert. Arbeitsstand verworfen.",
+                        "Modello cambiato durante l’esportazione. Bozza scartata.",
+                    )
+                    .into());
             }
             for i in 0..2 {
                 let file = wurzel.join(format!("V{:02}/Statik.json", i + 1));
                 let out: kh::ResultSet =
                     serde_json::from_slice(&std::fs::read(file).map_err(|e| e.to_string())?)
                         .map_err(|e| e.to_string())?;
-                let q = aktuell(&neu, i, 9).ok_or("Neuer Rechenstand erforderlich")?;
+                let q = aktuell(&neu, i, 9)
+                    .ok_or(sp.t("Neuer Rechenstand erforderlich", "Ricalcolo necessario"))?;
                 let expected: kh::ResultSet =
                     serde_json::from_value(q.werte.clone()).map_err(|e| e.to_string())?;
                 if out.template_sha256 != sha
@@ -942,7 +1229,12 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
                     || bp::store::fingerprint(&out.months)
                         != bp::store::fingerprint(&expected.months)
                 {
-                    return Err("Abweichung zwischen Berechnung und Ausgabe".into());
+                    return Err(sp
+                        .t(
+                            "Abweichung zwischen Berechnung und Ausgabe",
+                            "Differenza tra calcolo ed esportazione",
+                        )
+                        .into());
                 }
             }
             let status = if let Some((file, digest)) = referenz {
@@ -955,14 +1247,28 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
                     || check.template_sha256 != sha
                     || bp::store::file_hash(file).map_err(|e| e.to_string())? != digest
                 {
-                    return Err("Datei während des Abgleichs geändert.".into());
+                    return Err(sp
+                        .t(
+                            "Datei während des Abgleichs geändert.",
+                            "File cambiato durante il confronto.",
+                        )
+                        .into());
                 }
                 Some(if !check.identical_inputs() {
-                    "Abweichende Eingaben · kein Ergebnisvergleich"
+                    sp.t(
+                        "Abweichende Eingaben · kein Ergebnisvergleich",
+                        "Dati diversi · risultati non confrontabili",
+                    )
                 } else if check.matches() {
-                    "Technisch übereinstimmend · fachliche Prüfung offen"
+                    sp.t(
+                        "Technisch übereinstimmend · fachliche Prüfung offen",
+                        "Corrispondenza tecnica · verifica professionale in sospeso",
+                    )
                 } else {
-                    "Abweichungen oder offene Werte · Einzelheiten im Zellvergleich"
+                    sp.t(
+                        "Abweichungen oder offene Werte · Einzelheiten im Zellvergleich",
+                        "Differenze o valori mancanti · vedere il confronto delle celle",
+                    )
                 })
             } else {
                 None
@@ -975,7 +1281,7 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
         2 => {
             let file = dir.join(format!("Bauphysik-{id}.kionovbp"));
             if file.exists() {
-                return Err("Ziel vorhanden".into());
+                return Err(sp.t("Ziel vorhanden", "Destinazione esistente").into());
             }
             let mut studie = s.clone();
             for i in 0..2 {
@@ -984,19 +1290,31 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
                 }
             }
             studie.save(&file).map_err(|e| format!("{e:#}"))?;
-            return Ok(format!(
+            return Ok(fachtext!(
+                sp,
                 "Fachstudie gespeichert · {} · PLAN-Zusatzbefunde bleiben im Projekt.",
+                "Studio salvato · {} · i risultati aggiuntivi di PLAN restano nel progetto.",
                 file.display()
             ));
         }
         5 => {
             bp::klimahaus::export(s, &ziel, s.lang).map_err(|e| format!("{e:#}"))?;
         }
-        _ => return Err("Unbekannte Ausgabe".into()),
+        _ => {
+            return Err(sp
+                .t("Unbekannte Ausgabe", "Esportazione sconosciuta")
+                .into())
+        }
     }
-    Ok(format!("Ausgabe in {}", ziel.display()))
+    Ok(fachtext!(
+        sp,
+        "Ausgabe in {}",
+        "Esportazione in {}",
+        ziel.display()
+    ))
 }
 pub(super) fn tabellen(d: &Daten, ziel: &Path, voll: bool) -> R<()> {
+    let sp = d.studie.lang;
     let s = &d.studie;
     let mut sections = Vec::new();
     let mut csv=String::from(s.lang.t(
@@ -1075,7 +1393,9 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path, voll: bool) -> R<()> {
             ))?;
             let c = &s.project.cases[i];
             if c.model.zones.len() != e.zones.len() {
-                return Err(std::io::Error::other("Raumbezug fehlt"));
+                return Err(std::io::Error::other(
+                    sp.t("Raumbezug fehlt", "Manca il riferimento al locale"),
+                ));
             }
             for (z, hours) in c.model.zones.iter().zip(&e.zones) {
                 let prefix = [
@@ -1091,7 +1411,9 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path, voll: bool) -> R<()> {
                 if !hours.is_empty()
                     && (hours.len() != e.hours || hours.len() > s.project.weather.hours.len())
                 {
-                    return Err(std::io::Error::other("Stundenbezug fehlt"));
+                    return Err(std::io::Error::other(
+                        sp.t("Stundenbezug fehlt", "Manca il riferimento orario"),
+                    ));
                 }
                 for (h, w) in hours.iter().zip(&s.project.weather.hours) {
                     write!(out, "{prefix};{}", w.time.to_rfc3339())?;
@@ -1129,7 +1451,7 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path, voll: bool) -> R<()> {
         s.lang.t("Raumbezogene Verfahren", "Metodi per locale"),
         s.case().model.zones[s.zone].name
     );
-    for (v, name) in NAMEN.iter().enumerate() {
+    for (v, name) in verfahren(sp).iter().enumerate() {
         let a = kontext(d, v, 0);
         let b = kontext(d, v, 1);
         let rows = zeilen(d, v);

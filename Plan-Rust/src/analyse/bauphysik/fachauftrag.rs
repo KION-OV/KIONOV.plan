@@ -210,10 +210,13 @@ fn waehlen(d: &mut Daten, i: usize, verfahren: &str, raum: &Option<String>) -> R
         return Err("Standort und Nordrichtung zuerst bestätigen.".into());
     }
     if matches!(v, 5 | 7 | 13) {
-        d.pruefung.solver = Some(dateien::solver()?);
+        d.pruefung.solver = Some(dateien::solver_mit_sprache(d.studie.lang)?);
     }
     if v == 9 {
-        d.pruefung.vorlage = Some(vorlagenschluessel(d.vorlage.as_deref())?);
+        d.pruefung.vorlage = Some(super::vorlage_mit_sprache(
+            d.studie.lang,
+            d.vorlage.as_deref(),
+        )?);
     }
     Ok(v)
 }

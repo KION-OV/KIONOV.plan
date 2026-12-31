@@ -16,31 +16,36 @@ pub(super) fn modell(
     vorschau: bool,
 ) -> Option<(u32, f64)> {
     let offen = super::fenster::breite_offen(d, *breite);
+    let sp = d.studie.lang;
     let s = &mut d.studie;
     let m = &s.project.cases[s.selected].model;
     let z = &m.zones[s.zone];
     let mut neu = None;
     if vorschau {
-        ui.heading("Änderung im Entwurf");
+        ui.heading(sp.t("Änderung im Entwurf", "Modifica in bozza"));
         ui.strong(&d.vorher.bezug).on_hover_text(&d.vorher.token);
         for f in &d.vorher.folgen {
             let (vor, nach) = f.werte(s.lang);
             ui.label(format!("{}   {vor} → {nach}", f.titel));
         }
-        ui.label("Sturz und Schwelle prüfen. Die Vorschau enthält keine statische Freigabe.");
+        ui.label(sp.t("Sturz und Schwelle prüfen. Die Vorschau enthält keine statische Freigabe.","Verificare architrave e soglia. L’anteprima non costituisce un’approvazione strutturale."));
         ui.separator();
     }
     ui.heading(&z.name);
-    ui.label(format!(
+    ui.label(fachtext!(
+        sp,
         "Bodenfläche {} m² · Höhe {} m · Luftvolumen {} m³",
+        "Superficie del pavimento {} m² · altezza {} m · volume d’aria {} m³",
         s.lang.num(z.area, 4),
         s.lang.num(z.height, 3),
         s.lang.num(z.volume, 4)
     ))
     .on_hover_text(&z.id);
     for f in m.partitions.iter().filter(|f| f.from == s.zone) {
-        ui.label(format!(
+        ui.label(fachtext!(
+            sp,
             "W{} · Innenwand im Raum · {} m · beidseitig wirksam für Licht und Schall",
+            "W{} · parete interna · {} m · entrambe le facce incidono su luce e acustica",
             f.wall,
             s.lang.num(f.length(), 3)
         ))
@@ -50,10 +55,12 @@ pub(super) fn modell(
     faces.sort_by_key(|f| !f.openings.iter().any(|o| Some(o.id) == s.opening));
     for f in faces {
         ui.separator();
-        ui.strong(format!(
+        ui.strong(fachtext!(
+            sp,
             "W{} · {} · brutto {} m² · opak {} m²",
+            "W{} · {} · superficie lorda {} m² · opaca {} m²",
             f.wall,
-            f.to.map_or("Außen", |j| m.zones[j].name.as_str()),
+            f.to.map_or(sp.t("Außen", "Esterno"), |j| m.zones[j].name.as_str()),
             s.lang.num(f.gross, 4),
             s.lang.num(f.opaque, 4)
         ))
@@ -79,7 +86,10 @@ pub(super) fn modell(
                 }
                 if o.window() && s.opening == Some(o.id) {
                     if m.openings().filter(|(_, w)| w.id == o.id).count() > 1 {
-                        ui.label("Geteilte Öffnung · Breite am Gesamtfenster ändern.");
+                        ui.label(sp.t(
+                            "Geteilte Öffnung · Breite am Gesamtfenster ändern.",
+                            "Apertura suddivisa. Modificare la larghezza dell’intera finestra.",
+                        ));
                     } else {
                         if breite.is_none_or(|(id, _)| id != o.id) {
                             *breite = Some((o.id, o.width()));
@@ -96,13 +106,19 @@ pub(super) fn modell(
                             "Breite",
                         );
                         if super::probe::knopf(
-                            ui.add_enabled(!vorschau, egui::Button::new("Breite prüfen")),
+                            ui.add_enabled(
+                                !vorschau,
+                                egui::Button::new(sp.t("Breite prüfen", "Verifica larghezza")),
+                            ),
                             "Vorschau",
                         ) {
                             neu = Some((o.id, *wert));
                         }
                         if vorschau {
-                            ui.label("Vorschau · erst mit Übernehmen im Modell");
+                            ui.label(sp.t(
+                                "Vorschau · erst mit Übernehmen im Modell",
+                                "Anteprima · applicare per aggiornare il modello",
+                            ));
                         }
                     }
                 }
@@ -116,58 +132,125 @@ pub(super) fn modell(
                 .zonen
                 .iter()
                 .find(|g| Some(&g.id) == r.zone.as_ref())
-                .map_or("offen", |g| &g.name);
-            ui.label(format!(
+                .map_or(sp.t("offen", "da verificare"), |g| &g.name);
+            ui.label(fachtext!(
+                sp,
                 "Thermische Zone {} · Luftvolumen {:.4} m³ · {}",
+                "Zona termica {} · volume d’aria {:.4} m³ · {}",
                 name,
                 r.volumen,
                 if u.bestaetigt {
-                    "übernommen"
+                    sp.t("übernommen", "applicata")
                 } else {
-                    "Vorschlag"
+                    sp.t("Vorschlag", "proposta")
                 }
             ));
             for (titel, q, einheit) in [
-                ("Heizsoll", &r.heizsoll, "°C"),
-                ("Innere Last", &r.innere_last, "W"),
-                ("Außenluft", &r.aussenluft, "m³/h"),
-                ("Zuluft", &r.zuluft, "m³/h"),
-                ("Abluft", &r.abluft, "m³/h"),
+                (
+                    sp.t("Heizsoll", "Temperatura di riscaldamento"),
+                    &r.heizsoll,
+                    "°C",
+                ),
+                (sp.t("Innere Last", "Carico interno"), &r.innere_last, "W"),
+                (sp.t("Außenluft", "Aria esterna"), &r.aussenluft, "m³/h"),
+                (sp.t("Zuluft", "Mandata"), &r.zuluft, "m³/h"),
+                (sp.t("Abluft", "Estrazione"), &r.abluft, "m³/h"),
             ] {
                 ui.label(match q {
                     Some(v) => format!(
                         "{titel}  {:.2} {einheit} · {}{}",
                         v.wert,
                         v.quelle,
-                        if v.annahme { " · Annahme" } else { "" }
+                        if v.annahme {
+                            sp.t(" · Annahme", " · ipotesi")
+                        } else {
+                            ""
+                        }
                     ),
-                    None => format!("{titel} · offen"),
+                    None => fachtext!(sp, "{titel} · offen", "{titel} · da verificare"),
                 });
             }
-            ui.collapsing("Grenzen und Nachbarn", |ui| {
-                for g in u
-                    .inhalt
-                    .grenzen
-                    .iter()
-                    .filter(|g| g.raum == r.id || g.gegenraum.as_ref() == Some(&r.id))
-                {
-                    ui.label(format!(
-                        "{} · {} · {:.4} m² · {}",
-                        g.objekt,
-                        g.art.titel(),
-                        g.flaeche,
-                        g.herkunft
-                    ));
-                }
-            });
+            ui.collapsing(
+                sp.t("Grenzen und Nachbarn", "Confini e locali adiacenti"),
+                |ui| {
+                    for g in u
+                        .inhalt
+                        .grenzen
+                        .iter()
+                        .filter(|g| g.raum == r.id || g.gegenraum.as_ref() == Some(&r.id))
+                    {
+                        ui.label(format!(
+                            "{} · {} · {:.4} m² · {}",
+                            g.objekt,
+                            sp.t(
+                                g.art.titel(),
+                                match g.art {
+                                    crate::zonen::stand::Grenzart::Aussenluft => "Aria esterna",
+                                    crate::zonen::stand::Grenzart::Erdreich => "Terreno",
+                                    crate::zonen::stand::Grenzart::Unbeheizt =>
+                                        "Locale non riscaldato",
+                                    crate::zonen::stand::Grenzart::Nachbarzone => "Zona adiacente",
+                                    crate::zonen::stand::Grenzart::Offen => "Locale senza zona",
+                                }
+                            ),
+                            g.flaeche,
+                            g.herkunft
+                        ));
+                    }
+                },
+            );
         }
     }
     neu
 }
 
+// Only translate PLAN's own fixed diagnostics. Preserve the names, keys,
+// source descriptions and free-form notes from the model verbatim.
+pub(super) fn zonenmeldung(l: Lang, t: &str) -> String {
+    if l == Lang::De {
+        return t.into();
+    }
+    if let Some((id, wert)) = t.rsplit_once(" hat auf beiden Seiten verschiedene Flächen, ") {
+        return format!(
+            "{id} · le superfici sui due lati differiscono, {}",
+            wert.replace(" und ", " e ")
+        );
+    }
+    for (de,it) in [
+        (" gehört zu keiner thermischen Zone."," non appartiene ad alcuna zona termica."),
+        (" · Der Kühlsollwert fehlt."," · Manca la temperatura di raffrescamento."),
+        (" · Die Zone hat keinen Raum im Modell."," · Nessun locale del modello appartiene alla zona."),
+        (" m² Kellerwand gelten als erdberührt, weil Geländehöhen fehlen. Gelände eingeben oder die Wände in der Analyse festlegen."," m² di pareti interrate sono considerati controterra perché mancano le quote. Inserire il terreno o definire le pareti in Analisi."),
+        ("Grenzfläche ohne passenden Aufbau. Die Übergabe nennt dort keinen U-Wert.","superficie di confine senza stratigrafia. Non è stato trasmesso il valore U."),
+        ("Grenzflächen ohne passenden Aufbau. Die Übergabe nennt dort keinen U-Wert.","superfici di confine senza stratigrafia. Non sono stati trasmessi i valori U."),
+        ("Thermische Zonen zuerst übernehmen.","Applicare prima le zone termiche."),
+    ]{
+        if let Some(id)=t.strip_suffix(de){return format!("{id}{it}")}
+    }
+    if let Some((id, detail)) = t.rsplit_once(" · ") {
+        for (de, it) in [
+            ("Innere Lasten fehlen in ", "Carichi interni mancanti in "),
+            (
+                "Luftmengen oder Luftwechsel fehlen in ",
+                "Portate o ricambi d’aria mancanti in ",
+            ),
+        ] {
+            if let Some(q) = detail.strip_prefix(de) {
+                return format!(
+                    "{id} · {it}{}",
+                    q.replace(" von ", " su ")
+                        .replace(" Räumen.", " locali.")
+                        .replace(" Raum.", " locale.")
+                );
+            }
+        }
+    }
+    t.into()
+}
 pub(super) fn offen(ui: &mut Ui, d: &mut Daten) {
+    let sp = d.studie.lang;
     d.zuordnen(ui);
-    ui.heading("Zu prüfen");
+    ui.heading(sp.t("Zu prüfen", "Da verificare"));
     d.konfliktwahl(ui);
     let s = &d.studie;
     let m = &s.case().model;
@@ -175,7 +258,7 @@ pub(super) fn offen(ui: &mut Ui, d: &mut Daten) {
         ui.label(g.to_string());
     }
     for t in d.hinweise.iter().chain(&d.energie_offen) {
-        ui.label(t);
+        ui.label(zonenmeldung(sp, t));
     }
     for q in bp::report::checks(s, s.lang) {
         ui.label(q);
@@ -183,10 +266,10 @@ pub(super) fn offen(ui: &mut Ui, d: &mut Daten) {
     if let Some(u) = &d.zonen {
         ui.label(format!("{} · {} · {}", u.schema, u.projekt, u.pruefsumme));
         for h in &u.inhalt.hinweise {
-            ui.label(h);
+            ui.label(zonenmeldung(sp, h));
         }
     }
-    ui.label("Offen bleiben insbesondere Durchdringungen, Dachfenster, Gauben und Anschlüsse an Nachbarhäuser. Die Längen sind ein Aufmaß.");
+    ui.label(sp.t("Offen bleiben insbesondere Durchdringungen, Dachfenster, Gauben und Anschlüsse an Nachbarhäuser. Die Längen sind ein Aufmaß.","Verificare in particolare attraversamenti, lucernari, abbaini e collegamenti agli edifici adiacenti. Le lunghezze derivano dal rilievo."));
 }
 
 fn feld<T: egui::emath::Numeric>(ui: &mut Ui, t: &str, v: &mut T, schritt: f64) {
@@ -201,8 +284,9 @@ fn werte(ui: &mut Ui, felder: &mut [(&str, &mut f64)]) {
     }
 }
 pub(super) fn geltung(ui: &mut Ui, d: &mut Daten, fehler: &mut String) {
+    let sp = d.studie.lang;
     let s = &mut d.studie;
-    ort(ui, &mut s.project, fehler);
+    ort(sp, ui, &mut s.project, fehler);
     if !fehler.is_empty() {
         ui.colored_label(crate::app::RED, fehler.as_str());
     }
@@ -210,9 +294,9 @@ pub(super) fn geltung(ui: &mut Ui, d: &mut Daten, fehler: &mut String) {
     let paket = bp::rules::pack(site);
     let lang = s.lang;
     ui.heading(format!("{} · {}", paket.name(lang), paket.edition));
-    ui.label("Die Länderpakete dokumentieren den Geltungsbereich und offene Prüfungen. Sie erteilen keine Freigabe.");
+    ui.label(sp.t("Die Länderpakete dokumentieren den Geltungsbereich und offene Prüfungen. Sie erteilen keine Freigabe.","I pacchetti nazionali documentano l’ambito di applicazione e i controlli in sospeso. Non certificano la conformità."));
     ui.horizontal_wrapped(|ui| {
-        ui.label("Stichtag JJJJ-MM-TT");
+        ui.label(sp.t("Stichtag JJJJ-MM-TT", "Data di riferimento AAAA-MM-GG"));
         ui.text_edit_singleline(&mut site.date);
         ComboBox::from_id_salt("gebietsstand")
             .selected_text(&site.region)
@@ -258,12 +342,18 @@ pub(super) fn geltung(ui: &mut Ui, d: &mut Daten, fehler: &mut String) {
                 format!("{} · {}", lang.t(de, it), status.name(lang)),
                 |ui| {
                     for (n, v) in [
-                        ("Quelle", &mut eintrag.source),
-                        ("Ausgabe", &mut eintrag.edition),
-                        ("Abschnitt", &mut eintrag.clause),
-                        ("Fundstelle", &mut eintrag.reference),
-                        ("Ansprechperson", &mut eintrag.contact),
-                        ("Offene Frage oder Abweichung", &mut eintrag.question),
+                        (sp.t("Quelle", "Fonte"), &mut eintrag.source),
+                        (sp.t("Ausgabe", "Edizione"), &mut eintrag.edition),
+                        (sp.t("Abschnitt", "Sezione"), &mut eintrag.clause),
+                        (sp.t("Fundstelle", "Riferimento"), &mut eintrag.reference),
+                        (sp.t("Ansprechperson", "Contatto"), &mut eintrag.contact),
+                        (
+                            sp.t(
+                                "Offene Frage oder Abweichung",
+                                "Questione aperta o scostamento",
+                            ),
+                            &mut eintrag.question,
+                        ),
                     ] {
                         ui.horizontal_wrapped(|ui| {
                             ui.label(n);
@@ -271,7 +361,10 @@ pub(super) fn geltung(ui: &mut Ui, d: &mut Daten, fehler: &mut String) {
                         });
                     }
                     neu |= ui
-                        .checkbox(&mut eintrag.include, "Im Bericht ausgeben")
+                        .checkbox(
+                            &mut eintrag.include,
+                            sp.t("Im Bericht ausgeben", "Includi nel rapporto"),
+                        )
                         .changed();
                 },
             );
@@ -285,37 +378,48 @@ pub(super) fn geltung(ui: &mut Ui, d: &mut Daten, fehler: &mut String) {
         }
     }
 }
-fn ort(ui: &mut Ui, p: &mut Project, fehler: &mut String) {
+fn ort(sp: bp::model::Lang, ui: &mut Ui, p: &mut Project, fehler: &mut String) {
     let a = &mut p.site;
-    ui.strong("Standort und Wetter · beide Varianten");
+    ui.strong(sp.t(
+        "Standort und Wetter · beide Varianten",
+        "Località e meteo · entrambe le varianti",
+    ));
     ui.horizontal_wrapped(|ui| {
         for k in COUNTRIES {
             ui.selectable_value(&mut a.country, k.to_string(), k);
         }
-        ui.label("Region");
+        ui.label(sp.t("Region", "Regione"));
         ui.text_edit_singleline(&mut a.region);
-        ui.label("Ort");
+        ui.label(sp.t("Ort", "Località"));
         ui.text_edit_singleline(&mut a.city);
     });
     werte(
         ui,
         &mut [
-            ("Breite N [°]", &mut a.lat),
-            ("Länge E [°]", &mut a.lon),
-            ("Nord ab Planoben [°]", &mut a.north),
-            ("UTC-Versatz [h]", &mut a.utc_offset),
+            (sp.t("Breite N [°]", "Latitudine N [°]"), &mut a.lat),
+            (sp.t("Länge E [°]", "Longitudine E [°]"), &mut a.lon),
+            (
+                sp.t(
+                    "Nord ab Planoben [°]",
+                    "Nord rispetto alla verticale del piano [°]",
+                ),
+                &mut a.north,
+            ),
+            (sp.t("UTC-Versatz [h]", "Scarto UTC [h]"), &mut a.utc_offset),
         ],
     );
     ui.checkbox(
         &mut a.oriented,
-        "Koordinaten, Nordrichtung und Zeitbezug bestätigt",
+        sp.t(
+            "Koordinaten, Nordrichtung und Zeitbezug bestätigt",
+            "Coordinate, nord e fuso orario confermati",
+        ),
     );
-    ui.label(format!(
-        "{} · {}",
-        bp::rules::pack(a).name(Lang::De),
-        a.date
-    ));
-    if ui.button("Wetterreihe laden …").clicked() {
+    ui.label(format!("{} · {}", bp::rules::pack(a).name(sp), a.date));
+    if ui
+        .button(sp.t("Wetterreihe laden …", "Carica dati meteo …"))
+        .clicked()
+    {
         if let Some(file) = rfd::FileDialog::new()
             .add_filter("CSV", &["csv"])
             .pick_file()
@@ -335,8 +439,10 @@ fn ort(ui: &mut Ui, p: &mut Project, fehler: &mut String) {
         }
     }
     if !p.weather.hours.is_empty() {
-        ui.label(format!(
+        ui.label(fachtext!(
+            sp,
             "{} · {} Stunden · {}",
+            "{} · {} ore · {}",
             p.weather.source,
             p.weather.hours.len(),
             p.weather.digest
@@ -346,27 +452,38 @@ fn ort(ui: &mut Ui, p: &mut Project, fehler: &mut String) {
         }
     }
 }
-fn kurve(ui: &mut Ui, k: &mut Option<usize>, titel: &str) -> bool {
+fn kurve(sp: bp::model::Lang, ui: &mut Ui, k: &mut Option<usize>, titel: &str) -> bool {
     let alt = *k;
     let text = |i: usize| {
         hygro::CURVES.get(i).map_or_else(
-            || "offen".into(),
-            |m| format!("{} · {}", i, m["name"].as_str().unwrap_or("Material")),
+            || sp.t("offen", "da verificare").into(),
+            |m| {
+                format!(
+                    "{} · {}",
+                    i,
+                    m["name"].as_str().unwrap_or(sp.t("Material", "Materiale"))
+                )
+            },
         )
     };
     ComboBox::from_label(titel)
-        .selected_text(k.map_or_else(|| "offen".into(), text))
+        .selected_text(k.map_or_else(|| sp.t("offen", "da verificare").into(), text))
         .show_ui(ui, |ui| {
-            ui.selectable_value(k, None, "offen");
+            ui.selectable_value(k, None, sp.t("offen", "da verificare"));
             for i in 0..hygro::CURVES.len() {
                 ui.selectable_value(k, Some(i), text(i));
             }
         });
     *k != alt
 }
-pub(super) fn referenzwand(c: &mut Case, e: &bp::library::Entry) -> Result<(), String> {
+pub(super) fn referenzwand(sp: Lang, c: &mut Case, e: &bp::library::Entry) -> Result<(), String> {
     if c.section.is_some() || c.assigned_walls() {
-        return Err("Gebundene Wände in der PLAN-Bauteilbibliothek ändern.".into());
+        return Err(sp
+            .t(
+                "Gebundene Wände in der PLAN-Bauteilbibliothek ändern.",
+                "Modificare le pareti associate nella libreria di PLAN.",
+            )
+            .into());
     }
     e.check()?;
     c.fabric.layers = e.stack();
@@ -376,11 +493,15 @@ pub(super) fn referenzwand(c: &mut Case, e: &bp::library::Entry) -> Result<(), S
     Ok(())
 }
 fn bibliothek(ui: &mut Ui, c: &mut Case, l: Lang, fehler: &mut String) {
+    let sp = l;
     use bp::library::{Entry, Library};
     let id = ui.id().with("freie-wand");
     if c.section.is_none() && !c.assigned_walls() {
-        ui.label("Eintrag als freien Referenzaufbau übernehmen. Der Entwurf ersetzt nur dessen Schichten, Parallelpfade und zugehörige Materialdaten.");
-        if ui.button("Wandbibliothek öffnen …").clicked() {
+        ui.label(sp.t("Eintrag als freien Referenzaufbau übernehmen. Der Entwurf ersetzt nur dessen Schichten, Parallelpfade und zugehörige Materialdaten.","Usa come stratigrafia di riferimento libera. La bozza ne sostituisce gli strati, i percorsi paralleli e i relativi dati dei materiali."));
+        if ui
+            .button(sp.t("Wandbibliothek öffnen …", "Apri libreria pareti …"))
+            .clicked()
+        {
             if let Some(path) = rfd::FileDialog::new()
                 .add_filter("KIONOV.library", &["json"])
                 .pick_file()
@@ -412,10 +533,20 @@ fn bibliothek(ui: &mut Ui, c: &mut Case, l: Lang, fehler: &mut String) {
                                 ));
                             }
                             if let Some(source) = &e.wall.r_source {
-                                ui.label(format!("Schalldämmung · {source}"));
+                                ui.label(fachtext!(
+                                    sp,
+                                    "Schalldämmung · {source}",
+                                    "Isolamento acustico · {source}"
+                                ));
                             }
-                            if ui.button("Schichten im Entwurf ersetzen").clicked() {
-                                *fehler = referenzwand(c, &e).err().unwrap_or_default();
+                            if ui
+                                .button(sp.t(
+                                    "Schichten im Entwurf ersetzen",
+                                    "Sostituisci strati nella bozza",
+                                ))
+                                .clicked()
+                            {
+                                *fehler = referenzwand(sp, c, &e).err().unwrap_or_default();
                             }
                         },
                     );
@@ -423,21 +554,34 @@ fn bibliothek(ui: &mut Ui, c: &mut Case, l: Lang, fehler: &mut String) {
             }
         }
         if let Some(e) = c.active_wall() {
-            ui.label(format!(
+            ui.label(fachtext!(
+                sp,
                 "Aktiv · {} · {} · {}",
-                e.wall.name, e.wall.revision, e.wall.source
+                "Attivo · {} · {} · {}",
+                e.wall.name,
+                e.wall.revision,
+                e.wall.source
             ));
         } else if c.catalogue.is_some() {
-            ui.label("Aufbau geändert · Produktdaten des Katalogs sind inaktiv.");
+            ui.label(sp.t(
+                "Aufbau geändert · Produktdaten des Katalogs sind inaktiv.",
+                "Stratigrafia modificata · dati di catalogo inattivi.",
+            ));
         }
     } else {
-        ui.label("Gebundene Wände in der PLAN-Bauteilbibliothek ändern.");
+        ui.label(sp.t(
+            "Gebundene Wände in der PLAN-Bauteilbibliothek ändern.",
+            "Modificare le pareti associate nella libreria di PLAN.",
+        ));
     }
     bauphysik_formulare::save_wall(ui, c, l);
 }
-fn schichten(ui: &mut Ui, c: &mut Case) {
-    ui.strong("Referenzaufbau · außen nach innen");
-    ui.label("Zugeordnete PLAN-Aufbauten haben bei der Gebäuderechnung Vorrang. Den Referenzaufbau für freie Flächen und Details prüfen.");
+fn schichten(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case) {
+    ui.strong(sp.t(
+        "Referenzaufbau · außen nach innen",
+        "Stratigrafia di riferimento · dall’esterno all’interno",
+    ));
+    ui.label(sp.t("Zugeordnete PLAN-Aufbauten haben bei der Gebäuderechnung Vorrang. Den Referenzaufbau für freie Flächen und Details prüfen.","Nel calcolo dell’edificio hanno precedenza le stratigrafie associate in PLAN. Controllare quella di riferimento per superfici libere e dettagli."));
     let annahme = Finish {
         reflectance: c.optics.wall,
         alpha: c.sound.absorption,
@@ -446,17 +590,25 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
     let f = &mut c.fabric;
     if let Some(key) = &c.section {
         if let Some(s) = c.parts.get(key) {
-            ui.label(format!(
+            ui.label(fachtext!(
+                sp,
                 "{} · {} · Ausgabe {} · {}",
-                key, s.part.name, s.part.revision, s.part.source
+                "{} · {} · edizione {} · {}",
+                key,
+                s.part.name,
+                s.part.revision,
+                s.part.source
             ));
         }
-        ui.label("Gebundener Aufbau · Änderungen über die PLAN-Bauteilbibliothek.");
+        ui.label(sp.t(
+            "Gebundener Aufbau · Änderungen über die PLAN-Bauteilbibliothek.",
+            "Stratigrafia associata · modifiche nella libreria di PLAN.",
+        ));
         werte(
             ui,
             &mut [
-                ("Innen [°C]", &mut f.inside),
-                ("Außen [°C]", &mut f.outside),
+                (sp.t("Innen [°C]", "Interno [°C]"), &mut f.inside),
+                (sp.t("Außen [°C]", "Esterno [°C]"), &mut f.outside),
             ],
         );
         ui.label(format!("Rsi {:.3} · Rse {:.3} m²K/W", f.rsi, f.rse));
@@ -471,8 +623,8 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
     werte(
         ui,
         &mut [
-            ("Innen [°C]", &mut f.inside),
-            ("Außen [°C]", &mut f.outside),
+            (sp.t("Innen [°C]", "Interno [°C]"), &mut f.inside),
+            (sp.t("Außen [°C]", "Esterno [°C]"), &mut f.outside),
             ("Rsi [m²K/W]", &mut f.rsi),
             ("Rse [m²K/W]", &mut f.rse),
         ],
@@ -484,11 +636,11 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
         ui.push_id(i, |ui| {
             ui.collapsing(format!("{} · {} · {:.1} mm", i + 1, l.name, l.mm), |ui| {
                 ui.text_edit_singleline(&mut l.name);
-                if kurve(ui, &mut l.material, "Materialkurve") {
+                if kurve(sp,ui, &mut l.material, sp.t("Materialkurve","Curva del materiale")) {
                     l.origin = None;
                     if let Some(v) = l.material.and_then(|k| hygro::CURVES.get(k)) {
                         l.mm = l.mm.max(0.1);
-                        l.name = v["name"].as_str().unwrap_or("Material").into();
+                        l.name = v["name"].as_str().unwrap_or(sp.t("Material","Materiale")).into();
                         l.origin = Some(v["source"].as_str().unwrap_or_default().into());
                         for (k, x) in [
                             ("lambda_dry", &mut l.conductivity),
@@ -506,7 +658,7 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
                 werte(
                     ui,
                     &mut [
-                        ("Dicke [mm]", &mut l.mm),
+                        (sp.t("Dicke [mm]","Spessore [mm]"), &mut l.mm),
                         ("λ [W/(mK)]", &mut l.conductivity),
                         ("ρ [kg/m³]", &mut l.density),
                         ("c [J/(kgK)]", &mut l.capacity),
@@ -518,28 +670,28 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
                     l.origin = None;
                 }
                 let mut quelle = l.origin.clone().unwrap_or_default();
-                ui.label("Quelle der Schicht");
+                ui.label(sp.t("Quelle der Schicht","Fonte dello strato"));
                 if ui.text_edit_singleline(&mut quelle).changed() {
                     l.origin = Some(quelle);
                 }
                 if hygro::curve_for(l).is_none() {
-                    ui.label("Passende Feuchtekurve offen");
+                    ui.label(sp.t("Passende Feuchtekurve offen","Manca la curva igrometrica pertinente"));
                 }
                 let mut aktiv = l.finish.is_some();
-                if ui.checkbox(&mut aktiv, "Oberfläche für Licht und Schall").changed() {
+                if ui.checkbox(&mut aktiv, sp.t("Oberfläche für Licht und Schall","Superficie per luce e acustica")).changed() {
                     l.finish = aktiv.then(|| annahme.clone());
                 }
                 if let Some(q) = &mut l.finish {
                     ui.label(if i == innen {
-                        "Innenseite · überschreibt Wandreflexion und Wandabsorption in allen Räumen dieser Variante."
+                        sp.t("Innenseite · überschreibt Wandreflexion und Wandabsorption in allen Räumen dieser Variante.","Lato interno · sostituisce riflettanza e assorbimento della parete in tutti i locali della variante.")
                     } else {
-                        "Gespeichert. Nur die innerste Schicht wirkt auf das Raumlicht und die Akustik."
+                        sp.t("Gespeichert. Nur die innerste Schicht wirkt auf das Raumlicht und die Akustik.","Salvato. Solo lo strato più interno incide su luce e acustica del locale.")
                     });
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Quelle");
+                        ui.label(sp.t("Quelle","Fonte"));
                         ui.text_edit_singleline(&mut q.source);
                         if q.source.trim().is_empty() {
-                            ui.colored_label(crate::app::RED, "Quelle der Oberfläche fehlt");
+                            ui.colored_label(crate::app::RED, sp.t("Quelle der Oberfläche fehlt","Manca la fonte della finitura"));
                         }
                     });
                     let anteil = |ui: &mut Ui, name: &str, x: &mut f64| {
@@ -547,19 +699,19 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
                             ui.label(name);
                             ui.add(DragValue::new(x).speed(0.005));
                             if !(0.0..=1.).contains(x) {
-                                ui.colored_label(crate::app::RED, "Wert von 0 bis 1 erforderlich");
+                                ui.colored_label(crate::app::RED, sp.t("Wert von 0 bis 1 erforderlich","Inserire un valore tra 0 e 1"));
                             }
                         });
                     };
-                    anteil(ui, "Lichtreflexion", &mut q.reflectance);
+                    anteil(ui, sp.t("Lichtreflexion","Riflettanza luminosa"), &mut q.reflectance);
                     for (hz, x) in BANDS.into_iter().zip(&mut q.alpha) {
-                        anteil(ui, &format!("Absorption α · {hz} Hz"), x);
+                        anteil(ui, &fachtext!(sp,"Absorption α · {hz} Hz","Assorbimento α · {hz} Hz"), x);
                     }
                 }
-                if ui.button("Entfernen").clicked() {
+                if ui.button(sp.t("Entfernen","Rimuovi")).clicked() {
                     loeschen = Some(i);
                 }
-                if i > 0 && ui.button("Nach außen").clicked() {
+                if i > 0 && ui.button(sp.t("Nach außen","Verso l’esterno")).clicked() {
                     verschieben = Some(i);
                 }
             });
@@ -585,30 +737,41 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
             }
         }
     }
-    if f.layers.len() < 32 && ui.button("Schicht duplizieren").clicked() {
+    if f.layers.len() < 32
+        && ui
+            .button(sp.t("Schicht duplizieren", "Duplica strato"))
+            .clicked()
+    {
         if let Some(l) = f.layers.last() {
             f.layers.push(l.clone());
         }
     }
-    ui.collapsing("Inhomogene Schichten", |ui| {
-        if f.strip.is_none() && ui.button("Rippe ergänzen").clicked() {
+    ui.collapsing(sp.t("Inhomogene Schichten", "Strati non omogenei"), |ui| {
+        if f.strip.is_none()
+            && ui
+                .button(sp.t("Rippe ergänzen", "Aggiungi nervatura"))
+                .clicked()
+        {
             f.strip = Some(Default::default())
         }
         let mut weg = None;
         for (i, r) in f.strip.iter_mut().chain(&mut f.extra_strips).enumerate() {
             let mut nummer = r.layer + 1;
-            feld(ui, "Schicht", &mut nummer, 1.);
+            feld(ui, sp.t("Schicht", "Strato"), &mut nummer, 1.);
             r.layer = nummer.clamp(1, f.layers.len()) - 1;
             werte(
                 ui,
                 &mut [
-                    ("Anteil [0–1]", &mut r.fraction),
+                    (sp.t("Anteil [0–1]", "Quota [0–1]"), &mut r.fraction),
                     ("λ [W/(mK)]", &mut r.conductivity),
                     ("ρ [kg/m³]", &mut r.density),
                     ("c [J/(kgK)]", &mut r.capacity),
                 ],
             );
-            if ui.button("Rippe entfernen").clicked() {
+            if ui
+                .button(sp.t("Rippe entfernen", "Rimuovi nervatura"))
+                .clicked()
+            {
                 weg = Some(i);
             }
         }
@@ -625,15 +788,20 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
         }
     });
 }
-fn anschluesse(ui: &mut Ui, c: &mut Case, linie: &mut usize, plan: &Planwerte, links: &mut Bindungen) {
+fn anschluesse(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, linie: &mut usize, plan: &Planwerte, links: &mut Bindungen) {
     let inv = c.junctions();
     if !plan.text.is_empty() { ui.small(&plan.text); }
     ui.checkbox(
         &mut c.bridges.active,
-        "Einzelwerte je Anschlusstyp verwenden",
+        sp.t(
+            "Einzelwerte je Anschlusstyp verwenden",
+            "Usa valori distinti per tipo di nodo",
+        ),
     );
-    ui.label(format!(
+    ui.label(fachtext!(
+        sp,
         "{} Linien · {:.3} m · {} offen · belegt {:.4} W/K",
+        "{} linee · {:.3} m · {} da verificare · assegnati {:.4} W/K",
         inv.graph.lines.len(),
         inv.graph.length(),
         inv.open,
@@ -652,14 +820,16 @@ fn anschluesse(ui: &mut Ui, c: &mut Case, linie: &mut usize, plan: &Planwerte, l
                     .bridges
                     .values
                     .get(&inv.keys[ix])
-                    .map_or("offen".into(), |r| format!("{:.4} W/(mK)", r.psi));
+                    .map_or(sp.t("offen", "da verificare").into(), |r| {
+                        format!("{:.4} W/(mK)", r.psi)
+                    });
                 ui.selectable_value(
                     linie,
                     ix,
                     format!(
                         "{} · {} · {} · {:.3} m · {}",
                         ix + 1,
-                        l.kind.name(false),
+                        l.kind.name(sp == Lang::It),
                         l.label(),
                         l.metres,
                         status
@@ -670,49 +840,106 @@ fn anschluesse(ui: &mut Ui, c: &mut Case, linie: &mut usize, plan: &Planwerte, l
     if c.bridges.active {
         anschluss::kennwert(ui, c, &inv, *linie, plan, links);
     } else {
-        ui.checkbox(&mut c.fabric.edge_auto, "Länge aus Fensterumfang");
+        ui.checkbox(
+            &mut c.fabric.edge_auto,
+            sp.t(
+                "Länge aus Fensterumfang",
+                "Lunghezza dal perimetro delle finestre",
+            ),
+        );
         if !c.fabric.edge_auto {
-            feld(ui, "Länge [m]", &mut c.fabric.psi_length, 0.01);
+            feld(
+                ui,
+                sp.t("Länge [m]", "Lunghezza [m]"),
+                &mut c.fabric.psi_length,
+                0.01,
+            );
         }
-        feld(ui, "Pauschales ψ [W/(mK)]", &mut c.fabric.psi, 0.001);
+        feld(
+            ui,
+            sp.t("Pauschales ψ [W/(mK)]", "ψ forfettario [W/(mK)]"),
+            &mut c.fabric.psi,
+            0.001,
+        );
     }
-    feld(ui, "Summe χ [W/K]", &mut c.fabric.chi, 0.001);
+    feld(
+        ui,
+        sp.t("Summe χ [W/K]", "Somma χ [W/K]"),
+        &mut c.fabric.chi,
+        0.001,
+    );
 }
 
-fn detail(ui: &mut Ui, d: &mut Detail) {
+fn detail(sp: bp::model::Lang, ui: &mut Ui, d: &mut Detail) {
     werte(
         ui,
         &mut [
-            ("Breite [m]", &mut d.width),
-            ("Höhe [m]", &mut d.height),
-            ("Streifen [mm]", &mut d.strip_mm),
-            ("λ Streifen [W/(mK)]", &mut d.strip_k),
-            ("Anker [mm]", &mut d.anchor_mm),
-            ("λ Anker [W/(mK)]", &mut d.anchor_k),
-            ("Stirndämmung [mm]", &mut d.end_insulation_mm),
+            (sp.t("Breite [m]", "Larghezza [m]"), &mut d.width),
+            (sp.t("Höhe [m]", "Altezza [m]"), &mut d.height),
+            (sp.t("Streifen [mm]", "Fascia [mm]"), &mut d.strip_mm),
+            (
+                sp.t("λ Streifen [W/(mK)]", "λ fascia [W/(mK)]"),
+                &mut d.strip_k,
+            ),
+            (sp.t("Anker [mm]", "Ancoraggio [mm]"), &mut d.anchor_mm),
+            (
+                sp.t("λ Anker [W/(mK)]", "λ ancoraggio [W/(mK)]"),
+                &mut d.anchor_k,
+            ),
+            (
+                sp.t("Stirndämmung [mm]", "Isolamento di testa [mm]"),
+                &mut d.end_insulation_mm,
+            ),
         ],
     );
-    feld(ui, "Netzauflösung 3–72", &mut d.resolution, 1.);
-    ui.checkbox(&mut d.refine, "Netz verfeinern");
-    ui.checkbox(&mut d.three_d, "3D mit Punktanker");
+    feld(
+        ui,
+        sp.t("Netzauflösung 3–72", "Risoluzione della mesh 3–72"),
+        &mut d.resolution,
+        1.,
+    );
+    ui.checkbox(&mut d.refine, sp.t("Netz verfeinern", "Affina mesh"));
+    ui.checkbox(
+        &mut d.three_d,
+        sp.t("3D mit Punktanker", "3D con ancoraggio puntuale"),
+    );
     let mut weg = None;
     for (i, t) in d.inserts.iter_mut().enumerate() {
         ui.separator();
         ui.text_edit_singleline(&mut t.label);
         for (k, a) in ["x", "y", "z"].iter().enumerate() {
-            feld(ui, &format!("{} von [mm]", a), &mut t.from_mm[k], 1.);
-            feld(ui, &format!("{} bis [mm]", a), &mut t.to_mm[k], 1.);
+            feld(
+                ui,
+                &fachtext!(sp, "{} von [mm]", "{} da [mm]", a),
+                &mut t.from_mm[k],
+                1.,
+            );
+            feld(
+                ui,
+                &fachtext!(sp, "{} bis [mm]", "{} a [mm]", a),
+                &mut t.to_mm[k],
+                1.,
+            );
         }
         feld(ui, "λ [W/(mK)]", &mut t.conductivity, 0.01);
-        ui.checkbox(&mut t.local_3d, "Örtlicher 3D-Einsatz");
-        if ui.button("Einsatz entfernen").clicked() {
+        ui.checkbox(
+            &mut t.local_3d,
+            sp.t("Örtlicher 3D-Einsatz", "Inserto 3D locale"),
+        );
+        if ui
+            .button(sp.t("Einsatz entfernen", "Rimuovi inserto"))
+            .clicked()
+        {
             weg = Some(i);
         }
     }
     if let Some(i) = weg {
         d.inserts.remove(i);
     }
-    if ui.button("Einsatz ergänzen").clicked() {
+    if ui
+        .button(sp.t("Einsatz ergänzen", "Aggiungi inserto"))
+        .clicked()
+    {
         d.inserts.push(Insert {
             label: String::new(),
             from_mm: [0.; 3],
@@ -723,64 +950,121 @@ fn detail(ui: &mut Ui, d: &mut Detail) {
     }
 }
 
-fn nutzung(ui: &mut Ui, u: &mut Usage) {
-    ui.checkbox(&mut u.free_floating, "Frei schwingend");
+fn nutzung(sp: bp::model::Lang, ui: &mut Ui, u: &mut Usage) {
+    ui.checkbox(
+        &mut u.free_floating,
+        sp.t("Frei schwingend", "Evoluzione libera"),
+    );
     werte(
         ui,
         &mut [
-            ("Heizsoll [°C]", &mut u.heat),
-            ("Kühlsoll [°C]", &mut u.cool),
-            ("Start [°C]", &mut u.start_t),
-            ("Anfangsfeuchte [%]", &mut u.initial_rh),
-            ("Luftwechsel [1/h]", &mut u.air_change),
-            ("Nachtlüftung [1/h]", &mut u.night_air),
-            ("Rückgewinnung [0–1]", &mut u.recovery),
-            ("Personen", &mut u.occupancy),
-            ("Weitere innere Last [W/m²]", &mut u.watt_per_m2),
-            ("Speichermasse [kJ/(m²K)]", &mut u.capacity),
-            ("g-Wert", &mut u.gain_factor),
-            ("Verschattung [0–1]", &mut u.shade),
-            ("Erdreich [°C]", &mut u.ground),
+            (sp.t("Heizsoll [°C]", "Riscaldamento [°C]"), &mut u.heat),
+            (sp.t("Kühlsoll [°C]", "Raffrescamento [°C]"), &mut u.cool),
+            (sp.t("Start [°C]", "Inizio [°C]"), &mut u.start_t),
+            (
+                sp.t("Anfangsfeuchte [%]", "Umidità iniziale [%]"),
+                &mut u.initial_rh,
+            ),
+            (
+                sp.t("Luftwechsel [1/h]", "Ricambio d’aria [1/h]"),
+                &mut u.air_change,
+            ),
+            (
+                sp.t("Nachtlüftung [1/h]", "Ventilazione notturna [1/h]"),
+                &mut u.night_air,
+            ),
+            (
+                sp.t("Rückgewinnung [0–1]", "Recupero [0–1]"),
+                &mut u.recovery,
+            ),
+            (sp.t("Personen", "Persone"), &mut u.occupancy),
+            (
+                sp.t("Weitere innere Last [W/m²]", "Altri carichi interni [W/m²]"),
+                &mut u.watt_per_m2,
+            ),
+            (
+                sp.t("Speichermasse [kJ/(m²K)]", "Capacità termica [kJ/(m²K)]"),
+                &mut u.capacity,
+            ),
+            (sp.t("g-Wert", "Fattore g"), &mut u.gain_factor),
+            (
+                sp.t("Verschattung [0–1]", "Ombreggiamento [0–1]"),
+                &mut u.shade,
+            ),
+            (sp.t("Erdreich [°C]", "Terreno [°C]"), &mut u.ground),
         ],
     );
-    ui.label("Die Belegung addiert 75 W je Person. Enthält die PLAN-Last bereits Personen, deren Wärmeanteil vor der Eingabe abziehen.");
-    ui.checkbox(&mut u.summer_shade, "Verschattung nur Mai bis September");
+    ui.label(sp.t("Die Belegung addiert 75 W je Person. Enthält die PLAN-Last bereits Personen, deren Wärmeanteil vor der Eingabe abziehen.","Si aggiungono 75 W per persona. Se il carico di PLAN comprende già le persone, sottrarne il contributo prima dell’inserimento."));
+    ui.checkbox(
+        &mut u.summer_shade,
+        sp.t(
+            "Verschattung nur Mai bis September",
+            "Ombreggiamento solo da maggio a settembre",
+        ),
+    );
     ui.checkbox(
         &mut u.summer_night_air,
-        "Nachtlüftung nur Mai bis September",
+        sp.t(
+            "Nachtlüftung nur Mai bis September",
+            "Ventilazione notturna solo da maggio a settembre",
+        ),
     );
-    feld(ui, "Beginn [h]", &mut u.start_hour, 1.);
-    feld(ui, "Ende [h]", &mut u.end_hour, 1.);
+    feld(ui, sp.t("Beginn [h]", "Inizio [h]"), &mut u.start_hour, 1.);
+    feld(ui, sp.t("Ende [h]", "Fine [h]"), &mut u.end_hour, 1.);
     let mut geteilt = u.second_period.is_some();
     if ui
-        .checkbox(&mut geteilt, "Zweiter Nutzungszeitraum")
+        .checkbox(
+            &mut geteilt,
+            sp.t("Zweiter Nutzungszeitraum", "Secondo periodo di utilizzo"),
+        )
         .changed()
     {
         u.second_period = geteilt.then_some([u.end_hour.min(23), 24]);
     }
     if let Some([a, b]) = &mut u.second_period {
-        feld(ui, "Beginn 2 [h]", a, 1.);
-        feld(ui, "Ende 2 [h]", b, 1.);
+        feld(ui, sp.t("Beginn 2 [h]", "Inizio 2 [h]"), a, 1.);
+        feld(ui, sp.t("Ende 2 [h]", "Fine 2 [h]"), b, 1.);
     }
     for (name, q) in [
-        ("Heizleistung", &mut u.max_heat_w),
-        ("Kühlleistung", &mut u.max_cool_w),
+        (
+            sp.t("Heizleistung", "Potenza di riscaldamento"),
+            &mut u.max_heat_w,
+        ),
+        (
+            sp.t("Kühlleistung", "Potenza di raffrescamento"),
+            &mut u.max_cool_w,
+        ),
     ] {
         let mut begrenzt = q.is_some();
         if ui
-            .checkbox(&mut begrenzt, format!("{name} begrenzen"))
+            .checkbox(
+                &mut begrenzt,
+                fachtext!(sp, "{name} begrenzen", "Limita {name}"),
+            )
             .changed()
         {
             *q = begrenzt.then_some(0.);
         }
         if let Some(w) = q {
-            feld(ui, "Verfügbar [W]", w, 10.);
+            feld(ui, sp.t("Verfügbar [W]", "Disponibile [W]"), w, 10.);
         }
     }
 }
 
-fn schall(ui: &mut Ui, a: &mut Acoustics, fehler: &mut String, gebunden: bool) {
-    if ui.button("Oktavdaten aus CSV einlesen …").clicked() {
+fn schall(
+    sp: bp::model::Lang,
+    ui: &mut Ui,
+    a: &mut Acoustics,
+    fehler: &mut String,
+    gebunden: bool,
+) {
+    if ui
+        .button(sp.t(
+            "Oktavdaten aus CSV einlesen …",
+            "Importa dati in ottave da CSV …",
+        ))
+        .clicked()
+    {
         if let Some(datei) = rfd::FileDialog::new()
             .add_filter("CSV", &["csv"])
             .pick_file()
@@ -797,51 +1081,63 @@ fn schall(ui: &mut Ui, a: &mut Acoustics, fehler: &mut String, gebunden: bool) {
             "{} · {}",
             a.data_hash,
             if a.changed {
-                "manuell geändert"
+                sp.t("manuell geändert", "modificato manualmente")
             } else {
                 "importiert"
             }
         ));
     }
-    ui.label("Vorliegende Produktdaten · fehlende Reihen bleiben offen");
+    ui.label(sp.t(
+        "Vorliegende Produktdaten · fehlende Reihen bleiben offen",
+        "Dati di prodotto disponibili · le serie mancanti restano aperte",
+    ));
     ui.horizontal_wrapped(|ui| {
         for (v, t) in a.present.iter_mut().zip([
-            "Glas",
-            "Wand",
-            "Trittschall",
-            "Anlage",
-            "Außen",
-            "Flanken",
-            "Körperschall",
+            sp.t("Glas", "Vetro"),
+            sp.t("Wand", "Parete"),
+            sp.t("Trittschall", "Calpestio"),
+            sp.t("Anlage", "Impianto"),
+            sp.t("Außen", "Esterno"),
+            sp.t("Flanken", "Laterali"),
+            sp.t("Körperschall", "Rumore strutturale"),
         ]) {
             ui.checkbox(v, t);
         }
     });
-    ui.label("Quelle der Oktavdaten");
+    ui.label(sp.t("Quelle der Oktavdaten", "Fonte dei dati in ottave"));
     ui.text_edit_singleline(&mut a.provenance);
     let mut flank = a.flank.is_some();
-    if ui.checkbox(&mut flank, "Flanken je Oktave").changed() {
+    if ui
+        .checkbox(
+            &mut flank,
+            sp.t("Flanken je Oktave", "Trasmissioni laterali per ottava"),
+        )
+        .changed()
+    {
         a.flank = flank.then_some([a.flank_db; 7]);
     }
     ScrollArea::horizontal().show(ui, |ui| {
         egui::Grid::new("oktaven").striped(true).show(ui, |ui| {
-            ui.label("Frequenz [Hz]");
+            ui.label(sp.t("Frequenz [Hz]", "Frequenza [Hz]"));
             for hz in BANDS {
                 ui.label(hz.to_string());
             }
             ui.end_row();
             for (name, reihe) in [
-                ("α Wand", &mut a.absorption),
-                ("α Decke", &mut a.ceiling),
-                ("α Boden", &mut a.floor),
-                ("Verglasung [dB]", &mut a.glazing),
-                ("Trennwand [dB]", &mut a.partition),
-                ("Trittschall [dB]", &mut a.impact),
-                ("Anlage [dB]", &mut a.power),
-                ("Außen [dB]", &mut a.outside),
-                ("Körperschall [dB]", &mut a.structure),
+                (sp.t("α Wand", "α parete"), &mut a.absorption),
+                (sp.t("α Decke", "α soffitto"), &mut a.ceiling),
+                (sp.t("α Boden", "α pavimento"), &mut a.floor),
+                (sp.t("Verglasung [dB]", "Vetrata [dB]"), &mut a.glazing),
+                (sp.t("Trennwand [dB]", "Divisorio [dB]"), &mut a.partition),
+                (sp.t("Trittschall [dB]", "Calpestio [dB]"), &mut a.impact),
+                (sp.t("Anlage [dB]", "Impianto [dB]"), &mut a.power),
+                (sp.t("Außen [dB]", "Esterno [dB]"), &mut a.outside),
+                (
+                    sp.t("Körperschall [dB]", "Rumore strutturale [dB]"),
+                    &mut a.structure,
+                ),
             ] {
-                if name == "α Wand" && gebunden {
+                if name == sp.t("α Wand", "α parete") && gebunden {
                     continue;
                 }
                 ui.label(name);
@@ -851,7 +1147,7 @@ fn schall(ui: &mut Ui, a: &mut Acoustics, fehler: &mut String, gebunden: bool) {
                 ui.end_row();
             }
             if let Some(werte) = &mut a.flank {
-                ui.label("Flanke [dB]");
+                ui.label(sp.t("Flanke [dB]", "Laterale [dB]"));
                 for v in werte {
                     ui.add(DragValue::new(v).speed(0.1));
                 }
@@ -862,83 +1158,127 @@ fn schall(ui: &mut Ui, a: &mut Acoustics, fehler: &mut String, gebunden: bool) {
     werte(
         ui,
         &mut [
-            ("Flanke [dB]", &mut a.flank_db),
-            ("Bodenbelag [dB]", &mut a.flooring_db),
-            ("Schalldämpfer [dB]", &mut a.silencer_db),
-            ("Vorsatzschale [dB]", &mut a.lining_db),
-            ("Glas [dB]", &mut a.glass_db),
-            ("Deckenanteil", &mut a.ceiling_fraction),
-            ("Zielnachhall [s]", &mut a.target_s),
+            (sp.t("Flanke [dB]", "Laterale [dB]"), &mut a.flank_db),
+            (
+                sp.t("Bodenbelag [dB]", "Rivestimento pavimento [dB]"),
+                &mut a.flooring_db,
+            ),
+            (
+                sp.t("Schalldämpfer [dB]", "Silenziatore [dB]"),
+                &mut a.silencer_db,
+            ),
+            (
+                sp.t("Vorsatzschale [dB]", "Controparete [dB]"),
+                &mut a.lining_db,
+            ),
+            (sp.t("Glas [dB]", "Vetro [dB]"), &mut a.glass_db),
+            (
+                sp.t("Deckenanteil", "Quota del solaio"),
+                &mut a.ceiling_fraction,
+            ),
+            (
+                sp.t("Zielnachhall [s]", "Riverbero obiettivo [s]"),
+                &mut a.target_s,
+            ),
         ],
     );
     for (i, v) in a.path_delta.iter_mut().enumerate() {
-        feld(ui, &format!("Korrektur Weg {} [dB]", i + 1), v, 0.1);
+        feld(
+            ui,
+            &fachtext!(
+                sp,
+                "Korrektur Weg {} [dB]",
+                "Correzione percorso {} [dB]",
+                i + 1
+            ),
+            v,
+            0.1,
+        );
     }
     for (i, k) in ["x", "y", "z"].iter().enumerate() {
-        feld(ui, &format!("Sender {k} [m]"), &mut a.source[i], 0.01);
-        feld(ui, &format!("Empfänger {k} [m]"), &mut a.receiver[i], 0.01);
+        feld(
+            ui,
+            &fachtext!(sp, "Sender {k} [m]", "Sorgente {k} [m]"),
+            &mut a.source[i],
+            0.01,
+        );
+        feld(
+            ui,
+            &fachtext!(sp, "Empfänger {k} [m]", "Ricevitore {k} [m]"),
+            &mut a.receiver[i],
+            0.01,
+        );
     }
-    feld(ui, "Strahlen", &mut a.rays, 10.);
+    feld(ui, sp.t("Strahlen", "Raggi"), &mut a.rays, 10.);
     if vorher != bp::store::fingerprint(&a) {
         a.changed = true;
     }
 }
 
-fn feuchte(ui: &mut Ui, c: &mut Case, anschluss: bool) {
+fn feuchte(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, anschluss: bool) {
     let m = &mut c.moisture;
     werte(
         ui,
         &mut [
-            ("Start [% r. F.]", &mut m.initial_rh),
-            ("Start [°C]", &mut m.initial_t),
-            ("Raum [% r. F.]", &mut m.room_rh),
+            (
+                sp.t("Start [% r. F.]", "Inizio [% U.R.]"),
+                &mut m.initial_rh,
+            ),
+            (sp.t("Start [°C]", "Inizio [°C]"), &mut m.initial_t),
+            (sp.t("Raum [% r. F.]", "Locale [% U.R.]"), &mut m.room_rh),
             ("Azimut [°]", &mut m.azimuth),
-            ("Exposition", &mut m.exposure),
-            ("Deposition", &mut m.deposition),
-            ("Rückhalt", &mut m.retained),
-            ("Zeitschritt [min]", &mut m.step_min),
+            (sp.t("Exposition", "Esposizione"), &mut m.exposure),
+            (sp.t("Deposition", "Deposizione"), &mut m.deposition),
+            (sp.t("Rückhalt", "Ritenzione"), &mut m.retained),
+            (
+                sp.t("Zeitschritt [min]", "Passo temporale [min]"),
+                &mut m.step_min,
+            ),
         ],
     );
     for (name, v) in [
-        ("Erste Stunde", &mut m.period_start),
-        ("Zeitraum [h]", &mut m.hours),
-        ("Ausgabeintervall [h]", &mut m.output_hours),
-        ("Netz x", &mut m.nx),
-        ("Netz y", &mut m.ny),
-        ("Netz z", &mut m.nz),
+        (sp.t("Erste Stunde", "Prima ora"), &mut m.period_start),
+        (sp.t("Zeitraum [h]", "Durata [h]"), &mut m.hours),
+        (
+            sp.t("Ausgabeintervall [h]", "Intervallo di uscita [h]"),
+            &mut m.output_hours,
+        ),
+        (sp.t("Netz x", "Mesh x"), &mut m.nx),
+        (sp.t("Netz y", "Mesh y"), &mut m.ny),
+        (sp.t("Netz z", "Mesh z"), &mut m.nz),
     ] {
         feld(ui, name, v, 1.);
     }
     ui.checkbox(&mut m.three_d, "3D");
-    ui.checkbox(&mut m.gravity, "Schwerkraft");
-    ui.checkbox(&mut m.cut, "Ausschnitt");
+    ui.checkbox(&mut m.gravity, sp.t("Schwerkraft", "Gravità"));
+    ui.checkbox(&mut m.cut, sp.t("Ausschnitt", "Sezione"));
     if anschluss {
         let a = c.ham_details.get_or_insert_with(Default::default);
-        ui.checkbox(&mut a.windows, "Fenster");
-        ui.checkbox(&mut a.doors, "Türen");
-        ui.checkbox(&mut a.base, "Sockel");
-        ui.checkbox(&mut a.cantilever, "Auskragung");
+        ui.checkbox(&mut a.windows, sp.t("Fenster", "Finestre"));
+        ui.checkbox(&mut a.doors, sp.t("Türen", "Porte"));
+        ui.checkbox(&mut a.base, sp.t("Sockel", "Zoccolo"));
+        ui.checkbox(&mut a.cantilever, sp.t("Auskragung", "Aggetto"));
         werte(
             ui,
             &mut [
-                ("Einbaulage [m]", &mut a.offset),
-                ("Tiefe [m]", &mut a.depth),
-                ("Ansicht [m]", &mut a.sight),
-                ("Erdreich [°C]", &mut a.ground_t),
-                ("Erdreich [%]", &mut a.ground_rh),
+                (sp.t("Einbaulage [m]", "Posa [m]"), &mut a.offset),
+                (sp.t("Tiefe [m]", "Profondità [m]"), &mut a.depth),
+                (sp.t("Ansicht [m]", "Vista [m]"), &mut a.sight),
+                (sp.t("Erdreich [°C]", "Terreno [°C]"), &mut a.ground_t),
+                (sp.t("Erdreich [%]", "Terreno [%]"), &mut a.ground_rh),
             ],
         );
         let mut rahmen = Some(a.frame);
-        if kurve(ui, &mut rahmen, "Rahmen") {
+        if kurve(sp, ui, &mut rahmen, sp.t("Rahmen", "Telaio")) {
             a.frame = rahmen.unwrap_or(999);
         }
-        kurve(ui, &mut a.gap_curve, "Fuge");
-        kurve(ui, &mut a.seal_curve, "Dichtung");
+        kurve(sp, ui, &mut a.gap_curve, sp.t("Fuge", "Giunto"));
+        kurve(sp, ui, &mut a.seal_curve, sp.t("Dichtung", "Guarnizione"));
         for produkt in joint_hygro::PRODUCTS.iter() {
             let mut an = a.products.contains(&produkt.id);
             if ui
                 .checkbox(&mut an, &produkt.name)
-                .on_hover_text(produkt.description(Lang::De))
+                .on_hover_text(produkt.description(sp))
                 .changed()
             {
                 a.products.retain(|v| v != &produkt.id);
@@ -959,21 +1299,36 @@ pub(super) struct Auswahl {
 }
 
 pub(super) fn profil(
+    sp: Lang,
     c: &mut Case,
     z: usize,
     ziele: &std::collections::BTreeSet<String>,
     schutz: &std::collections::BTreeSet<String>,
 ) -> Result<(), String> {
     if !schutz.is_disjoint(ziele) {
-        return Err("Geschützte Ausnahme in der Auswahl. Auswahl prüfen.".into());
+        return Err(sp
+            .t(
+                "Geschützte Ausnahme in der Auswahl. Auswahl prüfen.",
+                "La selezione comprende un’eccezione protetta. Verificare la selezione.",
+            )
+            .into());
     }
-    let raum = c.model.zones.get(z).ok_or("Quellraum fehlt")?;
+    let raum = c
+        .model
+        .zones
+        .get(z)
+        .ok_or(sp.t("Quellraum fehlt", "Locale di origine mancante"))?;
     let u = c.usage_for(raum).clone();
     if ziele
         .iter()
         .any(|id| !c.model.zones.iter().any(|a| &a.id == id))
     {
-        return Err("Raumliste geändert. Bitte neu auswählen.".into());
+        return Err(sp
+            .t(
+                "Raumliste geändert. Bitte neu auswählen.",
+                "Elenco dei locali cambiato. Ripetere la selezione.",
+            )
+            .into());
     }
     for id in ziele {
         c.per_zone.insert(id.clone(), u.clone());
@@ -990,10 +1345,17 @@ pub(super) fn formular(
     kennwert: &mut String,
     fehler: &mut String,
 ) {
+    let sp = d.studie.lang;
     if v == 9 {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Lokale Vorlage · ProCasaClima 1.3.7");
-            if ui.button("Vorlage wählen …").clicked() {
+            ui.label(sp.t(
+                "Lokale Vorlage · ProCasaClima 1.3.7",
+                "Modello locale · ProCasaClima 1.3.7",
+            ));
+            if ui
+                .button(sp.t("Vorlage wählen …", "Seleziona modello …"))
+                .clicked()
+            {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter("XLSM", &["xlsm"])
                     .pick_file()
@@ -1019,7 +1381,9 @@ pub(super) fn formular(
         auswahl.land.zeigen(ui, s);
     }
     if matches!(v, 2 | 3 | 5 | 7 | 8 | 9 | 12) {
-        ui.collapsing("Standort und Wetter", |ui| ort(ui, &mut s.project, fehler));
+        ui.collapsing(sp.t("Standort und Wetter", "Località e meteo"), |ui| {
+            ort(sp, ui, &mut s.project, fehler)
+        });
     }
     let c = &mut s.project.cases[i];
     ui.horizontal_wrapped(|ui| {
@@ -1027,45 +1391,67 @@ pub(super) fn formular(
         ui.text_edit_singleline(&mut c.name);
     });
     if matches!(v, 0..=8 | 12 | 13) {
-        ui.collapsing("Schichten und Randbedingungen", |ui| schichten(ui, c));
-        ui.collapsing("Wandbibliothek und Produktdaten", |ui| {
-            bibliothek(ui, c, s.lang, fehler)
-        });
+        ui.collapsing(
+            sp.t(
+                "Schichten und Randbedingungen",
+                "Strati e condizioni al contorno",
+            ),
+            |ui| schichten(sp, ui, c),
+        );
+        ui.collapsing(
+            sp.t(
+                "Wandbibliothek und Produktdaten",
+                "Libreria pareti e dati di prodotto",
+            ),
+            |ui| bibliothek(ui, c, s.lang, fehler),
+        );
     }
     if matches!(v, 6 | 13) {
         super::gutachten::formular(ui, c, &mut d.stand.gutachten[i], s.lang, fehler);
     }
     if matches!(v, 0 | 2 | 8) {
         let f = &mut c.fabric;
-        ui.strong("U-Werte ohne Einzelzuordnung [W/(m²K)]");
+        ui.strong(sp.t(
+            "U-Werte ohne Einzelzuordnung [W/(m²K)]",
+            "Valori U senza associazione specifica [W/(m²K)]",
+        ));
         werte(
             ui,
             &mut [
-                ("Fenster", &mut f.uw),
-                ("Verglasung", &mut f.ug),
-                ("Tür", &mut f.door_u),
-                ("Boden", &mut f.floor_u),
-                ("Dach", &mut f.roof_u),
+                (sp.t("Fenster", "Finestre"), &mut f.uw),
+                (sp.t("Verglasung", "Vetrata"), &mut f.ug),
+                (sp.t("Tür", "Porta"), &mut f.door_u),
+                (sp.t("Boden", "Pavimento"), &mut f.floor_u),
+                (sp.t("Dach", "Tetto"), &mut f.roof_u),
             ],
         );
-        ui.collapsing("Anschlüsse und Wärmebrücken", |ui| {
-            anschluesse(ui, c, linie, &d.planwerte, &mut d.stand.plan_psi[i])
-        });
+        ui.collapsing(
+            sp.t("Anschlüsse und Wärmebrücken", "Nodi e ponti termici"),
+            |ui| anschluesse(sp, ui, c, linie, &d.planwerte, &mut d.stand.plan_psi[i]),
+        );
     }
     if matches!(v, 2 | 3 | 12) {
-        ui.collapsing("Modellverschattung und Umgebung", |ui| umgebung(ui, c));
+        ui.collapsing(
+            sp.t(
+                "Modellverschattung und Umgebung",
+                "Ombreggiamento del modello e contesto",
+            ),
+            |ui| umgebung(sp, ui, c),
+        );
     }
     if matches!(v, 3 | 4 | 12) {
         if let Some(q) = c.finish() {
-            ui.label(format!(
-                "Innere Oberfläche · {} · {} · Wandwerte im Raumprofil sind inaktiv",
+            ui.label(fachtext!(sp,"Innere Oberfläche · {} · {} · Wandwerte im Raumprofil sind inaktiv","Superficie interna · {} · {} · valori della parete nel profilo del locale inattivi",
                 c.fabric.layers.last().map_or("", |l| l.name.as_str()),
                 q.source
             ));
             if q.source.trim().is_empty() {
                 ui.colored_label(
                     crate::app::RED,
-                    "Quelle unter Schichten und Randbedingungen ergänzen.",
+                    sp.t(
+                        "Quelle unter Schichten und Randbedingungen ergänzen.",
+                        "Indicare la fonte in Strati e condizioni al contorno.",
+                    ),
                 );
             }
             if v == 4 {
@@ -1075,20 +1461,34 @@ pub(super) fn formular(
                     }
                 });
             } else {
-                ui.label(format!("Lichtreflexion {}", s.lang.num(q.reflectance, 3)));
+                ui.label(fachtext!(
+                    sp,
+                    "Lichtreflexion {}",
+                    "Riflettanza luminosa {}",
+                    s.lang.num(q.reflectance, 3)
+                ));
             }
         }
     }
     if v == 3 {
-        ui.collapsing("Kunstlicht und Regelung", |ui| beleuchtung(ui, c, z));
+        ui.collapsing(
+            sp.t(
+                "Kunstlicht und Regelung",
+                "Illuminazione artificiale e regolazione",
+            ),
+            |ui| beleuchtung(sp, ui, c, z),
+        );
     }
     match v {
         0 => {
-            ui.label("Einzelzuordnung im PLAN-Bauteilkatalog. Ein Materialwechsel macht betroffene Eingaben und Ergebnisse prüfpflichtig.");
+            ui.label(sp.t("Einzelzuordnung im PLAN-Bauteilkatalog. Ein Materialwechsel macht betroffene Eingaben und Ergebnisse prüfpflichtig.","Associazione nel catalogo di PLAN. Dopo la sostituzione del materiale ricontrollare dati e risultati interessati."));
         }
         1 => {
-            ui.label("Eigenständiger Detailschnitt. ψ und χ vor der Zuordnung am Modell prüfen.");
-            detail(ui, &mut c.detail);
+            ui.label(sp.t(
+                "Eigenständiger Detailschnitt. ψ und χ vor der Zuordnung am Modell prüfen.",
+                "Sezione di dettaglio separata. Verificare ψ e χ prima di associarli al modello.",
+            ));
+            detail(sp, ui, &mut c.detail);
         }
         2 => {
             let r = &c.model.zones[z];
@@ -1098,14 +1498,20 @@ pub(super) fn formular(
                 .entry(r.id.clone())
                 .or_insert_with(|| c.usage.clone());
             let vorher = bp::store::fingerprint(u);
-            nutzung(ui, u);
+            nutzung(sp, ui, u);
             let schutz = &mut d.stand.schutz[i];
             if vorher != bp::store::fingerprint(u) {
                 schutz.insert(r.id.clone());
             }
             let mut fest = schutz.contains(&r.id);
             if ui
-                .checkbox(&mut fest, "Manuelle Ausnahme bei Gruppenänderung schützen")
+                .checkbox(
+                    &mut fest,
+                    sp.t(
+                        "Manuelle Ausnahme bei Gruppenänderung schützen",
+                        "Proteggi l’eccezione manuale nelle modifiche di gruppo",
+                    ),
+                )
                 .changed()
             {
                 if fest {
@@ -1119,40 +1525,45 @@ pub(super) fn formular(
                 .iter()
                 .filter(|w| w.from == r.id || w.to == r.id)
             {
-                ui.label(format!(
+                ui.label(fachtext!(
+                    sp,
                     "Überströmung {} → {} · {:.2} m³/h · {}",
-                    w.from, w.to, w.m3_h, w.source
+                    "Trasferimento d’aria {} → {} · {:.2} m³/h · {}",
+                    w.from,
+                    w.to,
+                    w.m3_h,
+                    w.source
                 ));
             }
-            ui.collapsing("Nutzungsprofil auf weitere Räume übertragen",|ui|{
-                ui.label("Ersetzt das vollständige Profil der markierten Räume in dieser Variante, einschließlich Sollwerten, Lasten, Luftwechsel und Leistungsgrenzen. Nicht markierte Ausnahmen bleiben erhalten.");
+            ui.collapsing(sp.t("Nutzungsprofil auf weitere Räume übertragen","Applica profilo di utilizzo ad altri locali"),|ui|{
+                ui.label(sp.t("Ersetzt das vollständige Profil der markierten Räume in dieser Variante, einschließlich Sollwerten, Lasten, Luftwechsel und Leistungsgrenzen. Nicht markierte Ausnahmen bleiben erhalten.","Sostituisce l’intero profilo dei locali selezionati nella variante, incluse temperature, carichi, ricambio d’aria e limiti di potenza. Le eccezioni non selezionate restano invariate."));
                 let ziele=&mut auswahl.ziele[i];
                 let m=&c.model;
                 ziele.remove(&m.zones[z].id);
                 ziele.retain(|id|!schutz.contains(id));
                 ui.horizontal_wrapped(|ui|{
-                    ui.label("Raum oder Nutzung");
+                    ui.label(sp.t("Raum oder Nutzung","Locale o uso"));
                     ui.text_edit_singleline(&mut auswahl.filter);
-                    if ui.button("Auswahl leeren").clicked(){ziele.clear();}
+                    if ui.button(sp.t("Auswahl leeren","Azzera selezione")).clicked(){ziele.clear();}
                 });
                 let suche=auswahl.filter.trim().to_lowercase();
                 ScrollArea::vertical().id_salt("ziele").max_height(180.).show(ui,|ui|{
                     for (j,a) in m.zones.iter().enumerate(){
                         let text=format!("{} · {} · {}",a.id,a.name,a.usage);
                         if j==z || !text.to_lowercase().contains(&suche){continue}
-                        if schutz.contains(&a.id){ui.weak(format!("{text} · geschützt"));continue;}
+                        if schutz.contains(&a.id){ui.weak(fachtext!(sp,"{text} · geschützt","{text} · protetto"));continue;}
                         let mut aktiv=ziele.contains(&a.id);
                         if ui.checkbox(&mut aktiv,text).changed(){
                             if aktiv {ziele.insert(a.id.clone());}else{ziele.remove(&a.id);}
                         }
                     }
                 });
-                if ui.add_enabled(!ziele.is_empty(),egui::Button::new(format!("Profil für {} Räume im Entwurf setzen",ziele.len()))).clicked(){
-                    match profil(c,z,ziele,schutz){Ok(())=>ziele.clear(),Err(e)=>*fehler=e}
+                if ui.add_enabled(!ziele.is_empty(),egui::Button::new(fachtext!(sp,"Profil für {} Räume im Entwurf setzen","Applica il profilo a {} locali nella bozza",ziele.len()))).clicked(){
+                    match profil(sp,c,z,ziele,schutz){Ok(())=>ziele.clear(),Err(e)=>*fehler=e}
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                ui.label("Schritte pro Stunde");
+                ui.label(sp.t("Schritte pro Stunde", "Passi all’ora"));
                 for n in [1, 2, 4, 8] {
                     ui.selectable_value(&mut c.energy_steps, n, n.to_string());
                 }
@@ -1162,40 +1573,59 @@ pub(super) fn formular(
             let gebunden = c.finish().is_some();
             let a = &mut c.optics;
             if !gebunden {
-                feld(ui, "Reflexion Wand", &mut a.wall, 0.005);
+                feld(
+                    ui,
+                    sp.t("Reflexion Wand", "Riflettanza parete"),
+                    &mut a.wall,
+                    0.005,
+                );
             }
-            feld(ui, "Tag im Jahr", &mut a.day, 1.);
+            feld(ui, sp.t("Tag im Jahr", "Giorno dell’anno"), &mut a.day, 1.);
             werte(
                 ui,
                 &mut [
-                    ("Ortszeit [h]", &mut a.hour),
-                    ("Himmel [lx]", &mut a.sky_lux),
-                    ("Sonne [lx]", &mut a.sun_lux),
-                    ("Transmission", &mut a.transmittance),
-                    ("Decke", &mut a.ceiling),
-                    ("Boden", &mut a.floor),
-                    ("Nutzebene [m]", &mut a.workplane),
+                    (sp.t("Ortszeit [h]", "Ora locale [h]"), &mut a.hour),
+                    (sp.t("Himmel [lx]", "Cielo [lx]"), &mut a.sky_lux),
+                    (sp.t("Sonne [lx]", "Sole [lx]"), &mut a.sun_lux),
+                    (sp.t("Transmission", "Trasmissione"), &mut a.transmittance),
+                    (sp.t("Decke", "Soffitto"), &mut a.ceiling),
+                    (sp.t("Boden", "Pavimento"), &mut a.floor),
+                    (
+                        sp.t("Nutzebene [m]", "Piano di lavoro [m]"),
+                        &mut a.workplane,
+                    ),
                 ],
             );
-            feld(ui, "Raster", &mut a.resolution, 1.);
-            feld(ui, "Reflexionen", &mut a.bounces, 1.);
-            feld(ui, "Strahlen", &mut a.rays, 1.);
+            feld(ui, sp.t("Raster", "Griglia"), &mut a.resolution, 1.);
+            feld(ui, sp.t("Reflexionen", "Riflessioni"), &mut a.bounces, 1.);
+            feld(ui, sp.t("Strahlen", "Raggi"), &mut a.rays, 1.);
             let u = c
                 .per_zone
                 .entry(c.model.zones[z].id.clone())
                 .or_insert_with(|| c.usage.clone());
-            feld(ui, "Verschattung [0–1]", &mut u.shade, 0.01);
+            feld(
+                ui,
+                sp.t("Verschattung [0–1]", "Ombreggiamento [0–1]"),
+                &mut u.shade,
+                0.01,
+            );
         }
         4 => {
-            ui.collapsing("Verbindungen zu Nachbarräumen und Fassade", |ui| {
-                wege(ui, c, z)
-            });
+            ui.collapsing(
+                sp.t(
+                    "Verbindungen zu Nachbarräumen und Fassade",
+                    "Collegamenti a locali adiacenti e facciata",
+                ),
+                |ui| wege(sp, ui, c, z),
+            );
             let gebunden = c.finish().is_some();
-            schall(ui, &mut c.sound, fehler, gebunden)
+            schall(sp, ui, &mut c.sound, fehler, gebunden)
         }
         5 | 7 => {
-            feuchte(ui, c, v == 7);
-            ui.collapsing("Detailschnitt", |ui| detail(ui, &mut c.detail));
+            feuchte(sp, ui, c, v == 7);
+            ui.collapsing(sp.t("Detailschnitt", "Sezione di dettaglio"), |ui| {
+                detail(sp, ui, &mut c.detail)
+            });
         }
         6 => {
             let a = bp::expertise::Assembly::from_case(c);
@@ -1203,32 +1633,41 @@ pub(super) fn formular(
                 || serde_json::json!({"klima":a.climate,"monat":a.month,"rippe":false}),
             );
             let mut monat = g["monat"].as_u64().unwrap_or(1);
-            feld(ui, "Monat 1–12", &mut monat, 1.);
+            feld(ui, sp.t("Monat 1–12", "Mese 1–12"), &mut monat, 1.);
             g["monat"] = monat.into();
             for (k, t) in [
-                ("ti", "Innen [°C]"),
-                ("te", "Außen [°C]"),
-                ("rh_i", "Innen [%]"),
-                ("rh_e", "Außen [%]"),
+                ("ti", sp.t("Innen [°C]", "Interno [°C]")),
+                ("te", sp.t("Außen [°C]", "Esterno [°C]")),
+                ("rh_i", sp.t("Innen [%]", "Interno [%]")),
+                ("rh_e", sp.t("Außen [%]", "Esterno [%]")),
             ] {
                 let mut n = g["klima"][k].as_f64().unwrap_or_default();
                 feld(ui, t, &mut n, 0.1);
                 g["klima"][k] = n.into();
             }
             let mut rippe = g["rippe"].as_bool().unwrap_or(false);
-            ui.checkbox(&mut rippe, "Rippenpfad");
+            ui.checkbox(&mut rippe, sp.t("Rippenpfad", "Percorso nervatura"));
             if !(1..=12).contains(&monat) {
-                ui.colored_label(crate::app::RED, "Monat von 1 bis 12 angeben.");
+                ui.colored_label(
+                    crate::app::RED,
+                    sp.t("Monat von 1 bis 12 angeben.", "Indicare un mese da 1 a 12."),
+                );
             }
             if rippe
                 && super::gutachten::aus(c, &d.stand.gutachten[i])
                     .is_ok_and(|f| f.assembly.fraction() == 0.)
             {
-                ui.colored_label(crate::app::RED, "Kein Rippenpfad im Aufbau.");
+                ui.colored_label(
+                    crate::app::RED,
+                    sp.t(
+                        "Kein Rippenpfad im Aufbau.",
+                        "Nessun percorso con nervature nella stratigrafia.",
+                    ),
+                );
             }
             g["rippe"] = rippe.into();
         }
-        10 => super::schnitt::formular(ui, c, &mut d.stand.fem[i], fehler),
+        10 => super::schnitt::formular(sp, ui, c, &mut d.stand.fem[i], fehler),
         11 => {
             if let Some((raum, objekt)) = anschluss::waehlen(ui, c, z, &mut d.stand.linie[i], linie,
                 &mut auswahl.grenze_2d, &d.planwerte, &mut d.stand.plan_psi[i]) {
@@ -1237,8 +1676,8 @@ pub(super) fn formular(
                 ui.ctx().request_repaint();
             }
         }
-        13 => d.stand.klima[i].formular(ui, fehler, s.project.site.lat, s.project.site.lon),
-        8 | 9 => klimahaus(ui, c, v, &mut d.vorlage, kennwert, fehler),
+        13 => d.stand.klima[i].formular(sp, ui, fehler, s.project.site.lat, s.project.site.lon),
+        8 | 9 => klimahaus(sp, ui, c, v, &mut d.vorlage, kennwert, fehler),
         _ => {}
     }
     if !fehler.is_empty() {
@@ -1246,19 +1685,28 @@ pub(super) fn formular(
     }
 }
 
-fn energietraeger(ui: &mut Ui, a: &mut bp::klimahaus::balance::Carrier) {
+fn energietraeger(sp: bp::model::Lang, ui: &mut Ui, a: &mut bp::klimahaus::balance::Carrier) {
     ui.text_edit_singleline(&mut a.name);
     werte(
         ui,
         &mut [
             (
-                "Primärenergie nicht erneuerbar",
+                sp.t(
+                    "Primärenergie nicht erneuerbar",
+                    "Energia primaria non rinnovabile",
+                ),
                 &mut a.primary_nonrenewable,
             ),
-            ("Erneuerbar", &mut a.primary_renewable),
+            (sp.t("Erneuerbar", "Rinnovabile"), &mut a.primary_renewable),
             ("CO₂ [kg/kWh]", &mut a.co2_kg_kwh),
-            ("Fossil vor Ort [kg/kWh]", &mut a.local_fossil_kg_kwh),
-            ("Preis [€/kWh]", &mut a.price_eur_kwh),
+            (
+                sp.t("Fossil vor Ort [kg/kWh]", "Fossile in loco [kg/kWh]"),
+                &mut a.local_fossil_kg_kwh,
+            ),
+            (
+                sp.t("Preis [€/kWh]", "Prezzo [€/kWh]"),
+                &mut a.price_eur_kwh,
+            ),
         ],
     );
 }
@@ -1272,14 +1720,15 @@ fn traeger() -> bp::klimahaus::balance::Carrier {
         price_eur_kwh: 0.,
     }
 }
-fn monate(ui: &mut Ui, titel: &str, reihe: &mut [f64; 12]) {
+fn monate(sp: bp::model::Lang, ui: &mut Ui, titel: &str, reihe: &mut [f64; 12]) {
     ui.collapsing(titel, |ui| {
         for (i, v) in reihe.iter_mut().enumerate() {
-            feld(ui, &format!("Monat {}", i + 1), v, 0.1);
+            feld(ui, &fachtext!(sp, "Monat {}", "Mese {}", i + 1), v, 0.1);
         }
     });
 }
 fn klimahaus(
+    sp: bp::model::Lang,
     ui: &mut Ui,
     c: &mut Case,
     v: usize,
@@ -1290,11 +1739,23 @@ fn klimahaus(
     use bp::klimahaus::balance::*;
     if v == 9 {
         let a = c.kh_static.get_or_insert_with(Default::default);
-        ui.checkbox(&mut a.north_confirmed, "Nordrichtung geprüft");
-        ui.checkbox(&mut a.surfaces_confirmed, "Bezugsflächen geprüft");
+        ui.checkbox(
+            &mut a.north_confirmed,
+            sp.t("Nordrichtung geprüft", "Nord verificato"),
+        );
+        ui.checkbox(
+            &mut a.surfaces_confirmed,
+            sp.t(
+                "Bezugsflächen geprüft",
+                "Superfici di riferimento verificate",
+            ),
+        );
         return;
     }
-    if ui.button("Bilanzdaten laden …").clicked() {
+    if ui
+        .button(sp.t("Bilanzdaten laden …", "Carica dati del bilancio …"))
+        .clicked()
+    {
         if let Some(pfad) = rfd::FileDialog::new()
             .add_filter("JSON", &["json"])
             .pick_file()
@@ -1311,7 +1772,11 @@ fn klimahaus(
             }
         }
     }
-    if c.kh.is_none() && ui.button("Monatsbilanz anlegen").clicked() {
+    if c.kh.is_none()
+        && ui
+            .button(sp.t("Monatsbilanz anlegen", "Crea bilancio mensile"))
+            .clicked()
+    {
         c.kh = Some(Input {
             version: 1,
             source: String::new(),
@@ -1335,13 +1800,16 @@ fn klimahaus(
         });
     }
     let Some(a) = &mut c.kh else { return };
-    ui.label("Quelle der Monatswerte · alle Nullwerte prüfen");
+    ui.label(sp.t(
+        "Quelle der Monatswerte · alle Nullwerte prüfen",
+        "Fonte dei valori mensili · verificare tutti gli zeri",
+    ));
     ui.text_edit_singleline(&mut a.source);
     ui.horizontal_wrapped(|ui| {
         for (name, t) in [
-            ("Wohnen", Use::Residential),
-            ("Nichtwohnen", Use::NonResidential),
-            ("Hotel", Use::Hotel),
+            (sp.t("Wohnen", "Residenziale"), Use::Residential),
+            (sp.t("Nichtwohnen", "Non residenziale"), Use::NonResidential),
+            (sp.t("Hotel", "Albergo"), Use::Hotel),
         ] {
             if ui
                 .selectable_label(
@@ -1357,37 +1825,80 @@ fn klimahaus(
     werte(
         ui,
         &mut [
-            ("Heizgradtage [Kd]", &mut a.heating_degree_days),
-            ("Referenz [Kd]", &mut a.reference_degree_days),
-            ("Bruttovolumen [m³]", &mut a.gross_volume_m3),
-            ("Verlustfläche [m²]", &mut a.loss_area_m2),
+            (
+                sp.t("Heizgradtage [Kd]", "Gradi giorno [Kd]"),
+                &mut a.heating_degree_days,
+            ),
+            (
+                sp.t("Referenz [Kd]", "Riferimento [Kd]"),
+                &mut a.reference_degree_days,
+            ),
+            (
+                sp.t("Bruttovolumen [m³]", "Volume lordo [m³]"),
+                &mut a.gross_volume_m3,
+            ),
+            (
+                sp.t("Verlustfläche [m²]", "Superficie disperdente [m²]"),
+                &mut a.loss_area_m2,
+            ),
         ],
     );
     let mut referenz = a.reference_heat_kwh_m2.is_some();
-    if ui.checkbox(&mut referenz, "Referenzbedarf").changed() {
+    if ui
+        .checkbox(
+            &mut referenz,
+            sp.t("Referenzbedarf", "Fabbisogno di riferimento"),
+        )
+        .changed()
+    {
         a.reference_heat_kwh_m2 = referenz.then_some(0.);
     }
     if let Some(w) = &mut a.reference_heat_kwh_m2 {
-        feld(ui, "Referenz [kWh/m²]", w, 0.1);
+        feld(
+            ui,
+            sp.t("Referenz [kWh/m²]", "Riferimento [kWh/m²]"),
+            w,
+            0.1,
+        );
     }
     for (name, r) in [
-        ("Warmwasser [kWh]", &mut a.hot_water_kwh),
-        ("Entfeuchtung [kWh]", &mut a.dehumidification_kwh),
-        ("Licht [kWh]", &mut a.lighting_kwh),
-        ("Hilfsenergie [kWh]", &mut a.auxiliary_kwh),
-        ("Solarthermie [kWh]", &mut a.solar_thermal_kwh),
+        (
+            sp.t("Warmwasser [kWh]", "Acqua calda [kWh]"),
+            &mut a.hot_water_kwh,
+        ),
+        (
+            sp.t("Entfeuchtung [kWh]", "Deumidificazione [kWh]"),
+            &mut a.dehumidification_kwh,
+        ),
+        (sp.t("Licht [kWh]", "Luce [kWh]"), &mut a.lighting_kwh),
+        (
+            sp.t("Hilfsenergie [kWh]", "Energia ausiliaria [kWh]"),
+            &mut a.auxiliary_kwh,
+        ),
+        (
+            sp.t("Solarthermie [kWh]", "Solare termico [kWh]"),
+            &mut a.solar_thermal_kwh,
+        ),
         ("PV [kWh]", &mut a.pv_kwh),
-        ("Eigenverbrauch max. [kWh]", &mut a.pv_self_use_limit_kwh),
+        (
+            sp.t("Eigenverbrauch max. [kWh]", "Autoconsumo max. [kWh]"),
+            &mut a.pv_self_use_limit_kwh,
+        ),
     ] {
-        monate(ui, name, r);
+        monate(sp, ui, name, r);
     }
-    ui.collapsing("Stromnetz", |ui| energietraeger(ui, &mut a.grid));
+    ui.collapsing(sp.t("Stromnetz", "Rete elettrica"), |ui| {
+        energietraeger(sp, ui, &mut a.grid)
+    });
     for (name, service) in [
-        ("Heizung", Service::Heating),
-        ("Kühlung", Service::Cooling),
-        ("Warmwasser", Service::HotWater),
+        (sp.t("Heizung", "Riscaldamento"), Service::Heating),
+        (sp.t("Kühlung", "Raffrescamento"), Service::Cooling),
+        (sp.t("Warmwasser", "Acqua calda"), Service::HotWater),
     ] {
-        if ui.button(format!("{name} ergänzen")).clicked() {
+        if ui
+            .button(fachtext!(sp, "{name} ergänzen", "Aggiungi {name}"))
+            .clicked()
+        {
             a.generators.push(Generator {
                 name: name.into(),
                 service,
@@ -1408,22 +1919,44 @@ fn klimahaus(
             werte(
                 ui,
                 &mut [
-                    ("Anteil", &mut g.share),
-                    ("Übergabe", &mut g.delivery),
-                    ("Verteilung", &mut g.distribution),
-                    ("Regelung", &mut g.regulation),
+                    (sp.t("Anteil", "Quota"), &mut g.share),
+                    (sp.t("Übergabe", "Emissione"), &mut g.delivery),
+                    (sp.t("Verteilung", "Distribuzione"), &mut g.distribution),
+                    (sp.t("Regelung", "Regolazione"), &mut g.regulation),
                 ],
             );
-            monate(ui, "Wirkungsgrad oder Leistungszahl", &mut g.efficiency);
-            monate(ui, "Speicherverluste [kWh]", &mut g.storage_loss_kwh);
+            monate(
+                sp,
+                ui,
+                sp.t(
+                    "Wirkungsgrad oder Leistungszahl",
+                    "Rendimento o coefficiente di prestazione",
+                ),
+                &mut g.efficiency,
+            );
+            monate(
+                sp,
+                ui,
+                sp.t("Speicherverluste [kWh]", "Perdite di accumulo [kWh]"),
+                &mut g.storage_loss_kwh,
+            );
             let mut eigen = g.fuel.is_some();
-            if ui.checkbox(&mut eigen, "Eigener Energieträger").changed() {
+            if ui
+                .checkbox(
+                    &mut eigen,
+                    sp.t("Eigener Energieträger", "Vettore energetico personalizzato"),
+                )
+                .changed()
+            {
                 g.fuel = eigen.then(traeger);
             }
             if let Some(f) = &mut g.fuel {
-                energietraeger(ui, f);
+                energietraeger(sp, ui, f);
             }
-            if ui.button("Erzeuger entfernen").clicked() {
+            if ui
+                .button(sp.t("Erzeuger entfernen", "Rimuovi generatore"))
+                .clicked()
+            {
                 weg = Some(i);
             }
         });
@@ -1432,14 +1965,20 @@ fn klimahaus(
         a.generators.remove(i);
     }
     let mut natur = a.nature.is_some();
-    if ui.checkbox(&mut natur, "KlimaHaus Nature").changed() {
+    if ui
+        .checkbox(&mut natur, sp.t("KlimaHaus Nature", "CasaClima Nature"))
+        .changed()
+    {
         a.nature = natur.then_some(Nature {
             icc: None,
             water_percent: None,
         });
     }
     if let Some(n) = &mut a.nature {
-        for (titel, v) in [("ICC", &mut n.icc), ("Wasser [%]", &mut n.water_percent)] {
+        for (titel, v) in [
+            ("ICC", &mut n.icc),
+            (sp.t("Wasser [%]", "Acqua [%]"), &mut n.water_percent),
+        ] {
             let mut belegt = v.is_some();
             if ui.checkbox(&mut belegt, titel).changed() {
                 *v = belegt.then_some(0.);
@@ -1450,7 +1989,10 @@ fn klimahaus(
         }
     }
     let mut kosten = a.economy.is_some();
-    if ui.checkbox(&mut kosten, "Wirtschaftlichkeit").changed() {
+    if ui
+        .checkbox(&mut kosten, sp.t("Wirtschaftlichkeit", "Analisi economica"))
+        .changed()
+    {
         a.economy = kosten.then_some(Economy {
             investment_eur: 0.,
             grant_eur: 0.,
@@ -1467,29 +2009,49 @@ fn klimahaus(
         werte(
             ui,
             &mut [
-                ("Investition [€]", &mut k.investment_eur),
-                ("Förderung [€]", &mut k.grant_eur),
-                ("Wartung [€/a]", &mut k.yearly_maintenance_eur),
-                ("Bestand Energie [€/a]", &mut k.baseline_energy_eur),
-                ("Bestand Wartung [€/a]", &mut k.baseline_maintenance_eur),
-                ("Diskontsatz", &mut k.discount),
-                ("Preissteigerung", &mut k.escalation),
+                (
+                    sp.t("Investition [€]", "Investimento [€]"),
+                    &mut k.investment_eur,
+                ),
+                (sp.t("Förderung [€]", "Incentivo [€]"), &mut k.grant_eur),
+                (
+                    sp.t("Wartung [€/a]", "Manutenzione [€/a]"),
+                    &mut k.yearly_maintenance_eur,
+                ),
+                (
+                    sp.t("Bestand Energie [€/a]", "Energia esistente [€/a]"),
+                    &mut k.baseline_energy_eur,
+                ),
+                (
+                    sp.t("Bestand Wartung [€/a]", "Manutenzione esistente [€/a]"),
+                    &mut k.baseline_maintenance_eur,
+                ),
+                (
+                    sp.t("Diskontsatz", "Tasso di attualizzazione"),
+                    &mut k.discount,
+                ),
+                (sp.t("Preissteigerung", "Aumento prezzi"), &mut k.escalation),
             ],
         );
-        feld(ui, "Jahre", &mut k.years, 1.);
+        feld(ui, sp.t("Jahre", "Anni"), &mut k.years, 1.);
         k.years = k.years.clamp(1, 100);
         k.replacements_eur.resize(k.years, 0.);
         for (i, v) in k.replacements_eur.iter_mut().enumerate() {
-            feld(ui, &format!("Ersatz Jahr {} [€]", i + 1), v, 1.);
+            feld(
+                ui,
+                &fachtext!(sp, "Ersatz Jahr {} [€]", "Sostituzione anno {} [€]", i + 1),
+                v,
+                1.,
+            );
         }
     }
 }
 
-fn umgebung(ui: &mut Ui, c: &mut Case) {
-    ui.label("Zusätzliche vertikale Hindernisse in Modellkoordinaten, x nach rechts und y nach oben. Der Stundenlauf prüft den Direktanteil an 16 Punkten pro Fenster. Der Lichtlauf prüft einzelne Strahlen. Die pauschale Verschattung muss dabei null sein.");
+fn umgebung(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case) {
+    ui.label(sp.t("Zusätzliche vertikale Hindernisse in Modellkoordinaten, x nach rechts und y nach oben. Der Stundenlauf prüft den Direktanteil an 16 Punkten pro Fenster. Der Lichtlauf prüft einzelne Strahlen. Die pauschale Verschattung muss dabei null sein.","Ostacoli verticali aggiuntivi nelle coordinate del modello, x a destra e y verso l’alto. La simulazione oraria controlla la quota diretta in 16 punti per finestra. Per la luce si verificano i singoli raggi. Impostare a zero l’ombreggiamento forfettario."));
     ui.checkbox(
         &mut c.scene.geometric,
-        "Geometrische Verschattung im Stundenlauf und zusätzliche Hindernisse im Lichtlauf",
+        sp.t("Geometrische Verschattung im Stundenlauf und zusätzliche Hindernisse im Lichtlauf","Ombreggiamento geometrico nella simulazione oraria e ostacoli aggiuntivi nel calcolo della luce"),
     );
     if !c.scene.geometric {
         return;
@@ -1497,16 +2059,32 @@ fn umgebung(ui: &mut Ui, c: &mut Case) {
     let mut weg = None;
     for (i, s) in c.scene.screens.iter_mut().enumerate() {
         ui.push_id(i, |ui| {
-            ui.strong(format!("Schirm {}", i + 1));
-            ui.label("Objekt und Quelle");
+            ui.strong(fachtext!(sp, "Schirm {}", "Schermo {}", i + 1));
+            ui.label(sp.t("Objekt und Quelle", "Oggetto e fonte"));
             ui.text_edit_singleline(&mut s.source);
-            for (p, n) in [(&mut s.a, "Start"), (&mut s.b, "Ende")] {
+            for (p, n) in [
+                (&mut s.a, sp.t("Start", "Inizio")),
+                (&mut s.b, sp.t("Ende", "Fine")),
+            ] {
                 feld(ui, &format!("{n} x [m]"), &mut p[0], 0.01);
                 feld(ui, &format!("{n} y [m]"), &mut p[1], 0.01);
             }
-            feld(ui, "Unterkante [m]", &mut s.bottom, 0.01);
-            feld(ui, "Oberkante [m]", &mut s.top, 0.01);
-            if ui.button("Schirm entfernen").clicked() {
+            feld(
+                ui,
+                sp.t("Unterkante [m]", "Bordo inferiore [m]"),
+                &mut s.bottom,
+                0.01,
+            );
+            feld(
+                ui,
+                sp.t("Oberkante [m]", "Bordo superiore [m]"),
+                &mut s.top,
+                0.01,
+            );
+            if ui
+                .button(sp.t("Schirm entfernen", "Rimuovi schermo"))
+                .clicked()
+            {
                 weg = Some(i);
             }
         });
@@ -1514,16 +2092,25 @@ fn umgebung(ui: &mut Ui, c: &mut Case) {
     if let Some(i) = weg {
         c.scene.screens.remove(i);
     }
-    if ui.button("Schirm ergänzen").clicked() {
+    if ui
+        .button(sp.t("Schirm ergänzen", "Aggiungi schermo"))
+        .clicked()
+    {
         c.scene.screens.push(Default::default());
     }
 }
-fn beleuchtung(ui: &mut Ui, c: &mut Case, z: usize) {
+fn beleuchtung(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, z: usize) {
     let zone = &c.model.zones[z];
     let key = zone.id.clone();
-    ui.label("Direktes Licht nach unten strahlender Lambert-Leuchten. Proportionale Dimmung auf den Mittelwert der Nutzebene. Position relativ zu Raumrechteck und Raumhöhe.");
+    ui.label(sp.t("Direktes Licht nach unten strahlender Lambert-Leuchten. Proportionale Dimmung auf den Mittelwert der Nutzebene. Position relativ zu Raumrechteck und Raumhöhe.","Luce diretta da apparecchi lambertiani rivolti verso il basso. Regolazione proporzionale sul valore medio del piano di lavoro. Posizione relativa al rettangolo e all’altezza del locale."));
     let mut an = c.scene.lighting.contains_key(&key);
-    if ui.checkbox(&mut an, "Leuchten berücksichtigen").changed() {
+    if ui
+        .checkbox(
+            &mut an,
+            sp.t("Leuchten berücksichtigen", "Considera gli apparecchi"),
+        )
+        .changed()
+    {
         if an {
             c.scene.lighting.entry(key.clone()).or_default();
         } else {
@@ -1534,24 +2121,51 @@ fn beleuchtung(ui: &mut Ui, c: &mut Case, z: usize) {
         return;
     };
     let mut regel = set.target_lux.is_some();
-    if ui.checkbox(&mut regel, "Nach Tageslicht dimmen").changed() {
+    if ui
+        .checkbox(
+            &mut regel,
+            sp.t(
+                "Nach Tageslicht dimmen",
+                "Regola in base alla luce naturale",
+            ),
+        )
+        .changed()
+    {
         set.target_lux = regel.then_some(0.);
     }
     if let Some(x) = &mut set.target_lux {
-        feld(ui, "Sollwert [lx]", x, 1.);
+        feld(ui, sp.t("Sollwert [lx]", "Obiettivo [lx]"), x, 1.);
     }
     let mut weg = None;
     for (i, l) in set.lamps.iter_mut().enumerate() {
         ui.push_id(i, |ui| {
-            ui.label(format!("Leuchte {} · Typ und Quelle", i + 1));
+            ui.label(fachtext!(
+                sp,
+                "Leuchte {} · Typ und Quelle",
+                "Apparecchio {} · tipo e fonte",
+                i + 1
+            ));
             ui.text_edit_singleline(&mut l.source);
             for (v, t) in l.position.iter_mut().zip(["x", "y", "z"]) {
                 feld(ui, &format!("{t} [0–1]"), v, 0.01);
             }
-            feld(ui, "Lichtstrom [lm]", &mut l.lm, 10.);
-            feld(ui, "Leistung [W]", &mut l.watts, 0.1);
-            feld(ui, "Wartungsfaktor", &mut l.maintenance, 0.01);
-            if ui.button("Leuchte entfernen").clicked() {
+            feld(
+                ui,
+                sp.t("Lichtstrom [lm]", "Flusso luminoso [lm]"),
+                &mut l.lm,
+                10.,
+            );
+            feld(ui, sp.t("Leistung [W]", "Potenza [W]"), &mut l.watts, 0.1);
+            feld(
+                ui,
+                sp.t("Wartungsfaktor", "Fattore di manutenzione"),
+                &mut l.maintenance,
+                0.01,
+            );
+            if ui
+                .button(sp.t("Leuchte entfernen", "Rimuovi apparecchio"))
+                .clicked()
+            {
                 weg = Some(i);
             }
         });
@@ -1559,11 +2173,14 @@ fn beleuchtung(ui: &mut Ui, c: &mut Case, z: usize) {
     if let Some(i) = weg {
         set.lamps.remove(i);
     }
-    if ui.button("Leuchte ergänzen").clicked() {
+    if ui
+        .button(sp.t("Leuchte ergänzen", "Aggiungi apparecchio"))
+        .clicked()
+    {
         set.lamps.push(Default::default());
     }
 }
-fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
+fn wege(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, z: usize) {
     let labels = c.model.deck_labels();
     let rooms = &c.model.zones;
     let receiver = &rooms[z].id;
@@ -1571,11 +2188,11 @@ fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
         rooms
             .iter()
             .find(|r| r.id == id)
-            .map_or("Neu zuordnen", |r| r.name.as_str())
+            .map_or(sp.t("Neu zuordnen", "Riassegna"), |r| r.name.as_str())
     };
-    ui.collapsing("Flanken und Umwege für einzelne Raumpaare", |ui| {
-        ui.label("Einzeln gemessene oder berechnete Pegeldifferenz D = L₁ − L₂ je Weg. Nur unabhängige Beiträge eingeben, ohne Direktweg und ohne pauschale Flanken. Fehlende Oktaven bleiben offen.");
-        if ui.button("Indirekten Weg hinzufügen").clicked() {
+    ui.collapsing(sp.t("Flanken und Umwege für einzelne Raumpaare","Percorsi laterali e indiretti per coppie di locali"), |ui| {
+        ui.label(sp.t("Einzeln gemessene oder berechnete Pegeldifferenz D = L₁ − L₂ je Weg. Nur unabhängige Beiträge eingeben, ohne Direktweg und ohne pauschale Flanken. Fehlende Oktaven bleiben offen.","Differenza di livello D = L₁ − L₂ misurata o calcolata per percorso. Inserire solo contributi indipendenti, senza percorso diretto né correzioni laterali forfettarie. Le ottave mancanti restano aperte."));
+        if ui.button(sp.t("Indirekten Weg hinzufügen","Aggiungi percorso indiretto")).clicked() {
             c.bypasses.push(bp::engine::acoustic::Bypass { receiver:receiver.clone(), ..Default::default() });
         }
         let mut remove = None;
@@ -1583,20 +2200,20 @@ fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
             if &q.receiver!=receiver && rooms.iter().any(|r|r.id==q.receiver) {continue}
             ui.push_id(i,|ui|{
                 ui.separator();
-                ui.label("Empfangsraum");
+                ui.label(sp.t("Empfangsraum","Locale ricevente"));
                 ComboBox::from_id_salt("receiver").selected_text(room_name(&q.receiver)).show_ui(ui,|ui|{
                     for r in rooms {ui.selectable_value(&mut q.receiver,r.id.clone(),&r.name);}
                 });
-                ui.label("Quelle des Schalls");
-                ComboBox::from_id_salt("sender").selected_text(q.sender.as_deref().map_or("Außen",room_name)).show_ui(ui,|ui|{
-                    ui.selectable_value(&mut q.sender,None,"Außen");
+                ui.label(sp.t("Quelle des Schalls","Sorgente sonora"));
+                ComboBox::from_id_salt("sender").selected_text(q.sender.as_deref().map_or(sp.t("Außen","Esterno"),room_name)).show_ui(ui,|ui|{
+                    ui.selectable_value(&mut q.sender,None,sp.t("Außen","Esterno"));
                     for r in rooms.iter().filter(|r|r.id!=q.receiver) {
                         ui.selectable_value(&mut q.sender,Some(r.id.clone()),&r.name);
                     }
                 });
-                ui.label("Weg und beteiligte Bauteile");
+                ui.label(sp.t("Weg und beteiligte Bauteile","Percorso ed elementi interessati"));
                 ui.text_edit_singleline(&mut q.route);
-                ui.label("Datenquelle und Ausgabe");
+                ui.label(sp.t("Datenquelle und Ausgabe","Fonte dei dati ed edizione"));
                 ui.text_edit_singleline(&mut q.source);
                 for (hz,band) in BANDS.iter().zip(&mut q.difference_db) {
                     ui.horizontal(|ui|{
@@ -1605,7 +2222,7 @@ fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
                         if let Some(v)=band {feld(ui,"D [dB]",v,0.1);}
                     });
                 }
-                if ui.button("Weg entfernen").clicked(){remove=Some(i);}
+                if ui.button(sp.t("Weg entfernen","Rimuovi percorso")).clicked(){remove=Some(i);}
             });
         }
         if let Some(i)=remove{c.bypasses.remove(i);}
@@ -1623,15 +2240,15 @@ fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
             continue;
         }
         let typ = if q.vertical {
-            "Decke"
+            sp.t("Decke", "Soffitto")
         } else {
-            "Wand oder Öffnung"
+            sp.t("Wand oder Öffnung", "Parete o apertura")
         };
         let name = q
             .sender
             .as_ref()
             .and_then(|id| c.model.zones.iter().find(|r| &r.id == id))
-            .map_or("Außen", |z| z.name.as_str());
+            .map_or(sp.t("Außen", "Esterno"), |z| z.name.as_str());
         ui.push_id(&q.key, |ui| {
             ui.label(format!(
                 "{typ} · {} · {name}",
@@ -1639,12 +2256,23 @@ fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
             ))
             .on_hover_text(&q.key);
             if c.parts.get(&q.key).is_some_and(|s| s.part.r_db.is_some()) {
-                ui.label(format!("Bauteilbibliothek · {}", q.source));
+                ui.label(fachtext!(
+                    sp,
+                    "Bauteilbibliothek · {}",
+                    "Libreria componenti · {}",
+                    q.source
+                ));
                 return;
             }
             let mut eigen = c.sound_paths.contains_key(&q.key);
             if ui
-                .checkbox(&mut eigen, "Eigenes Schalldämmmaß je Oktave")
+                .checkbox(
+                    &mut eigen,
+                    sp.t(
+                        "Eigenes Schalldämmmaß je Oktave",
+                        "Potere fonoisolante personalizzato per ottava",
+                    ),
+                )
                 .changed()
             {
                 if eigen {
@@ -1654,13 +2282,18 @@ fn wege(ui: &mut Ui, c: &mut Case, z: usize) {
                 }
             }
             if let Some(v) = c.sound_paths.get_mut(&q.key) {
-                ui.label("Quelle und Ausgabe");
+                ui.label(sp.t("Quelle und Ausgabe", "Fonte ed edizione"));
                 ui.text_edit_singleline(&mut v.source);
                 for (hz, r) in BANDS.iter().zip(&mut v.r_db) {
-                    feld(ui, &format!("R bei {hz} Hz [dB]"), r, 0.1);
+                    feld(
+                        ui,
+                        &fachtext!(sp, "R bei {hz} Hz [dB]", "R a {hz} Hz [dB]"),
+                        r,
+                        0.1,
+                    );
                 }
             } else if q.r_db.is_none() {
-                ui.label("Spektrum offen");
+                ui.label(sp.t("Spektrum offen", "Spettro da verificare"));
             }
         });
     }

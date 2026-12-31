@@ -25,7 +25,7 @@ pub(super) struct Vergleich {
     alle: bool,
     seite: usize,
 }
-fn lokal(file: &Path, ext: &str) -> R<String> {
+fn lokal(l: Lang, file: &Path, ext: &str) -> R<String> {
     let s = file.to_string_lossy();
     if !file.is_absolute()
         || s.starts_with(r"\\")
@@ -37,7 +37,11 @@ fn lokal(file: &Path, ext: &str) -> R<String> {
             .is_some_and(|x| x.eq_ignore_ascii_case(ext))
         || !file.is_file()
     {
-        return Err(format!("Lokale Datei mit Endung .{ext} wählen."));
+        return Err(fachtext!(
+            l,
+            "Lokale Datei mit Endung .{ext} wählen.",
+            "Selezionare un file locale con estensione .{ext}."
+        ));
     }
     let bytes = bp::store::read(file, 64).map_err(|e| e.to_string())?;
     Ok(bp::store::hash(&bytes))
@@ -58,12 +62,15 @@ fn pruefen(
             .into());
     };
     let kontrollieren = || -> R<(Option<String>, String, String)> {
-        if super::fenster::vorlagenschluessel(Some(vorlage))?.1 != t.sha256 {
-            return Err("Vorlage geändert.".into());
+        if super::fenster::vorlage_mit_sprache(l, Some(vorlage))?.1 != t.sha256 {
+            return Err(l.t("Vorlage geändert.", "Modello modificato.").into());
         }
-        let a = original.as_deref().map(|p| lokal(p, "xlsm")).transpose()?;
-        let b = lokal(export, "xlsx")?;
-        let c = lokal(rueck, "xlsm")?;
+        let a = original
+            .as_deref()
+            .map(|p| lokal(l, p, "xlsm"))
+            .transpose()?;
+        let b = lokal(l, export, "xlsx")?;
+        let c = lokal(l, rueck, "xlsm")?;
         if a.as_ref() == Some(&t.sha256) || c == t.sha256 {
             return Err(l
                 .t(
@@ -314,7 +321,7 @@ pub(super) fn probe(t: &kh::Template, vorlage: &Path) -> R<()> {
     }
     let ziel = dir.join("Test");
     let quelle = [None, Some(x.clone()), Some(r.clone())];
-    if lokal(&x, "xlsm").is_ok()
+    if lokal(Lang::De, &x, "xlsm").is_ok()
         || pruefen(t, vorlage, &quelle, Lang::De, Some(ziel.clone())).is_ok()
         || ziel.exists()
     {

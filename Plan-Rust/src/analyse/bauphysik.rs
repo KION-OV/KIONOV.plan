@@ -1,4 +1,15 @@
 //! Read-only projection of a committed Plan revision. No cached results.
+// Both formats use identical values and units. Keep named arguments
+// visible to the compiler, including implicit captures.
+macro_rules! fachtext {
+    ($lang:expr, $de:literal, $it:literal $(, $($args:tt)*)?) => {
+        if $lang == bp::model::Lang::It {
+            format!($it $(, $($args)*)?)
+        } else {
+            format!($de $(, $($args)*)?)
+        }
+    };
+}
 use super::*;
 mod auswertung;
 mod bauteil;

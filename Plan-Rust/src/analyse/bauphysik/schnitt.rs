@@ -74,9 +74,14 @@ impl Eingabe {
             leitwert: None,
         }
     }
-    pub fn berechnen(&self, stop: &Cancel) -> Result<Value, String> {
+    pub fn berechnen(&self, sp: bp::model::Lang, stop: &Cancel) -> Result<Value, String> {
         if self.bezug.trim().is_empty() {
-            return Err("Objekt und Maßbezug des Schnitts ergänzen.".into());
+            return Err(sp
+                .t(
+                    "Objekt und Maßbezug des Schnitts ergänzen.",
+                    "Completare oggetto e dimensioni di riferimento della sezione.",
+                )
+                .into());
         }
         let (vergleich, feld) = self
             .schnitt
@@ -101,9 +106,21 @@ fn punkt(ui: &mut Ui, name: &str, a: &mut Point) {
         }
     });
 }
-pub(super) fn formular(ui: &mut Ui, c: &Case, wert: &mut Option<Value>, fehler: &mut String) {
-    ui.label("Freier 2D-Schnitt. Der Startaufbau übernimmt nur die durchgehenden Schichten. Rippen und Anschlüsse geometrisch ergänzen.");
-    if ui.button("Aus Referenzaufbau ableiten").clicked() {
+pub(super) fn formular(
+    sp: bp::model::Lang,
+    ui: &mut Ui,
+    c: &Case,
+    wert: &mut Option<Value>,
+    fehler: &mut String,
+) {
+    ui.label(sp.t("Freier 2D-Schnitt. Der Startaufbau übernimmt nur die durchgehenden Schichten. Rippen und Anschlüsse geometrisch ergänzen.","Sezione 2D libera. La stratigrafia iniziale include solo gli strati continui. Aggiungere nervature e nodi nella geometria."));
+    if ui
+        .button(sp.t(
+            "Aus Referenzaufbau ableiten",
+            "Deriva dalla stratigrafia di riferimento",
+        ))
+        .clicked()
+    {
         *wert = serde_json::to_value(Eingabe::aus(c)).ok();
     }
     let Some(wert) = wert else { return };
@@ -115,15 +132,21 @@ pub(super) fn formular(ui: &mut Ui, c: &Case, wert: &mut Option<Value>, fehler: 
         }
     };
     let s = &mut eingabe.schnitt;
-    ui.label("Kennung des Anschlusses und Maßbezug");
+    ui.label(sp.t(
+        "Kennung des Anschlusses und Maßbezug",
+        "Identificativo del nodo e riferimento dimensionale",
+    ));
     ui.text_edit_singleline(&mut eingabe.bezug);
     ui.horizontal_wrapped(|ui| {
-        ui.label("Innen");
+        ui.label(sp.t("Innen", "Interno"));
         ui.add(DragValue::new(&mut s.inside_c).suffix(" °C").speed(0.1));
-        ui.label("Außen");
+        ui.label(sp.t("Außen", "Esterno"));
         ui.add(DragValue::new(&mut s.outside_c).suffix(" °C").speed(0.1));
         let mut boden = s.soil_c.is_some();
-        if ui.checkbox(&mut boden, "Erdreich").changed() {
+        if ui
+            .checkbox(&mut boden, sp.t("Erdreich", "Terreno"))
+            .changed()
+        {
             s.soil_c = boden.then_some(c.usage.ground);
         }
         if let Some(t) = &mut s.soil_c {
@@ -131,13 +154,13 @@ pub(super) fn formular(ui: &mut Ui, c: &Case, wert: &mut Option<Value>, fehler: 
         }
     });
     ui.horizontal_wrapped(|ui| {
-        ui.label("Netzweite");
+        ui.label(sp.t("Netzweite", "Passo della mesh"));
         ui.add(
             DragValue::new(&mut eingabe.schritt)
                 .speed(0.001)
                 .suffix(" m"),
         );
-        ui.label("Verfeinerung bis");
+        ui.label(sp.t("Verfeinerung bis", "Raffinamento fino a"));
         for i in [2, 4, 8] {
             ui.selectable_value(&mut eingabe.teilung, i, format!("×{i}"));
         }
@@ -152,35 +175,50 @@ pub(super) fn formular(ui: &mut Ui, c: &Case, wert: &mut Option<Value>, fehler: 
     let mut weg = None;
     for (i, r) in s.regions.iter_mut().enumerate() {
         ui.push_id(("gebiet", i), |ui| {
-            ui.collapsing(format!("Gebiet {} · {}", i + 1, r.id), |ui| {
-                ui.text_edit_singleline(&mut r.id);
-                punkt(ui, "A", &mut r.a);
-                punkt(ui, "B", &mut r.b);
-                ui.add(DragValue::new(&mut r.lambda).speed(0.001).suffix(" W/(mK)"));
-                let mut diagonal = r.below.is_some();
-                if ui
-                    .checkbox(&mut diagonal, "Zweites Material unter der Diagonale")
-                    .changed()
-                {
-                    r.below = diagonal.then(|| Material {
-                        id: String::new(),
-                        lambda: r.lambda,
-                    });
-                }
-                if let Some(m) = &mut r.below {
-                    ui.text_edit_singleline(&mut m.id);
-                    ui.add(DragValue::new(&mut m.lambda).speed(0.001).suffix(" W/(mK)"));
-                }
-                if ui.button("Gebiet löschen").clicked() {
-                    weg = Some(i);
-                }
-            })
+            ui.collapsing(
+                fachtext!(sp, "Gebiet {} · {}", "Regione {} · {}", i + 1, r.id),
+                |ui| {
+                    ui.text_edit_singleline(&mut r.id);
+                    punkt(ui, "A", &mut r.a);
+                    punkt(ui, "B", &mut r.b);
+                    ui.add(DragValue::new(&mut r.lambda).speed(0.001).suffix(" W/(mK)"));
+                    let mut diagonal = r.below.is_some();
+                    if ui
+                        .checkbox(
+                            &mut diagonal,
+                            sp.t(
+                                "Zweites Material unter der Diagonale",
+                                "Secondo materiale sotto la diagonale",
+                            ),
+                        )
+                        .changed()
+                    {
+                        r.below = diagonal.then(|| Material {
+                            id: String::new(),
+                            lambda: r.lambda,
+                        });
+                    }
+                    if let Some(m) = &mut r.below {
+                        ui.text_edit_singleline(&mut m.id);
+                        ui.add(DragValue::new(&mut m.lambda).speed(0.001).suffix(" W/(mK)"));
+                    }
+                    if ui
+                        .button(sp.t("Gebiet löschen", "Elimina regione"))
+                        .clicked()
+                    {
+                        weg = Some(i);
+                    }
+                },
+            )
         });
     }
     if let Some(i) = weg {
         s.regions.remove(i);
     }
-    if ui.button("Gebiet ergänzen").clicked() {
+    if ui
+        .button(sp.t("Gebiet ergänzen", "Aggiungi regione"))
+        .clicked()
+    {
         s.regions.push(Region {
             id: String::new(),
             a: [0.; 2],
@@ -192,21 +230,21 @@ pub(super) fn formular(ui: &mut Ui, c: &Case, wert: &mut Option<Value>, fehler: 
     let mut weg = None;
     for (i, r) in s.edges.iter_mut().enumerate() {
         ui.push_id(("rand", i), |ui| {
-            ui.collapsing(format!("Rand {}", i + 1), |ui| {
+            ui.collapsing(fachtext!(sp, "Rand {}", "Bordo {}", i + 1), |ui| {
                 punkt(ui, "A", &mut r.a);
                 punkt(ui, "B", &mut r.b);
                 ui.horizontal_wrapped(|ui| {
                     for (k, v) in [
-                        ("Innen", Side::Inside),
-                        ("Außen", Side::Outside),
-                        ("Erdreich", Side::Soil),
-                        ("Adiabatisch", Side::Adiabatic),
+                        (sp.t("Innen", "Interno"), Side::Inside),
+                        (sp.t("Außen", "Esterno"), Side::Outside),
+                        (sp.t("Erdreich", "Terreno"), Side::Soil),
+                        (sp.t("Adiabatisch", "Adiabatico"), Side::Adiabatic),
                     ] {
                         ui.selectable_value(&mut r.side, v, k);
                     }
                 });
                 ui.add(DragValue::new(&mut r.r).speed(0.001).suffix(" m²K/W"));
-                if ui.button("Rand löschen").clicked() {
+                if ui.button(sp.t("Rand löschen", "Elimina bordo")).clicked() {
                     weg = Some(i);
                 }
             })
@@ -215,7 +253,7 @@ pub(super) fn formular(ui: &mut Ui, c: &Case, wert: &mut Option<Value>, fehler: 
     if let Some(i) = weg {
         s.edges.remove(i);
     }
-    if ui.button("Rand ergänzen").clicked() {
+    if ui.button(sp.t("Rand ergänzen", "Aggiungi bordo")).clicked() {
         s.edges.push(Boundary {
             a: [0.; 2],
             b: [0.; 2],
@@ -226,32 +264,50 @@ pub(super) fn formular(ui: &mut Ui, c: &Case, wert: &mut Option<Value>, fehler: 
     *wert = json!(eingabe);
 }
 
-pub(super) fn ausgabe(ui: &mut Ui, x: &Value) {
+pub(super) fn ausgabe(sp: bp::model::Lang, ui: &mut Ui, x: &Value) {
     let vergleich = &x["vergleich"];
     let fein = &vergleich["fine"];
     ui.strong(x["bezug"].as_str().unwrap_or_default());
-    ui.label(format!(
+    ui.label(fachtext!(
+        sp,
         "{} Elemente · {} Knoten · Rest {}",
-        fein["elements"], fein["nodes"], fein["residual"]
+        "{} elementi · {} nodi · residuo {}",
+        fein["elements"],
+        fein["nodes"],
+        fein["residual"]
     ));
-    ui.label(format!(
+    ui.label(fachtext!(
+        sp,
         "Oberfläche {} °C · fRsi {} · Änderung {} K",
-        fein["surface"]["c"], fein["surface"]["factor"], vergleich["surface_delta_k"]
+        "Superficie {} °C · fRsi {} · variazione {} K",
+        fein["surface"]["c"],
+        fein["surface"]["factor"],
+        vergleich["surface_delta_k"]
     ));
     if let Some(q) = fein["flux"].as_object() {
-        ui.label(format!(
+        ui.label(fachtext!(
+            sp,
             "L₂D {} W/(mK) · Bilanzrest {} W/m",
-            q["l2d_w_mk"], q["imbalance"]
+            "L₂D {} W/(mK) · residuo del bilancio {} W/m",
+            q["l2d_w_mk"],
+            q["imbalance"]
         ));
     }
     if vergleich["converged"] != true {
         ui.colored_label(
             crate::app::RED,
-            "Netzvergleich offen. Netzweite und Randbedingungen prüfen.",
+            sp.t(
+                "Netzvergleich offen. Netzweite und Randbedingungen prüfen.",
+                "Confronto delle mesh in sospeso. Verificare passo e condizioni al contorno.",
+            ),
         );
     }
     if let Some(psi) = x["psi"].as_f64() {
-        ui.label(format!("ψ {psi:.5} W/(mK) · keine automatische Übernahme"));
+        ui.label(fachtext!(
+            sp,
+            "ψ {psi:.5} W/(mK) · keine automatische Übernahme",
+            "ψ {psi:.5} W/(mK) · nessuna assegnazione automatica"
+        ));
     }
     let (Some(xs), Some(ys), Some(cs)) = (x["x"].as_array(), x["y"].as_array(), x["c"].as_array())
     else {
@@ -294,8 +350,10 @@ pub(super) fn ausgabe(ui: &mut Ui, x: &Value) {
             let mittel = (t(n) + t(n + 1) + t(n + nx) + t(n + nx + 1)) / 4.;
             mesh.add_colored_rect(z, super::ergebnis::farbe(mittel, a, b));
             if response.hover_pos().is_some_and(|p| z.contains(p)) {
-                probe = Some(format!(
+                probe = Some(fachtext!(
+                    sp,
                     "Zellmittel {mittel:.3} °C · x {:.3} m · y {:.3} m",
+                    "Media della cella {mittel:.3} °C · x {:.3} m · y {:.3} m",
                     0.5 * (xx(i) + xx(i + 1)),
                     0.5 * (yy(j) + yy(j + 1))
                 ));
@@ -303,5 +361,11 @@ pub(super) fn ausgabe(ui: &mut Ui, x: &Value) {
         }
     }
     ui.painter().add(egui::Shape::mesh(mesh));
-    ui.label(probe.unwrap_or_else(|| "Für eine Temperaturprobe über das Feld fahren.".into()));
+    ui.label(probe.unwrap_or_else(|| {
+        sp.t(
+            "Für eine Temperaturprobe über das Feld fahren.",
+            "Passare sul campo per leggere la temperatura.",
+        )
+        .into()
+    }));
 }
