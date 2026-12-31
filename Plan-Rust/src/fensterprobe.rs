@@ -327,7 +327,7 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
         zonenbild::einzeln(p, 0);
     } else if cae {
         // Diese drei Einzelaufnahmen setzen die jeweils vorige Auswahl voraus.
-        if matches!(index, 1 | 9 | 11) { cae::screen(p, index - 1, width); }
+        if matches!(index, 1 | 9 | 11 | 16) { cae::screen(p, index - 1, width); }
         cae::vorbereiten(p, c, index, width);
         if index == 12 { cae::fachort_laden(p, c); }
     }
@@ -672,6 +672,10 @@ impl Plan {
             }
             if r.cae && r.index==0 && std::env::args_os().any(|a|a=="--cae-fenster"){
                 if cae::fenster(self,c,r.frames,&r.dir){return true}
+            }
+            if r.skizze && matches!(name, "Start-Zimmer" | "Start-Gebaeude") && !self.startbild_bereit() {
+                r.frames = 0;
+                return true;
             }
             if r.frames > if r.index >= bedienbild::START || r.skizze || r.zonen { 24 } else { 5 }
                 && (!matches!(r.index,147..=159|184..=196) || self.studio.settled())

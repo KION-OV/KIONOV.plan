@@ -284,6 +284,27 @@ impl Editor {
         true
     }
 
+    /// Der Sprung folgt derselben bestätigten Schachtöffnung wie die
+    /// Flächenbilanz. Eine offene Eingabe hat Vorrang vor dem Raumwechsel.
+    pub(crate) fn schachtgeschoss(&mut self, id: u32, oben: bool) -> bool {
+        let Some(ziel) = self
+            .model
+            .schaechte
+            .iter()
+            .find(|a| a.schacht == id && a.raum == self.choice)
+            .and_then(|a| if oben { a.oben } else { a.unten })
+        else {
+            return false;
+        };
+        if !self.waehle_zone(ziel) {
+            return false;
+        }
+        self.fachansicht
+            .karte
+            .wiederherstellen(&Kartenlage::Raum, self.floor, ziel);
+        true
+    }
+
     fn fachformular(&mut self, p: &mut Plan, ui: &mut Ui, h: f32) -> bool {
         let f = self.fach.get_or_insert_with(Default::default);
         let geladen = f.geladen();
@@ -324,7 +345,11 @@ impl Editor {
             return;
         };
         let f = self.fach.as_deref().unwrap();
-        let schacht = self.model.schaechte.iter().filter(|a| a.raum == self.choice);
+        let schacht = self
+            .model
+            .schaechte
+            .iter()
+            .filter(|a| a.raum == self.choice);
         let boden = z.area - schacht.clone().map(|a| a.bodenloch()).sum::<f64>();
         let info = format!(
             "{} · Boden {} m² · Luft {} m³",
@@ -400,6 +425,7 @@ impl Editor {
                 }
             });
         }
+        let mut schachtwechsel = None;
         if schacht.clone().next().is_some() {
             ui.menu_button("Schacht · Nachbarraum", |ui| {
                 ui.set_max_width(380.);
@@ -411,12 +437,12 @@ impl Editor {
                     ui.strong(name);
                     ui.label(format!("{} m² Öffnung · {} m³ zusätzliche Schachtwände",
                         dec(a.flaeche, 4), dec(a.wand, 4)));
-                    for (seite, i) in [("Oben", a.oben), ("Unten", a.unten)] {
+                    for (seite, oben, i) in [("Oben", true, a.oben), ("Unten", false, a.unten)] {
                         let Some(i) = i else {continue};
                         let name = &self.model.zones[i].name;
                         if ui.add_enabled(f.sperre().is_none(), Button::new(format!("{seite} · {name}")))
                             .on_disabled_hover_text(f.sperre().unwrap_or_default()).clicked() {
-                            ziel = Some(i);
+                            schachtwechsel = Some((a.schacht, oben));
                             ui.close_menu();
                         }
                     }
@@ -439,7 +465,11 @@ impl Editor {
             ui.separator();
             auswahl::raumliste(ui, self, liste);
         }
-        if let Some(i) = ziel {
+        if let Some((id, oben)) = schachtwechsel {
+            if self.schachtgeschoss(id, oben) {
+                ui.ctx().request_repaint();
+            }
+        } else if let Some(i) = ziel {
             if self.waehle_zone(i) {
                 ui.ctx().request_repaint();
             }

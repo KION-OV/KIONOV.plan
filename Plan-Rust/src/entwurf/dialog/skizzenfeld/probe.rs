@@ -33,6 +33,38 @@ impl Plan {
         "Diele-Modell",
     ];
 
+    fn probe_mit_startbild() -> bool {
+        std::env::args_os().any(|a| a == "--handskizze")
+    }
+
+    /// Erhält genau den Aufruf des Direktstarts, zusätzlich mit den drei
+    /// Schaltern für das isolierte Aufnahmefenster. Der Import läuft erst
+    /// im normalen Dialog über dieselbe Warteschlange wie bei einer Ablage.
+    fn direktstart_bild(&mut self) -> R<()> {
+        let start = schnellstart::Skizzenstart::aus(std::env::args_os().skip(1).filter(|a| {
+            !a.to_str().is_some_and(|text| {
+                matches!(text, "--cae-probe" | "--cae-skizze") || text.starts_with("--fensterprobe=")
+            })
+        })).ok_or("Ungültiger Aufruf des Skizzenstarts.")?;
+        self.replace(Doc::default(), "Handskizze");
+        self.open_entry();
+        start.oeffnen(self);
+        if !self.concept.open || self.concept.mode != Mode::Sketch || self.concept.pad.startbild.is_none() {
+            return Err("Für die Aufnahme fehlt die Bildvorlage des Direktstarts.".into());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn startbild_bereit(&self) -> bool {
+        let pad = &self.concept.pad;
+        if pad.startbild.is_some() || pad.arbeit.is_some() { return false; }
+        assert!(self.concept.open && self.concept.mode == Mode::Sketch);
+        assert!(self.concept.error.is_empty(), "{}", self.concept.error);
+        assert_eq!(pad.state.0.room, std::env::args_os().any(|v| v == "--einzelraum"));
+        assert!(pad.state.1.is_some() && self.doc.items.is_empty() && self.book.skizzen.is_empty());
+        true
+    }
+
     fn probe_mit_innentuer() -> bool {
         std::env::var_os("PLAN_TEST_SKIZZEN_ZUGANG").is_some_and(|v| v == "1")
     }
@@ -40,7 +72,13 @@ impl Plan {
         std::env::var_os("PLAN_TEST_SKIZZEN_MASSE").is_some_and(|v| v == "1")
     }
     pub(crate) fn skizzenbilder() -> &'static [&'static str] {
-        if Self::probe_mit_innentuer() {
+        if Self::probe_mit_startbild() {
+            if std::env::args_os().any(|v| v == "--einzelraum") {
+                &["Start-Zimmer"]
+            } else {
+                &["Start-Gebaeude"]
+            }
+        } else if Self::probe_mit_innentuer() {
             &["Zugang-Erkennung", "Zugang-Vorschlag", "Zugang-Alternative", "Zugang-Raumbuch", "Zugang-Projekt"]
         } else if Self::probe_mit_massketten() {
             &[
@@ -66,6 +104,9 @@ impl Plan {
     }
 
     fn skizzenbild(&mut self, n: usize) -> R<()> {
+        if Self::probe_mit_startbild() {
+            return self.direktstart_bild();
+        }
         let eingang =
             PathBuf::from(std::env::var_os("PLAN_TEST_SKIZZEN").ok_or("Skizzenordner fehlt.")?);
         let ziel = PathBuf::from(

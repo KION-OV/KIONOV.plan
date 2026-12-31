@@ -52,9 +52,13 @@ pub(super) fn modell(
             let wo = match (a.unten, a.oben) {
                 (Some(_), Some(_)) => sp.t("Boden und Decke", "pavimento e soffitto"),
                 (Some(_), None) => sp.t("Boden", "pavimento"),
+                _ if a.grube.is_some() => sp.t("Grube und Decke", "fossa e soffitto"),
                 _ => sp.t("Decke", "soffitto"),
             };
             boden -= a.bodenloch();
+            if let Some(tiefe) = a.grube {
+                ui.small(fachtext!(sp, "Grubentiefe {} m · Hülle in der Bodenebene bilanziert.", "Profondità fossa {} m · involucro riferito al piano del pavimento.", sp.num(tiefe, 2)));
+            }
             ui.label(fachtext!(sp,
                 "SC-{:02} · Öffnung {} m² · {wo} · Schachtwand {} m³",
                 "SC-{:02} · apertura {} m² · {wo} · parete del vano {} m³",

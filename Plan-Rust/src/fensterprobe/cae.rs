@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 15] = [
+pub(super) const NAMEN: [&str; 18] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -19,6 +19,9 @@ pub(super) const NAMEN: [&str; 15] = [
     "Wohnhaus-Sturz-Bauphysik",
     "Wohnhaus-Gruppe",
     "Hotel-Profil",
+    "Buero-Aufzug-EG",
+    "Buero-Aufzug-OG",
+    "MFH-Aufzug-EG",
 ];
 
 /// Für eine einzelne Sichtprüfung gezielt nur die benannte Aufnahme schreiben.
@@ -152,6 +155,23 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
             hotelbild::screen(p, 3);
             p.hotelprofil_probe();
         }
+        15 | 17 => {
+            if ix == 15 {
+                buerobild::screen(p, 3);
+            } else {
+                super::mehrfamilienbild::screen(p, 3);
+            }
+            p.open_analysis();
+            let ziel = schachtraum(p, ix);
+            assert!(p.analysis.raum_waehlen(&ziel));
+            p.run_entry_action(crate::einstieg::Action::Bauphysik);
+        }
+        16 => {
+            let id = p.book.erschliessung.schaechte.values()
+                .find(|s| s.angabe.aufzug.is_some()).expect("Aufzug im Büro").id;
+            assert!(!p.analysis.schachtgeschoss(id, false), "Kein Untergeschoss im Büro");
+            assert!(p.analysis.schachtgeschoss(id, true), "EG zum gleichen Schacht im 1. OG");
+        }
         _ => return,
     }
     p.notice = None;
@@ -172,7 +192,22 @@ pub(super) fn fachort_laden(p: &mut Plan, c: &Context) {
     p.anordnen(c, false);
 }
 
+fn schachtraum(p: &Plan, ix: usize) -> String {
+    let name = if ix == 17 { "Aufzugsschacht" } else { "Aufzugsvorraum" };
+    let ebene = usize::from(ix != 15);
+    p.book.rooms.linked_labels()
+        .find(|(g, _, info)| *g == ebene && info.name.contains(name))
+        .expect("Schacht mit Raumbezug").1.to_owned()
+}
+
 pub(super) fn fachbezug(p: &mut Plan, c: &Context, ix: usize) {
+    if matches!(ix, 15..=17) {
+        let soll = schachtraum(p, ix);
+        assert!(p.analysis.ist_bauphysik());
+        assert_eq!(p.bauphysik_raum(), Some(soll.as_str()), "Raum und Schacht stimmen überein");
+        assert_eq!(p.analysis.raumkennung(), Some(soll));
+        assert!(p.book.bauphysik.is_none());
+    }
     if ix == 12 {
         let soll = c.data(|d| d.get_temp::<serde_json::Value>(Id::new("Fensterprobe.Bauphysik"))).unwrap();
         let ist = p.analysis.bauphysikansicht(p).expect("Fachbereich nach Laden");

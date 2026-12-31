@@ -17,11 +17,13 @@ pub(crate) struct Abschnitt {
     pub oben: Option<usize>,
     pub flaeche: f64,
     pub wand: f64,
+    /// Ausschnitt am untersten Halt. Die Grube ist keine Verbindung mit einem Nachbarraum.
+    pub grube: Option<f64>,
 }
 
 impl Abschnitt {
     pub fn bodenloch(&self) -> f64 {
-        if self.unten.is_some() {
+        if self.unten.is_some() || self.grube.is_some() {
             self.flaeche
         } else {
             0.
@@ -68,6 +70,15 @@ fn zuordnen(m: &Model, book: &Book, s: &Schacht, h: &Hoehen) -> Option<Vec<Absch
         || a.bis >= h.anzahl()
     {
         return None;
+    }
+    let grube = a.aufzug.as_ref().map(|q| q.grube).filter(|v| *v > EPS);
+    if let Some(tiefe) = grube {
+        let platte = &book.house.as_ref()?.levels.get(a.von)?.plate;
+        if a.von > 0 && tiefe > platte.depth() + EPS {
+            // Der Grubenkörper ragt ins darunterliegende Geschoss.
+            // Das ist kein durchgehendes Loch zum dortigen Raum.
+            return None;
+        }
     }
     let ring = a.aussen().ok()?;
     let loch = b.flaeche();
@@ -137,6 +148,7 @@ fn zuordnen(m: &Model, book: &Book, s: &Schacht, h: &Hoehen) -> Option<Vec<Absch
             unten,
             oben,
             flaeche: loch,
+            grube: if i == 0 { grube } else { None },
             wand,
         });
     }
@@ -278,6 +290,13 @@ mod tests {
                     0.
                 };
                 nah(roh.zones[j].volume - m.zones[j].volume, massiv);
+                if a.unten.is_none() {
+                    let grube = (a.flaeche - 4.3896).abs() < EPS
+                        || (a.flaeche - 3.4496).abs() < EPS
+                        || (a.flaeche - 3.60).abs() < EPS;
+                    assert_eq!(a.grube.is_some(), grube);
+                    nah(a.bodenloch(), if grube { a.flaeche } else { 0. });
+                }
                 if let Some(i) = a.unten {
                     for (u, o) in [(i, j), (j, i)] {
                         nah(gemeinsam(&roh, u, o) - gemeinsam(&m, u, o), a.flaeche);
