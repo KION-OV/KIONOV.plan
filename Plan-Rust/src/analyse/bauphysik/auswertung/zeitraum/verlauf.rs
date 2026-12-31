@@ -82,7 +82,7 @@ pub(super) fn zeichnen(
     };
     for i in 0..=4 {
         let v = unten + (oben - unten) * i as f64 / 4.;
-        p.hline(plot.x_range(), y(v), Stroke::new(1., linie));
+        p.hline(plot.x_range(), y(v), Stroke::new(1.0_f32, linie));
         p.text(
             pos2(plot.left() - 6., y(v)),
             Align2::RIGHT_CENTER,
@@ -102,11 +102,11 @@ pub(super) fn zeichnen(
             .collect();
         if punkte.len() > 1 {
             if j == 0 {
-                p.add(Shape::line(punkte, Stroke::new(2., TINTE[j])));
+                p.add(Shape::line(punkte, Stroke::new(2.0_f32, TINTE[j])));
             } else {
                 p.extend(Shape::dashed_line(
                     &punkte,
-                    Stroke::new(1.7, TINTE[j]),
+                    Stroke::new(1.7_f32, TINTE[j]),
                     6.,
                     4.,
                 ));
