@@ -161,25 +161,11 @@ pub(super) fn tabelle(ui: &mut Ui, m: &Modell, teil: &str, fall: usize, h: f32) 
             ui.data_mut(|d| d.insert_temp(key.with("Vergleich"), (ix, fall)));
         }
     });
-    let sprung = ui.data_mut(|d| {
-        let k = key.with("sichtbar");
-        let vorher = d.get_temp::<usize>(k);
-        d.insert_temp(k, ix);
-        vorher != Some(ix)
-    });
     let hoch = (h - 66.).max(78.);
-    let mut scroll = ScrollArea::vertical()
+    let scroll = ScrollArea::vertical()
         .id_salt("Stationen")
         .max_height(hoch)
         .auto_shrink([false, false]);
-    if sprung {
-        scroll = scroll.vertical_scroll_offset(crate::rahmen::zeilensprung(
-            ix,
-            v.stationen.len(),
-            hoch,
-            23.,
-        ));
-    }
     let reihe = |ui: &mut Ui, werte: [String; 5], aktiv: bool, kopf: bool| {
         let (r, a) = ui.allocate_exact_size(
             vec2(ui.available_width(), 23.),
@@ -214,7 +200,19 @@ pub(super) fn tabelle(ui: &mut Ui, m: &Modell, teil: &str, fall: usize, h: f32) 
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 0.;
         reihe(ui, namen.map(String::from), false, true);
-        scroll.show_rows(ui, 23., v.stationen.len(), |ui, bereich| {
+        // Die erste Messung eines Bereichs kann noch in der alten Fenstergröße
+        // stattfinden. Erst der sichtbare Scrollbereich bestätigt den Sprung.
+        // Bei identischem Ausschnitt bleibt manuelles Scrollen unberührt.
+        let ort = ui.make_persistent_id(("Station im Blick", ui.ctx().viewport_id()));
+        let stand = key.with((ix, hoch.round() as i32, ui.available_width().round() as i32));
+        let sprung = ui.data(|d| d.get_temp::<Id>(ort)) != Some(stand);
+        let y = crate::rahmen::zeilensprung(ix, v.stationen.len(), hoch, 23.);
+        let scroll = if sprung {
+            scroll.vertical_scroll_offset(y)
+        } else {
+            scroll
+        };
+        let sichtbar = scroll.show_rows(ui, 23., v.stationen.len(), |ui, bereich| {
             for j in bereich {
                 let s = &v.stationen[j];
                 let seite = if j > 0 && s.x == v.stationen[j - 1].x {
@@ -237,6 +235,12 @@ pub(super) fn tabelle(ui: &mut Ui, m: &Modell, teil: &str, fall: usize, h: f32) 
                 }
             }
         });
+        if sprung && ui.is_visible() && !ui.is_sizing_pass() {
+            let oben = ix as f32 * 23. - sichtbar.state.offset.y;
+            if oben >= -0.5 && oben + 23. <= sichtbar.inner_rect.height() + 0.5 {
+                ui.data_mut(|d| d.insert_temp(ort, stand));
+            }
+        }
     });
 }
 

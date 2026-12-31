@@ -77,30 +77,53 @@ pub(super) fn achsen(p: &Painter, r: Rect, lang: f64, y: f64, unten: bool, laste
             SUB,
         );
     }
-    let n = ((r.width() / 108.).floor() as usize).clamp(2, 8);
-    for j in 0..=n {
-        let x = lang * j as f64 / n as f64;
-        let u = ort(x);
-        p.vline(u, r.y_range(), skala);
-        p.text(
-            pos2(u, r.bottom() + 5.),
-            Align2::CENTER_TOP,
-            zahl(x, 2),
-            schrift.clone(),
-            SUB,
-        );
-    }
-    p.text(
-        pos2(r.left() - 6., r.bottom() + 5.),
+    // Die Einheitenzeile unter der Ordinate bleibt auch für eine lange
+    // negative Zahl frei. Am Ursprung beginnt die Null im Plot.
+    let grund = r.bottom() + 10.;
+    let titel = p.text(
+        pos2(r.left() - 14., grund),
         Align2::RIGHT_TOP,
         "x [m]",
-        schrift,
+        schrift.clone(),
         SUB,
     );
+    let ziel = lang / f64::from((r.width() / 100.).floor().clamp(2., 10.));
+    let mass = 10f64.powf(ziel.log10().floor());
+    let schritt = [1., 2., 2.5, 5., 10.]
+        .into_iter()
+        .map(|s| s * mass)
+        .find(|s| *s >= ziel)
+        .unwrap_or(lang);
+    let stellen = if schritt < 0.01 {
+        4
+    } else if schritt < 0.1 {
+        3
+    } else {
+        2
+    };
+    let mut vorige = titel.right();
+    for x in (0..=((lang / schritt).floor() as usize))
+        .map(|j| j as f64 * schritt)
+        .take_while(|&x| x == 0. || ort(x) < r.right() - 64.)
+        .chain([lang])
+    {
+        let u = ort(x);
+        let text = p.layout_no_wrap(zahl(x, stellen), schrift.clone(), SUB);
+        let links = (u - text.size().x * 0.5)
+            .clamp(r.left(), (r.right() + 20. - text.size().x).max(r.left()));
+        if links < vorige + 5. {
+            continue;
+        }
+        p.vline(u, r.y_range(), skala);
+        vorige = links + text.size().x;
+        p.galley(pos2(links, grund), text, SUB);
+    }
     for last in lasten {
         let x = ort(last.x);
         let farbe = if last.q { ORANGE } else { TEAL };
-        p.vline(x, r.top() - 3. ..=r.top() + 4., Stroke::new(1.6f32, farbe));
+        // Getrennte Marken für G und Q am selben Angriffspunkt.
+        let y = if last.q { r.top() + 1. } else { r.top() - 6. };
+        p.vline(x, y..=y + 5., Stroke::new(1.6f32, farbe));
     }
 }
 

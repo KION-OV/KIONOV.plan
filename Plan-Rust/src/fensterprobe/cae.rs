@@ -19,6 +19,39 @@ pub(super) const NAMEN: [&str; 13] = [
     "Wohnhaus-Sturz-Bauphysik",
 ];
 
+/// Für eine einzelne Sichtprüfung gezielt nur die benannte Aufnahme schreiben.
+pub(super) fn einzelbild() -> Option<usize> {
+    let name = std::env::args_os()
+        .find_map(|s| s.to_str()?.strip_prefix("--cae-nur=").map(str::to_owned))?;
+    Some(
+        NAMEN
+            .iter()
+            .position(|&n| n == name)
+            .expect("Unbekanntes CAE-Bild"),
+    )
+}
+pub(super) fn vorbereiten(p: &mut Plan, c: &Context, ix: usize, breite: u32) {
+    screen(p, ix, breite);
+    if ix == 5 {
+        assert!(p.stabmodell.sprung_vergleichen(c, 3.), "Lastsprung an T-01");
+        let vorher = p.stabmodell.station(c).expect("Gewählte Laststation");
+        let bytes = serde_json::to_vec(&vorher).unwrap();
+        let neu = Context::default();
+        let fall = p.stabmodell.fall;
+        p.stabmodell
+            .stelle_setzen(&neu, fall, Some(serde_json::from_slice(&bytes).unwrap()));
+        assert_eq!(
+            p.stabmodell.station(&neu),
+            Some(vorher),
+            "Beide Seiten des Lastsprungs"
+        );
+    }
+    if std::env::args_os().any(|a| a == "--cae-fenster") {
+        p.analysis.liste_frei = ix == 3;
+        p.stabmodell.separat = ix == 5;
+    }
+}
+
 pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
     match ix {
         0 => {
