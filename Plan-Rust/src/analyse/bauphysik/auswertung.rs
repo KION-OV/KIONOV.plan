@@ -385,17 +385,25 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
             r.wert("Spitze Kühlen", "kW", e.peak_cool);
             for m in &e.monthly {
                 for (n, x) in [("Heizen", m.heat), ("Kühlen", m.cool), ("Solar", m.solar)] {
-                    r.wert(format!("{:02}/{} · {n}", m.month, m.year), "kWh", x)
+                    r.wert(
+                        format!("{:02}/{} · {n}", m.month, m.year),
+                        "kWh",
+                        (n != "Solar" || e.solar_available).then_some(x),
+                    )
                 }
             }
-            if let Some(hours) = e.zones.get(s.zone).filter(|_| !archiv) {
+            if let Some(hours) = e.zones.get(s.zone).filter(|h| !archiv && !h.is_empty()) {
                 let z = &s.project.cases[q.case].model.zones[s.zone].name;
                 for (n, x) in [
                     ("Heizen", hours.iter().map(|h| h.heat).sum::<f64>()),
                     ("Kühlen", hours.iter().map(|h| h.cool).sum::<f64>()),
                     ("Solar", hours.iter().map(|h| h.solar).sum::<f64>()),
                 ] {
-                    r.wert(format!("{z} · {n}"), "kWh", x)
+                    r.wert(
+                        format!("{z} · {n}"),
+                        "kWh",
+                        (n != "Solar" || e.solar_available).then_some(x),
+                    )
                 }
             }
         }
@@ -485,8 +493,29 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
                 let b = &h.result;
                 r.wert("Wasserrest", "kg", b.water_balance_kg);
                 r.wert("Wärmerest", "J", b.heat_balance_j);
+                r.wert("Akzeptierte Schritte", "", b.accepted_steps as f64);
                 for frame in &b.frames {
                     r.wert(format!("{} · Wasser", frame.time), "kg", frame.water_kg);
+                    let iter = frame.fields.iter().flatten();
+                    for (n, u, a) in [
+                        (
+                            "min. Temperatur",
+                            "°C",
+                            iter.clone().map(|q| q.t).reduce(f64::min),
+                        ),
+                        (
+                            "max. Temperatur",
+                            "°C",
+                            iter.clone().map(|q| q.t).reduce(f64::max),
+                        ),
+                        (
+                            "max. Wassergehalt",
+                            "kg/m³",
+                            iter.map(|q| q.water).reduce(f64::max),
+                        ),
+                    ] {
+                        r.wert(format!("{} · {n}", frame.time), u, a);
+                    }
                     r.wert(
                         format!("{} · max. Feuchte", frame.time),
                         "%",
@@ -551,7 +580,11 @@ fn stunden(ui: &mut Ui, d: &Daten) {
                 ("Kühlen", "kWh", h.cool),
                 ("Solar", "kWh", h.solar),
             ] {
-                r.wert(n, u, v);
+                r.wert(
+                    n,
+                    u,
+                    (n != "Solar" || o.is_some_and(|e| e.solar_available)).then_some(v),
+                );
             }
         }
         r
@@ -640,11 +673,11 @@ pub(super) fn zeilen(d: &Daten, v: usize) -> Vec<[String; 5]> {
 fn grid(ui: &mut Ui, rows: &[[String; 5]], cols: usize) {
     let h = ui.text_style_height(&egui::TextStyle::Body) + 8.;
     let widths = [
-        (ui.available_width() - 405.).clamp(210., 720.),
-        90.,
-        100.,
-        100.,
-        100.,
+        (ui.available_width() - if cols == 5 { 500. } else { 244. }).clamp(240., 720.),
+        104.,
+        114.,
+        114.,
+        114.,
     ];
     let row = |ui: &mut Ui, r: &[String; 5], head: bool| {
         ui.horizontal(|ui| {
@@ -662,6 +695,9 @@ fn grid(ui: &mut Ui, rows: &[[String; 5]], cols: usize) {
                         egui::Layout::right_to_left(egui::Align::Center)
                     },
                     |ui| {
+                        // allocate_ui_with_layout otherwise shrinks the child to
+                        // its content and moves the next column in every row.
+                        ui.set_width(widths[i]);
                         ui.add(egui::Label::new(txt).truncate()).on_hover_text(x);
                     },
                 );
@@ -724,9 +760,13 @@ fn kontext(d: &Daten, v: usize, i: usize) -> String {
         aktuell(d, i, v).map(|q| format!("{} · {}", q.objekt, q.kennung))
     };
     let label = if i == 0 { "A" } else { "B" };
+    let titel = if c.name == label {
+        label.to_owned()
+    } else {
+        format!("{label} · {}", c.name)
+    };
     format!(
-        "{label} · {} · {} · {} · {} · {}",
-        c.name,
+        "{titel} · {} · {} · {} · {}",
         quelle,
         ausgabe,
         if annahme { "Annahme" } else { "Eingabe" },
@@ -735,14 +775,26 @@ fn kontext(d: &Daten, v: usize, i: usize) -> String {
 }
 pub(super) fn vergleich(ui: &mut Ui, d: &Daten, v: usize) {
     ui.heading(format!("{} · A und B", NAMEN[v]));
-    ui.label(format!(
-        "{} · {}",
-        d.studie.project.name,
-        d.studie.case().model.zones[d.studie.zone].name
-    ));
+    let s = &d.studie;
+    if matches!(v, 2 | 3 | 4 | 12) {
+        ui.label(format!(
+            "{} · Raum {}",
+            s.project.name,
+            s.case().model.zones[s.zone].name
+        ));
+    } else {
+        ui.label(&s.project.name);
+    }
     for i in 0..2 {
         let text = kontext(d, v, i);
-        ui.add(egui::Label::new(&text).truncate())
+        let kurz = text
+            .rsplit_once(" · ")
+            .filter(|(_, key)| key.len() == 64 && key.bytes().all(|c| c.is_ascii_hexdigit()))
+            .map_or_else(
+                || text.clone(),
+                |(titel, key)| format!("{titel} · {:.12}", key),
+            );
+        ui.add(egui::Label::new(kurz).truncate())
             .on_hover_text(&text);
     }
     if matches!(v, 5 | 7 | 13) && d.pruefung.solver.is_none() {
@@ -1045,7 +1097,11 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
             let mut cells = vec![
                 quote(name),
                 quote(&s.project.name),
-                quote(&s.case().model.zones[s.zone].name),
+                quote(if matches!(v, 2 | 3 | 4 | 12) {
+                    &s.case().model.zones[s.zone].name
+                } else {
+                    ""
+                }),
                 quote(&a),
                 quote(&b),
             ];
@@ -1055,7 +1111,12 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
         }
         sections.push((
             name.to_string(),
-            format!("{a}   /   {b} · Entwurf · vollständige Werte in Fachwerte.csv"),
+            format!(
+                "{a}   /   {b} · {} · {} / {} · Fachwerte.csv",
+                s.lang.t("Entwurf", "Bozza"),
+                rows.len().min(50),
+                rows.len()
+            ),
             rows.into_iter().take(50).collect(),
         ));
     }
@@ -1067,9 +1128,10 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
         let bytes = bp::pdf::comparison_tables(
             s.lang,
             format!(
-                "{} · {} · {} · Entwurf",
+                "{} · {} · {} · {}",
                 s.project.name,
                 s.project.sheet,
+                s.lang.t("Raumbezogene Verfahren", "Metodi per locale"),
                 s.case().model.zones[s.zone].name
             ),
             &sections,

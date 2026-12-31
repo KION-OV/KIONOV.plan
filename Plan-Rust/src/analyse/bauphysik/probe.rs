@@ -1042,6 +1042,59 @@ fn fachwege() -> R<()> {
     for art in [6, 7] {
         println!("{}", eval::export(&neu, &dir, art)?);
     }
+    // Every mutation uses a separate copy of the reopened model. No stale
+    // value is allowed in a comparison and unaffected records must remain.
+    {
+        let mut versuch = neu.clone();
+        let aktuell =
+            |d: &Daten, i: usize, m: Method| d.studie.active(m, i, d.studie.zone).is_some();
+        let c = &mut versuch.studie.project.cases[0];
+        c.fabric.layers[0].conductivity *= 1.1;
+        if aktuell(&versuch, 0, Method::Heat)
+            || aktuell(&versuch, 0, Method::Hygro)
+            || !aktuell(&versuch, 1, Method::Heat)
+            || eval::aktuell(&versuch, 0, 6).is_some()
+            || eval::aktuell(&versuch, 0, 13).is_some()
+        {
+            return Err("Materialwechsel".into());
+        }
+        versuch = neu.clone();
+        versuch.studie.project.weather = bp::weather::Weather::example();
+        if aktuell(&versuch, 0, Method::Hygro)
+            || !aktuell(&versuch, 0, Method::Heat)
+            || eval::aktuell(&versuch, 1, 8).is_some()
+        {
+            return Err("Wetterwechsel".into());
+        }
+        versuch = neu.clone();
+        let c = &mut versuch.studie.project.cases[0];
+        let k = c.model.zones[z].id.clone();
+        c.scene.lighting.insert(
+            k,
+            Lighting {
+                lamps: vec![Lamp {
+                    position: [0.5, 0.5, 0.9],
+                    lm: 3000.,
+                    watts: 30.,
+                    maintenance: 0.8,
+                    source: "Leuchtenprobe".into(),
+                }],
+                target_lux: None,
+            },
+        );
+        if aktuell(&versuch, 0, Method::Light)
+            || !aktuell(&versuch, 1, Method::Light)
+            || !aktuell(&versuch, 0, Method::Heat)
+        {
+            return Err("Leuchtenwechsel".into());
+        }
+        versuch = neu.clone();
+        versuch.pruefung.solver = None;
+        if !eval::zeilen(&versuch, 5).is_empty() || !eval::zeilen(&versuch, 13).is_empty() {
+            return Err("Archivvergleich ohne Solver".into());
+        }
+        println!("Material, Wetter, Leuchte und Solver · veraltete Vergleiche gesperrt");
+    }
     let alt = neu.stand.herkunft(0);
     neu.stand.quelle[0] = "A geändert".into();
     neu.quellwechsel(0, alt);
@@ -1315,6 +1368,51 @@ fn zonenfall(v: usize, dir: &std::path::Path) -> R<()> {
     }
     println!("{} · {} Zeilen nach Öffnen identisch", NAMEN[v], r.len());
     println!("{}", eval::export(&neu, dir, 0)?);
+    if v == 2 {
+        for typ in 0..3 {
+            let mut probe = neu.clone();
+            probe.studie.selected = 0;
+            let c = &mut probe.studie.project.cases[0];
+            for u in c.per_zone.values_mut() {
+                u.free_floating = typ == 0;
+                u.start_hour = 10;
+                u.end_hour = 14;
+                u.second_period = Some([18, 22]);
+                u.max_heat_w = Some(if typ == 1 { 50. } else { 0. });
+                u.max_cool_w = if typ == 2 { None } else { Some(0.) };
+                if typ == 2 {
+                    u.start_t = 32.;
+                    u.cool = 25.;
+                    u.heat = 19.;
+                }
+            }
+            let lauf = starten(&probe, 2, egui::Context::default())?;
+            let Ausgang::Rechnung(r) = lauf
+                .post
+                .recv_timeout(Duration::from_secs(90))
+                .map_err(|e| e.to_string())??
+            else {
+                return Err("Energie".into());
+            };
+            let Output::Energy(e) = r.result else {
+                return Err("Energiebilanz fehlt".into());
+            };
+            println!(
+                "{} · Heizen {:.5} · Kühlen {:.5} kWh · Heizspitze {:.5} kW",
+                ["Frei", "2 × 50 W", "Nur Kühlen"][typ],
+                e.heat,
+                e.cool,
+                e.peak_heat
+            );
+            if match typ {
+                0 => e.heat != 0. || e.cool != 0.,
+                1 => e.heat <= 0. || e.peak_heat > 0.100001 || e.cool != 0.,
+                _ => e.heat != 0. || e.cool <= 0.,
+            } {
+                return Err("Konditionierung".into());
+            }
+        }
+    }
     Ok(())
 }
 
