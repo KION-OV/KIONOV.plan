@@ -2,39 +2,97 @@
 use super::*;
 use crate::entwurf::skizze::zugang::{verbindungen, Verbindung};
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Form {
+    Links,
+    Oben,
+    Beide,
+    #[default]
+    Frei,
+}
+
+pub(super) struct Wunsch {
+    pub(super) epoch: u64,
+    pub(super) basis: Sketch,
+    liste: Vec<(String, Option<f64>)>,
+    form: Form,
+    tuer: Option<f64>,
+    ersetzen: bool,
+}
+impl Wunsch {
+    pub(super) fn rechnen(&self, stop: &std::sync::atomic::AtomicBool) -> R<Sketch> {
+        match self.form {
+            Form::Frei => self
+                .basis
+                .kompakt(&self.liste, self.tuer, self.ersetzen, stop),
+            Form::Beide => self
+                .basis
+                .vergleichen(&self.liste, self.tuer, self.ersetzen),
+            Form::Links | Form::Oben => self.basis.aufteilung(
+                &self.liste,
+                self.form == Form::Oben,
+                self.tuer,
+                self.ersetzen,
+            ),
+        }
+    }
+}
+
+#[derive(Default, Clone, PartialEq)]
 pub(super) struct Eingabe {
-    auftrag: String,
-    untereinander: bool,
-    vergleichen: bool,
-    innentuer: Option<f64>,
+    pub(super) auftrag: String,
+    pub(super) form: Form,
+    pub(super) innentuer: Option<f64>,
     pub(super) ersetzen: bool,
+    pub(super) moebel: moebelauswahl::Auswahl,
 }
 impl Eingabe {
-    pub(super) fn zeigen(
-        &mut self,
-        ui: &mut Ui,
-        skizze: &mut Sketch,
-        p: &Plan,
-        plot: Option<&Plot>,
-    ) -> R<bool> {
+    pub(super) fn zeigen(&mut self, ui: &mut Ui, skizze: &Sketch, p: &Plan) -> R<Option<Wunsch>> {
         if !skizze.locked || skizze.room {
             self.ersetzen = false;
-            return Ok(false);
+            return Ok(None);
         }
         ui.separator();
         ui.label(bold("Innen aufteilen", 15.));
-        ui.small("Räume in Reihenfolge nennen. Fehlende Sollflächen teilen sich den Rest.");
+        ui.small(
+            "Räume durch Kommas trennen. Flächen in m². Räume ohne Vorgabe teilen sich den Rest.",
+        );
         ui.add(
-            egui::TextEdit::singleline(&mut self.auftrag)
+            egui::TextEdit::multiline(&mut self.auftrag)
+                .desired_rows(2)
+                .char_limit(600)
                 .hint_text("Küche 12 m², Bad 6 m², Wohnen")
                 .desired_width(f32::INFINITY),
         );
-        ui.horizontal_wrapped(|ui|{
-            if ui.selectable_label(!self.vergleichen&&!self.untereinander,"Von links").clicked(){self.vergleichen=false; self.untereinander=false;}
-            if ui.selectable_label(!self.vergleichen&&self.untereinander,"Von oben").clicked(){self.vergleichen=false; self.untereinander=true;}
-            if ui.selectable_label(self.vergleichen,"Beide prüfen").on_hover_text("Die Richtung mit der kleineren relativen Abweichung von den Sollflächen vorschlagen").clicked(){self.vergleichen=true;}
+        if !self.auftrag.trim().is_empty() {
+            match raumliste::lesen(&self.auftrag) {
+                Ok(l) => {
+                    let summe = l.iter().filter_map(|s| s.1).sum::<f64>();
+                    let namen = l
+                        .iter()
+                        .map(|(name, _)| name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" · ");
+                    ui.small(if summe > 0. {
+                        format!("{namen} · {} m² vorgegeben", dezimal(summe))
+                    } else {
+                        namen
+                    });
+                }
+                Err(e) => {
+                    ui.colored_label(RED, e);
+                }
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.form, Form::Links, "Von links");
+            ui.selectable_value(&mut self.form, Form::Oben, "Von oben");
+            ui.selectable_value(&mut self.form, Form::Beide, "Beide prüfen");
+            ui.selectable_value(&mut self.form, Form::Frei, "Frei anordnen");
         });
+        if self.form == Form::Frei {
+            ui.small("Vergleicht auch abgewinkelte Raumgruppen. Die Reihenfolge darf sich ändern. Die Außenwände und ihre Öffnungen bleiben an ihrem Platz.");
+        }
         let mut mit = self.innentuer.is_some();
         if ui
             .checkbox(&mut mit, "Räume durch Türen verbinden")
@@ -44,9 +102,7 @@ impl Eingabe {
         }
         if let Some(b) = &mut self.innentuer {
             number(ui, "Türbreite in m", b, 0.30..=8.);
-            ui.small(
-                "Die Türen liegen mittig in den Trennwänden. Öffnungsrichtung und Lage prüfen.",
-            );
+            ui.small("Türpositionen und Öffnungsrichtung in der Vorschau prüfen.");
         }
         let vorhanden = skizze.mit_innenausbau();
         if vorhanden {
@@ -63,38 +119,19 @@ impl Eingabe {
             )
             .clicked()
         {
-            return Ok(false);
+            return Ok(None);
         }
-        let auftrag = varianten::Brief::parse(&self.auftrag)?;
-        if auftrag.entry.is_some()
-            || auftrag.share.is_some()
-            || auftrag.height.is_some()
-            || auftrag.clearance.is_some()
-            || auftrag.sill.is_some()
-            || auftrag
-                .rooms
-                .iter()
-                .any(|r| r.side.is_some() || r.near.is_some())
-        {
-            return Err(
-                "Für die Raumfolge nur Namen und Sollflächen angeben. Die Fassade ist fixiert."
-                    .into(),
-            );
-        }
-        let liste: Vec<_> = auftrag
-            .rooms
-            .into_iter()
-            .map(|r| (r.name, r.area))
-            .collect();
-        let entwurf = if self.vergleichen {
-            skizze.vergleichen(&liste, self.innentuer, self.ersetzen)?
-        } else {
-            skizze.aufteilung(&liste, self.untereinander, self.innentuer, self.ersetzen)?
+        let liste = raumliste::lesen(&self.auftrag)?;
+        let wunsch = Wunsch {
+            epoch: p.revision.epoch(),
+            basis: skizze.clone(),
+            liste,
+            form: self.form,
+            tuer: self.innentuer,
+            ersetzen: self.ersetzen,
         };
-        entwurf.prepare(p, None, plot)?;
-        *skizze = entwurf;
         self.ersetzen = false;
-        Ok(true)
+        Ok(Some(wunsch))
     }
 }
 

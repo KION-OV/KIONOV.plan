@@ -158,6 +158,16 @@ pub(super) struct Photo {
 }
 impl Photo {
     pub fn load(data: &[u8]) -> R<Self> {
+        Ok(Self::lesen(data, false)?.0)
+    }
+    /// Voll aufgelöste Grauwerte nur für den örtlichen Zuschnitt des
+    /// aktuellen Blatts vorhalten. Kameraangaben gelangen weder in das
+    /// Projekt noch in die Bildvorschau oder den Textauftrag.
+    pub(in crate::entwurf) fn lesen(
+        data: &[u8],
+        fein: bool,
+    ) -> R<(Self, Option<Arc<crate::papierplan::Grau>>)> {
+        use image::ImageDecoder;
         let mut reader = image::ImageReader::new(Cursor::new(data))
             .with_guessed_format()
             .map_err(|_| "Bildformat prüfen.")?;
@@ -165,20 +175,61 @@ impl Photo {
         limits.max_image_width = Some(9000);
         limits.max_image_height = Some(9000);
         limits.max_alloc = Some(160 * 1024 * 1024);
-        reader.limits(limits);
-        let image = reader
-            .decode()
+        reader.limits(limits.clone());
+        let mut decoder = reader
+            .into_decoder()
             .map_err(|_| "Lesbares JPEG oder PNG bis 9000 px wählen.")?;
-        let image = if image.width().max(image.height()) > 1440 {
-            image.thumbnail(1440, 1440)
+        limits
+            .reserve(decoder.total_bytes())
+            .map_err(|_| "Bilddaten zu groß. Ausschnitt wählen.")?;
+        decoder
+            .set_limits(limits)
+            .map_err(|_| "Bildgröße prüfen.")?;
+        let drehung = decoder
+            .orientation()
+            .map_err(|_| "Bildausrichtung nicht lesbar.")?;
+        let mut bild = DynamicImage::from_decoder(decoder)
+            .map_err(|_| "Lesbares JPEG oder PNG bis 9000 px wählen.")?;
+        bild.apply_orientation(drehung);
+        if bild.width().max(bild.height()) <= 1440 {
+            return Ok((Self::aus_bild(bild)?, None));
+        }
+        let klein = Self::aus_bild(bild.thumbnail(1440, 1440))?;
+        let original = if fein {
+            let g = Self::grau(bild);
+            Some(Arc::new(crate::papierplan::Grau::aus(
+                g.width() as usize,
+                g.height() as usize,
+                g.into_raw(),
+            )?))
         } else {
-            image
+            None
         };
-        let mut gray = image.to_luma_alpha8();
+        Ok((klein, original))
+    }
+
+    fn grau(bild: DynamicImage) -> GrayImage {
+        if !bild.color().has_alpha() {
+            return bild.into_luma8();
+        }
+        let mut gray = bild.into_luma_alpha8();
         for p in gray.pixels_mut() {
             p.0[0] = 255 - (((255 - p.0[0] as u16) * p.0[1] as u16) / 255) as u8;
         }
-        let gray = DynamicImage::ImageLumaA8(gray).into_luma8();
+        DynamicImage::ImageLumaA8(gray).into_luma8()
+    }
+
+    pub(in crate::entwurf) fn ausschnitt(g: crate::papierplan::Grau) -> R<Self> {
+        let bild = GrayImage::from_raw(g.b as u32, g.h as u32, g.px).ok_or("Zuschnitt prüfen.")?;
+        let bild = DynamicImage::ImageLuma8(bild);
+        if bild.width().max(bild.height()) > 1440 {
+            Self::aus_bild(bild.thumbnail(1440, 1440))
+        } else {
+            Self::aus_bild(bild)
+        }
+    }
+    fn aus_bild(bild: DynamicImage) -> R<Self> {
+        let gray = Self::grau(bild);
         if gray.width().min(gray.height()) < 64 {
             return Err("Bild ist zu klein.".into());
         }

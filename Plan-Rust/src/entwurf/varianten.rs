@@ -31,7 +31,7 @@ fn direction(s: &str) -> Option<usize> {
         _ => None,
     })
 }
-fn space(s: &str) -> Option<(&'static str, f64)> {
+pub(super) fn space(s: &str) -> Option<(&'static str, f64)> {
     Some(match s {
         "wohnen" | "wohnraum" | "wohnzimmer" => ("Wohnen", 28.),
         "küche" | "kueche" => ("Küche", 13.),

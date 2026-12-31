@@ -52,27 +52,49 @@ impl Pad {
         Ok(Some(pfad.clone()))
     }
     pub(super) fn vorschau_kanten(&mut self, ui: &mut Ui) -> bool {
-        let Some(spur) = &self.spur else { return false };
+        let Some(spur) = &mut self.spur else {
+            return false;
+        };
+        let vorher = &self.state.0.lines.ring;
         ui.label(bold("Eckpunkte vergleichen", 16.));
-        ui.label(format!(
-            "{} von {} Punkten liegen nach der Suche näher an einer Linie.",
-            spur.versetzt.len(),
-            spur.ring.len()
-        ));
-        ui.small("Der grüne Vorschlag liegt über der eigenen Zeichnung. Maßpunkte bleiben an ihrer bisherigen Bildposition.");
+        ui.small("Nur ausgewählte Ecken verschieben sich. Die grünen Linien zeigen den neuen Umriss. Maßpunkte bleiben an ihrer bisherigen Bildposition.");
+        ui.horizontal_wrapped(|ui| {
+            for &i in &spur.versetzt {
+                let px = linien::dist(vorher[i], spur.ring[i]);
+                ui.checkbox(
+                    &mut spur.aktiv[i],
+                    format!("E{} · {:.1} px", i + 1, px).replace('.', ","),
+                )
+                .on_hover_text("Abwählen, um den eigenen Eckpunkt beizubehalten.");
+            }
+        });
         if !spur.ohne_spur.is_empty() {
             let namen = spur
                 .ohne_spur
                 .iter()
-                .map(|i| (i + 1).to_string())
+                .map(|i| format!("W{}", i + 1))
                 .collect::<Vec<_>>()
                 .join(", ");
-            ui.colored_label(RED,format!("Keine eindeutige Linie an Wand {namen}. Die angrenzenden Eckpunkte bleiben stehen."));
+            ui.colored_label(
+                RED,
+                format!(
+                    "Keine eindeutige Lage für {namen}. Die angrenzenden Eckpunkte bleiben stehen."
+                ),
+            );
         }
-        if ui.button("Grüne Kontur verwenden").clicked() {
-            self.state.0.lines.ring = spur.ring.clone();
-            self.spur = None;
-            self.reset_tool(Tool::Move);
+        let kontur = spur.kontur(vorher);
+        if let Err(grund) = &kontur {
+            ui.colored_label(RED, grund);
+        }
+        if ui
+            .add_enabled(kontur.is_ok(), egui::Button::new("Grüne Kontur verwenden"))
+            .clicked()
+        {
+            if let Ok(neu) = kontur {
+                self.state.0.lines.ring = neu;
+                self.spur = None;
+                self.reset_tool(Tool::Move);
+            }
         } else if ui.button("Eigene Punkte behalten").clicked() {
             self.spur = None;
             self.reset_tool(Tool::Move);
@@ -83,11 +105,24 @@ impl Pad {
     pub(super) fn kanten_zeigen(&self, p: &egui::Painter, pos: impl Fn(XY) -> Pos2) {
         let Some(q) = &self.spur else { return };
         let gruen = Color32::from_rgb(0, 115, 81);
-        for (i, (&a, &b)) in q.ring.iter().zip(q.ring.iter().cycle().skip(1)).enumerate() {
+        let auswahl = q.auswahl(&self.state.0.lines.ring);
+        for (i, (&a, &b)) in auswahl
+            .iter()
+            .zip(auswahl.iter().cycle().skip(1))
+            .enumerate()
+        {
             let farbe = if q.ohne_spur.contains(&i) { RED } else { gruen };
             let (a, b) = (pos(a), pos(b));
             p.line_segment([a, b], Stroke::new(2.5_f32, farbe));
             if q.versetzt.contains(&i) {
+                let gruen = if q.aktiv[i] { gruen } else { INK };
+                p.text(
+                    a + vec2(8., 6.),
+                    Align2::LEFT_TOP,
+                    format!("E{}", i + 1),
+                    FontId::proportional(14.),
+                    gruen,
+                );
                 p.circle_filled(a, 5., WHITE);
                 p.circle_stroke(a, 5., Stroke::new(2.5_f32, gruen));
             }

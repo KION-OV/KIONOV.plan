@@ -3,11 +3,52 @@
 //! So bleiben schräge und einspringende Kanten auch bei schiefen Fotos möglich.
 use super::{dist, GrayImage, P};
 use crate::kern::Pt;
+mod stift;
 
 pub(in crate::entwurf) struct Vorschlag {
     pub ring: Vec<P>,
     pub versetzt: Vec<usize>,
     pub ohne_spur: Vec<usize>,
+    pub aktiv: Vec<bool>,
+}
+
+impl Vorschlag {
+    /// Eine ausgeschaltete Ecke bleibt genau an der ursprünglich gesetzten
+    /// Bildposition. Bei der Übernahme erneut das gesamte Polygon prüfen.
+    pub(in crate::entwurf) fn auswahl(&self, alt: &[P]) -> Vec<P> {
+        alt.iter()
+            .enumerate()
+            .map(|(i, &a)| {
+                if self.aktiv.get(i) == Some(&true) {
+                    self.ring.get(i).copied().unwrap_or(a)
+                } else {
+                    a
+                }
+            })
+            .collect()
+    }
+    pub(in crate::entwurf) fn kontur(&self, alt: &[P]) -> Result<Vec<P>, String> {
+        if alt.len() != self.ring.len() || !self.versetzt.iter().any(|&i| self.aktiv[i]) {
+            return Err(
+                "Mindestens eine passende Ecke auswählen oder die eigenen Punkte behalten.".into(),
+            );
+        }
+        let r = self.auswahl(alt);
+        let p = |ring: &[P]| ring.iter().copied().map(punkt).collect::<Vec<_>>();
+        let neu = p(&r);
+        crate::platte::pruefe(&neu).map_err(|_| {
+            "Die ausgewählten Ecken ergeben keinen geschlossenen, kreuzungsfreien Umriss."
+        })?;
+        let anteil = crate::platte::flaeche(&neu) / crate::platte::flaeche(&p(alt));
+        if !(0.75..=1.33).contains(&anteil)
+            || (0..r.len()).any(|i| dist(r[i], r[(i + 1) % r.len()]) < 6.)
+        {
+            return Err(
+                "Die ausgewählten Ecken ändern den Umriss zu stark. Auswahl anpassen.".into(),
+            );
+        }
+        Ok(r)
+    }
 }
 
 fn punkt([x, y]: P) -> Pt {
@@ -149,6 +190,12 @@ fn suchen(img: &GrayImage, a: Pt, b: Pt, radius: i32) -> Option<(Pt, Pt)> {
 }
 
 pub(in crate::entwurf) fn folgen(img: &GrayImage, ecken: &[P]) -> Result<Vorschlag, String> {
+    pruefen(img, ecken, false)
+}
+pub(in crate::entwurf) fn blass(img: &GrayImage, ecken: &[P]) -> Result<Vorschlag, String> {
+    pruefen(img, ecken, true)
+}
+fn pruefen(img: &GrayImage, ecken: &[P], bleistift: bool) -> Result<Vorschlag, String> {
     let z = ecken.len();
     let (w, h) = (img.width(), img.height());
     if w < 64
@@ -164,12 +211,22 @@ pub(in crate::entwurf) fn folgen(img: &GrayImage, ecken: &[P]) -> Result<Vorschl
     let alt = polygon(ecken);
     crate::platte::pruefe(&alt)
         .map_err(|_| "Zuerst den groben Umriss ohne Kreuzungen zeichnen.")?;
-    let r = (w.min(h) as f64 * 0.021).round().clamp(6., 18.) as i32;
+    let r = if bleistift {
+        (w.min(h) as f64 * 0.09).round().clamp(10., 56.) as i32
+    } else {
+        (w.min(h) as f64 * 0.021).round().clamp(6., 18.) as i32
+    };
     let mut ring = ecken.to_vec();
     let mut versetzt = Vec::new();
     let mut ohne_spur = Vec::new();
     let linien: Vec<_> = (0..z)
-        .map(|i| suchen(img, alt[i], alt[(i + 1) % z], r))
+        .map(|i| {
+            if bleistift {
+                stift::suchen(img, alt[i], alt[(i + 1) % z], r)
+            } else {
+                suchen(img, alt[i], alt[(i + 1) % z], r)
+            }
+        })
         .collect();
     for i in 0..z {
         if linien[i].is_none() {
@@ -194,6 +251,9 @@ pub(in crate::entwurf) fn folgen(img: &GrayImage, ecken: &[P]) -> Result<Vorschl
         ring[i] = [p.x, p.y];
         versetzt.push(i);
     }
+    if versetzt.is_empty() && bleistift {
+        return Err("Keine eindeutigen Wandachsen aus parallelen Strichen. Für eine einfache Linie die Suche an den eigenen Ecken verwenden.".into());
+    }
     if versetzt.is_empty() {
         return Err("Keine eindeutigen Eckpunkte in der Nähe. Linie nachzeichnen oder die Eckpunkte beibehalten.".into());
     }
@@ -204,7 +264,12 @@ pub(in crate::entwurf) fn folgen(img: &GrayImage, ecken: &[P]) -> Result<Vorschl
     if !(0.75..=1.33).contains(&anteil) || (0..z).any(|i| dist(ring[i], ring[(i + 1) % z]) < 6.) {
         return Err("Zu große Änderung am Umriss. Eckpunkte näher an die Linien setzen.".into());
     }
+    let mut aktiv = vec![false; z];
+    for &i in &versetzt {
+        aktiv[i] = true;
+    }
     Ok(Vorschlag {
+        aktiv,
         ring,
         versetzt,
         ohne_spur,

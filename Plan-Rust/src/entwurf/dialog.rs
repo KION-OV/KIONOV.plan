@@ -557,8 +557,13 @@ impl Studio {
     }
     fn show(&mut self, p: &mut Plan, c: &Context) {
         self.poll_voice();
+        let skizze=self.mode==Mode::Sketch&&!self.classic;
+        if skizze && !c.wants_keyboard_input() && self.pad.tasten(c) {
+            self.error.clear();
+        }
         if c.input(|i| i.key_pressed(egui::Key::Escape)) && !c.wants_keyboard_input() {
-            if self.voice.take().is_none()
+            if !(skizze && self.pad.abbrechen())
+                && self.voice.take().is_none()
                 && self.transcript.take().is_none()
                 && self.flight.take().is_none()
                 && self.approval.take().is_none()
@@ -662,7 +667,7 @@ impl Studio {
             .frame(egui::Frame::NONE.fill(WHITE).inner_margin(14.))
             .show(c, |ui| {
                 egui::ScrollArea::vertical()
-                    .id_salt("EntwurfScroll")
+                    .id_salt(("EntwurfScroll",self.pad.gebunden()))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -677,7 +682,7 @@ impl Studio {
                     });
             });
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(PAPER).inner_margin(14.)).show(c,|ui|{
-        ui.add_enabled_ui(!busy,|ui|{
+        ui.add_enabled_ui(!busy && !self.pad.gebunden(),|ui|{
             ui.horizontal_wrapped(|ui|{
                 for mode in [Mode::Text,Mode::Sketch,Mode::Scan]{
                     if ui.selectable_label(self.mode==mode,bold(mode.title(),14.)).clicked()&&self.mode!=mode{

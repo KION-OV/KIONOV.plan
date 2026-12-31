@@ -2,42 +2,8 @@
 use super::*;
 use crate::baukoerper::{Body, Kind as Shape};
 type R<T> = Result<T, String>;
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct Settings {
-    ug: f64,
-    og: f64,
-    pitch: f64,
-    edge: f64,
-    rotate: bool,
-}
-impl Settings {
-    pub(crate) fn eingabe(&mut self, ui: &mut Ui) {
-        let s = self;
-        for (label, v, range, suffix) in [
-            ("Keller · lichte Höhe", &mut s.ug, 2.1..=5., " m"),
-            ("Obergeschoss · lichte Höhe", &mut s.og, 2.1..=5., " m"),
-            ("Dachneigung", &mut s.pitch, 5.0..=65., "°"),
-            ("Überstand ab Achsrahmen", &mut s.edge, 0.2..=2., " m"),
-        ] {
-            ui.horizontal_wrapped(|ui| {
-                ui.add(DragValue::new(v).range(range).speed(0.01).suffix(suffix));
-                ui.label(label);
-            });
-        }
-        ui.checkbox(&mut s.rotate, "First um 90° drehen");
-    }
-}
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            ug: 2.55,
-            og: 2.70,
-            pitch: 30.,
-            edge: 0.6,
-            rotate: false,
-        }
-    }
-}
+mod vorschlag;
+pub(crate) use vorschlag::Settings;
 pub(crate) fn boundary(w: &Item, ring: &[Pt]) -> bool {
     ring.iter()
         .zip(ring.iter().cycle().skip(1))
@@ -63,13 +29,8 @@ fn slab(b: &Book) -> R<&Body> {
 }
 pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
     let base = slab(b)?;
-    if !(2.1..=5.).contains(&s.ug)
-        || !(2.1..=5.).contains(&s.og)
-        || !(5.0..=65.).contains(&s.pitch)
-        || !(0.2..=2.).contains(&s.edge)
-    {
-        return Err("Höhen, Dachneigung und Überstand prüfen.".into());
-    }
+    let anzahl = s.anzahl()?;
+    let eg = usize::from(s.keller);
     let mut h = House::new(doc)?;
     let ring = &h.roof.outline;
     if (platte::flaeche(ring) - platte::flaeche(&base.ring)).abs() > 1e-6
@@ -90,7 +51,7 @@ pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
         if (wall.height - h.levels[0].clear).abs() > 1e-6 {
             return Err(format!("Außenwand {} erreicht die Decke nicht.", wall.id));
         }
-        if thickness.is_some_and(|t: f64| (t - wall.thick).abs() > 1e-6) {
+        if s.sattel && thickness.is_some_and(|t: f64| (t - wall.thick).abs() > 1e-6) {
             return Err(
                 "Für den durchgehenden Giebel einheitliche Außenwandstärken wählen.".into(),
             );
@@ -101,26 +62,27 @@ pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
     let thick = thickness.ok_or("Keine geschlossene Außenwand gefunden.")?;
     let mut next = b.clone();
     next.volumes.bodies.clear();
-    h.add(doc, true)?;
-    h.add(doc, true)?;
-    let cellar = h.levels.pop().unwrap();
-    h.levels.insert(0, cellar);
-    // Die vorhandene Handskizze gehört weiterhin zum Erdgeschoss.
-    for vorlage in &mut next.skizzen {
-        vorlage.level = 1;
+    h.add_floors(doc, true, anzahl - 1)?;
+    if s.keller {
+        // Das gespeicherte EG bleibt das aktive Original. Eine Kopie unterstellen.
+        h.levels.rotate_right(1);
     }
-    h.active = 1;
-    h.datum.ground = 1;
+    for vorlage in &mut next.skizzen {
+        vorlage.level = eg;
+    }
+    h.active = eg;
+    h.datum.ground = eg;
     h.levels[0].plate.slab = base.depth;
     let mut d = doc.clone();
-    for (ix, height) in [(0, s.ug), (2, s.og)] {
+    for ix in (0..anzahl).filter(|i| *i != eg) {
+        let height = if ix < eg { s.ug } else { s.og };
         let plan = &mut h.levels[ix].plan;
         let mut keep = std::collections::HashSet::new();
         for (old, new) in doc.items.iter().zip(&plan.items) {
             let outside = exterior.contains(&old.host);
             let copy = match old.kind {
                 Kind::Wall => true,
-                Kind::Window => ix == 2,
+                Kind::Window => ix > eg,
                 Kind::Door => !outside,
                 _ => false,
             };
@@ -129,7 +91,9 @@ pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
             }
             keep.insert(new.id);
             next.types.copy(old.id, new.id);
-            if let Some(foot) = b.feet.get(&old.id) { next.feet.insert(new.id, *foot); }
+            if let Some(foot) = b.feet.get(&old.id) {
+                next.feet.insert(new.id, *foot);
+            }
             if let Some(v) = b.walls.get(&old.id) {
                 next.walls.insert(new.id, v.clone());
             }
@@ -144,40 +108,14 @@ pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
         h.resize(&mut d, ix, height)?;
     }
     h.check(&d)?;
-    let outline = &h.roof.outline;
-    let mut lo = outline[0];
-    let mut hi = lo;
-    for p in outline {
-        lo.x = lo.x.min(p.x);
-        lo.y = lo.y.min(p.y);
-        hi.x = hi.x.max(p.x);
-        hi.y = hi.y.max(p.y)
-    }
-    let a = lo - Pt::new(s.edge, s.edge);
-    let c = hi + Pt::new(s.edge, s.edge);
-    let deck = h.roof.depth();
     next.house = Some(h);
-    next.identity = b
-        .identity
-        .reordered(doc, b, &d, &next, &[None, Some(0), None])?;
-    next.rooms.reorder_levels(&[Some(1)]);
-    next.network.reorder_levels(b, &[Some(1)])?;
-    next.sheets.reorder_levels(b, &[Some(1)]);
-    let mut roof = Body::new(
-        Shape::Roof,
-        vec![a, Pt::new(c.x, a.y), c, Pt::new(a.x, c.y)],
-        &next,
-    );
-    if !b.site.covers_roof(&roof.ring) {
-        return Err("Dach überschreitet die Grundstücksgrenze. Überstand oder Lage prüfen.".into());
-    }
-    roof.level = Some(next.identity.part("storey", 2));
-    roof.label = "Satteldach · Wohnhaus".into();
-    roof.angle = if s.rotate { 90. } else { 0. };
-    roof.pitch = s.pitch;
-    roof.gable = Some(thick);
-    roof.z = s.og + deck + roof.depth * roof.area_factor() + 0.02;
-    next.volumes.bodies.push(roof);
+    let mut order = vec![None; anzahl];
+    order[eg] = Some(0);
+    next.identity = b.identity.reordered(doc, b, &d, &next, &order)?;
+    next.rooms.reorder_levels(&[Some(eg)]);
+    next.network.reorder_levels(b, &[Some(eg)])?;
+    next.sheets.reorder_levels(b, &[Some(eg)]);
+    vorschlag::dach(&mut next, s, thick)?;
     next.section.get_or_insert_with(|| Axis::middle(&d, false));
     next.sync(&d);
     next.volumes.validate()?;
@@ -217,24 +155,21 @@ impl Plan {
             Ok((d, b)) => {
                 let h = b.house.as_ref().unwrap();
                 ui.separator();
-                for ix in (0..3).rev() {
-                    ui.label(format!(
-                        "{}    OK FFB {}    ·    {} Objekte",
-                        h.name(ix),
-                        elevation(h.z(ix)),
-                        h.doc(&d, ix).items.len()
-                    ));
-                }
-                ui.label(format!(
-                    "OK Dachplatte {} · Giebel geschlossen",
-                    elevation(h.top())
-                ));
-                ui.label("Die Bodenplatte wandert unter den Keller. Zwei Geschossdecken und ein Satteldach kommen hinzu.");
-                ui.label("Außentüren bleiben im EG. Das OG übernimmt Fenster und Innenwände. Der Keller erhält Innenwände und Innentüren.");
-                ui.colored_label(
-                    SUB,
-                    "Vorentwurf · Treppen, Kellerbelichtung, Gründung und Aushub separat planen.",
-                );
+                ScrollArea::vertical()
+                    .id_salt("Aufbau_Ebenen")
+                    .max_height(142.)
+                    .show(ui, |ui| {
+                        for ix in (0..h.levels.len()).rev() {
+                            ui.label(format!(
+                                "{}    OK FFB {}    ·    {} Objekte",
+                                h.name(ix),
+                                elevation(h.z(ix)),
+                                h.doc(&d, ix).items.len()
+                            ));
+                        }
+                    });
+                ui.label(format!("OK Dachplatte {}", elevation(h.top())));
+                s.umfang(ui);
                 if ui.button("Haus als einen Schritt übernehmen").clicked() {
                     ui.close_menu();
                     match self.commit_identified(d, b, false) {

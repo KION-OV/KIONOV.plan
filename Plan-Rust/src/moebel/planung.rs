@@ -5,6 +5,7 @@ pub(super) mod nachfuehren;
 pub(super) mod varianten;
 pub(super) mod wege;
 mod freiraum;
+mod skizze;
 mod kuechenwand;
 mod kuechentuer;
 pub(super) mod wohnhaus;
@@ -531,6 +532,19 @@ impl Plan {
     }
     fn plan_furniture(d:&Doc,b:&Book,items:&mut Vec<Piece>,key:Option<&str>,usage:Use,it:bool,paths:bool)->Result<String,String>{
         let spaces=spaces(d,b);
+        Self::plan_spaces(d,b,items,key,usage,it,paths,&spaces,None)
+    }
+    fn plan_spaces(
+        d: &Doc,
+        b: &Book,
+        items: &mut Vec<Piece>,
+        key: Option<&str>,
+        usage: Use,
+        it: bool,
+        paths: bool,
+        spaces: &[Space],
+        teile: Option<&[Family]>,
+    ) -> Result<String, String> {
         let level=b.identity.part("storey",b.index());
         let (mut count, mut done, mut missing, mut unknown) = (0, 0, 0, 0);
         let mut detail = Vec::new();
@@ -543,7 +557,9 @@ impl Plan {
             if use_case == Use::Circulation {
                 continue;
             }
-            let program = if use_case == Use::Kitchen && r.room.flaeche < 16. {
+            let program = if let Some(teile) = teile {
+                teile
+            } else if use_case == Use::Kitchen && r.room.flaeche < 16. {
                 &[Kitchen, Fridge][..]
             } else {
                 use_case.program()

@@ -5,7 +5,7 @@ use crate::{entwurf::kontrollmass::Wahl, modellkern};
 use std::path::PathBuf;
 
 impl Plan {
-    pub(crate) const SKIZZENBILDER: [&'static str; 16] = [
+    pub(crate) const SKIZZENBILDER: [&'static str; 18] = [
         "Studio-Ausschnitt",
         "Studio-Kontrollmass",
         "Studio-Vorschau",
@@ -22,6 +22,8 @@ impl Plan {
         "Auswahl-Zweiter-Teil",
         "Auswahl-Wiedereroeffnet",
         "Schraege-Fassade",
+        "Wohnen-Einrichtung",
+        "Wohnen-Flachdach",
     ];
 
     pub(crate) fn skizzenprobe(&mut self, n: usize) -> R<()> {
@@ -33,7 +35,7 @@ impl Plan {
         if n == 0 {
             std::fs::create_dir(&ziel).map_err(|e| e.to_string())?;
         }
-        if n == 11 {
+        if matches!(n, 11 | 16 | 17) {
             self.replace(Doc::default(), "Handskizze");
             self.run_entry_action(crate::einstieg::Action::Handskizze);
             assert!(self.concept.open && self.concept.mode == Mode::Sketch);
@@ -494,6 +496,96 @@ impl Plan {
                 println!("Schräge Fassade · 6 Ecken, 3 Innenwände, {} Türen, 4 Räume, Türbreite von 90 cm als Annahme.",s.lines.cuts.len());
                 pad.preview = Some(b);
                 pad.spatial = true;
+            }
+            16 | 17 => {
+                use crate::entwurf::skizze::Profil;
+                let (mut original, grund) = crate::entwurf::skizze::grundstueck_l();
+                original.profile.insert(
+                    0,
+                    Profil {
+                        bruestung: 0.73,
+                        hoehe: 1.55,
+                        ..Profil::standard(true)
+                    },
+                );
+                original.profile.insert(
+                    1,
+                    Profil {
+                        hoehe: 2.20,
+                        band_wechseln: true,
+                        ..Profil::standard(false)
+                    },
+                );
+                original.hausaufbau = Some(crate::ebenen::aufbau::Settings {
+                    keller: false,
+                    oben: 0,
+                    sattel: false,
+                    ..Default::default()
+                });
+                let s = original.kompakt(
+                    &[
+                        ("Küche".into(), Some(11.)),
+                        ("Bad".into(), Some(6.)),
+                        ("Wohnen".into(), None),
+                    ],
+                    Some(0.90),
+                    false,
+                    &std::sync::atomic::AtomicBool::new(false),
+                )?;
+                let mut b = s.prepare(self, None, Some(&grund))?;
+                let h = b.book.house.as_ref().ok_or("Das Haus fehlt.")?;
+                assert_eq!((h.levels.len(), h.active), (1, 0));
+                assert!(b.book.volumes.bodies.is_empty());
+                assert!(b
+                    .doc
+                    .items
+                    .iter()
+                    .any(|o| o.kind == Kind::Window && o.sill == 0.73 && o.height == 1.55));
+                assert!(b
+                    .doc
+                    .items
+                    .iter()
+                    .any(|o| o.kind == Kind::Door && o.height == 2.20 && o.back_swing));
+                let v = s.placement()?;
+                let raeume = s
+                    .labels
+                    .iter()
+                    .map(|(p, _)| v.world(*p))
+                    .collect::<Vec<_>>();
+                let (buch, text) = Plan::einrichtung_fuer_skizze(
+                    &b.doc,
+                    &b.book,
+                    0,
+                    &raeume,
+                    &std::sync::atomic::AtomicBool::new(false),
+                )?;
+                let teile = buch.volumes.furniture.len();
+                assert!(teile > 0);
+                pad.ausstattung.einsetzen(&mut b, buch, text.clone())?;
+                pad.ausstattung.umschalten(&mut b);
+                assert!(b.book.volumes.furniture.is_empty());
+                pad.ausstattung.umschalten(&mut b);
+                assert_eq!(b.book.volumes.furniture.len(), teile);
+                if n == 16 {
+                    let path = ziel.join("Wohnen-Flachdach.kplan");
+                    if path.exists() {
+                        return Err("Vorhandene Datei bleibt unverändert.".into());
+                    }
+                    let rev = modellkern::save(&path, &b.doc, &b.book, None)?.revision;
+                    let (d, book, r) = modellkern::load(&path)?;
+                    assert_eq!(r, rev);
+                    assert_eq!(d, b.doc);
+                    assert_eq!(book.volumes.furniture, b.book.volumes.furniture);
+                    assert_eq!(book.skizzen, b.book.skizzen);
+                    println!(
+                        "L-Grundriss · ein Geschoss · flache Dachplatte · {teile} Möbel · {text:?}"
+                    );
+                }
+                pad.initialized = true;
+                pad.state.0 = s;
+                pad.preview = Some(b);
+                studio.plot = Some(grund);
+                pad.spatial = n == 17;
             }
             _ => return Err("Unbekannte Skizzenansicht.".into()),
         }

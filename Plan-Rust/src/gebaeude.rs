@@ -268,17 +268,21 @@ impl House {
         }
     }
     pub fn add(&mut self, d: &Doc, copy: bool) -> Result<(), String> {
-        if self.levels.len() >= MAX_LEVELS {
+        self.add_floors(d, copy, 1)
+    }
+    /// Kopiert das oberste Geschoss mit neuen IDs je Ebene. Die Menge der
+    /// belegten Kennungen und die abschließende Prüfung sind einmalig.
+    pub(crate) fn add_floors(&mut self, d: &Doc, copy: bool, count: usize) -> Result<(), String> {
+        let start = self.levels.len();
+        if count > MAX_LEVELS.saturating_sub(start) {
             return Err(format!(
                 "Diese Fassung verarbeitet bis zu {MAX_LEVELS} Geschosse."
             ));
         }
-        let ix = self.levels.len() - 1;
-        let mut plan = if copy {
-            self.doc(d, ix).clone()
-        } else {
-            Doc::default()
-        };
+        if count == 0 {
+            return Ok(());
+        }
+        let ix = start.checked_sub(1).ok_or("Das Ausgangsgeschoss fehlt.")?;
         let mut ids = self
             .levels
             .iter()
@@ -286,30 +290,55 @@ impl House {
             .chain(d.items.iter().map(|i| i.id))
             .collect::<HashSet<_>>();
         let mut n = ids.iter().max().copied().unwrap_or(0);
-        let mut map = HashMap::new();
-        for i in &mut plan.items {
-            loop {
-                n = n.wrapping_add(1);
-                if n != 0 && ids.insert(n) {
-                    break;
-                }
-            }
-            map.insert(i.id, n);
-            i.id = n;
+        let muster = if copy {
+            self.doc(d, ix).clone()
+        } else {
+            Doc::default()
+        };
+        if count.saturating_mul(muster.items.len()) > MAX_ELEMENTS.saturating_sub(ids.len()) {
+            return Err("Die aktuelle Projektgröße liegt über einer Million Objekten.".into());
         }
-        for i in &mut plan.items {
-            if i.host > 0 {
-                i.host = *map.get(&i.host).ok_or("Bezugswand fehlt.")?
-            }
+        let belegte = muster.items.iter().map(|w| w.id).collect::<HashSet<_>>();
+        if muster
+            .items
+            .iter()
+            .any(|i| i.host > 0 && !belegte.contains(&i.host))
+        {
+            return Err("Bezugswand fehlt.".into());
         }
         let mut plate = self.levels[ix].plate.clone();
         plate.outline = self.roof.outline.clone();
-        self.levels.push(Floor {
-            clear: self.levels[ix].clear,
-            plate,
-            plan: plan.into(),
-        });
-        self.check(d)
+        let clear = self.levels[ix].clear;
+
+        for _ in 0..count {
+            let mut plan = muster.clone();
+            let mut map = HashMap::new();
+            for i in &mut plan.items {
+                loop {
+                    n = n.wrapping_add(1);
+                    if n != 0 && ids.insert(n) {
+                        break;
+                    }
+                }
+                map.insert(i.id, n);
+                i.id = n;
+            }
+            for i in &mut plan.items {
+                if i.host > 0 {
+                    i.host = map[&i.host];
+                }
+            }
+            self.levels.push(Floor {
+                clear,
+                plate: plate.clone(),
+                plan: plan.into(),
+            });
+        }
+        if let Err(e) = self.check(d) {
+            self.levels.truncate(start);
+            return Err(e);
+        }
+        Ok(())
     }
     pub fn resize(&mut self, doc: &mut Doc, ix: usize, clear: f64) -> Result<usize, String> {
         let old = self.levels[ix].clear;

@@ -90,6 +90,15 @@ pub(super) fn run(
     brief: &str,
     stop: &AtomicBool,
 ) -> R<String> {
+    checked(&roh(server, brief, stop, RULES)?)
+}
+
+pub(super) fn roh(
+    server: Option<Arc<crate::lokal::Backend>>,
+    brief: &str,
+    stop: &AtomicBool,
+    regeln: &'static str,
+) -> R<String> {
     if brief.trim().is_empty() || brief.chars().count() > 900 {
         return Err("Raumwünsche in maximal 900 Zeichen eingeben.".into());
     }
@@ -100,18 +109,17 @@ pub(super) fn run(
         })?),
     };
     let (port, model) = server.connection();
-    let body = serde_json::json!({"model":model,"temperature":0.0,"stream":false,"max_tokens":650,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":RULES},{"role":"user","content":brief}]});
+    let body = serde_json::json!({"model":model,"temperature":0.0,"stream":false,"max_tokens":650,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":regeln},{"role":"user","content":brief}]});
     let reply = crate::agent::http_abortable(
         port,
         Some(&body),
         Instant::now() + Duration::from_secs(180),
         Some(stop),
     )?;
-    checked(
-        reply["choices"][0]["message"]["content"]
-            .as_str()
-            .ok_or("Keine lokale Modellantwort.")?,
-    )
+    let text = reply["choices"][0]["message"]["content"]
+        .as_str()
+        .ok_or("Keine lokale Modellantwort.")?;
+    Ok(text.to_owned())
 }
 #[test]
 fn entwurf_agent_begrenzt_auf_raumdaten() {

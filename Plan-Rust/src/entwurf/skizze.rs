@@ -4,6 +4,8 @@ use super::linien::{dist, Lines};
 use super::*;
 use crate::raumdaten::auftrag::{Angabe, Auftrag, Bezug};
 mod bezug;
+mod profil;
+pub(super) use profil::Profil;
 mod innenmass;
 mod teilungsplan;
 pub(super) mod zugang;
@@ -72,6 +74,7 @@ impl Vorlage {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Sketch {
     pub lines: Lines,
+    pub profile: std::collections::BTreeMap<usize, Profil>,
     pub stroke: Vec<XY>,
     pub reference: Vec<XY>,
     pub length: f64,
@@ -96,6 +99,7 @@ impl Default for Sketch {
     fn default() -> Self {
         Self {
             lines: Default::default(),
+            profile: Default::default(),
             stroke: vec![],
             reference: vec![],
             length: 0.,
@@ -248,6 +252,13 @@ impl Sketch {
         }
         let at = |q: XY| point(q) + delta;
         let ring: Vec<_> = f.hull.iter().copied().map(at).collect();
+        for (q, name) in &f.rooms {
+            if !crate::gelaende::contains_path(&ring, &[at(*q)]) {
+                return Err(format!(
+                    "Raumname „{name}“ liegt außerhalb der Skizze. Den Punkt in den Raum ziehen."
+                ));
+            }
+        }
         if !b.site.covers_roof(&ring) {
             return Err("Die Kontur überschreitet die Grundstücksgrenze. Lage prüfen.".into());
         }
@@ -286,7 +297,7 @@ impl Sketch {
             Some(h) => &mut h.levels[ix].plan,
             None => &mut d,
         };
-        insert(target, &f, delta, id, height)?;
+        insert(target, &f, delta, id, height, self)?;
         if crate::raeume::erkennen(target).is_empty() {
             return Err("Keine geschlossene Raumgrenze. Ecken und Anschlüsse prüfen.".into());
         }
@@ -437,7 +448,14 @@ pub(crate) fn toggle(ui: &mut eframe::egui::Ui, b: &Book) {
 }
 
 // Dieselbe Operation für Vorschau, Bestandsanschluss und Bildprüfung.
-pub(super) fn insert(target: &mut Doc, f: &Floor, delta: Pt, mut id: u32, height: f64) -> R<()> {
+pub(super) fn insert(
+    target: &mut Doc,
+    f: &Floor,
+    delta: Pt,
+    mut id: u32,
+    height: f64,
+    skizze: &Sketch,
+) -> R<()> {
     let at = |q: XY| point(q) + delta;
     let first = target.items.len();
     let mut hosts = vec![];
@@ -489,20 +507,51 @@ pub(super) fn insert(target: &mut Doc, f: &Floor, delta: Pt, mut id: u32, height
         hosts.push(id);
     }
     for (kind, cuts) in [(Kind::Door, &f.doors), (Kind::Window, &f.windows)] {
+        let mut reihe = skizze
+            .lines
+            .cuts
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.3 == (kind == Kind::Window));
         for &(nr, pos, width) in cuts {
+            let (j, _) = reihe.next().ok_or("Öffnungszuordnung fehlt.")?;
+            let mass = skizze.profile.get(&j).copied();
+            if let Some(m) = mass {
+                m.pruefen(kind == Kind::Window)?;
+            }
             let [a, z] = f.edges().nth(nr - 1).unwrap().map(at);
             let center = a + (z - a) * (pos / a.dist(z));
             let host = hosts[nr - 1];
-            if target.items[..first].iter().any(|o| {
+            if let Some(o) = target.items[..first].iter().find(|o| {
                 o.kind == kind
                     && o.host == host
                     && ((o.a + o.b) * 0.5).dist(center) < 0.001
                     && (o.a.dist(o.b) - width).abs() < 0.001
             }) {
+                if let Some(m) = mass {
+                    let wall = target
+                        .items
+                        .iter()
+                        .find(|w| w.id == host)
+                        .ok_or("Bezugswand fehlt.")?;
+                    if !m.vertraeglich(o, wall) {
+                        return Err(format!("Öffnung {} weicht in Höhe oder Anschlag vom Bestand {} ab. Maße prüfen oder Standardwerte wählen, um den Bestand beizubehalten.",j+1,o.id));
+                    }
+                }
                 continue;
             }
-            let mut o = kern::opening(target, host, center, kind, width)
-                .map_err(|e| format!("Wand {nr} · {e}"))?;
+            let mut o = kern::opening_at(
+                target,
+                host,
+                center,
+                kind,
+                width,
+                mass.map(|m| (m.hoehe, m.bruestung)),
+            )
+            .map_err(|e| format!("Öffnung {} an Wand {nr} · {e}", j + 1))?;
+            if let Some(m) = mass {
+                m.anschlag(&mut o);
+            }
             if ((o.a + o.b) * 0.5).dist(center) > 0.001
                 || target.items.iter().any(|w| {
                     w.kind == Kind::Wall

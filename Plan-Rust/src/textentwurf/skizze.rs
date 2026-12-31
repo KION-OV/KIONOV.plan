@@ -53,6 +53,25 @@ fn wand(ring: &[P], k: usize, x: f64) -> Option<[P; 2]> {
     Some(if a[1 - k] < b[1 - k] { [a, b] } else { [b, a] })
 }
 
+/// Ein durchgehender Schnitt hat genau zwei Schnittpunkte. Die beiden
+/// Teilumrisse behalten die Richtung und alle einspringenden Ecken.
+pub(crate) fn bereiche(ring: &[P], k: usize, x: f64) -> Result<[Vec<P>; 2], String> {
+    if k > 1 || !x.is_finite() || wand(ring, k, x).is_none() {
+        return Err("Kein durchgehender Querschnitt vorhanden.".into());
+    }
+    let mut teile = [vec![], vec![]];
+    for (&a, &b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+        let nr = usize::from(a[k] > x);
+        teile[nr].push(a);
+        if (a[k] > x) != (b[k] > x) {
+            let q = schnitt(a, b, k, x);
+            teile[0].push(q);
+            teile[1].push(q);
+        }
+    }
+    Ok(teile)
+}
+
 /// Die Zielwerte sind kumulierte Flächenanteile. Neben den Zielpunkten
 /// stehen Ausweichstellen zwischen Öffnungen zur Wahl. Eine geordnete
 /// Folge verhindert, dass eine frühe Trennung die letzte Wand verdrängt.
@@ -63,7 +82,7 @@ pub(crate) fn aufteilen(
     abstand: f64,
     frei: impl Fn([P; 2]) -> bool,
 ) -> Result<Vec<[P; 2]>, String> {
-    if !(3..=32).contains(&ring.len())
+    if !(3..=34).contains(&ring.len())
         || !(1..=7).contains(&anteile.len())
         || k > 1
         || !abstand.is_finite()

@@ -1,9 +1,10 @@
 //! ENT-03 · Innenwände nur innerhalb der fixierten Skizze vorschlagen.
 //! Sollflächen bleiben im Raumbuch stehen, auch wenn sie hier unerreichbar sind.
 use super::*;
+mod kompakt;
 
-/// Verbleibende Fläche gleichmäßig verteilen. Bei einer überbelegten
-/// Hülle bleibt jeder Wunsch erhalten, die Abweichung steht in der Vorschau.
+/// Verbleibende Fläche gleichmäßig verteilen. Die tatsächliche Wandfläche
+/// wird bei der nächsten Auswertung der Raumgrenzen berücksichtigt.
 fn gewichten(soll: &[f64], gesamt: f64) -> Vec<f64> {
     let offen = soll.iter().filter(|&&a| a == 0.).count();
     let rest = if offen > 0 {
@@ -26,24 +27,55 @@ impl Sketch {
     fn grundriss(&self, v: &Vorlage) -> R<(Doc, Vec<crate::raeume::Raum>)> {
         let (f, delta) = self.floor(v)?;
         let mut d = Doc::default();
-        insert(&mut d, &f, delta, 0, self.height)?;
+        insert(&mut d, &f, delta, 0, self.height, self)?;
         let raeume = crate::raeume::erkennen(&d);
         if raeume.is_empty() || raeume.iter().any(|r| !r.innen || r.flaeche <= 0.) {
             return Err("Raumkanten sind nicht geschlossen. Wandanschlüsse prüfen.".into());
         }
         Ok((d, raeume))
     }
-
-    /// Die Reihenfolge bezieht sich auf das Bild, auch nach Drehung des Gebäudes.
-    /// Es werden nur die Innenwände der Skizze neu angeordnet. Im Modell
-    /// vorhandene Wände und Öffnungen prüft weiterhin die gemeinsame Übernahme.
-    pub(in crate::entwurf) fn aufteilung(
+    /// Einen Einzelraum am selben Innenpunkt beschriften, den das
+    /// Raumbuch verwendet. Ein einfacher Schwerpunkt läge beim L unter
+    /// Umständen außerhalb des Raums.
+    pub(in crate::entwurf) fn einzelraum_beschriften(
+        &mut self,
+        name: &str,
+        ziel: Option<f64>,
+    ) -> R<()> {
+        if !self.room || !self.lines.inside.is_empty() || self.labels.len() > 1 {
+            return Err("Für mehrere Räume die Beschriftung in der Zeichnung setzen.".into());
+        }
+        if name.trim().is_empty()
+            || name.trim() != name
+            || name.chars().count() > 48
+            || name.chars().any(char::is_control)
+            || ziel.is_some_and(|x| !(1.0..=2000.).contains(&x))
+        {
+            return Err("Raumname oder Sollfläche prüfen.".into());
+        }
+        if !self.lines.luecken.is_empty() {
+            return Err("Zuerst die unklaren Öffnungen zuordnen.".into());
+        }
+        let v = self.placement()?;
+        let (_, raeume) = self.grundriss(&v)?;
+        let [raum] = raeume.as_slice() else {
+            return Err("Nur den gewünschten Einzelraum auswählen.".into());
+        };
+        let ort = if let Some((punkt, _)) = self.labels.first() {
+            *punkt
+        } else {
+            v.bildpunkt(raum.mitte)
+        };
+        self.labels = vec![(ort, name.to_owned())];
+        self.soll = vec![ziel.unwrap_or(0.)];
+        Ok(())
+    }
+    fn teilungsbasis(
         &self,
         wuensche: &[(String, Option<f64>)],
-        untereinander: bool,
         tuer: Option<f64>,
         ersetzen: bool,
-    ) -> R<Self> {
+    ) -> R<(Self, Vorlage, Doc, f64)> {
         if self.room || self.innen || !self.locked {
             return Err("Zuerst die Außenkontur des Gebäudes fixieren.".into());
         }
@@ -67,55 +99,96 @@ impl Sketch {
         }
         let v = self.placement()?;
         let n = self.lines.ring.len();
-        let k = usize::from(untereinander);
         let mut basis = self.clone();
         basis.lines.inside.clear();
-        basis.lines.cuts.retain(|c| c.0 < n);
+        basis.oeffnungen_behalten(|wand| wand < n);
         basis.labels.clear();
         basis.soll = wuensche.iter().map(|r| r.1.unwrap_or(0.)).collect();
         let (aussen, huelle) = basis.grundriss(&v)?;
         if huelle.len() != 1 {
             return Err("Für die Teilung eine geschlossene Außenkontur zeichnen.".into());
         }
+        // Dies ist bereits die lichte Fläche der leeren Hülle. Innenwände
+        // kosten zusätzlichen Platz. Keine Kleinstreste als fertiges Zimmer
+        // anbieten, wenn schon die bezifferten Wünsche nicht hineinpassen.
+        let platz = huelle[0].flaeche;
+        let verlangt = basis.soll.iter().sum::<f64>();
+        if verlangt >= platz - 1e-8 {
+            let wert = |x: f64| format!("{x:.2}").replace('.', ",");
+            let offen = wuensche
+                .iter()
+                .filter(|(_, a)| a.is_none())
+                .map(|(name, _)| name.as_str())
+                .collect::<Vec<_>>();
+            let zusatz = if offen.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " Für {} ist noch keine Fläche berücksichtigt.",
+                    offen.join(", ")
+                )
+            };
+            return Err(format!("{} m² gewünscht, {} m² vor Abzug der Innenwände verfügbar.{zusatz} Sollflächen oder Außenkontur anpassen.",wert(verlangt),wert(platz)));
+        }
+        Ok((basis, v, aussen, platz))
+    }
+    fn abstand(&self, v: &Vorlage, k: usize) -> f64 {
         let ob = v.world([0., 0.]);
         let x = v.world([1., 0.]) - ob;
         let y = v.world([0., 1.]) - ob;
         let norm = (x.x * y.y - x.y * y.x).abs() / [y, x][k].dist(Pt::new(0., 0.));
-        let abstand = (self.widths[0].max(self.widths[1]) + 0.40) / norm;
-        let frei = |paar: [XY; 2]| {
-            let [a, b] = paar.map(|p| v.world(p));
-            let l = a.dist(b);
-            if l < 0.25 {
+        (self.widths[0].max(self.widths[1]) + 0.40) / norm
+    }
+    fn wand_frei(&self, v: &Vorlage, aussen: &Doc, paar: [XY; 2], tuer: Option<f64>) -> bool {
+        let [a, b] = paar.map(|p| v.world(p));
+        let l = a.dist(b);
+        if l < 0.25 {
+            return false;
+        }
+        // Die neue Wand soll incl. halber Dicke an einer Laibung vorbeigehen.
+        let luft = self.widths[1] * 0.5 + 0.06;
+        for o in aussen.items.iter().filter(|w| w.kind.is_opening()) {
+            if quelle::intersects_opening(o.a, o.b, a, b)
+                || [a, b].iter().any(|&p| quelle::distance(p, o.a, o.b) < luft)
+                || [o.a, o.b].iter().any(|&p| quelle::distance(p, a, b) < luft)
+            {
                 return false;
             }
-            // Die neue Wand soll incl. halber Dicke an einer Laibung vorbeigehen.
-            let luft = self.widths[1] * 0.5 + 0.06;
-            for o in aussen.items.iter().filter(|w| w.kind.is_opening()) {
-                if quelle::intersects_opening(o.a, o.b, a, b)
-                    || [a, b].iter().any(|&p| quelle::distance(p, o.a, o.b) < luft)
-                    || [o.a, o.b].iter().any(|&p| quelle::distance(p, a, b) < luft)
+        }
+        if let Some(breite) = tuer {
+            if l < breite + self.widths[0] + 0.12 {
+                return false;
+            }
+            let mitte = (a + b) * 0.5;
+            let seite = (b - a) * (breite * 0.5 / l);
+            for w in aussen.items.iter().filter(|w| w.kind == Kind::Wall) {
+                if [mitte - seite, mitte + seite]
+                    .iter()
+                    .any(|&p| quelle::distance(p, w.a, w.b) < self.widths[0] * 0.5 + 0.06)
                 {
                     return false;
                 }
             }
-            if let Some(breite) = tuer {
-                if l < breite + self.widths[0] + 0.12 {
-                    return false;
-                }
-                let mitte = (a + b) * 0.5;
-                let seite = (b - a) * (breite * 0.5 / l);
-                for w in aussen.items.iter().filter(|w| w.kind == Kind::Wall) {
-                    if [mitte - seite, mitte + seite]
-                        .iter()
-                        .any(|&p| quelle::distance(p, w.a, w.b) < self.widths[0] * 0.5 + 0.06)
-                    {
-                        return false;
-                    }
-                }
-            }
-            true
-        };
-        let mut ziel = gewichten(&basis.soll, huelle[0].flaeche);
+        }
+        true
+    }
+
+    /// Die Reihenfolge bezieht sich auf das Bild, auch nach Drehung des Gebäudes.
+    /// Es werden nur die Innenwände der Skizze neu angeordnet. Im Modell
+    /// vorhandene Wände und Öffnungen prüft weiterhin die gemeinsame Übernahme.
+    pub(in crate::entwurf) fn aufteilung(
+        &self,
+        wuensche: &[(String, Option<f64>)],
+        untereinander: bool,
+        tuer: Option<f64>,
+        ersetzen: bool,
+    ) -> R<Self> {
+        let (basis, v, aussen, flaeche) = self.teilungsbasis(wuensche, tuer, ersetzen)?;
+        let n = self.lines.ring.len();
+        let k = usize::from(untereinander);
+        let abstand = self.abstand(&v, k);
+        let frei = |paar| self.wand_frei(&v, &aussen, paar, tuer);
+        let mut ziel = gewichten(&basis.soll, flaeche);
         let mut beste: Option<(f64, Self)> = None;
         // Nach jedem Schritt sind die wirksamen Innenkanten aus der echten
         // Raumerkennung bekannt. Die Achsflächen dienen nur der Platzsuche.

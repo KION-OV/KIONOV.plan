@@ -8,12 +8,17 @@ use egui::{Color32, Pos2, Rect, Sense};
 use std::sync::Arc;
 mod ausschnitt;
 mod bildarbeit;
+mod einrichtung;
 use bildarbeit::Schritt;
 mod bleistift;
 mod masse;
+mod moebelauswahl;
+mod oeffnung;
 mod probe;
+mod raumliste;
 mod raumplan;
 mod stellen;
+mod wunsch;
 // Skizze, sichtbarer Ausschnitt und dazugehöriges Original bilden
 // auch beim Zurückgehen über einen Bildwechsel einen gemeinsamen Stand.
 type State = (Sketch, Option<Arc<Photo>>, Option<Arc<Photo>>);
@@ -40,6 +45,8 @@ pub(super) struct Pad {
     past: Vec<State>,
     future: Vec<State>,
     texture: Option<egui::TextureHandle>,
+    original: Option<(std::sync::Weak<Photo>, Arc<crate::papierplan::Grau>)>,
+    fein: bool,
     tool: Tool,
     pending: Vec<XY>,
     drag: Option<XY>,
@@ -56,10 +63,74 @@ pub(super) struct Pad {
     arbeit: Option<bildarbeit::Arbeit>,
     initialized: bool,
     teilung: raumplan::Eingabe,
+    hilfe: wunsch::Hilfe,
     bilanz: Option<raumplan::Bilanz>,
     blatt: ausschnitt::Ausschnitt,
+    ausstattung: einrichtung::Ausstattung,
 }
 impl Pad {
+    pub(super) fn gebunden(&self) -> bool {
+        self.hilfe.offen() || self.arbeit.is_some() || self.ausstattung.laeuft()
+    }
+    pub(super) fn abbrechen(&mut self) -> bool {
+        if self.hilfe.abbrechen() || self.arbeit.take().is_some() || self.spur.take().is_some() {
+            return true;
+        }
+        if self.ausstattung.laeuft() {
+            self.ausstattung = Default::default();
+            return true;
+        }
+        if self.preview.take().is_some() {
+            self.spatial = false;
+            self.ausstattung = Default::default();
+            return true;
+        }
+        if !self.pending.is_empty() || self.drag.is_some() || !self.stroke.is_empty() {
+            if self.tool == Tool::Move && self.drag.is_some() && self.stroke.len() > 1 {
+                self.history(false);
+            } else {
+                self.reset_tool(self.tool);
+            }
+            return true;
+        }
+        false
+    }
+    /// Lokale Schritte der Skizze bleiben getrennt von der Projekthistorie.
+    pub(super) fn tasten(&mut self, c: &Context) -> bool {
+        if self.gebunden()
+            || self.folge
+            || self.spur.is_some()
+            || self.drag.is_some()
+            || self.preview.is_some()
+        {
+            return false;
+        }
+        let mut schritt = None;
+        c.input_mut(|i| {
+            use egui::{Key, Modifiers};
+            if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
+                || i.consume_key(Modifiers::COMMAND, Key::Y)
+            {
+                schritt = Some(true)
+            } else if i.consume_key(Modifiers::COMMAND, Key::Z) {
+                schritt = Some(false)
+            }
+        });
+        if let Some(redo) = schritt {
+            if !redo && self.pending.pop().is_some() {
+                return true;
+            }
+            if if redo {
+                !self.future.is_empty()
+            } else {
+                !self.past.is_empty()
+            } {
+                self.history(redo);
+            }
+            return true;
+        }
+        false
+    }
     fn oeffnung_beziehen(&mut self, ui: &mut Ui) -> R<()> {
         let skizze = &mut self.state.0;
         if skizze.locked || skizze.lines.cuts.is_empty() {
@@ -142,7 +213,9 @@ impl Pad {
                 self.folge = false;
             }
         }
+        self.hilfe = Default::default();
         self.state.0.lines = found;
+        self.state.0.profile.clear();
         self.state.0.stroke.clear();
         self.state.0.labels.clear();
         self.state.0.soll.clear();
@@ -160,6 +233,9 @@ impl Pad {
     }
 
     fn uebernehmen(&mut self, p: &mut Plan) -> R<()> {
+        if self.ausstattung.laeuft() {
+            return Err("Die Einrichtung läuft noch. Ergebnis abwarten oder abbrechen.".into());
+        }
         let built = self.preview.as_ref().ok_or("Entwurf zuerst prüfen.")?;
         if built.epoch != p.revision.epoch() {
             self.preview = None;
@@ -181,6 +257,7 @@ impl Pad {
             false,
         );
         self.preview = None;
+        self.ausstattung = Default::default();
         Ok(())
     }
 
@@ -222,6 +299,7 @@ impl Pad {
     }
     fn source(&mut self, img: Option<Arc<Photo>>, ix: usize) {
         self.teilung = Default::default();
+        self.hilfe = Default::default();
         self.spur = None;
         self.bilanz = None;
         self.blatt = Default::default();
@@ -283,8 +361,31 @@ impl Pad {
     }
     fn fields(&mut self, ui: &mut Ui, p: &mut Plan, plot: &mut Option<Plot>) -> R<bool> {
         ui.label(bold("Handskizze", 18.));
+        if let Some(b) = self.preview.as_mut() {
+            if b.epoch != p.revision.epoch() {
+                self.preview = None;
+                self.ausstattung = Default::default();
+                self.bilanz = None;
+                return Err("Modell geändert. Vorschau erneut prüfen.".into());
+            }
+            if self.ausstattung.weiter(ui, b)? {
+                return Ok(false);
+            }
+        } else {
+            self.ausstattung = Default::default();
+        }
         if self.arbeit.is_some() {
-            self.fortsetzen(ui)?;
+            self.fortsetzen(ui, p, plot.as_ref())?;
+            return Ok(false);
+        }
+        if self.hilfe.offen() {
+            if self
+                .hilfe
+                .weiter(ui, p, &mut self.state.0, &mut self.teilung, plot.as_ref())?
+            {
+                self.reset_tool(Tool::Move);
+                self.bilanz = None;
+            }
             return Ok(false);
         }
         if self.folge {
@@ -297,7 +398,7 @@ impl Pad {
         if self.vorschau_kanten(ui) {
             return Ok(false);
         }
-        if let Some(built) = &self.preview {
+        if let Some(built) = &mut self.preview {
             let haus = self.state.0.hausaufbau.is_some();
             let ix = if haus {
                 built.book.index()
@@ -346,8 +447,9 @@ impl Pad {
                         let hoehe = format!("{:.2}", h.levels[i].clear).replace('.', ",");
                         ui.label(format!("{} · {hoehe} m{eg}", built.book.level_name(i)));
                     }
-                    ui.small("Keller und Obergeschoss übernehmen die Innenwände und Innentüren. Das Obergeschoss übernimmt auch die Fenster. Der Vorschlag umfasst Bodenplatte, Decken und Satteldach.");
-                    ui.small("Treppen, Gründung, Kellerbelichtung und Anschlüsse noch planen.");
+                    if let Some(optionen) = self.state.0.hausaufbau {
+                        optionen.umfang(ui);
+                    }
                 }
             } else {
                 ui.label("Die vorhandenen Bauteile bleiben erhalten. Maße, Fenster und Türen vor der Übernahme prüfen.");
@@ -369,6 +471,12 @@ impl Pad {
                 self.preview = None;
                 self.spatial = false;
                 self.reset_tool(Tool::Move);
+                return Ok(false);
+            }
+            if self
+                .ausstattung
+                .zeigen(ui, built, &self.state.0, ix, &self.teilung.moebel)?
+            {
                 return Ok(false);
             }
             ui.checkbox(&mut self.spatial, "3D-Vorschau");
@@ -424,6 +532,9 @@ impl Pad {
                 }
             }else{skizze.innen=false;}
         });
+        if self.hilfe.start(ui, p, &self.state.0, &self.teilung)? {
+            return Ok(false);
+        }
         let levels = p.book.house.as_ref().map_or(1, |h| h.levels.len());
         egui::ComboBox::from_id_salt("skizze_geschoss")
             .selected_text(if self.state.0.level == levels {
@@ -465,6 +576,10 @@ impl Pad {
                 }
                 if self.tool == Tool::Crop {
                     ui.label("Vier Ecken des Ausschnitts ab oben links im Uhrzeigersinn setzen. Die erste Seite wird waagerecht.");
+                    if self.vollbild().is_some() {
+                        ui.checkbox(&mut self.fein,"Details aus dem Original verwenden")
+                            .on_hover_text("Erst entzerren, dann auf die Arbeitsgröße verkleinern. Hilft bei kleinen Bereichen und feinen Bleistiftlinien.");
+                    }
                     ui.checkbox(&mut self.use_ratio, "Seitenverhältnis vorgeben");
                     if self.use_ratio {
                         number(ui, "Breite / Höhe", &mut self.ratio, 0.2..=5.);
@@ -492,6 +607,7 @@ impl Pad {
                     && ui.button("Umriss neu nachziehen").clicked()
                 {
                     self.state.0.lines = Default::default();
+                    self.state.0.profile.clear();
                     self.state.0.stroke.clear();
                     self.state.0.labels.clear();
                     self.state.0.soll.clear();
@@ -519,7 +635,14 @@ impl Pad {
                     && self.tool != Tool::Crop
                 {
                     if ui.button("Linien an meinen Ecken suchen").on_hover_text("Für blasse oder schräg gezeichnete Umrisse. Die eigene Kontur bleibt bis zur Übernahme stehen.").clicked(){
-                        self.starten(ui,Schritt::Spur(l.ring.clone()))?;
+                        self.starten(ui,Schritt::Spur(l.ring.clone(),false))?;
+                        return Ok(false)
+                    }
+                    if self.state.0.innen {
+                        ui.small("Bei lichten Maßen an den Innenkanten entlang zeichnen. Für die Achsensuche zwischen zwei Strichen zuerst die lichten Raummaße ausschalten.");
+                    }
+                    if !self.state.0.innen && ui.button("Blasse Wandachsen suchen").on_hover_text("Für Wände mit zwei blassen, parallelen Strichen. Nur eine erkennbare Doppellinie ergibt eine Wandachse.").clicked(){
+                        self.starten(ui,Schritt::Spur(l.ring.clone(),true))?;
                         return Ok(false)
                     }
                 } else if l.ring.is_empty() && self.tool == Tool::Corner {
@@ -536,6 +659,32 @@ impl Pad {
         self.oeffnung_beziehen(ui)?;
         self.masse(ui);
         self.stellen(ui)?;
+        if self.state.0.room
+            && self.state.0.lines.inside.is_empty()
+            && self.state.0.labels.is_empty()
+            && self.state.0.lines.ring.len() >= 3
+        {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Einzelraum benennen");
+                ui.menu_button("Nutzung wählen", |ui| {
+                    for art in [
+                        "Schlafen", "Wohnen", "Küche", "Bad", "Büro", "Kind", "Gäste", "Essen",
+                        "Atelier", "Flur", "Technik", "Zimmer",
+                    ] {
+                        if ui.button(art).clicked() {
+                            ui.close_menu();
+                            return Some(art);
+                        }
+                    }
+                    None
+                })
+                .inner
+                .flatten()
+            })
+            .inner
+            .map(|art| self.state.0.einzelraum_beschriften(art, None))
+            .transpose()?;
+        }
         let sketch = &mut self.state.0;
         ui.checkbox(
             &mut sketch.locked,
@@ -557,10 +706,9 @@ impl Pad {
             self.pending.clear();
         }
         self.bilanz = None;
-        if self.teilung.zeigen(ui, sketch, p, plot.as_ref())? {
-            self.selected = None;
-            self.pending.clear();
-            self.tool = Tool::Move;
+        if let Some(wunsch) = self.teilung.zeigen(ui, sketch, p)? {
+            self.starten(ui, Schritt::Aufteilen(wunsch))?;
+            return Ok(false);
         }
         if !sketch.lines.cuts.is_empty() {
             ui.separator();
@@ -584,45 +732,15 @@ impl Pad {
                     }
                 });
             self.selected = Some(choice);
-            let mass: Vec<_> = sketch
-                .lines
-                .edges()
-                .map(|e| sketch.wandmass(e).ok())
-                .collect();
-            let n = sketch.lines.ring.len();
-            let max = n + sketch.lines.inside.len();
-            let (host, t, w, window) = &mut sketch.lines.cuts[choice];
-            let mut remove = false;
-            if !sketch.locked || *host >= n {
-                ui.horizontal(|ui| {
-                    ui.selectable_value(window, false, "Tür");
-                    ui.selectable_value(window, true, "Fenster");
-                });
-                let mut h = *host + 1;
-                ui.add(
-                    egui::DragValue::new(&mut h)
-                        .range(if sketch.locked { n + 1 } else { 1 }..=max)
-                        .prefix("Wand "),
-                );
-                *host = h - 1;
-                ui.add(egui::Slider::new(t, 0.0..=1.).text("Mitte"));
-                if let Some(&Some(s)) = mass.get(*host) {
-                    let mut width = *w * s;
-                    if number(ui, "Breite in m", &mut width, 0.3..=8.) {
-                        *w = width / s;
-                    }
-                }
-                remove = ui.button("Öffnung entfernen").clicked();
-            }
-            if remove {
-                sketch.lines.cuts.remove(choice);
+            if oeffnung::feld(ui, sketch, choice) {
+                sketch.oeffnung_entfernen(choice);
                 self.selected = None;
             }
         }
         if !sketch.labels.is_empty() {
             ui.separator();
             ui.label("Raum und Sollfläche");
-            ui.small("0 m² lässt die Fläche offen.");
+            ui.small("0 m² lässt die Fläche offen. Namen wie Küche, Bad oder Schlafen erlauben eine Einrichtung in der Vorschau.");
             for (i, (_, name)) in sketch.labels.iter_mut().enumerate() {
                 let mut ziel = sketch.soll.get(i).copied().unwrap_or_default();
                 ui.horizontal_wrapped(|ui| {
@@ -648,16 +766,17 @@ impl Pad {
                 });
             }
         }
+        self.teilung.moebel.waehlen(ui, sketch);
         if sketch.neues_haus(p) {
             let mut aufbau = sketch.hausaufbau.is_some();
             if ui
-                .checkbox(&mut aufbau, "Keller, Obergeschoss und Dach vorschlagen")
+                .checkbox(&mut aufbau, "Haus mit Geschossen und Dach aufbauen")
                 .changed()
             {
                 sketch.hausaufbau = aufbau.then(Default::default);
             }
             if let Some(daten) = &mut sketch.hausaufbau {
-                ui.small("Die Skizze bildet das Erdgeschoss. Das Satteldach folgt dem umschließenden Rechteck. Bei Rücksprüngen die Überdachung prüfen.");
+                ui.small("Die Skizze bildet das Erdgeschoss. Weitere Ebenen sind Annahmen.");
                 daten.eingabe(ui);
             }
         } else {
@@ -718,7 +837,17 @@ impl Pad {
             if matches!(self.tool, Tool::Measure | Tool::Kontrolle) && !self.pending.is_empty() {
                 return Err("Zweiten Messpunkt setzen oder die Eingabe abbrechen.".into());
             }
-            self.preview = Some(sketch.prepare(p, self.state.1.as_deref(), plot.as_ref())?);
+            let entwurf = sketch.prepare(p, self.state.1.as_deref(), plot.as_ref())?;
+            if self.teilung.moebel.aktiv() {
+                let ix = if sketch.hausaufbau.is_some() {
+                    entwurf.book.index()
+                } else {
+                    sketch.level
+                };
+                self.ausstattung
+                    .starten(ui, &entwurf, sketch, ix, &self.teilung.moebel)?;
+            }
+            self.preview = Some(entwurf);
             self.spatial = sketch.hausaufbau.is_some();
         }
         Ok(false)
@@ -731,13 +860,16 @@ impl Pad {
         view: &mut Viewport,
         plot: Option<&Plot>,
     ) -> R<()> {
+        if std::mem::take(&mut self.ausstattung.neu) {
+            view.piece = None;
+        }
         if let Some(model) = &self.preview {
             if self.spatial {
                 view.orbit(ui, model);
                 return Ok(());
             }
         }
-        let live = self.preview.is_none() && self.arbeit.is_none() && self.spur.is_none();
+        let live = self.preview.is_none() && !self.gebunden() && self.spur.is_none();
         if live {
             view.pick(None);
             // Auch ohne Fensterauswahl kann die Geometrie geändert worden sein.
@@ -766,12 +898,14 @@ impl Pad {
                 }
                 if ui
                     .add_enabled(!self.past.is_empty(), egui::Button::new("Zurück"))
+                    .on_hover_text("Letzten Skizzenschritt zurücknehmen · Strg+Z")
                     .clicked()
                 {
                     self.history(false);
                 }
                 if ui
                     .add_enabled(!self.future.is_empty(), egui::Button::new("Wiederholen"))
+                    .on_hover_text("Skizzenschritt wiederholen · Strg+Y")
                     .clicked()
                 {
                     self.history(true);
@@ -877,6 +1011,7 @@ impl Pad {
                 }
             }
             if response.drag_stopped_by(egui::PointerButton::Primary) {
+                self.drag = None;
                 if self.tool == Tool::Pen && self.stroke.len() >= 3 {
                     let stroke = std::mem::take(&mut self.stroke);
                     if dist(stroke[0], *stroke.last().unwrap()) > tol * 2.5 {
@@ -893,6 +1028,7 @@ impl Pad {
                     }
                     self.record(self.state.clone());
                     self.state.0.stroke = stroke;
+                    self.state.0.profile.clear();
                     self.state.0.lines = linien::Lines {
                         ring,
                         ..Default::default()
@@ -920,6 +1056,18 @@ impl Pad {
         };
         if let Ok(v) = s.placement() {
             let inv = |a: Pt| pos(v.bildpunkt(a));
+            if let Some(b) = &self.preview {
+                let ix = if s.hausaufbau.is_some() {
+                    b.book.index()
+                } else {
+                    s.level
+                };
+                let d = b.book.house.as_ref().map_or(&b.doc, |h| h.doc(&b.doc, ix));
+                crate::moebel::draw(&painter, &b.book, ix, inv);
+                for o in d.items.iter().filter(|i| i.kind == Kind::Door) {
+                    oeffnung::tuer(&painter, o, inv, NAVY);
+                }
+            }
             if s.innen {
                 if let Ok(achsen) = s.wandachsen(&v) {
                     painter.add(egui::Shape::closed_line(
@@ -1169,7 +1317,7 @@ impl Pad {
             Tool::Remove => {
                 if let Some(i) = opening {
                     if !s.locked || s.lines.cuts[i].0 >= n {
-                        s.lines.cuts.remove(i);
+                        s.oeffnung_entfernen(i);
                         self.selected = None;
                     }
                 } else if let Some(i) = s.labels.iter().position(|v| dist(v.0, q) < tol) {
@@ -1179,7 +1327,7 @@ impl Pad {
                     }
                 } else if let Some((i, _, _, _)) = edge.filter(|e| e.0 >= n) {
                     s.lines.inside.remove(i - n);
-                    s.lines.cuts.retain(|c| c.0 != i);
+                    s.oeffnungen_behalten(|wand| wand != i);
                     for c in &mut s.lines.cuts {
                         if c.0 > i {
                             c.0 -= 1;

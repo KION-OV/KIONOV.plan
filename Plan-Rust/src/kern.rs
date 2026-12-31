@@ -112,13 +112,16 @@ struct InputItem {
     back_swing: bool,
 }
 
+pub(crate) fn oeffnungsmasse(kind: Kind) -> (f64, f64) {
+    match kind {
+        Kind::Door => (2.1, 0.0),
+        Kind::Window => (1.5, 0.9),
+        _ => (3.0, 0.0),
+    }
+}
 impl From<InputItem> for Item {
     fn from(v: InputItem) -> Self {
-        let (height, sill) = match v.kind {
-            Kind::Door => (2.1, 0.0),
-            Kind::Window => (1.5, 0.9),
-            _ => (3.0, 0.0),
-        };
+        let (height, sill) = oeffnungsmasse(v.kind);
         Self {
             id: v.id,
             kind: v.kind,
@@ -264,6 +267,15 @@ fn check_shape(i: &Item) -> Result<(), String> {
 // Öffnungen werden als geschlossene Intervalle entlang der Wandachse geprüft.
 fn interval(w: &Item, i: &Item) -> Result<(f64, f64), String> {
     if i.height < MIN_LEN || i.height + i.sill > w.height + EPS {
+        if i.id == 0 {
+            return Err(format!(
+                "Höhe und Brüstung ergeben {:.3} m bei einer Wandhöhe von {:.3} m",
+                i.height + i.sill,
+                w.height
+            )
+            .replace('.', ",")
+                + ".");
+        }
         return Err(format!(
             "Öffnung {} passt mit dieser Höhe und Brüstung nicht in Wand {}.",
             i.id, w.id
@@ -370,12 +382,26 @@ fn place(doc: &Doc, i: &mut Item, p: Pt, width: f64) -> Result<(), String> {
 
 /// Liefert einen geprüften Entwurf. Die endgültige ID entsteht erst bei Add.
 pub fn opening(doc: &Doc, host: u32, center: Pt, kind: Kind, width: f64) -> Result<Item, String> {
+    opening_at(doc, host, center, kind, width, None)
+}
+/// Prüft eine vorgegebene Höhe schon beim Platzieren. So ist z. B. ein
+/// niedriges Fenster auch in einer Wand unter 2,40 m möglich.
+pub(crate) fn opening_at(
+    doc: &Doc,
+    host: u32,
+    center: Pt,
+    kind: Kind,
+    width: f64,
+    vertical: Option<(f64, f64)>,
+) -> Result<Item, String> {
     if !kind.is_opening() {
         return Err("Wähle eine Tür oder ein Fenster.".into());
     }
     let mut item = Item::from(InputItem {
         kind,
         host,
+        height: vertical.map(|v| v.0),
+        sill: vertical.map(|v| v.1),
         ..Default::default()
     });
     place(doc, &mut item, center, width)?;
