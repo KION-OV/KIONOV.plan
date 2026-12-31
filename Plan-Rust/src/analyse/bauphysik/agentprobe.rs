@@ -102,7 +102,9 @@ pub(crate) fn probe() -> R<()> {
         Ok(())
     };
     for t in [
-        "Mach das Fenster um 30 cm breiter",
+        "Mach das Fenster um 30 cm",
+        "Mach das Fenster breiter und schmaler um 30 cm",
+        "Ändere das Fenster um 49 Zentimeter auf drei Meter Breite",
         "Mach das Fenster drei breit",
         "Setze die Breite von F14 auf 3,00 m",
         "Mach das Fenster nicht drei Meter breit",
@@ -119,6 +121,36 @@ pub(crate) fn probe() -> R<()> {
             .is_none_or(|t| !t.contains("fenster") && !t.contains("Fenster"))
     {
         return Err("Lokaler Kontext oder Sendesperre".into());
+    }
+    let body = req.json("lokal");
+    let payload: Value = serde_json::from_str(
+        body["messages"][1]["content"]
+            .as_str()
+            .ok_or("Anfragetext fehlt")?,
+    )
+    .map_err(|e| e.to_string())?;
+    let data = &payload["daten"];
+    if data["fenster"]["id"] != 13
+        || data["fenster"]["wand"] != 3
+        || data["fenster"]["raum"] != data["raum"]
+        || data["aktiv"] != "A"
+        || data["fenster"]["breite_m"]
+            .as_f64()
+            .is_none_or(|x| (x - 2.51).abs() > 1e-6)
+        || data["fenster"]["wand_opak_m2"]
+            .as_f64()
+            .is_none_or(|x| (x - 10.7074).abs() > 1e-6)
+    {
+        return Err("Kontext F13/W3 unvollständig".into());
+    }
+    let free="Könnte das markierte Element in der Fassade einen knappen halben Meter mehr Platz bekommen?";
+    let raw = Anfrage::neu(&p, &AUFTRAG, free)?;
+    if raw.paket().is_ok()
+        || !raw.json("lokal")["messages"][1]["content"]
+            .as_str()
+            .is_some_and(|x| x.contains(free))
+    {
+        return Err("Lokale Anfrage".into());
     }
     let n = p.back.len();
     let rev = p.revision.current();
@@ -140,7 +172,31 @@ pub(crate) fn probe() -> R<()> {
     {
         return Err("Flächenfolge fehlt".into());
     }
+    let frage = "Was passiert dann im Sommer?";
+    p.prompt = frage.into();
+    p.agent_senden(&c);
+    let antwort = &p.rahmen.agent.verlauf.last().ok_or("Sommerfrage")?.text;
+    if !antwort.contains("F13")
+        || !antwort.contains("W3")
+        || !antwort.contains("6,7800")
+        || !antwort.contains("Kühlbedarf")
+        || !p.fach_aktuell()
+        || rev != p.revision.current()
+    {
+        return Err(format!("Sommerfrage · {antwort}"));
+    }
+    println!("{antwort}");
     p.select(None);
+    p.prompt = frage.into();
+    p.agent_senden(&c);
+    if p.rahmen
+        .agent
+        .verlauf
+        .last()
+        .is_none_or(|e| !e.text.contains("geändert"))
+    {
+        return Err("Sommerfrage überholter Stand".into());
+    }
     if p.fach_uebernehmen().is_ok() || rev != p.revision.current() {
         return Err("Auswahlwechsel ignoriert".into());
     }
@@ -148,6 +204,8 @@ pub(crate) fn probe() -> R<()> {
     lokalfrage(&p, auftrag)?;
     p.select(Some(13));
     for t in [
+        "Das hier soll drei Meter breit werden. Was heißt das für die Wand?",
+        "Was bleibt von der Außenwand, wenn wir das Fenster um 49 Zentimeter verbreitern?",
         "Ändere die Breite von F13 auf 3,00 m",
         "Setze das markierte Fenster auf 300 cm Breite",
     ] {
@@ -156,17 +214,29 @@ pub(crate) fn probe() -> R<()> {
             return Err(format!("Maßabweichung · {t}"));
         }
     }
-    senden(&mut p, &c, auftrag)?;
+    let delta = "Was bleibt von der Außenwand, wenn wir das Fenster um 49 Zentimeter verbreitern?";
+    senden(&mut p, &c, delta)?;
+    f13(&p, 2.51, 10.7074)?;
     p.fach_uebernehmen()?;
     if p.back.len() != (n + 1).min(100)
         || p.back
             .last()
-            .is_none_or(|s| s.agent.as_deref() != Some(auftrag))
+            .is_none_or(|s| s.agent.as_deref() != Some(delta))
         || p.fach_uebernehmen().is_ok()
     {
         return Err("Verlauf oder doppelte Bestätigung".into());
     }
     f13(&p, 3., 9.60)?;
+    p.prompt = frage.into();
+    p.agent_senden(&c);
+    if p.rahmen
+        .agent
+        .verlauf
+        .last()
+        .is_none_or(|v| !v.text.contains("Kühlbedarf") || v.text.contains("Vorschau"))
+    {
+        return Err("Sommerfrage nach Übernahme".into());
+    }
     p.fach_zuruecknehmen()?;
     p.agent_beobachten();
     f13(&p, 2.51, 10.7074)?;
@@ -182,6 +252,7 @@ pub(crate) fn probe() -> R<()> {
     p.fach_uebernehmen()?;
     p.fach_waehlen(Some(&AUFTRAG));
     let b = sprache::antwort(
+        Lang::De,
         json!({"vorgang":"quelle","variante":"B","quelle":"Bezugsfall","ausgabe":"2","annahme":false}),
     );
     senden(&mut p, &c, &b)?;

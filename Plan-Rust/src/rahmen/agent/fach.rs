@@ -305,6 +305,7 @@ impl Plan {
             }
             Antwort::Vorschlag(v) => v,
         };
+        let it=fach.name==physik::AUFTRAG.name && physik::sprache(self)==bp::model::Lang::It;
         let auskunft = v.vorschau.auskunft;
         let mut unsicher = v.unsicher;
         for t in &v.vorschau.unsicher {
@@ -334,7 +335,7 @@ impl Plan {
             stand: None,
             fach: Some(Fachkarte {
                 name: fach.name.to_owned(),
-                titel: fach.titel.to_owned(),
+                titel: if it{"Fisica tecnica"}else{fach.titel}.to_owned(),
                 anlass: v.anlass,
                 betroffen: betroffen.iter().take(GRENZE_KARTE).cloned().collect(),
                 unsicher,
@@ -347,7 +348,9 @@ impl Plan {
         a.fach_schliessen(Zustand::Abgelehnt, None);
         a.verlauf.push(Eintrag {
             rolle: Rolle::Agent,
-            text: if auskunft {
+            text: if it {
+                if auskunft {"Risultato della verifica. Nessuna modifica applicata.".to_owned()}else{"Proposta verificata. Le modifiche richiedono la tua conferma.".to_owned()}
+            } else if auskunft {
                 "Das ergibt die Prüfung. Geändert wurde nichts.".to_owned()
             } else {
                 "Der Vorschlag ist geprüft. Geändert wird erst, wenn du ihn annimmst.".to_owned()

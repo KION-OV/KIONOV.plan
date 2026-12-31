@@ -383,6 +383,10 @@ impl Plan {
             self.rahmen.agent.fokus = true;
             return;
         }
+        if self.job.is_none() && self.proposal.is_none() && self.sommerfrage(&text) {
+            self.sommerantwort(&text);
+            return;
+        }
         if let Some(grund) = self.rahmen.agent.fach.gesperrt() {
             self.rahmen.agent.sagen(Rolle::Agent, grund);
             return;
@@ -876,7 +880,7 @@ impl Plan {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let fertig = !self.prompt.trim().is_empty()
                     && self.job.is_none()
-                    && self.rahmen.agent.fach.gesperrt().is_none();
+                    && (self.rahmen.agent.fach.gesperrt().is_none() || self.sommerfrage(&self.prompt));
                 let direkt = !fach && self.direct_hint();
                 // KI-10: Ein eingefügter Auftrag wird ohne Sprachmodell geprüft.
                 let eingefuegt = fach && (self.prompt.trim_start().starts_with('{')

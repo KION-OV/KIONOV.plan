@@ -215,7 +215,9 @@ const FORMULARE: [usize; 37] = [
 ];
 const AGENT: usize = 100;
 fn titel(i: usize) -> String {
-    if i >= AGENT {
+    if i >= AGENT && std::env::args_os().any(|a| a == "--sommer") {
+        ["63-Differenz", "64-Sommer", "65-Uebernommen", "66-Zurueck"][i - AGENT].into()
+    } else if i >= AGENT {
         ["60-Auftrag", "61-Uebernommen", "62-Zurueck"][i - AGENT].into()
     } else if i < TITEL.len() {
         TITEL[i].into()
@@ -411,7 +413,8 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     c.request_repaint_after(Duration::from_millis(45));
     let mut r = probe.lock().unwrap();
     let i = r.index;
-    if i >= AGENT + 3
+    let sommer = i >= AGENT && std::env::args_os().any(|a| a == "--sommer");
+    if i >= AGENT + 3 + usize::from(sommer)
         || (i < AGENT && i >= TITEL.len() + FORMULARE.len())
         || (i == 17 && !std::env::args_os().any(|a| a == "--formulare"))
         || (i == 12 && !std::env::args_os().any(|a| a == "--gutachten"))
@@ -505,7 +508,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             }
         }
         if i >= AGENT {
-            let phase = i - AGENT;
+            let phase = i - AGENT - usize::from(sommer && i > AGENT);
             if r.frames == 6 {
                 let name = ["Eingabe", "Annehmen", "Zurücknehmen"][phase];
                 let key = Id::new(("Agent", name.to_owned()));
@@ -515,7 +518,13 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                         crate::fensterprobe::bedienbild::zahl(
                             c,
                             rect.center(),
-                            "Mach das Fenster hier drei Meter breit",
+                            if !sommer {
+                                "Mach das Fenster hier drei Meter breit"
+                            } else if i == AGENT {
+                                "Was bleibt von der Außenwand, wenn wir das Fenster um 49 Zentimeter verbreitern?"
+                            } else {
+                                "Was passiert dann im Sommer?"
+                            },
                         );
                     } else {
                         crate::fensterprobe::bedienbild::zeiger(
@@ -532,7 +541,12 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             if r.frames >= 24 {
                 let d = Daten::laden(p).expect("Referenzgebäude");
                 let (wall, o) = d.studie.case().model.opening(13).expect("F13");
-                let ok = p.fach_aktuell() == (phase == 0)
+                let ok = (!sommer
+                    || i != AGENT + 1
+                    || p.rahmen.agent.verlauf.last().is_some_and(|q| {
+                        q.text.contains("Kühlbedarf") && q.text.contains("6,7800")
+                    }))
+                    && p.fach_aktuell() == (phase == 0)
                     && (o.width() - if phase == 1 { 3. } else { 2.51 }).abs() < 1e-6;
                 c.data_mut(|d| {
                     d.insert_temp(
