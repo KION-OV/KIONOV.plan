@@ -2,6 +2,7 @@
 //! bezieht sich auf das Blatt vor der Projektdrehung. Ein Versprung ist eine
 //! eigene Teilstrecke und wird nie aus der Länge einer Nachbarwand erraten.
 use super::*;
+use crate::entwurf::linien::project;
 
 #[derive(Clone, Debug)]
 pub(in crate::entwurf) struct Kette {
