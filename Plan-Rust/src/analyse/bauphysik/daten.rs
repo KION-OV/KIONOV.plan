@@ -22,6 +22,8 @@ pub(crate) struct Stand {
     schema: String,
     pub(super) projekt: String,
     #[serde(default)]
+    pub(crate) italienisch: bool,
+    #[serde(default)]
     blick: Option<(usize, String, Option<String>)>,
     stichtag: String,
     #[serde(default)]
@@ -304,6 +306,15 @@ pub(super) struct Zusatz {
     pub werte: Value,
 }
 impl Zusatz {
+    pub fn bezug(&self, l: bp::model::Lang) -> String {
+        if l == bp::model::Lang::It && matches!(self.v, 6 | 13) {
+            if let Some(title) = self.objekt.strip_prefix("Referenzaufbau · ") {
+                return format!("Stratigrafia di riferimento · {title}");
+            }
+        }
+        self.objekt.clone()
+    }
+
     pub fn passt(&self, d: &Daten, i: usize, v: usize) -> bool {
         if self.i != i || self.v != v {
             return false;
@@ -374,6 +385,11 @@ pub(super) struct Daten {
 }
 impl Daten {
     pub fn laden(p: &Plan) -> R<Self> {
+        let sp = if p.book.bauphysik.as_ref().is_some_and(|s| s.italienisch) {
+            bp::model::Lang::It
+        } else {
+            bp::model::Lang::De
+        };
         let rev = p.files.revision();
         let aktuell = p.saved == p.doc && *p.saved_book == p.book;
         let bytes = projection(&p.doc, &p.book, rev.filter(|_| aktuell))?;
@@ -386,11 +402,17 @@ impl Daten {
         let zonen = match auswerten(&p.doc, &p.book) {
             Ok(s) => {
                 let u = Uebergabe::aus(&s);
-                if let Err(e) = zonen_anwenden(&mut projekt, &u) {
+                if let Err(e) = zonen_anwenden(sp, &mut projekt, &u) {
                     energie_offen.push(e)
                 }
                 if !u.bestaetigt {
-                    energie_offen.push("Thermische Zonen zuerst übernehmen.".into());
+                    energie_offen.push(
+                        sp.t(
+                            "Thermische Zonen zuerst übernehmen.",
+                            "Applicare prima le zone termiche.",
+                        )
+                        .into(),
+                    );
                 }
                 energie_offen.extend(u.inhalt.offen.clone());
                 Some(u)
@@ -413,6 +435,7 @@ impl Daten {
                 schema: VERSION.into(),
                 projekt: projekt.uid.clone(),
                 blick: None,
+                italienisch: false,
                 stichtag: projekt.site.date.clone(),
                 schutz: Default::default(),
                 namen: Default::default(),
@@ -433,7 +456,12 @@ impl Daten {
                 zusatz: vec![],
             });
         if stand.schema != VERSION || stand.projekt != projekt.uid {
-            return Err("Fachstand gehört zu einem anderen Projekt oder Format.".into());
+            return Err(sp
+                .t(
+                    "Fachstand gehört zu einem anderen Projekt oder Format.",
+                    "Lo studio appartiene a un altro progetto o formato.",
+                )
+                .into());
         }
         let mut v = basis.clone();
         let mut konflikte = vec![];
@@ -457,12 +485,15 @@ impl Daten {
                         .parse::<usize>()
                         .ok()
                         .filter(|i| *i < 2)
-                        .ok_or("Ungültige Variante")?;
+                        .ok_or(sp.t("Ungültige Variante", "Variante non valida"))?;
                     verwaist.entry((i, id.clone())).or_default().push(w.clone());
                     continue;
                 }
             }
-            let (k, weg) = w.pfad.split_last().ok_or("Ungültiger Eingabepfad")?;
+            let (k, weg) = w
+                .pfad
+                .split_last()
+                .ok_or(sp.t("Ungültiger Eingabepfad", "Percorso di ingresso non valido"))?;
             let Some(map) = weg
                 .iter()
                 .try_fold(&mut v, |t, key| t.get_mut(key))
@@ -495,17 +526,28 @@ impl Daten {
                     projekt.weather = daten;
                     projekt.weather_site = ort;
                 }
-                Err(e) => hinweise.push(format!("Wetter neu einlesen · {e}")),
+                Err(e) => hinweise.push(fachtext!(
+                    sp,
+                    "Wetter neu einlesen · {e}",
+                    "Reimportare il meteo · {e}"
+                )),
             }
         }
         for c in &projekt.cases {
             for id in c.per_zone.keys() {
                 if !c.model.zones.iter().any(|z| &z.id == id) {
-                    energie_offen.push(format!("Raum {id} neu zuordnen."));
+                    energie_offen.push(fachtext!(
+                        sp,
+                        "Raum {id} neu zuordnen.",
+                        "Riassegnare il locale {id}."
+                    ));
                 }
             }
         }
         let mut studie = Study::new(projekt);
+        if stand.italienisch {
+            studie.lang = bp::model::Lang::It;
+        }
         for b in &stand.anschlussfeuchte {
             match b.lesen::<bp::engine::joint_hygro::Survey>() {
                 Ok(q)
@@ -514,7 +556,13 @@ impl Daten {
                 {
                     studie.joint_runs.push(q)
                 }
-                _ => hinweise.push("Anschlussfeuchte neu berechnen.".into()),
+                _ => hinweise.push(
+                    sp.t(
+                        "Anschlussfeuchte neu berechnen.",
+                        "Ricalcolare l’umidità del nodo.",
+                    )
+                    .into(),
+                ),
             }
         }
         for b in &stand.befunde {
@@ -526,9 +574,13 @@ impl Daten {
                 {
                     studie.records.push(r)
                 }
-                _ => {
-                    hinweise.push("Ergebnis fehlt oder ist beschädigt. Bitte neu berechnen.".into())
-                }
+                _ => hinweise.push(
+                    sp.t(
+                        "Ergebnis fehlt oder ist beschädigt. Bitte neu berechnen.",
+                        "Risultato mancante o danneggiato. Ricalcolare.",
+                    )
+                    .into(),
+                ),
             }
         }
         let mut historisch = vec![];
@@ -537,7 +589,13 @@ impl Daten {
                 Ok((Some(quelle), r)) if r.case < 2 && r.result.validate().is_ok() => {
                     historisch.push((quelle, r))
                 }
-                _ => hinweise.push("Historisches Ergebnis beschädigt.".into()),
+                _ => hinweise.push(
+                    sp.t(
+                        "Historisches Ergebnis beschädigt.",
+                        "Risultato storico danneggiato.",
+                    )
+                    .into(),
+                ),
             }
         }
         studie.opening = None;
@@ -555,10 +613,20 @@ impl Daten {
                     .map(|(_, o)| o.id);
                 studie.opening = id;
                 if token.is_some() && id.is_none() {
-                    hinweise.push("Gespeicherte Öffnung fehlt. Zuordnung prüfen.".into());
+                    hinweise.push(
+                        sp.t(
+                            "Gespeicherte Öffnung fehlt. Zuordnung prüfen.",
+                            "Manca l’apertura salvata. Verificare l’assegnazione.",
+                        )
+                        .into(),
+                    );
                 }
             } else {
-                hinweise.push(format!("Raum {raum} fehlt. Zuordnung prüfen."));
+                hinweise.push(fachtext!(
+                    sp,
+                    "Raum {raum} fehlt. Zuordnung prüfen.",
+                    "Locale {raum} mancante. Verificare l’assegnazione."
+                ));
             }
         }
         if let Some((f, o)) = p.sel.and_then(|id| studie.case().model.opening(id)) {
@@ -582,14 +650,25 @@ impl Daten {
                     quelle: stand.herkunft(i),
                     eingabe: 0,
                     raum: None,
-                    objekt: "Altstand · Bezug prüfen".into(),
+                    objekt: sp
+                        .t(
+                            "Altstand · Bezug prüfen",
+                            "Stato precedente · verificare il riferimento",
+                        )
+                        .into(),
                 })
             });
             match item {
                 Ok(q) if q.i < 2 && (6..14).contains(&q.v) && !q.kennung.is_empty() => {
                     zusatz.push(q)
                 }
-                _ => hinweise.push("Zusatzrechnung neu berechnen.".into()),
+                _ => hinweise.push(
+                    sp.t(
+                        "Zusatzrechnung neu berechnen.",
+                        "Ricalcolare il risultato aggiuntivo.",
+                    )
+                    .into(),
+                ),
             }
         }
         Ok(Self {
@@ -645,10 +724,11 @@ impl Daten {
         });
     }
     pub fn konfliktwahl(&mut self, ui: &mut eframe::egui::Ui) {
+        let sp = self.studie.lang;
         let mut bearbeitet = None;
         let mut aktuell = eingaben(&self.studie.project);
         let text = |v: Option<&Value>| match v {
-            None => "Nicht zugeordnet".to_owned(),
+            None => sp.t("Nicht zugeordnet", "Non assegnato").to_owned(),
             Some(Value::String(s)) => s.clone(),
             Some(v) => v.to_string(),
         };
@@ -661,13 +741,19 @@ impl Daten {
                 .collect::<Vec<_>>()
                 .join(" · ");
             ui.push_id(i, |ui| {
-                ui.colored_label(crate::app::RED, format!("Quelle geändert · {name}"));
+                ui.colored_label(
+                    crate::app::RED,
+                    fachtext!(sp, "Quelle geändert · {name}", "Fonte modificata · {name}"),
+                );
                 let eigen = w.pfad.iter().try_fold(&aktuell, |q, s| q.get(s));
                 for (titel, wert) in [
-                    ("Ursprünglich", w.basis.as_ref()),
-                    ("Jetzt im Modell", k.neu.as_ref()),
+                    (sp.t("Ursprünglich", "Originale"), w.basis.as_ref()),
                     (
-                        "Eigener Wert",
+                        sp.t("Jetzt im Modell", "Nel modello attuale"),
+                        k.neu.as_ref(),
+                    ),
+                    (
+                        sp.t("Eigener Wert", "Valore personalizzato"),
                         if k.fehlt { w.wert.as_ref() } else { eigen },
                     ),
                 ] {
@@ -676,14 +762,27 @@ impl Daten {
                         ui.label(text(wert));
                     });
                 }
-                if !k.fehlt && ui.button("Eigenen Wert als Abweichung behalten").clicked() {
+                if !k.fehlt
+                    && ui
+                        .button(sp.t(
+                            "Eigenen Wert als Abweichung behalten",
+                            "Mantieni il valore personalizzato come eccezione",
+                        ))
+                        .clicked()
+                {
                     bearbeitet = Some((i, false));
                 }
                 if ui
                     .button(if k.fehlt {
-                        "Verwaisten Wert verwerfen"
+                        sp.t(
+                            "Verwaisten Wert verwerfen",
+                            "Scarta il valore senza riferimento",
+                        )
                     } else {
-                        "Aktuellen Modellwert übernehmen"
+                        sp.t(
+                            "Aktuellen Modellwert übernehmen",
+                            "Usa il valore attuale del modello",
+                        )
                     })
                     .clicked()
                 {
@@ -740,11 +839,19 @@ impl Daten {
     /// Both variants refer to the same proposed model. Old records retain
     /// their original dependency stamp until they are explicitly replaced.
     pub fn fenster(&mut self, p: &Plan, id: u32, breite: f64) -> R<(Doc, Book)> {
+        let sp = self.studie.lang;
         use crate::mitrechnung::entscheidung::vorgang::Vorgang;
         let m = &self.studie.case().model;
-        let (f, o) = m.opening(id).ok_or("Öffnung fehlt")?;
+        let (f, o) = m
+            .opening(id)
+            .ok_or(sp.t("Öffnung fehlt", "Manca l’apertura"))?;
         if !o.window() || !breite.is_finite() || breite <= 0. {
-            return Err("Fensterbreite prüfen.".into());
+            return Err(sp
+                .t(
+                    "Fensterbreite prüfen.",
+                    "Verificare la larghezza della finestra.",
+                )
+                .into());
         }
         let geschoss = m.zones[f.from].floor;
         let (d, b) = Vorgang::Fensterbreite {
@@ -757,7 +864,7 @@ impl Daten {
         let mut neu = Project::from_plan(&bytes).map_err(|e| format!("{e:#}"))?;
         neu.source = bp::store::fingerprint(&(&neu.uid, &neu.cases[0].model));
         let zonen = Uebergabe::aus(&auswerten(&d, &b)?);
-        zonen_anwenden(&mut neu, &zonen)?;
+        zonen_anwenden(sp, &mut neu, &zonen)?;
         let alt = &self.studie.project;
         if !neu.cases[0]
             .model
@@ -766,26 +873,57 @@ impl Daten {
             .map(|z| &z.id)
             .eq(alt.cases[0].model.zones.iter().map(|z| &z.id))
         {
-            return Err("Raumzuordnung hat sich geändert. Vorschau abgebrochen.".into());
+            return Err(sp
+                .t(
+                    "Raumzuordnung hat sich geändert. Vorschau abgebrochen.",
+                    "Assegnazione del locale cambiata. Anteprima annullata.",
+                )
+                .into());
         }
         let (vor, fen) = alt.cases[0]
             .model
             .opening(id)
-            .ok_or("Ausgangsfenster fehlt")?;
-        let (nach, neu_fen) = neu.cases[0].model.opening(id).ok_or("Zielfenster fehlt")?;
+            .ok_or(sp.t("Ausgangsfenster fehlt", "Finestra iniziale mancante"))?;
+        let (nach, neu_fen) = neu.cases[0]
+            .model
+            .opening(id)
+            .ok_or(sp.t("Zielfenster fehlt", "Finestra di destinazione mancante"))?;
         if fen.token != neu_fen.token || vor.token != nach.token {
-            return Err("Objektbezug geändert.".into());
+            return Err(sp
+                .t("Objektbezug geändert.", "Riferimento all’oggetto cambiato.")
+                .into());
         }
         let mut vorher = Aenderung {
-            bezug: format!("F{id} an W{} · {}", vor.wall, m.zones[vor.from].name),
+            bezug: fachtext!(
+                sp,
+                "F{id} an W{} · {}",
+                "F{id} su W{} · {}",
+                vor.wall,
+                m.zones[vor.from].name
+            ),
             token: format!("{} · {}", fen.token, vor.token),
             folgen: vec![],
         };
         for (titel, a, b, einheit) in [
-            ("Breite", fen.width(), neu_fen.width(), "m"),
-            ("Öffnung", fen.area, neu_fen.area, "m²"),
-            ("Wand opak", vor.opaque, nach.opaque, "m²"),
-            ("Wand brutto", vor.gross, nach.gross, "m²"),
+            (
+                sp.t("Breite", "Larghezza"),
+                fen.width(),
+                neu_fen.width(),
+                "m",
+            ),
+            (sp.t("Öffnung", "Apertura"), fen.area, neu_fen.area, "m²"),
+            (
+                sp.t("Wand opak", "Parete opaca"),
+                vor.opaque,
+                nach.opaque,
+                "m²",
+            ),
+            (
+                sp.t("Wand brutto", "Parete lorda"),
+                vor.gross,
+                nach.gross,
+                "m²",
+            ),
         ] {
             vorher.folgen.push(Fensterfolge {
                 titel: titel.into(),
@@ -799,7 +937,11 @@ impl Daten {
             for l in &c.junctions().graph.lines {
                 if l.floor == geschoss && l.zones.contains(&vor.from) {
                     *liste
-                        .entry(format!("{} · {}", l.kind.name(false), l.label()))
+                        .entry(format!(
+                            "{} · {}",
+                            l.kind.name(sp == bp::model::Lang::It),
+                            l.label()
+                        ))
                         .or_default() += l.metres;
                 }
             }
@@ -837,13 +979,19 @@ impl Daten {
         self.basis = basis;
         self.energie_offen = zonen.inhalt.offen.clone();
         if !zonen.bestaetigt {
-            self.energie_offen
-                .push("Thermische Zonen zuerst übernehmen.".into());
+            self.energie_offen.push(
+                sp.t(
+                    "Thermische Zonen zuerst übernehmen.",
+                    "Applicare prima le zone termiche.",
+                )
+                .into(),
+            );
         }
         self.zonen = Some(zonen);
         Ok((d, b))
     }
     pub fn zuordnen(&mut self, ui: &mut eframe::egui::Ui) {
+        let sp = self.studie.lang;
         for key in self.verwaist.keys().cloned().collect::<Vec<_>>() {
             let (i, id) = &key;
             let name = self.stand.namen.get(id).unwrap_or(id);
@@ -852,8 +1000,8 @@ impl Daten {
             let ziel = self.ziele.entry(key.clone()).or_default();
             let mut erledigt = false;
             ui.push_id(&key,|ui|{
-                ui.heading(format!("{} · bisherigen Raum {} neu zuordnen",c.name,name));
-                ui.label("Die Auswahl überträgt nur die eigenen Abweichungen. Bei einer Teilung mehrere Nachfolger markieren. Geschützte Ausnahmen bleiben erhalten.");
+                ui.heading(fachtext!(sp,"{} · bisherigen Raum {} neu zuordnen","{} · riassegna il locale precedente {}",c.name,name));
+                ui.label(sp.t("Die Auswahl überträgt nur die eigenen Abweichungen. Bei einer Teilung mehrere Nachfolger markieren. Geschützte Ausnahmen bleiben erhalten.","La selezione trasferisce solo i valori personalizzati. In caso di divisione selezionare più locali. Le eccezioni protette restano invariate."));
                 let werte=&self.verwaist[&key];
                 for w in werte{ui.label(format!("{} · {}",w.pfad[3..].join(" · "),w.wert.as_ref().unwrap_or(&Value::Null)));}
                 eframe::egui::ScrollArea::vertical().max_height(155.).show(ui,|ui|{
@@ -864,11 +1012,11 @@ impl Daten {
                         }
                     }
                 });
-                if !ziel.is_empty() && ui.button("Auf ausgewählte Räume übertragen").clicked(){
+                if !ziel.is_empty() && ui.button(sp.t("Auf ausgewählte Räume übertragen","Trasferisci ai locali selezionati")).clicked(){
                     erledigt=profile_zuordnen(c,schutz,id,ziel,werte).is_ok();
-                    if !erledigt{ui.label("Ziel oder Eingabewert prüfen.");}
+                    if !erledigt{ui.label(sp.t("Ziel oder Eingabewert prüfen.","Verificare destinazione o valore inserito."));}
                 }
-                if ui.button("Bisherige Abweichungen ausdrücklich entfernen").clicked(){schutz.remove(id);erledigt=true;}
+                if ui.button(sp.t("Bisherige Abweichungen ausdrücklich entfernen","Rimuovi espressamente le eccezioni precedenti")).clicked(){schutz.remove(id);erledigt=true;}
             });
             if erledigt {
                 self.verwaist.remove(&key);
@@ -881,26 +1029,54 @@ impl Daten {
     }
 
     pub fn pruefen(&self, i: usize) -> R<()> {
+        let sp = self.studie.lang;
         if !self.verwaist.is_empty() {
-            return Err("Unter Offene Punkte frühere Räume zuordnen.".into());
+            return Err(sp
+                .t(
+                    "Unter Offene Punkte frühere Räume zuordnen.",
+                    "Assegnare i locali precedenti in Questioni aperte.",
+                )
+                .into());
         }
         if self.stand.quelle[i].trim().is_empty() || self.stand.ausgabe[i].trim().is_empty() {
-            return Err("Quelle und Ausgabestand der Eingaben ergänzen.".into());
+            return Err(sp
+                .t(
+                    "Quelle und Ausgabestand der Eingaben ergänzen.",
+                    "Completare fonte ed edizione dei dati.",
+                )
+                .into());
         }
         if !self.konflikte.is_empty() {
-            return Err("Geänderte Quellen zuerst prüfen.".into());
+            return Err(sp
+                .t(
+                    "Geänderte Quellen zuerst prüfen.",
+                    "Controllare prima le fonti modificate.",
+                )
+                .into());
         }
         self.studie.project.validate().map_err(fehler)
     }
 
     pub fn speichern(&self, p: &mut Plan, entwurf: Option<(Doc, Book)>) -> R<()> {
+        let sp = self.studie.lang;
         if p.revision.current() != self.revision || p.book.meta.uid != self.stand.projekt {
-            return Err("Plan hat sich geändert. Fachstand neu laden.".into());
+            return Err(sp
+                .t(
+                    "Plan hat sich geändert. Fachstand neu laden.",
+                    "Piano modificato. Ricaricare lo studio.",
+                )
+                .into());
         }
         if !self.konflikte.is_empty() {
-            return Err("Geänderte Quellen zuerst prüfen.".into());
+            return Err(sp
+                .t(
+                    "Geänderte Quellen zuerst prüfen.",
+                    "Controllare prima le fonti modificate.",
+                )
+                .into());
         }
         let mut s = self.stand.clone();
+        s.italienisch = self.studie.lang == bp::model::Lang::It;
         self.pruefen(self.studie.selected)?;
         s.stichtag = self.studie.project.site.date.clone();
         let m = &self.studie.case().model;
@@ -1096,7 +1272,7 @@ impl Daten {
 
 /// Consume the same typed payload as "Übergabe kopieren". Only a complete
 /// bijection can transfer profiles. Do not mix mechanical and outdoor flows.
-fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
+fn zonen_anwenden(sp: bp::model::Lang, p: &mut Project, u: &Uebergabe) -> R<()> {
     let m = &p.cases[0].model;
     let e = &u.einheiten;
     if u.schema != crate::zonen::uebergabe::SCHEMA
@@ -1105,7 +1281,12 @@ fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
         || u.pruefsumme != crate::rechnung::pruefsumme(&u.inhalt)
         || (e.flaeche, e.volumen, e.temperatur, e.last, e.luft) != ("m²", "m³", "°C", "W", "m³/h")
     {
-        return Err("Zonenstand, Projekt oder Einheiten stimmen nicht überein.".into());
+        return Err(sp
+            .t(
+                "Zonenstand, Projekt oder Einheiten stimmen nicht überein.",
+                "Zone, progetto o unità non corrispondono.",
+            )
+            .into());
     }
     let mut ids = BTreeSet::new();
     let mut profile = std::collections::BTreeMap::new();
@@ -1114,21 +1295,33 @@ fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
             .zones
             .iter()
             .find(|z| z.id == r.id)
-            .ok_or_else(|| format!("{} · Raum fehlt", r.name))?;
+            .ok_or_else(|| fachtext!(sp, "{} · Raum fehlt", "{} · locale mancante", r.name))?;
         if !ids.insert(&r.id)
             || z.floor != r.geschoss
             || z.area <= 0.
             || z.volume <= 0.
             || (z.area - r.flaeche).abs() > 1e-5
         {
-            return Err(format!("{} · Raumbezug oder Fläche prüfen.", r.name));
+            return Err(fachtext!(
+                sp,
+                "{} · Raumbezug oder Fläche prüfen.",
+                "{} · verificare locale o area.",
+                r.name
+            ));
         }
         let gruppe = u
             .inhalt
             .zonen
             .iter()
             .find(|g| Some(&g.id) == r.zone.as_ref())
-            .ok_or_else(|| format!("{} · Thermische Zone fehlt.", r.name))?;
+            .ok_or_else(|| {
+                fachtext!(
+                    sp,
+                    "{} · Thermische Zone fehlt.",
+                    "{} · zona termica mancante.",
+                    r.name
+                )
+            })?;
         let mut nutzung = p.cases[0].usage.clone();
         nutzung.free_floating = gruppe.konditionierung == Konditionierung::Unbeheizt;
         if let Some(t) = &r.heizsoll {
@@ -1141,7 +1334,14 @@ fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
             nutzung.cool = gruppe
                 .kuehlsoll
                 .as_ref()
-                .ok_or_else(|| format!("{} · Kühlsoll fehlt.", gruppe.name))?
+                .ok_or_else(|| {
+                    fachtext!(
+                        sp,
+                        "{} · Kühlsoll fehlt.",
+                        "{} · manca la temperatura di raffrescamento.",
+                        gruppe.name
+                    )
+                })?
                 .wert;
             if gruppe.konditionierung == Konditionierung::Gekuehlt {
                 nutzung.heat = nutzung.heat.min(nutzung.cool);
@@ -1160,19 +1360,36 @@ fn zonen_anwenden(p: &mut Project, u: &Uebergabe) -> R<()> {
         profile.insert(r.id.clone(), nutzung);
     }
     if ids.len() != m.zones.len() {
-        return Err("Unvollständige Raumzuordnung.".into());
+        return Err(sp
+            .t(
+                "Unvollständige Raumzuordnung.",
+                "Assegnazione dei locali incompleta.",
+            )
+            .into());
     }
     let mut flows = Vec::new();
     for weg in &u.inhalt.luftwege {
         let menge = weg
             .menge
             .filter(|q| q.is_finite() && *q >= 0.)
-            .ok_or_else(|| format!("{} · Überströmmenge offen", weg.name))?;
+            .ok_or_else(|| {
+                fachtext!(
+                    sp,
+                    "{} · Überströmmenge offen",
+                    "{} · portata di trasferimento mancante",
+                    weg.name
+                )
+            })?;
         if weg.von == weg.nach
             || !profile.contains_key(&weg.von)
             || !profile.contains_key(&weg.nach)
         {
-            return Err(format!("{} · Raumbezug prüfen", weg.name));
+            return Err(fachtext!(
+                sp,
+                "{} · Raumbezug prüfen",
+                "{} · verificare il locale",
+                weg.name
+            ));
         }
         flows.push(bp::engine::energy::Transfer {
             from: weg.von.clone(),

@@ -52,15 +52,27 @@ impl Klima {
         erste.weitere.push(zweite);
         Ok(erste)
     }
-    pub fn formular(&mut self, ui: &mut Ui, fehler: &mut String, lat: f64, lon: f64) {
-        ui.heading("Dynamische Bauteiluntersuchung");
-        self.szenario(ui, fehler, lat, lon);
+    pub fn formular(
+        &mut self,
+        sp: bp::model::Lang,
+        ui: &mut Ui,
+        fehler: &mut String,
+        lat: f64,
+        lon: f64,
+    ) {
+        ui.heading(sp.t(
+            "Dynamische Bauteiluntersuchung",
+            "Analisi dinamica del componente",
+        ));
+        self.szenario(sp, ui, fehler, lat, lon);
         let mut entfernen = None;
         for (i, k) in self.weitere.iter_mut().enumerate() {
             ui.push_id(i, |ui| {
                 ui.collapsing(
-                    format!(
+                    fachtext!(
+                        sp,
                         "Szenario {} · {}",
+                        "Scenario {} · {}",
                         i + 2,
                         k.daten
                             .as_ref()
@@ -68,8 +80,11 @@ impl Klima {
                             .unwrap_or("neu")
                     ),
                     |ui| {
-                        k.szenario(ui, fehler, lat, lon);
-                        if ui.button("Szenario entfernen").clicked() {
+                        k.szenario(sp, ui, fehler, lat, lon);
+                        if ui
+                            .button(sp.t("Szenario entfernen", "Elimina scenario"))
+                            .clicked()
+                        {
                             entfernen = Some(i);
                         }
                     },
@@ -80,7 +95,10 @@ impl Klima {
             self.weitere.remove(i);
         }
         if ui
-            .button("Weiteres Szenario aus dem ersten ableiten")
+            .button(sp.t(
+                "Weiteres Szenario aus dem ersten ableiten",
+                "Crea un altro scenario a partire dal primo",
+            ))
             .clicked()
         {
             let mut k = Klima {
@@ -93,18 +111,28 @@ impl Klima {
             self.weitere.push(k);
         }
     }
-    fn szenario(&mut self, ui: &mut Ui, fehler: &mut String, lat: f64, lon: f64) {
-        ui.label("Außen- und Innenklima mit denselben Stundenenden in UTC. Beide CSV-Dateien benötigen time_utc, temperature_c, rh_pct, rain_mm, wind_ms und wind_from_deg. In Innenräumen ohne Wind und Regen jeweils 0 eintragen.");
+    fn szenario(
+        &mut self,
+        sp: bp::model::Lang,
+        ui: &mut Ui,
+        fehler: &mut String,
+        lat: f64,
+        lon: f64,
+    ) {
+        ui.label(sp.t("Außen- und Innenklima mit denselben Stundenenden in UTC. Beide CSV-Dateien benötigen time_utc, temperature_c, rh_pct, rain_mm, wind_ms und wind_from_deg. In Innenräumen ohne Wind und Regen jeweils 0 eintragen.","Clima esterno e interno con gli stessi orari di fine intervallo in UTC. Entrambi i CSV richiedono time_utc, temperature_c, rh_pct, rain_mm, wind_ms e wind_from_deg. Negli ambienti senza vento o pioggia inserire 0 nei relativi campi."));
         for (i, (titel, datei)) in [
-            ("Außenklima", &mut self.aussen),
-            ("Innenklima", &mut self.innen),
+            (sp.t("Außenklima", "Clima esterno"), &mut self.aussen),
+            (sp.t("Innenklima", "Clima interno"), &mut self.innen),
         ]
         .into_iter()
         .enumerate()
         {
-            if ui.button(format!("{titel} einlesen …")).clicked() {
+            if ui
+                .button(fachtext!(sp, "{titel} einlesen …", "Importa {titel} …"))
+                .clicked()
+            {
                 if let Some(pfad) = rfd::FileDialog::new()
-                    .add_filter("Stundenwerte", &["csv"])
+                    .add_filter(sp.t("Stundenwerte", "Valori orari"), &["csv"])
                     .pick_file()
                 {
                     let lesen = || {
@@ -142,18 +170,21 @@ impl Klima {
         s.weather.clear();
         s.inside.clear();
         ui.horizontal(|ui| {
-            ui.label("Szenario");
+            ui.label(sp.t("Szenario", "Scenario"));
             ui.text_edit_singleline(&mut s.name);
             ui.add(DragValue::new(&mut s.hours).range(1..=440000).suffix(" h"));
         });
         for (t, v) in [
-            ("Neigung [°]", &mut s.tilt),
+            (sp.t("Neigung [°]", "Inclinazione [°]"), &mut s.tilt),
             ("Azimut [°]", &mut s.azimuth),
-            ("Absorption", &mut s.absorption),
-            ("Emissionsgrad", &mut s.emissivity),
-            ("Breite [°]", &mut s.lat),
-            ("Länge [°]", &mut s.lon),
-            ("Schlagregenfaktor", &mut s.rain),
+            (sp.t("Absorption", "Assorbimento"), &mut s.absorption),
+            (sp.t("Emissionsgrad", "Emissività"), &mut s.emissivity),
+            (sp.t("Breite [°]", "Latitudine [°]"), &mut s.lat),
+            (sp.t("Länge [°]", "Longitudine [°]"), &mut s.lon),
+            (
+                sp.t("Schlagregenfaktor", "Fattore di pioggia battente"),
+                &mut s.rain,
+            ),
         ] {
             ui.horizontal(|ui| {
                 ui.label(t);
@@ -162,7 +193,13 @@ impl Klima {
         }
         let mut an = s.equivalent_h.is_some();
         if ui
-            .checkbox(&mut an, "Äquivalenten Wärmeübergang vorgeben")
+            .checkbox(
+                &mut an,
+                sp.t(
+                    "Äquivalenten Wärmeübergang vorgeben",
+                    "Imposta lo scambio termico equivalente",
+                ),
+            )
             .changed()
         {
             s.equivalent_h = an.then_some(0.);
@@ -170,12 +207,27 @@ impl Klima {
         if let Some(h) = &mut s.equivalent_h {
             ui.add(DragValue::new(h).speed(0.01).suffix(" W/(m²K)"));
         }
-        ui.checkbox(&mut s.bilateral, "Netz beidseitig verfeinern");
-        ui.checkbox(&mut s.adaptive, "Adaptive Zeitschritte");
+        ui.checkbox(
+            &mut s.bilateral,
+            sp.t(
+                "Netz beidseitig verfeinern",
+                "Raffina la mesh su entrambi i lati",
+            ),
+        );
+        ui.checkbox(
+            &mut s.adaptive,
+            sp.t("Adaptive Zeitschritte", "Passi adattivi"),
+        );
         ui.checkbox(&mut s.sdirk2, "SDIRK2");
         let mut pruefen = self.kontrolle.is_some();
         if ui
-            .checkbox(&mut pruefen, "Netz- und Zeitschrittvergleich")
+            .checkbox(
+                &mut pruefen,
+                sp.t(
+                    "Netz- und Zeitschrittvergleich",
+                    "Confronto fra mesh e passi temporali",
+                ),
+            )
             .changed()
         {
             self.kontrolle = pruefen.then_some(s.hours);
@@ -187,34 +239,46 @@ impl Klima {
     }
     pub fn berechnen(
         &self,
+        sp: bp::model::Lang,
         a: &Assembly,
         stop: &Cancel,
     ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
-        let mut x = self.einzeln(a, stop, 0)?;
+        let mut x = self.einzeln(sp, a, stop, 0)?;
         let mut namen =
             std::collections::BTreeSet::from([x["name"].as_str().unwrap_or("").to_string()]);
         let mut weitere = vec![];
         for (i, k) in self.weitere.iter().enumerate() {
             stop.check()?;
             if !k.weitere.is_empty() {
-                return Err("Verschachteltes Szenario".into());
+                return Err(sp.t("Verschachteltes Szenario", "Scenario annidato").into());
             }
-            let q = k.einzeln(a, stop, i + 1)?;
+            let q = k.einzeln(sp, a, stop, i + 1)?;
             if q["worker"] != x["worker"]
                 || !namen.insert(q["name"].as_str().unwrap_or("").to_owned())
             {
-                return Err("Eindeutige Szenarien und gleichen Solver verwenden.".into());
+                return Err(sp
+                    .t(
+                        "Eindeutige Szenarien und gleichen Solver verwenden.",
+                        "Utilizzare scenari distinti e lo stesso solutore.",
+                    )
+                    .into());
             }
             weitere.push(q);
         }
         x["weitere"] = serde_json::json!(weitere);
         Ok(x)
     }
-    fn angaben(&self, i: usize) -> Result<Scenario, String> {
-        let mut s: Scenario = serde_json::from_value(self.daten.clone().ok_or("Szenario anlegen")?)
-            .map_err(|e| e.to_string())?;
+    fn angaben(&self, sp: bp::model::Lang, i: usize) -> Result<Scenario, String> {
+        let mut s: Scenario = serde_json::from_value(
+            self.daten
+                .clone()
+                .ok_or(sp.t("Szenario anlegen", "Crea scenario"))?,
+        )
+        .map_err(|e| e.to_string())?;
         if s.name.trim().is_empty() {
-            return Err("Szenarioname fehlt.".into());
+            return Err(sp
+                .t("Szenarioname fehlt.", "Nome dello scenario mancante.")
+                .into());
         }
         s.weather = format!("Aussen-{:02}.csv", i + 1);
         s.inside = format!("Innen-{:02}.csv", i + 1);
@@ -222,11 +286,12 @@ impl Klima {
     }
     fn einzeln(
         &self,
+        sp: bp::model::Lang,
         a: &Assembly,
         stop: &Cancel,
         i: usize,
     ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
-        let mut s = self.angaben(i)?;
+        let mut s = self.angaben(sp, i)?;
         let ordner = std::env::temp_dir().join(format!("KIONOV-{}", store::unique()));
         fs::create_dir(&ordner)?;
         let tmp = Dateien(ordner);
@@ -235,10 +300,16 @@ impl Klima {
             ("innen.csv", &self.innen, &mut s.inside),
         ] {
             stop.check()?;
-            let inhalt: String = paket.as_ref().ok_or("Klimadateien fehlen")?.lesen()?;
+            let inhalt: String = paket
+                .as_ref()
+                .ok_or(sp.t("Klimadateien fehlen", "Mancano i file climatici"))?
+                .lesen()?;
             let path = tmp.0.join(name);
             fs::write(&path, inhalt)?;
-            *pfad = path.to_str().ok_or("Lokaler Pfad")?.into();
+            *pfad = path
+                .to_str()
+                .ok_or(sp.t("Lokaler Pfad", "Percorso locale"))?
+                .into();
         }
         let mut run = dynamic::solve(&a, &s, &stop.0)?;
         if let Some(h) = self.kontrolle {
@@ -247,37 +318,49 @@ impl Klima {
         // The temporary path is not a permanent source identifier. Bind the
         // verified run to its portable CSV names and preserve both byte hashes.
         if run.key != bp::expertise::stamp(&(a, &s)) || run.sources != s.sources()? {
-            return Err("Klimadaten verändert.".into());
+            return Err(sp
+                .t("Klimadaten verändert.", "Dati climatici modificati.")
+                .into());
         }
-        run.key = bp::expertise::stamp(&(a, self.angaben(i)?));
+        run.key = bp::expertise::stamp(&(a, self.angaben(sp, i)?));
         Ok(serde_json::to_value(run)?)
     }
     pub fn bericht(
         &self,
+        sp: bp::model::Lang,
         x: &serde_json::Value,
         f: &mut bp::expertise::File,
         dir: &std::path::Path,
     ) -> Result<(), String> {
         let mut values = std::iter::once(x).chain(x["weitere"].as_array().into_iter().flatten());
         for (i, k) in std::iter::once(self).chain(&self.weitere).enumerate() {
-            let s = k.angaben(i)?;
-            let r: bp::expertise::Run =
-                serde_json::from_value(values.next().ok_or("Lauf fehlt")?.clone())
-                    .map_err(|e| e.to_string())?;
+            let s = k.angaben(sp, i)?;
+            let r: bp::expertise::Run = serde_json::from_value(
+                values
+                    .next()
+                    .ok_or(sp.t("Lauf fehlt", "Calcolo mancante"))?
+                    .clone(),
+            )
+            .map_err(|e| e.to_string())?;
             if r.key != bp::expertise::stamp(&(&f.assembly, &s))
                 || r.worker != x["worker"].as_str().unwrap_or("")
                 || r.climates.is_empty()
                 || r.maxima.len() != r.climates.len()
             {
-                return Err("Abweichende Szenarien.".into());
+                return Err(sp.t("Abweichende Szenarien.", "Scenari diversi.").into());
             }
             for ((paket, name), hash) in [(&k.aussen, &s.weather), (&k.innen, &s.inside)]
                 .into_iter()
                 .zip(&r.sources)
             {
-                let csv: String = paket.as_ref().ok_or("Klimadatei fehlt")?.lesen()?;
+                let csv: String = paket
+                    .as_ref()
+                    .ok_or(sp.t("Klimadatei fehlt", "Manca il file climatico"))?
+                    .lesen()?;
                 if store::hash(csv.as_bytes()) != *hash {
-                    return Err("Klimadaten abweichend".into());
+                    return Err(sp
+                        .t("Klimadaten abweichend", "Dati climatici diversi")
+                        .into());
                 }
                 fs::write(dir.join(name), csv).map_err(|e| e.to_string())?;
             }
@@ -285,7 +368,7 @@ impl Klima {
             f.runs.push(r);
         }
         if values.next().is_some() {
-            return Err("Überzählige Szenarien".into());
+            return Err(sp.t("Überzählige Szenarien", "Scenari in eccesso").into());
         }
         Ok(())
     }

@@ -278,6 +278,9 @@ fn nummer(c: &Context) -> Option<usize> {
 }
 pub(super) fn eingabe(c: &Context, a: &mut Arbeitsplatz, d: &mut Daten) {
     let Some(i) = nummer(c) else { return };
+    if std::env::args_os().any(|a| a == "--italiano") {
+        d.studie.lang = Lang::It;
+    }
     if i >= 12 {
         vorbereiten(d, false);
         d.stand.quelle[0] = "ERA5 Bozen · Prüfwand".into();
@@ -385,8 +388,18 @@ pub(super) fn stand(
             }
             1 => entwurf,
             10 => seite == 1 && geladen,
-            11 => seite == 2 && meldung.starts_with("Rechenblatt berechnet"),
-            _ => seite == 2 && meldung == "Berechnet · Entwurf",
+            11 => {
+                seite == 2
+                    && (meldung.starts_with("Rechenblatt berechnet")
+                        || meldung.starts_with("Foglio calcolato"))
+            }
+            _ => {
+                seite == 2
+                    && matches!(
+                        meldung,
+                        "Berechnet · Entwurf" | "Calcolo completato · bozza"
+                    )
+            }
         };
         c.data_mut(|d| d.insert_temp(id(), (ok, meldung.to_owned())));
     }
@@ -585,7 +598,10 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             && (ok
                 || r.start.elapsed().as_secs() > limit
                 || i >= AGENT
-                || (!m.is_empty() && !m.starts_with("Vorschau") && i < 14))
+                || (!m.is_empty()
+                    && !m.starts_with("Vorschau")
+                    && !m.starts_with("Anteprima")
+                    && i < 14))
         {
             r.fehler |= !ok;
             println!("{} · {ok} · {m}", titel(i));
@@ -626,12 +642,20 @@ fn modellvergleich() -> R<()> {
         .start_hour = 9;
     let schutz = std::collections::BTreeSet::from([ids[1].clone()]);
     let alt = fingerprint(&c.per_zone);
-    if eingabe::profil(c, restaurant, &ids.iter().cloned().collect(), &schutz).is_ok()
+    if eingabe::profil(
+        Lang::De,
+        c,
+        restaurant,
+        &ids.iter().cloned().collect(),
+        &schutz,
+    )
+    .is_ok()
         || fingerprint(&c.per_zone) != alt
     {
         return Err("Ausnahme überschrieben".into());
     }
     eingabe::profil(
+        Lang::De,
         c,
         restaurant,
         &[ids[0].clone()].into_iter().collect(),
@@ -841,6 +865,21 @@ fn schall(c: &mut bp::model::Case, z: usize, room: &String) -> R<String> {
 
 /// The licensed workbook is read exclusively by the native workbook library.
 /// The local path, the SHA pin and generated files never enter a PLAN fixture.
+#[path = "nature.rs"]
+mod nature;
+
+fn naturfall(d: &mut Daten, t: &bp::klimahaus::static137::Template) -> R<bool> {
+    let aktiv = std::env::args_os().any(|a| a == "--nature");
+    if aktiv {
+        nature::vorbereiten(&mut d.studie, t)?;
+        for i in 0..2 {
+            d.stand.quelle[i] =
+                "PLAN · Referenzwohnhaus · KlimaHaus-Grundstueck · AW04@1 Prüfannahmen".into();
+            d.stand.annahme[i] = true;
+        }
+    }
+    Ok(aktiv)
+}
 fn klima_probe() -> R<()> {
     use bp::klimahaus::static137 as kh;
     let path = std::env::var_os("KIONOV_KH_TEMPLATE")
@@ -859,8 +898,13 @@ fn klima_probe() -> R<()> {
     let mut d = Daten::laden(&p)?;
     d.vorlage = Some(path.clone());
     d.pruefung.vorlage = Some((path.clone(), expected.clone()));
+    let italiano = std::env::args_os().any(|a| a == "--italiano");
+    if italiano {
+        d.studie.lang = Lang::It;
+    }
     let (doc, book) = d.fenster(&p, 13, 3.)?;
     kh_eingaben(&mut d)?;
+    let nature;
     {
         let t = kh::Template::load(Some(&path)).map_err(|e| format!("{e:#}"))?;
         if t.sha256 != expected {
@@ -868,6 +912,7 @@ fn klima_probe() -> R<()> {
         }
         super::super::rueckimport::probe(&t, &path)?;
         kh_aussen(&mut d, &t)?;
+        nature = naturfall(&mut d, &t)?;
     }
     let ctx = egui::Context::default();
     for i in 0..2 {
@@ -881,6 +926,7 @@ fn klima_probe() -> R<()> {
             return Err("Rechenblatt fehlt".into());
         };
         let r = &run.result;
+        nature::pruefen(r, nature)?;
         if r.version != kh::VERSION
             || r.template_sha256 != expected
             || r.evaluated == 0
@@ -968,6 +1014,9 @@ fn klima_probe() -> R<()> {
     let mut d = Daten::laden(&p)?;
     d.vorlage = Some(path.clone());
     d.pruefung.vorlage = Some((path.clone(), expected));
+    if (d.studie.lang == Lang::It) != italiano {
+        return Err("Sprachwahl nach Öffnen".into());
+    }
     fachauftrag::abgleich(&p, 9)?;
     for i in 0..2 {
         let q = super::super::auswertung::aktuell(&d, i, 9)
@@ -977,6 +1026,33 @@ fn klima_probe() -> R<()> {
         }
         let result: kh::ResultSet =
             serde_json::from_value(q.werte.clone()).map_err(|e| e.to_string())?;
+        nature::pruefen(&result, nature)?;
+        if nature {
+            let k = d.studie.project.cases[i]
+                .kh_static
+                .as_ref()
+                .ok_or("Nature fehlt")?;
+            if k.environment.len() != 24 || k.audit.water.fixtures.len() != 5 || k.parcel.is_none()
+            {
+                return Err("Nature nach Öffnen".into());
+            }
+            let mut probe = d.clone();
+            let input = probe.studie.project.cases[i].kh_static.as_mut().unwrap();
+            input.environment.values_mut().next().unwrap().years += 1.;
+            if super::super::auswertung::aktuell(&probe, i, 9).is_some() {
+                return Err("Lebensdauer ohne Wirkung".into());
+            }
+            let mut probe = d.clone();
+            probe.studie.project.cases[i]
+                .kh_static
+                .as_mut()
+                .unwrap()
+                .fields
+                .insert("Wkw-idrico!I41".into(), kh::Input::Number(349.));
+            if super::super::auswertung::aktuell(&probe, i, 9).is_some() {
+                return Err("Nutzungstage ohne Wirkung".into());
+            }
+        }
         let rows = super::super::auswertung::zeilen(&d, 9);
         for metric in kh::metrics() {
             let addr = metric.addr();
@@ -1269,7 +1345,7 @@ fn fachwege() -> R<()> {
         let mut p = crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
         let mut d = Daten::laden(&p)?;
         let e = bp::library::Library::examples().remove(0);
-        eingabe::referenzwand(&mut d.studie.project.cases[0], &e)?;
+        eingabe::referenzwand(d.studie.lang, &mut d.studie.project.cases[0], &e)?;
         d.stand.quelle[0] = e.wall.source.clone();
         d.stand.ausgabe[0] = e.wall.revision.to_string();
         use bp::klimahaus::static137::{
@@ -1697,6 +1773,7 @@ pub(super) fn vorbereitete_flaechen(
     let mark = id().with("kh-envelope");
     if c.data(|d| d.get_temp::<bool>(mark)).is_none() {
         kh_aussen(d, t).expect("Synthetische Hülle");
+        naturfall(d, t).expect("Nature");
         c.data_mut(|d| d.insert_temp(mark, true));
     }
 }

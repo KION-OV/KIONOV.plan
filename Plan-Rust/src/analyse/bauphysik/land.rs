@@ -20,11 +20,10 @@ pub(super) struct Arbeit {
     fach: bauphysik_formulare::Forms,
     rueckimport: super::rueckimport::Vergleich,
     pub(super) dateien: super::dateien::Kontrolle,
-    produkte: Vec<kh::environment::Slot>,
-    stand: String,
     meldung: String,
 }
 fn auswahl<T: Copy + PartialEq>(
+    sp: Lang,
     ui: &mut Ui,
     name: &str,
     v: &mut Option<T>,
@@ -34,21 +33,24 @@ fn auswahl<T: Copy + PartialEq>(
     ui.horizontal_wrapped(|ui| {
         ui.label(name);
         ComboBox::from_id_salt(name)
-            .selected_text(v.map(&titel).unwrap_or_else(|| "offen".into()))
+            .selected_text(
+                v.map(&titel)
+                    .unwrap_or_else(|| sp.t("offen", "da verificare").into()),
+            )
             .show_ui(ui, |ui| {
-                ui.selectable_value(v, None, "offen");
+                ui.selectable_value(v, None, sp.t("offen", "da verificare"));
                 for &k in werte {
                     ui.selectable_value(v, Some(k), titel(k));
                 }
             });
     });
 }
-fn frage(ui: &mut Ui, t: &str, v: &mut Option<bool>) {
-    auswahl(ui, t, v, &[true, false], |b| {
+fn frage(sp: Lang, ui: &mut Ui, t: &str, v: &mut Option<bool>) {
+    auswahl(sp, ui, t, v, &[true, false], |b| {
         if b {
-            "Ja".into()
+            sp.t("Ja", "Sì").into()
         } else {
-            "Nein".into()
+            sp.t("Nein", "No").into()
         }
     });
 }
@@ -64,36 +66,81 @@ fn zahl(ui: &mut Ui, t: &str, v: &mut Option<f64>) {
     });
 }
 fn formular(ui: &mut Ui, a: &mut antrag::Application, l: Lang) {
+    let sp = l;
     use antrag::{Certificate, Code, Group as G, Recipient as R, Suap};
-    auswahl(ui, "Verfahren", &mut a.code, Code::ALL, |c| {
-        format!("{} · {}", c.id(), c.title(l))
-    });
     auswahl(
+        sp,
         ui,
-        "Vorhandenes Zertifikat",
+        sp.t("Verfahren", "Procedura"),
+        &mut a.code,
+        Code::ALL,
+        |c| format!("{} · {}", c.id(), c.title(l)),
+    );
+    auswahl(
+        sp,
+        ui,
+        sp.t("Vorhandenes Zertifikat", "Certificato esistente"),
         &mut a.existing,
         Certificate::ALL,
         |c| c.title(l).into(),
     );
-    auswahl(ui, "SUAP", &mut a.suap, &[Suap::Before, Suap::After], |c| {
-        c.title(l).into()
-    });
     auswahl(
+        sp,
         ui,
-        "Rechnung an",
+        "SUAP",
+        &mut a.suap,
+        &[Suap::Before, Suap::After],
+        |c| c.title(l).into(),
+    );
+    auswahl(
+        sp,
+        ui,
+        sp.t("Rechnung an", "Intestare la fattura a"),
         &mut a.recipient,
         &[R::Private, R::Company, R::Public],
         |c| c.title(l).into(),
     );
-    ui.checkbox(&mut a.contact, "Abweichende Kontaktperson");
-    frage(ui, "Öffentliches Gebäude", &mut a.public_building);
-    frage(ui, "Erweiterung", &mut a.extended);
-    frage(ui, "Anlagen geändert", &mut a.plants_changed);
-    frage(ui, "Unsaniert", &mut a.unrenovated);
-    zahl(ui, "Hülle [%]", &mut a.envelope_percent);
-    zahl(ui, "Bezugsfläche [m²]", &mut a.area);
+    ui.checkbox(
+        &mut a.contact,
+        sp.t("Abweichende Kontaktperson", "Contatto diverso"),
+    );
+    frage(
+        sp,
+        ui,
+        sp.t("Öffentliches Gebäude", "Edificio pubblico"),
+        &mut a.public_building,
+    );
+    frage(sp, ui, sp.t("Erweiterung", "Ampliamento"), &mut a.extended);
+    frage(
+        sp,
+        ui,
+        sp.t("Anlagen geändert", "Impianti modificati"),
+        &mut a.plants_changed,
+    );
+    frage(
+        sp,
+        ui,
+        sp.t("Unsaniert", "Non risanato"),
+        &mut a.unrenovated,
+    );
+    zahl(
+        ui,
+        sp.t("Hülle [%]", "Involucro [%]"),
+        &mut a.envelope_percent,
+    );
+    zahl(
+        ui,
+        sp.t("Bezugsfläche [m²]", "Superficie di riferimento [m²]"),
+        &mut a.area,
+    );
     let mut jahr = a.built.is_some();
-    if ui.checkbox(&mut jahr, "Baujahr bekannt").changed() {
+    if ui
+        .checkbox(
+            &mut jahr,
+            sp.t("Baujahr bekannt", "Anno di costruzione noto"),
+        )
+        .changed()
+    {
         a.built = jahr.then_some(0);
     }
     if let Some(y) = &mut a.built {
@@ -151,7 +198,11 @@ fn formular(ui: &mut Ui, a: &mut antrag::Application, l: Lang) {
                                         ComboBox::from_id_salt("wahl")
                                             .selected_text(f.display(&v, l))
                                             .show_ui(ui, |ui| {
-                                                ui.selectable_value(&mut v, String::new(), "offen");
+                                                ui.selectable_value(
+                                                    &mut v,
+                                                    String::new(),
+                                                    sp.t("offen", "da verificare"),
+                                                );
                                                 for q in &f.options {
                                                     ui.selectable_value(
                                                         &mut v,
@@ -163,7 +214,10 @@ fn formular(ui: &mut Ui, a: &mut antrag::Application, l: Lang) {
                                     }
                                     blatt::Control::Mark => {
                                         let mut b = v == "yes";
-                                        if ui.checkbox(&mut b, "Zutreffend").changed() {
+                                        if ui
+                                            .checkbox(&mut b, sp.t("Zutreffend", "Applicabile"))
+                                            .changed()
+                                        {
                                             v = if b { "yes".into() } else { String::new() };
                                         }
                                     }
@@ -184,7 +238,11 @@ fn formular(ui: &mut Ui, a: &mut antrag::Application, l: Lang) {
                     });
                 });
             }
-            if s.empty() || ui.button("Beiblatt entfernen").clicked() {
+            if s.empty()
+                || ui
+                    .button(sp.t("Beiblatt entfernen", "Rimuovi allegato"))
+                    .clicked()
+            {
                 a.sheets.remove(&k);
             } else {
                 a.sheets.insert(k, s);
@@ -196,25 +254,58 @@ fn formular(ui: &mut Ui, a: &mut antrag::Application, l: Lang) {
     }
 }
 impl Arbeit {
+    pub fn nature(&mut self, ui: &mut Ui, l: Lang, errors: Option<&serde_json::Value>) -> bool {
+        let missing = |id: &str| errors.is_none_or(|v| v.get(id).is_some());
+        let water = [
+            "drinking_water",
+            "water_fraction",
+            "water_gain",
+            "water_impact",
+            "water_reference",
+        ]
+        .into_iter()
+        .any(missing);
+        let products = missing("gwp_lifecycle");
+        let mut clicked = false;
+        if water || products {
+            ui.horizontal_wrapped(|ui|{
+                ui.strong("Nature");
+                if water{
+                    if errors.is_some(){ui.label(l.t("Wasserbilanz offen. Flächen, Armaturen und Betriebstage prüfen.","Bilancio idrico incompleto. Verificare superfici, rubinetteria e giorni di esercizio."));}
+                    for (n,title) in [(4,l.t("Grundstück und Dach","Lotto e tetto")),(1,l.t("Flächen","Superfici")),(2,l.t("Armaturen","Rubinetteria")),(0,l.t("Betriebszeit und Regen","Esercizio e pioggia")),(3,l.t("Wasserbilanz","Bilancio idrico"))]{
+                        if ui.link(title).clicked(){self.fach.nature_section(Some(n));clicked=true;}
+                    }
+                }
+                if products {
+                    if errors.is_some(){ui.label(l.t("Lebenszyklus offen. Quelle, Faktoren und Nutzungsdauer je Produktrevision prüfen.","Ciclo di vita incompleto. Verificare fonte, fattori e vita utile per revisione del prodotto."));}
+                    if ui.link(l.t("Aufbauten und Umweltfaktoren","Stratigrafie e fattori ambientali")).clicked(){self.fach.nature_section(None);clicked=true;}
+                }
+            });
+        }
+        clicked
+    }
     pub fn offen(&self, s: &Study) -> bool {
         self.fach.pending(s)
     }
     pub fn fach(&mut self, ui: &mut Ui, d: &mut super::daten::Daten) {
+        let sp = d.studie.lang;
         if std::mem::take(&mut self.dateien.wechsel) {
             self.fach.change_template();
-            self.produkte.clear();
         }
         let Some(t) = self.dateien.buch.clone() else {
             if !self.dateien.meldung.is_empty() {
                 ui.colored_label(crate::app::RED, &self.dateien.meldung);
-                if ui.button("Erneut lesen").clicked() {
+                if ui.button(sp.t("Erneut lesen", "Riprova")).clicked() {
                     self.dateien.meldung.clear();
                 }
             } else if !d.pruefung.fehler.is_empty() {
                 ui.colored_label(crate::app::RED, &d.pruefung.fehler);
             } else {
                 ui.spinner();
-                ui.label("Rechenblatt und Fachformulare werden geladen.");
+                ui.label(sp.t(
+                    "Rechenblatt und Fachformulare werden geladen.",
+                    "Caricamento del foglio di calcolo e dei moduli.",
+                ));
             }
             let next = self.fach.model_pages(ui, &d.studie);
             self.uebernehmen(d, next);
@@ -222,6 +313,7 @@ impl Arbeit {
         };
         let i = d.studie.selected;
         let key = super::fenster::sichtkennung(d, 9, i, d.studie.zone);
+        self.nature(ui, d.studie.lang, None);
         let run = self.lauf[i]
             .as_ref()
             .filter(|(k, _)| !key.is_empty() && *k == key)
@@ -256,6 +348,7 @@ impl Arbeit {
         self.uebernehmen(d, next);
     }
     fn uebernehmen(&mut self, d: &mut super::daten::Daten, next: Option<Settings>) {
+        let sp = d.studie.lang;
         let i = d.studie.selected;
         if let Some(mut next) = next {
             let c = &mut d.studie.project.cases[i];
@@ -275,10 +368,16 @@ impl Arbeit {
             } else {
                 c.kh_static = Some(next);
             }
-            self.meldung = "Facheingaben übernommen. Rechenblatt neu berechnen.".into();
+            self.meldung = sp
+                .t(
+                    "Facheingaben übernommen. Rechenblatt neu berechnen.",
+                    "Dati applicati. Ricalcolare il foglio.",
+                )
+                .into();
         }
     }
     pub fn zeigen(&mut self, ui: &mut Ui, s: &mut Study) {
+        let sp = s.lang;
         let i = s.selected;
         let l = s.lang;
         let p = &s.project;
@@ -287,190 +386,183 @@ impl Arbeit {
         let mut anhang = None;
         ui.horizontal_wrapped(|ui| {
             use kh::review::Target;
-            ui.label("Prüfziel");
-            ui.selectable_value(&mut cfg.audit.target, Target::Automatic, "Laut Projekt");
+            ui.label(sp.t("Prüfziel", "Obiettivo di verifica"));
+            ui.selectable_value(
+                &mut cfg.audit.target,
+                Target::Automatic,
+                sp.t("Laut Projekt", "Da progetto"),
+            );
             ui.selectable_value(&mut cfg.audit.target, Target::Nature, "Nature");
-            ui.selectable_value(&mut cfg.audit.target, Target::Renovation, "KlimaHaus R");
+            ui.selectable_value(
+                &mut cfg.audit.target,
+                Target::Renovation,
+                sp.t("KlimaHaus R", "CasaClima R"),
+            );
         });
-        ui.collapsing("Bauphasen · Bestand und Änderungen", |ui| {
-            let mut aktiv = cfg.phase.is_some();
-            if ui.checkbox(&mut aktiv, "Bestand vergleichen").changed() {
-                cfg.phase = aktiv.then(phase::Selection::default);
-            }
-            if let Some(mut phase) = cfg.phase.clone() {
-                let alt = phase.variant.clone();
-                ui.selectable_value(&mut phase.variant, None, "Bestand im Plan");
-                for v in p.cases.iter().filter(|v| v.name != c.name) {
-                    ui.selectable_value(&mut phase.variant, Some(v.name.clone()), &v.name);
-                }
-                if alt != phase.variant {
-                    phase = phase::Selection {
-                        variant: phase.variant,
-                        ..Default::default()
-                    };
-                }
-                if ui.button("Bestandsquelle prüfen und binden").clicked() {
-                    phase.sha256.clear();
-                    self.meldung = phase
-                        .bind(p, c, &cfg)
-                        .map_or_else(|e| e.to_string(), |_| "Bestand zugeordnet".into());
-                }
-                if phase.valid(p, c, &cfg) {
-                    match phase.selections(p, c, &cfg) {
-                        Ok(zeilen) => {
-                            for q in zeilen {
-                                ui.push_id(&q.key, |ui| {
-                                    ui.label(format!("{} · {} → {}", q.floor, q.old, q.new));
-                                    let mut art = if phase.replace.contains(&q.key) {
-                                        1
-                                    } else if phase.retain.contains(&q.key) {
-                                        2
-                                    } else {
-                                        0
-                                    };
-                                    ui.horizontal_wrapped(|ui| {
-                                        ui.selectable_value(&mut art, 0, "Automatisch");
-                                        ui.selectable_value(&mut art, 1, "Ersetzen");
-                                        ui.selectable_value(&mut art, 2, "Erhalten");
-                                    });
-                                    phase.replace.remove(&q.key);
-                                    phase.retain.remove(&q.key);
-                                    if art == 1 {
-                                        phase.replace.insert(q.key.clone());
-                                    }
-                                    if art == 2 {
-                                        phase.retain.insert(q.key.clone());
-                                    }
-                                });
-                            }
-                        }
-                        Err(e) => {
-                            ui.colored_label(crate::app::RED, e.to_string());
-                        }
-                    }
-                } else {
-                    ui.label("Bestand noch nicht bestätigt oder inzwischen geändert.");
-                }
-                cfg.phase = Some(phase);
-            }
-        });
-        ui.collapsing("Nature · Produkte und Umweltdeklarationen", |ui| {
-            let stand = bp::store::fingerprint(&(i, &c.parts, &c.model, &c.name));
-            if stand != self.stand {
-                self.produkte.clear();
-                self.stand = stand;
-            }
-            if ui
-                .button("Produktzeilen aus Modell und Rechenblatt bestimmen")
-                .clicked()
-            {
-                match self
-                    .dateien
-                    .buch
-                    .as_deref()
-                    .ok_or("Vorlage noch nicht geladen".to_string())
-                    .and_then(|t| kh::plan(t, p, c, &cfg).map_err(|e| e.to_string()))
+        ui.collapsing(
+            sp.t(
+                "Bauphasen · Bestand und Änderungen",
+                "Fasi · stato di fatto e modifiche",
+            ),
+            |ui| {
+                let mut aktiv = cfg.phase.is_some();
+                if ui
+                    .checkbox(
+                        &mut aktiv,
+                        sp.t("Bestand vergleichen", "Confronta lo stato di fatto"),
+                    )
+                    .changed()
                 {
-                    Ok(plan) => {
-                        self.produkte = plan.products;
-                        self.meldung.clear();
-                    }
-                    Err(e) => self.meldung = e.to_string(),
+                    cfg.phase = aktiv.then(phase::Selection::default);
                 }
-            }
-            for slot in &self.produkte {
-                ui.push_id(&slot.key, |ui| {
-                    ui.collapsing(
-                        format!("{} · je {}", slot.label(l), slot.part.unit()),
-                        |ui| {
-                            ui.label(slot.labels().join(" · "));
-                            if !cfg.environment.contains_key(&slot.key)
-                                && ui.button("Deklaration ergänzen").clicked()
-                            {
-                                cfg.environment.insert(
-                                    slot.key.clone(),
-                                    kh::environment::Declaration {
-                                        source: String::new(),
-                                        years: 0.,
-                                        gwp: 0.,
-                                        gwp_process: 0.,
-                                        ap: 0.,
-                                        penrt: 0.,
-                                        moisture: None,
-                                    },
-                                );
-                            }
-                            if let Some(e) = cfg.environment.get_mut(&slot.key) {
-                                ui.label("EPD und Ausgabe");
-                                ui.text_edit_singleline(&mut e.source);
-                                for (name, v) in [
-                                    ("Nutzungsdauer [a]", &mut e.years),
-                                    ("GWP", &mut e.gwp),
-                                    ("GWP Prozess", &mut e.gwp_process),
-                                    ("AP", &mut e.ap),
-                                    ("PENRT", &mut e.penrt),
-                                ] {
-                                    ui.horizontal(|ui| {
-                                        ui.label(name);
-                                        ui.add(DragValue::new(v).speed(0.001));
+                if let Some(mut phase) = cfg.phase.clone() {
+                    let alt = phase.variant.clone();
+                    ui.selectable_value(
+                        &mut phase.variant,
+                        None,
+                        sp.t("Bestand im Plan", "Stato di fatto nel piano"),
+                    );
+                    for v in p.cases.iter().filter(|v| v.name != c.name) {
+                        ui.selectable_value(&mut phase.variant, Some(v.name.clone()), &v.name);
+                    }
+                    if alt != phase.variant {
+                        phase = phase::Selection {
+                            variant: phase.variant,
+                            ..Default::default()
+                        };
+                    }
+                    if ui
+                        .button(sp.t(
+                            "Bestandsquelle prüfen und binden",
+                            "Verifica e associa la fonte dello stato di fatto",
+                        ))
+                        .clicked()
+                    {
+                        phase.sha256.clear();
+                        self.meldung = phase.bind(p, c, &cfg).map_or_else(
+                            |e| e.to_string(),
+                            |_| {
+                                sp.t("Bestand zugeordnet", "Stato di fatto associato")
+                                    .into()
+                            },
+                        );
+                    }
+                    if phase.valid(p, c, &cfg) {
+                        match phase.selections(p, c, &cfg) {
+                            Ok(zeilen) => {
+                                for q in zeilen {
+                                    ui.push_id(&q.key, |ui| {
+                                        ui.label(format!("{} · {} → {}", q.floor, q.old, q.new));
+                                        let mut art = if phase.replace.contains(&q.key) {
+                                            1
+                                        } else if phase.retain.contains(&q.key) {
+                                            2
+                                        } else {
+                                            0
+                                        };
+                                        ui.horizontal_wrapped(|ui| {
+                                            ui.selectable_value(
+                                                &mut art,
+                                                0,
+                                                sp.t("Automatisch", "Automatico"),
+                                            );
+                                            ui.selectable_value(
+                                                &mut art,
+                                                1,
+                                                sp.t("Ersetzen", "Sostituisci"),
+                                            );
+                                            ui.selectable_value(
+                                                &mut art,
+                                                2,
+                                                sp.t("Erhalten", "Conserva"),
+                                            );
+                                        });
+                                        phase.replace.remove(&q.key);
+                                        phase.retain.remove(&q.key);
+                                        if art == 1 {
+                                            phase.replace.insert(q.key.clone());
+                                        }
+                                        if art == 2 {
+                                            phase.retain.insert(q.key.clone());
+                                        }
                                     });
                                 }
-                                if slot.moisture().is_some() {
-                                    zahl(ui, "Feuchte", &mut e.moisture);
-                                }
-                                if let Err(err) = e.validate() {
-                                    ui.colored_label(crate::app::RED, err.to_string());
-                                }
-                                if ui.button("Zuordnung entfernen").clicked() {
-                                    slot.clear(&mut cfg);
-                                }
                             }
-                        },
-                    );
-                });
-            }
-        });
-        ui.collapsing("Verfahren und Beiblätter", |ui| {
-            formular(ui, &mut cfg.application, l)
-        });
-        ui.collapsing("Planbeilagen und Belege", |ui| {
-            for doc in cfg.application.requirements(l) {
-                ui.push_id(&doc.id, |ui| {
-                    ui.label(format!("{} · {} · {}", doc.letter, doc.title, doc.state));
-                    if let Some(records) = cfg.audit.evidence.get(&doc.id) {
-                        for r in records {
-                            ui.monospace(&r.sha256);
+                            Err(e) => {
+                                ui.colored_label(crate::app::RED, e.to_string());
+                            }
                         }
+                    } else {
+                        ui.label(sp.t(
+                            "Bestand noch nicht bestätigt oder inzwischen geändert.",
+                            "Stato di fatto da confermare o modificato.",
+                        ));
                     }
-                    if ui.button("Beleg zuordnen …").clicked() {
-                        if let Some(file) = rfd::FileDialog::new().pick_file() {
-                            anhang = Some((c.name.clone(), doc.id.clone(), file));
+                    cfg.phase = Some(phase);
+                }
+            },
+        );
+        ui.collapsing(
+            sp.t("Verfahren und Beiblätter", "Procedura e schede integrative"),
+            |ui| formular(ui, &mut cfg.application, l),
+        );
+        ui.collapsing(
+            sp.t("Planbeilagen und Belege", "Allegati ed evidenze"),
+            |ui| {
+                for doc in cfg.application.requirements(l) {
+                    ui.push_id(&doc.id, |ui| {
+                        ui.label(format!("{} · {} · {}", doc.letter, doc.title, doc.state));
+                        if let Some(records) = cfg.audit.evidence.get(&doc.id) {
+                            for r in records {
+                                ui.monospace(&r.sha256);
+                            }
                         }
-                    }
-                    if cfg.audit.evidence.contains_key(&doc.id)
-                        && ui.button("Bezüge entfernen").clicked()
-                    {
-                        cfg.audit.evidence.remove(&doc.id);
-                    }
-                });
-            }
-        });
-        ui.collapsing("Weitere Modellangaben", |ui| {
-            ui.checkbox(
-                &mut cfg.internal_mass,
-                "Innenbauteile für Speichermasse berücksichtigen",
-            );
-            ui.checkbox(
-                &mut cfg.envelope_manual,
-                "Hülle vollständig aus manuellen Rechenblattangaben beziehen",
-            );
-            ui.label("Annahmen und Grenzen");
-            ui.text_edit_multiline(&mut cfg.notes);
-        });
+                        if ui
+                            .button(sp.t("Beleg zuordnen …", "Associa documento …"))
+                            .clicked()
+                        {
+                            if let Some(file) = rfd::FileDialog::new().pick_file() {
+                                anhang = Some((c.name.clone(), doc.id.clone(), file));
+                            }
+                        }
+                        if cfg.audit.evidence.contains_key(&doc.id)
+                            && ui
+                                .button(sp.t("Bezüge entfernen", "Elimina riferimenti"))
+                                .clicked()
+                        {
+                            cfg.audit.evidence.remove(&doc.id);
+                        }
+                    });
+                }
+            },
+        );
+        ui.collapsing(
+            sp.t("Weitere Modellangaben", "Altri dati del modello"),
+            |ui| {
+                ui.checkbox(
+                    &mut cfg.internal_mass,
+                    sp.t(
+                        "Innenbauteile für Speichermasse berücksichtigen",
+                        "Considera gli elementi interni per la massa di accumulo",
+                    ),
+                );
+                ui.checkbox(
+                    &mut cfg.envelope_manual,
+                    sp.t(
+                        "Hülle vollständig aus manuellen Rechenblattangaben beziehen",
+                        "Usa solo i dati manuali del foglio per l’involucro",
+                    ),
+                );
+                ui.label(sp.t("Annahmen und Grenzen", "Ipotesi e limiti"));
+                ui.text_edit_multiline(&mut cfg.notes);
+            },
+        );
         s.project.cases[i].kh_static = Some(cfg);
         if let Some(beleg) = anhang {
-            self.meldung = antrag::attach(s, &[beleg])
-                .map_or_else(|e| e.to_string(), |_| "Beleg zugeordnet".into());
+            self.meldung = antrag::attach(s, &[beleg]).map_or_else(
+                |e| e.to_string(),
+                |_| sp.t("Beleg zugeordnet", "Documento associato").into(),
+            );
         }
         if !self.meldung.is_empty() {
             ui.label(&self.meldung);

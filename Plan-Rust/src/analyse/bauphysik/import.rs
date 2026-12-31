@@ -14,9 +14,13 @@ pub(super) struct Import {
 }
 impl Import {
     pub fn zeigen(&mut self, ui: &mut Ui, d: &mut Daten) {
-        ui.heading("Vorhandene Studie");
-        ui.label("Die Studie bleibt unverändert. Übernommen werden nur die ausgewählten Eingaben. Geometrie, Bauteilbindungen und Ergebnisse bleiben im aktuellen Plan.");
-        if ui.button("Studie prüfen …").clicked() {
+        let sp = d.studie.lang;
+        ui.heading(sp.t("Vorhandene Studie", "Studio esistente"));
+        ui.label(sp.t("Die Studie bleibt unverändert. Übernommen werden nur die ausgewählten Eingaben. Geometrie, Bauteilbindungen und Ergebnisse bleiben im aktuellen Plan.","Lo studio rimane invariato. Si importano solo i dati scelti. Geometria, assegnazioni ai componenti e risultati restano nel piano attuale."));
+        if ui
+            .button(sp.t("Studie prüfen …", "Verifica studio …"))
+            .clicked()
+        {
             if let Some(pfad) = rfd::FileDialog::new()
                 .add_filter("KIONOV.buildingphysics", &["kionovbp"])
                 .pick_file()
@@ -45,13 +49,13 @@ impl Import {
         };
         ui.label(&self.quelle);
         ui.horizontal_wrapped(|ui| {
-            ui.label("Aus");
+            ui.label(sp.t("Aus", "Da"));
             for (i, c) in s.project.cases.iter().enumerate() {
                 if ui.selectable_value(&mut s.selected, i, &c.name).changed() {
                     self.gewaehlt.clear();
                 }
             }
-            ui.label(format!("nach {}", d.studie.case().name));
+            ui.label(fachtext!(sp, "nach {}", "a {}", d.studie.case().name));
         });
         let i = d.studie.selected;
         let mut neu = d.studie.project.clone();
@@ -71,10 +75,10 @@ impl Import {
                     }
                 }
                 ui.push_id(id, |ui| {
-                    ui.collapsing("Unterschiede", |ui| {
-                        ui.strong("Plan");
+                    ui.collapsing(sp.t("Unterschiede", "Differenze"), |ui| {
+                        ui.strong(sp.t("Plan", "Piano"));
                         ui.monospace(serde_json::to_string_pretty(&l).unwrap_or_default());
-                        ui.strong("Studie");
+                        ui.strong(sp.t("Studie", "Studio"));
                         ui.monospace(serde_json::to_string_pretty(&r).unwrap_or_default());
                     });
                 });
@@ -82,7 +86,7 @@ impl Import {
             };
         use serde_json::json;
         macro_rules! feld {
-            ($name:literal,$key:ident) => {
+            ($name:expr,$key:ident) => {
                 if gruppe(ui, stringify!($key), $name, json!(k.$key), json!(aus.$key)) {
                     k.$key = aus.$key.clone();
                 }
@@ -94,22 +98,34 @@ impl Import {
             f.runs.clear();
             f.scenarios.clear();
             if f.assembly.validate().is_err() {
-                ui.label(format!("{} · Aufbau ungültig", f.title));
+                ui.label(fachtext!(
+                    sp,
+                    "{} · Aufbau ungültig",
+                    "{} · Stratigrafia non valida",
+                    f.title
+                ));
                 continue;
             }
             let id = format!("dossier-{index}");
             if gruppe(
                 ui,
                 &id,
-                &format!(
+                &fachtext!(
+                    sp,
                     "Gutachten {} · Aufbau, Materialliste und Texte ohne Dateien oder Ergebnisse",
+                    "Perizia {} · Stratigrafia, elenco materiali e testi senza file o risultati",
                     f.title
                 ),
                 json!(d.stand.gutachten[i]),
                 json!(f),
             ) {
                 if gutachten.is_some() {
-                    self.fehler = "Nur ein Gutachten je Variante übernehmen.".into();
+                    self.fehler = sp
+                        .t(
+                            "Nur ein Gutachten je Variante übernehmen.",
+                            "Importare una sola perizia per variante.",
+                        )
+                        .into();
                 }
                 gutachten = Some(json!(f));
             }
@@ -119,7 +135,10 @@ impl Import {
             && gruppe(
                 ui,
                 "fabric",
-                "Referenzaufbau, Wärmeschutz und Produktdaten",
+                sp.t(
+                    "Referenzaufbau, Wärmeschutz und Produktdaten",
+                    "Stratigrafia di riferimento, isolamento termico e dati di prodotto",
+                ),
                 json!((&k.fabric, &k.catalogue)),
                 json!((&aus.fabric, &aus.catalogue)),
             )
@@ -127,8 +146,8 @@ impl Import {
             k.fabric = aus.fabric.clone();
             k.catalogue = aus.catalogue.clone();
         }
-        feld!("Detail", detail);
-        feld!("Raumnutzung", usage);
+        feld!(sp.t("Detail", "Dettaglio"), detail);
+        feld!(sp.t("Raumnutzung", "Uso del locale"), usage);
         // Preserve PLAN's explicitly protected profiles and their absence.
         let mut profile = aus.per_zone.clone();
         for id in &d.stand.schutz[i] {
@@ -141,22 +160,34 @@ impl Import {
         if gruppe(
             ui,
             "per_zone",
-            "Raumprofile ohne geschützte Ausnahmen",
+            sp.t(
+                "Raumprofile ohne geschützte Ausnahmen",
+                "Profili dei locali escluse le eccezioni protette",
+            ),
             json!(k.per_zone),
             json!(profile),
         ) {
             k.per_zone = profile;
         }
-        feld!("Zeitschritte", energy_steps);
-        feld!("Licht", optics);
-        feld!("Schall", sound);
-        feld!("Schallwege", sound_paths);
-        feld!("Indirekte Schallwege", bypasses);
-        feld!("Hindernisse und Beleuchtung", scene);
-        feld!("Feuchte", moisture);
-        feld!("Wärmebrücken", bridges);
-        feld!("Anschlussfeuchte", ham_details);
-        feld!("KlimaHaus-Monatsbilanz", kh);
+        feld!(sp.t("Zeitschritte", "Passi temporali"), energy_steps);
+        feld!(sp.t("Licht", "Luce"), optics);
+        feld!(sp.t("Schall", "Acustica"), sound);
+        feld!(sp.t("Schallwege", "Percorsi acustici"), sound_paths);
+        feld!(
+            sp.t("Indirekte Schallwege", "Percorsi acustici indiretti"),
+            bypasses
+        );
+        feld!(
+            sp.t("Hindernisse und Beleuchtung", "Ostacoli e illuminazione"),
+            scene
+        );
+        feld!(sp.t("Feuchte", "Umidità"), moisture);
+        feld!(sp.t("Wärmebrücken", "Ponti termici"), bridges);
+        feld!(sp.t("Anschlussfeuchte", "Umidità nei nodi"), ham_details);
+        feld!(
+            sp.t("KlimaHaus-Monatsbilanz", "Bilancio mensile CasaClima"),
+            kh
+        );
         if let Some(mut cfg) = aus.kh_static.clone() {
             let alt = k.kh_static.clone().unwrap_or_default();
             cfg.example = alt.example;
@@ -167,7 +198,10 @@ impl Import {
             if gruppe(
                 ui,
                 "kh_static",
-                "KlimaHaus-Eingaben ohne externe Belege",
+                sp.t(
+                    "KlimaHaus-Eingaben ohne externe Belege",
+                    "Dati CasaClima senza documenti esterni",
+                ),
                 json!(k.kh_static),
                 json!(cfg),
             ) {
@@ -177,7 +211,10 @@ impl Import {
         if gruppe(
             ui,
             "wetter",
-            "Standort und Wetter für beide Varianten",
+            sp.t(
+                "Standort und Wetter für beide Varianten",
+                "Località e meteo per entrambe le varianti",
+            ),
             json!([neu.site, neu.weather.source, neu.weather.digest]),
             json!([
                 s.project.site,
@@ -198,7 +235,7 @@ impl Import {
                         .filter(|x| x.starts_with("dossier-"))
                         .count()
                         <= 1,
-                eframe::egui::Button::new("In den Entwurf übernehmen"),
+                eframe::egui::Button::new(sp.t("In den Entwurf übernehmen", "Applica alla bozza")),
             )
             .clicked()
         {
