@@ -1557,9 +1557,29 @@ fn wohnhaus_raumhohe_innenwaende_und_energiebilanz() -> R<()> {
     wand.sort_unstable();
     assert_eq!(wand, [6, 59]);
     assert!(m.partitions.iter().all(|f| Some(f.from) == f.to));
-    let n = m.zones.len();
-    assert!(n > 1);
-    referenzstunden(d, "Wohnhaus · W6/W59", n)
+    // BIM-20, after the remodel. Derive this independently of the PLAN
+    // projection so that two equally wrong exports cannot agree unnoticed.
+    let k = |id: &str| -> f64 {
+        include_str!("../../../Test/BIM-20/Pruefblatt.csv")
+            .lines()
+            .find_map(|s| {
+                let mut z = s.split(';');
+                if z.next()? != id { return None; }
+                z.nth(1)?.parse().ok()
+            })
+            .unwrap_or_else(|| panic!("BIM-20 · {id}"))
+    };
+    let ug = k("R1") + k("R2") + k("R3");
+    let eg = k("R4") + k("R5") + k("R7") + k("U4") + k("R9");
+    let og = k("R10") - k("R4") + k("U5") + k("U6");
+    let boden = ug + eg + og - 2. * k("T3");
+    let luft = (ug + eg) * 2.73 + og * 2.50;
+    let a: f64 = m.zones.iter().map(|z| z.area).sum();
+    let v: f64 = m.zones.iter().map(|z| z.volume).sum();
+    assert!((a - boden).abs() < 0.0001, "{a} / {boden} m²");
+    assert!((v - luft).abs() < 0.0001, "{v} / {luft} m³");
+    println!("BIM-20 · Boden {a:.4} m² · Luft {v:.6} m³");
+    referenzstunden(d, "Wohnhaus · W6/W59", 14)
 }
 
 #[test]
