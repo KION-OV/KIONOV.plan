@@ -1,6 +1,6 @@
 # KIONOV.plan · Entwicklungsroadmap
 
-Stand 31. Dezember 2026 · Entwicklungsstand 0.9.9 · [Interaktive Ansicht](Roadmap.html) · [Bauen und starten](../README.md) · [Prüfprotokoll](Pruefung.md) · [Bedienung](Liesmich.md) · [Freigabematrix](Freigabematrix.md) · [Pilotmappe](Test/Pilot/Start.md)
+Stand 31. Dezember 2026 · Entwicklungsstand 0.10.0 · [Interaktive Ansicht](Roadmap.html) · [Bauen und starten](../README.md) · [Prüfprotokoll](Pruefung.md) · [Bedienung](Liesmich.md) · [Freigabematrix](Freigabematrix.md) · [Pilotmappe](Test/Pilot/Start.md)
 
 ## Aktuelle Arbeitswege am 31. Dezember
 

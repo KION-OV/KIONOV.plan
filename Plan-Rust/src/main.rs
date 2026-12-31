@@ -218,6 +218,13 @@ fn interactive_design_does_not_run_capture() {
 }
 
 fn main() {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == "--version" || a == "-V")
+    {
+        println!("KIONOV.plan {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if std::env::args_os().any(|a| a == "--plan-3d") && std::env::args_os().any(|a| a == "--check") {
         if let Err(e) = modellkern::fachansicht::start(std::env::args_os().skip(1)) {
             eprintln!("{e}");
@@ -589,7 +596,7 @@ fn main() {
         return;
     }
     let icon =
-        eframe::icon_data::from_png_bytes(include_bytes!("../assets/KIONOV-128.png")).unwrap();
+        eframe::icon_data::from_png_bytes(include_bytes!("../assets/KIONOV.plan.png")).unwrap();
     let aufnahme3d = std::env::args_os().any(|a| a == "--plan-3d")
         .then(|| std::env::args_os().skip_while(|a| a != "--capture").nth(1))
         .flatten().map(std::path::PathBuf::from);

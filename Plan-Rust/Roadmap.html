@@ -37,7 +37,7 @@ const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const done=tasks.filter(t=>t.status==='Erledigt').length
 const first=tasks.find(t=>t.status==='Aktiv')?.step||tasks.find(available)?.step||tasks.find(t=>t.status!=='Erledigt')?.step||stages.at(-1).key
 let step=first,active='',ready=false
-$('subtitle').textContent=stages.length+' Ausbaustufen · '+tasks.length+' Arbeitspakete · '+(tasks.some(t=>t.status==='Aktiv'||available(t))?'Nächste Stufe '+first:tasks.filter(t=>t.status==='In Prüfung').length+' in Prüfung')
+$('subtitle').textContent='Version 0.10.0 · '+stages.length+' Ausbaustufen · '+tasks.length+' Arbeitspakete · '+(tasks.some(t=>t.status==='Aktiv'||available(t))?'Nächste Stufe '+first:tasks.filter(t=>t.status==='In Prüfung').length+' in Prüfung')
 $('total').innerHTML='<strong>'+done+' von '+tasks.length+'</strong> Paketen erledigt<div class="meter"><i style="width:'+done/tasks.length*100+'%"></i></div>'
 for(const [id,title] of Object.entries(areas).sort((a,b)=>a[1].localeCompare(b[1],'de')))if(tasks.some(t=>t.area===id))$('area').add(new Option(title,id))
 const fragment=id=>'<button data-id="'+esc(id)+'" title="'+esc(index.get(id).title)+'">'+esc(id)+(index.get(id).status==='Erledigt'?' ✓':'')+'</button>'

@@ -38,6 +38,8 @@ for(const t of tasks){
 if(!tasks.length||stages.some(s=>!s.goal||!tasks.some(t=>t.step===s.key)))throw Error('Unvollständige Stufe')
 const date=source.match(/^Stand (\d{1,2}\. [A-Za-zÄÖÜäöüß]+ \d{4}) ·/m)
 if(!date)throw Error('Stand in Roadmap.md prüfen')
-const html=read('Roadmap/Vorlage.html').replace('<!-- STAND -->',date[1]).replace('/*DATEN*/',()=>JSON.stringify({stages,tasks}).replace(/</g,'\\u003c'))
+const version=read('Cargo.toml').match(/^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+(?:[-+][\w.+-]+)?)"/m)?.[1]
+if(!version||!source.includes('Entwicklungsstand '+version+' ·'))throw Error('Version in Roadmap.md und Cargo.toml abgleichen')
+const html=read('Roadmap/Vorlage.html').replace('<!-- STAND -->',date[1]).replace('<!-- VERSION -->',version).replace('/*DATEN*/',()=>JSON.stringify({stages,tasks}).replace(/</g,'\\u003c'))
 fs.writeFileSync(path.join(root,'Roadmap.html'),html)
 console.log(stages.length+' Stufen, '+tasks.length+' Pakete, '+tasks.filter(t=>t.status==='Erledigt').length+' erledigt. Alle Abhängigkeiten geprüft.')

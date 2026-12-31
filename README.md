@@ -60,7 +60,7 @@ GitHub zeigt HTML-Dateien als Quelltext. Für die Planung auf GitHub genügt die
 
 ## Geltungsbereich
 
-Entwicklungsstand **0.9.9**. Die Nachweise beziehen sich auf die jeweils beschriebenen synthetischen Fälle. Die Freigabe für reale Bauvorhaben, Geräte und Länderprofile ist offen. Historische Protokolle enthalten lokale Dateinamen für umfangreiche Testausgaben und ältere Windows-Pakete. Diese werden im Entwicklungsarchiv aufbewahrt.
+Entwicklungsstand **0.10.0**. Die Nachweise beziehen sich auf die jeweils beschriebenen synthetischen Fälle. Die Freigabe für reale Bauvorhaben, Geräte und Länderprofile ist offen. Historische Protokolle enthalten lokale Dateinamen für umfangreiche Testausgaben und ältere Windows-Pakete. Diese werden im Entwicklungsarchiv aufbewahrt.
 
 `Plan-Rust/` enthält Anwendung, Geometrie-, Aufmaß- und Bildkern. `Bibliothek/` enthält den für diesen Stand getesteten Ausschnitt der KIONOV-Bauteilbibliothek. Änderungen an dieser Kopie werden im selben Pull Request geprüft. Andere KIONOV-Produkte bleiben eigenständig.
 

@@ -1896,7 +1896,7 @@ dependencies = [
 
 [[package]]
 name = "kionov-plan"
-version = "0.9.9"
+version = "0.10.0"
 dependencies = [
  "aufmasskern",
  "base64 0.22.1",

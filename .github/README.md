@@ -4,6 +4,8 @@ Design a building in plan, section and 3D from a single model. KIONOV.plan is a 
 
 [Windows preview](https://kionov.com/en/plan/) · [Releases](https://github.com/KION-OV/KIONOV.plan/releases) · [Roadmap](../Plan-Rust/Roadmap.md) · [German documentation](../README.md)
 
+**Source version 0.10.0** brings [hand-drawn floor plans](../Plan-Rust/Test/ENT-03/Skizzen.md), [building physics](../Plan-Rust/Test/Bauphysik/Arbeitsplatz.md) and [clash review](../Plan-Rust/Test/KOD-05/Kollisionen.md) into one workspace. You can trace a room, check its thermal boundary and locate a clash on the same model.
+
 ![A rendered view of the sample house showing the façade panels and window openings](../Plan-Rust/Test/REN-04/0.9.9-Feld-Cycles-01/Renderbild-002/Ansicht.png)
 
 ## Explore the sample house

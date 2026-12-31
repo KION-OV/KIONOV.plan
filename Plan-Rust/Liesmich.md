@@ -2,7 +2,9 @@
 
 Die folgenden Hinweise enthalten auch frühere lokale Windows-Pakete und deren Prüfausgaben. Für diesen Quellstand gelten die [Startbefehle im Repository](../README.md).
 
-**[0.9.9 aus dem Repository starten](../README.md)** · [Sechs Bildpaare direkt vergleichen](Test/REN-02/Vergleich.html) · [Anleitung](Test/REN-02/Rendern.md)
+**[0.10.0 aus dem Repository starten](../README.md)** · [Sechs Bildpaare direkt vergleichen](Test/REN-02/Vergleich.html) · [Anleitung](Test/REN-02/Rendern.md)
+
+In 0.10.0 kannst du eine [Handskizze](Test/ENT-03/Skizzen.md) als bearbeitbaren Entwurf übernehmen, die [Bauphysik am Modell](Test/Bauphysik/Arbeitsplatz.md) prüfen und einen [Kollisionstreffer](Test/KOD-05/Kollisionen.md) direkt im Geschoss aufrufen.
 
 Das Wohnhaus öffnet sich in einer eigenen Übungskopie. Unter **Kamera → Standpunkt** klickst du in den Grundriss, um direkt in einem Raum zu stehen. Unter **KI-Rendering** kannst du eine zweite Material- oder Lichtvariante vorschlagen lassen. Prüfe die Änderungen am Bild und korrigiere sie vor der Übernahme. Ohne Sprachmodell stehen dieselben Bildregler zur Verfügung. [Durchgehende Fassaden](Test/REN-01/Pruefbericht.md), [Bildgeometrie](Test/REN-02/Pruefbericht.md) und [KI-Bearbeitung](Test/REN-03/Pruefbericht.md) wurden getrennt geprüft.
 
