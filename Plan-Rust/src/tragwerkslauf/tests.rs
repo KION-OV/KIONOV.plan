@@ -617,6 +617,13 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
         assert!(t.sieht(text), "{text}");
     }
 
+    t.klick("Lauf im Projekt speichern");
+    let vorher = t.p.book.rechenarchiv.clone();
+    assert!(vorher.enthaelt(beleg::FACH));
+    t.klick("Laufarchiv");
+    t.klick("Eingaben und Quellen");
+    assert!(t.p.tragwerkslauf.reiter == Reiter::Archiv);
+    assert!(t.p.book.rechenarchiv == vorher);
     t.klick("Bilanz und 3D");
     assert!(t.sieht("Gerechnetes FEM-Netz"));
     t.klick("Gerechnetes FEM-Netz mit Lagern und Verbindern");
@@ -648,6 +655,15 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
     assert!(!t.sieht(&format!("Weg {weg} mm")));
     t.p.tragwerkslauf_oeffnen();
     assert!(t.sieht("Neu rechnen"));
+    // Ein Blick in den Beleg reaktiviert den veralteten Lauf nicht.
+    t.klick("Laufarchiv");
+    t.klick("Eingaben und Quellen");
+    assert!(t.p.book.rechenarchiv == vorher);
+    assert!(t
+        .p
+        .tragwerkslauf
+        .gueltig(t.p.tragwerkslauf_revision())
+        .is_none());
 }
 
 /// Der Sprung zu einem Bauteil im anderen Geschoss ändert das Modell nicht.
@@ -902,6 +918,24 @@ fn gesamtmodell_und_ablage() -> R<()> {
         &**p.tragwerkslauf.gueltig(p.tragwerkslauf_revision()).unwrap(),
         &*e
     );
+    // Archivieren allein bestätigt weder die Konvergenz noch eine Freigabe.
+    let vorher = p.book.rechenarchiv.clone();
+    {
+        let stand = crate::rechnung::Rechenstand::aus_projekt(&p.book, beleg::FACH)?;
+        assert!(stand.ergebnisse.is_empty());
+        assert!(stand.archiv.as_slice() == std::slice::from_ref(&e.protokoll));
+        let lauf = &stand.archiv[0];
+        assert!(lauf.freigabe.is_none());
+        let g = e.faelle.iter().find(|f| f.name == "G").unwrap();
+        let (kraft, einheit) = &lauf.werte["G/reaktion/Fz"];
+        assert_eq!(einheit, "kN");
+        assert!((kraft - g.reaktion).abs() < 1e-6);
+        for u in ["kN/m", "kNm/m"] {
+            assert!(lauf.werte.values().any(|(_, einheit)| einheit == u));
+        }
+    }
+    p.traglauf_ablegen(true)?;
+    assert!(p.book.rechenarchiv == vorher);
     let mut neu = p.book.clone();
     neu.volumes.bodies[0].label = "Unveränderte Bodenplatte".into();
     p.try_commit_all(p.doc.clone(), neu, false)?;
@@ -925,8 +959,10 @@ fn gesamtmodell_und_ablage() -> R<()> {
         .is_none());
     let grund = p.traglauf_laden().unwrap_err();
     assert!(grund.contains(&key), "{grund}");
+    assert!(p.book.rechenarchiv == vorher);
     p.history(false);
     p.traglauf_laden()?;
+    assert!(p.book.rechenarchiv == vorher);
     // Gleiches Haus und gleiche Ziele. Netzqualität und Formulierung
     // nacheinander ändern, damit die Effekte unterscheidbar bleiben.
     for innen in [false, true] {
@@ -1092,7 +1128,11 @@ fn unterzug_und_stuetzen_im_gesamtmodell() -> R<()> {
         assert!((n(1) - 201.).abs() < 1e-6 && (n(0) - 225.75).abs() < 1e-6);
         assert!((g.reaktion - 405.75).abs() < 1e-6);
         assert_eq!(g.staebe.len(), 6);
-        let fach = beleg::fachwerte(&e.faelle, &e.bilanz);
+        let mut buch = p.book.clone();
+        assert!(e.protokoll.archivieren(&mut buch, beleg::FACH)?);
+        let stand = crate::rechnung::Rechenstand::aus_projekt(&buch, beleg::FACH)?;
+        assert!(stand.archiv.as_slice() == std::slice::from_ref(&e.protokoll));
+        let fach = &stand.archiv[0].werte;
         assert!(fach.iter().any(|(id, (v, u))| id.starts_with("G/")
             && id.ends_with("/Qz")
             && u == "kN"

@@ -5,6 +5,7 @@ use crate::rechnung::{
     pruefsumme, Art, Eingabe, Herkunft, Lauf, Methode, Regelversion, PROGRAMMVERSION,
 };
 type Quellen = BTreeMap<String, String>;
+pub(super) const FACH: &str = "tragwerk";
 
 pub(super) fn quellen(p: &Gebaeude, book: &Book, doc: &Doc) -> Quellen {
     let mut q = Quellen::new();
@@ -56,12 +57,10 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
                 ("Auflast", v.g, "kN/m²"),
                 ("Nutzung", v.q, "kN/m²"),
             ] {
-                if crate::rechnung::EINHEITEN.contains(&einheit) {
-                    e.insert(
-                        format!("{id}#{feld}"),
-                        Eingabe::neu(Art::Kennwert, x, einheit, objekt, &h),
-                    );
-                }
+                e.insert(
+                    format!("{id}#{feld}"),
+                    Eingabe::neu(Art::Kennwert, x, einheit, objekt, &h),
+                );
             }
             for (feld, x, einheit) in [
                 ("E", v.e_gpa * 1e9, "Pa"),
@@ -84,25 +83,21 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
                 ("Breite", wert, "m"),
                 ("Höhe", t.map_or(0., |t| t.hoehe), "m"),
             ] {
-                if crate::rechnung::EINHEITEN.contains(&einheit) {
-                    e.insert(
-                        format!("{id}#{feld}"),
-                        Eingabe::neu(Art::Kennwert, z, einheit, objekt, &h),
-                    );
-                }
+                e.insert(
+                    format!("{id}#{feld}"),
+                    Eingabe::neu(Art::Kennwert, z, einheit, objekt, &h),
+                );
             }
             for (art, werte, u) in [
                 ("Versatz", v.versatz, "m"),
                 ("G", v.g, "kN/m"),
                 ("Q", v.q, "kN/m"),
             ] {
-                if crate::rechnung::EINHEITEN.contains(&u) {
-                    for (achse, z) in ["x", "y", "z"].into_iter().zip(werte) {
-                        e.insert(
-                            format!("{id}#{art}/{achse}"),
-                            Eingabe::neu(Art::Kennwert, z, u, objekt, &h),
-                        );
-                    }
+                for (achse, z) in ["x", "y", "z"].into_iter().zip(werte) {
+                    e.insert(
+                        format!("{id}#{art}/{achse}"),
+                        Eingabe::neu(Art::Kennwert, z, u, objekt, &h),
+                    );
                 }
             }
             e.insert(
@@ -125,18 +120,16 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
         ("TreppeQ", a.treppe_q, "kN/m²"),
         ("Füllung", a.oeffnung, "kN/m²"),
     ] {
-        if crate::rechnung::EINHEITEN.contains(&einheit) {
-            e.insert(
-                format!("tragwerk/annahmen#{feld}"),
-                Eingabe::neu(
-                    Art::Annahme,
-                    wert,
-                    einheit,
-                    "tragwerk/annahmen",
-                    &pruefsumme(&(feld, wert, &a.quelle)),
-                ),
-            );
-        }
+        e.insert(
+            format!("tragwerk/annahmen#{feld}"),
+            Eingabe::neu(
+                Art::Annahme,
+                wert,
+                einheit,
+                "tragwerk/annahmen",
+                &pruefsumme(&(feld, wert, &a.quelle)),
+            ),
+        );
     }
     let mut allgemein = a.clone();
     allgemein.ergebnis = None;
@@ -167,9 +160,8 @@ fn regel(a: &Annahmen) -> Regelversion {
     }
 }
 
-// Gemeinsamer Lauf hat derzeit für Kräfte und Momente keine Einheiten.
-// Diese bleiben mit ihren Einheiten im Fachresultat. Sein Prüfwert umfasst
-// auch Lager, Schnittgrößen, örtliche Netzvergleiche und Ausschlüsse.
+// Neben den einzelnen Werten im Projektarchiv umfasst der Prüfwert auch
+// Lager, Schnittgrößen, örtliche Netzvergleiche und Ausschlüsse.
 fn pruefwert(
     faelle: &[Fall],
     bilanz: &BTreeMap<String, lauf::flaechen::Bilanz>,
@@ -201,7 +193,7 @@ pub(super) fn lauf(
             objekt: p.bezug.projekt_id.clone(),
             stand: format!("{} · {}", p.bezug.revision, p.bezug.digest),
         }),
-        eingabe_hash: pruefsumme(&(&methode, &regel, &eingaben)),
+        eingabe_hash: Lauf::hash_eingaben(&methode, &regel, &eingaben),
         methode,
         regel,
         eingaben,
@@ -240,22 +232,13 @@ pub(super) fn lauf(
             );
         }
     }
-    for (key, (wert, einheit)) in fachwerte(faelle, bilanz) {
-        if crate::rechnung::EINHEITEN.contains(&einheit.as_str()) {
-            l.werte.insert(key, (wert, einheit));
-        }
-    }
+    // Der gemeinsame Rechenkern prüft alle Einheiten. Bei einem Fehler darf
+    // kein Teil der Kräfte oder Momente stillschweigend im Archiv fehlen.
+    l.werte.extend(fachwerte(faelle, bilanz));
     if !k.as_ref().is_some_and(|k| k.erreicht) {
         l.warnungen.push("Netzkonvergenz offen.".into())
     }
-    l.id = pruefsumme(&(
-        &l.schritt,
-        &l.eingabe_hash,
-        &l.programmversion,
-        &l.werte,
-        &l.zwischenwerte,
-        &l.warnungen,
-    ));
+    l.id = l.kennung();
     l.pruefe()?;
     Ok(l)
 }

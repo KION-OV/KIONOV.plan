@@ -10,6 +10,7 @@ use std::sync::{
 };
 
 pub(super) const HINWEIS: &str = "Probelauf. Keine Bemessung und keine Freigabe.";
+mod archiv;
 mod bilanz;
 pub(super) mod pruefwerte;
 type Stand = [u8; 32];
@@ -28,6 +29,7 @@ pub(super) enum Reiter {
     Ergebnis,
     Bilanz,
     Pruefwerte,
+    Archiv,
 }
 struct Lauf {
     post: Receiver<R<Ergebnis>>,
@@ -54,6 +56,7 @@ pub(crate) struct Fenster {
     pub(super) fall: usize,
     lauf: Option<Lauf>,
     ergebnis: Option<(Stand, Arc<Ergebnis>)>,
+    archiv: Option<archiv::Ansicht>,
     pub(super) fehler: Option<String>,
 }
 enum Tat {
@@ -146,7 +149,11 @@ impl Plan {
         self.tragbild().map_or([0; 32], |(_, s)| s)
     }
     pub(super) fn traglauf_ablegen(&mut self, mit_ergebnis: bool) -> R<()> {
+        if self.proposal.is_some() {
+            return Err("Bitte zuerst den Zeichnungsvorschlag abschließen.".into());
+        }
         let mut a = self.tragwerkslauf.annahmen.clone();
+        let mut b = self.book.clone();
         if mit_ergebnis {
             let mut e = self
                 .tragwerkslauf
@@ -154,11 +161,15 @@ impl Plan {
                 .ok_or("Ergebnis veraltet. Neu rechnen.")?
                 .as_ref()
                 .clone();
+            // Archiv und gewähltes Ergebnis gemeinsam übernehmen. Bei einem
+            // Konflikt bleibt auch das bisherige Projektarchiv unverändert.
+            e.protokoll.archivieren(&mut b, super::beleg::FACH)?;
             // Der äußere Eingabesatz liegt bereits im Projekt.
             e.annahmen = Default::default();
             a.ergebnis = Some(Arc::new(e));
+        } else {
+            a.ergebnis = None;
         }
-        let mut b = self.book.clone();
         b.tragannahmen = Some(a);
         self.try_commit_all(self.doc.clone(), b, false)?;
         Ok(())
@@ -176,6 +187,17 @@ impl Plan {
             let (_, stand) = self.tragbild()?;
             let p = super::modell::lesen(&self.doc, &self.book, &a, &AtomicBool::new(false))?;
             e.pruefen(&p, &a, &super::beleg::quellen(&p, &self.book, &self.doc))?;
+            if self.book.rechenarchiv.enthaelt(super::beleg::FACH) {
+                let stand =
+                    crate::rechnung::Rechenstand::aus_projekt(&self.book, super::beleg::FACH)?;
+                if !stand
+                    .archiv
+                    .iter()
+                    .any(|l| l.gleiche_rechnung(&e.protokoll))
+                {
+                    return Err("Tragwerksergebnis und Projektarchiv widersprechen sich. Bitte den Rechenstand prüfen.".into());
+                }
+            }
             if e.annahmen != a {
                 Arc::make_mut(&mut e).annahmen = a;
             }
@@ -292,8 +314,10 @@ impl Plan {
         let feld = crate::bereich::feld(c);
         let breite = (feld.width() - 56.).clamp(300., 560.);
         let titel = match self.tragwerkslauf.reiter {
-            Reiter::Annahmen | Reiter::Pruefwerte | Reiter::Bilanz => Default::default(),
             Reiter::Ergebnis => self.tragwerkslauf_titel(),
+            Reiter::Annahmen | Reiter::Pruefwerte | Reiter::Bilanz | Reiter::Archiv => {
+                Default::default()
+            }
         };
         let vorgaben = if self.tragwerkslauf.reiter == Reiter::Bilanz {
             crate::agent::tragwerk::vorgaben(&self.doc, &self.book)
@@ -323,10 +347,22 @@ impl Plan {
                         Reiter::Pruefwerte,
                         "Stabilität und Netzfolge",
                     );
+                    ui.selectable_value(&mut f.reiter, Reiter::Archiv, "Laufarchiv");
                 });
                 ui.separator();
                 let hoehe = (feld.height() - 190.).max(120.);
                 match f.reiter {
+                    Reiter::Archiv => {
+                        let aktuell = f.gueltig(revision).cloned();
+                        archiv::zeigen(
+                            ui,
+                            &mut f.archiv,
+                            &self.book,
+                            aktuell.as_ref().map(|e| e.protokoll.id.as_str()),
+                            &f.auswahl,
+                            hoehe,
+                        );
+                    }
                     Reiter::Bilanz => match &bild {
                         Ok((p, _)) => {
                             tat = bilanz::zeigen(ui, f, p, &self.book, revision, hoehe, &vorgaben)
@@ -347,6 +383,9 @@ impl Plan {
                     }
                 }
             });
+        if !offen || f.reiter != Reiter::Archiv {
+            f.archiv = None;
+        }
         self.tragwerkslauf.offen = offen;
         match tat {
             Some(Tat::Probe(alt)) => match bild {

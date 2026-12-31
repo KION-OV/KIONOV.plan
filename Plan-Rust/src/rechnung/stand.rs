@@ -28,10 +28,14 @@ pub(crate) struct Lauf {
     pub freigabe: Option<Freigabe>,
 }
 impl Lauf {
-    fn hash_eingaben(m: &Methode, r: &Regelversion, e: &BTreeMap<String, Eingabe>) -> String {
+    pub(crate) fn hash_eingaben(
+        m: &Methode,
+        r: &Regelversion,
+        e: &BTreeMap<String, Eingabe>,
+    ) -> String {
         pruefsumme(&(m, r, e))
     }
-    fn kennung(&self) -> String {
+    pub(crate) fn kennung(&self) -> String {
         pruefsumme(&(
             &self.schritt,
             &self.eingabe_hash,
@@ -43,7 +47,7 @@ impl Lauf {
     }
     /// Der erste Beleg behält Revision und Freigabe. Die Projektkennung
     /// dagegen gehört zum Vergleich, auch wenn sie nicht in die Lauf-ID eingeht.
-    pub(super) fn gleiche_rechnung(&self, neu: &Self) -> bool {
+    pub(crate) fn gleiche_rechnung(&self, neu: &Self) -> bool {
         self.id == neu.id
             && self.fachmodell.as_ref().map(|h| &h.objekt)
                 == neu.fachmodell.as_ref().map(|h| &h.objekt)
