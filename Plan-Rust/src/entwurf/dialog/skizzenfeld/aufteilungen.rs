@@ -189,9 +189,16 @@ fn miniatur(p: &egui::Painter, r: Rect, s: &Sketch, farbe: Color32) {
         p.line_segment([punkt(a), punkt(b)], Stroke::new(dick, farbe));
     }
     for &(wand, t, _, fenster) in &s.lines.cuts {
-        if fenster {
-            if let Some([a, b]) = s.lines.edges().nth(wand) {
-                p.circle_filled(punkt(lerp(a, b, t)), 1.9, Color32::from_rgb(0, 123, 185));
+        if let Some([a, b]) = s.lines.edges().nth(wand) {
+            let m = punkt(lerp(a, b, t));
+            if fenster {
+                p.circle_filled(m, 1.9, Color32::from_rgb(0, 123, 185));
+            } else if wand < s.lines.ring.len() {
+                p.circle_filled(m, 3.8, WHITE);
+                p.circle_filled(m, 2.8, TEAL);
+            } else {
+                p.circle_filled(m, 2.4, WHITE);
+                p.circle_stroke(m, 1.8, Stroke::new(1.0, TEAL));
             }
         }
     }

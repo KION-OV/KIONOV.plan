@@ -594,6 +594,77 @@ fn skizze_l_ueberbelegung_und_raumwechsel() {
     assert!(p.doc.items.is_empty() && p.book.site.is_empty());
 }
 
+/// Die Haustür führte beim ersten Versuch direkt ins Bad, obwohl alle
+/// Zimmer rechnerisch erreichbar waren. Die Wege bis zur Fassade prüfen.
+#[test]
+fn skizze_sanitaerraeume_ohne_durchgang() {
+    use skizze::{
+        zugang::{wege, Verbindung},
+        Profil,
+    };
+    use std::sync::atomic::AtomicBool;
+    let (mut h, grund) = skizze::grundstueck_l();
+    h.profile.insert(
+        0,
+        Profil {
+            bruestung: 0.73,
+            hoehe: 1.55,
+            ..Profil::standard(true)
+        },
+    );
+    h.profile.insert(
+        1,
+        Profil {
+            hoehe: 2.20,
+            band_wechseln: true,
+            ..Profil::standard(false)
+        },
+    );
+    let liste = [
+        ("Schlafen".into(), Some(10.)),
+        ("Büro".into(), Some(7.5)),
+        ("Bad".into(), Some(5.)),
+        ("WC".into(), Some(2.)),
+        ("Wohnen".into(), None),
+    ];
+    let p = blank();
+    let v = h
+        .raumvorschlaege(&liste, Some(0.9), false, &AtomicBool::new(false))
+        .unwrap();
+    assert_eq!(v.len(), 3);
+    for entwurf in v {
+        assert_eq!(entwurf.lines.ring, h.lines.ring);
+        assert_eq!(&entwurf.lines.cuts[..3], h.lines.cuts.as_slice());
+        assert_eq!(entwurf.profile, h.profile);
+        let b = entwurf.prepare(&p, None, Some(&grund)).unwrap();
+        let r = crate::raeume::erkennen(&b.doc);
+        assert_eq!(r.len(), 5);
+        let stempel = crate::raumdaten::stamps(&b.book, 0, &r);
+        let wege = wege(&b.doc, &r);
+        assert_eq!(wege.iter().filter(|w| w.von.is_none()).count(), 1);
+        let mut gesehen = std::collections::BTreeSet::new();
+        for (i, w) in wege.iter().enumerate() {
+            assert_eq!(w.art, Verbindung::Zugang);
+            let name = &stempel[i].info.name;
+            let ziel = liste.iter().find(|(n, _)| n == name).unwrap().1;
+            if let Some(z) = ziel {
+                assert!((r[i].flaeche - z).abs() < 0.005)
+            }
+            let t = b.doc.items.iter().find(|o| Some(o.id) == w.tuer).unwrap();
+            assert!(gesehen.insert(t.id));
+            assert_eq!(t.kind, crate::kern::Kind::Door);
+            let m = (t.a + t.b) * 0.5;
+            assert!(crate::entwurf::varianten::near_edge(m, &r[i].achsen));
+            if let Some(j) = w.von {
+                assert!(crate::entwurf::varianten::near_edge(m, &r[j].achsen));
+                assert!(!matches!(stempel[j].info.name.as_str(), "Bad" | "WC"));
+            } else {
+                assert!(!matches!(name.as_str(), "Bad" | "WC"));
+            }
+        }
+    }
+}
+
 #[test]
 fn skizze_handydrehung_ohne_exif_im_modell() {
     use crate::entwurf::quelle::Photo;

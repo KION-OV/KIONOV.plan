@@ -1,6 +1,6 @@
 //! ENT-03 · Innenaufteilung und Flächenkontrolle an der Vorschau.
 use super::*;
-use crate::entwurf::skizze::zugang::{verbindungen, Verbindung};
+use crate::entwurf::skizze::zugang::{wege, Verbindung, Weg};
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Form {
@@ -147,7 +147,7 @@ struct Zeile {
     ist: f64,
     innen: bool,
     fenster: Vec<(u32, Option<f64>)>,
-    verbindung: Verbindung,
+    weg: Weg,
 }
 impl Zeile {
     fn eng(&self) -> Vec<String> {
@@ -177,12 +177,12 @@ impl Bilanz {
     pub(super) fn neu(s: &Sketch, d: &Doc, b: &Book, ix: usize) -> Self {
         let raeume = crate::raeume::im_projekt(d, b, ix);
         let namen = crate::raumdaten::stamps(b, ix, &raeume);
-        let wege = verbindungen(d, &raeume);
+        let wege = wege(d, &raeume);
         let raeume = raeume
             .iter()
             .zip(namen)
             .zip(wege)
-            .map(|((r, stempel), verbindung)| Zeile {
+            .map(|((r, stempel), weg)| Zeile {
                 name: if stempel.info.name.is_empty() {
                     stempel.info.number
                 } else {
@@ -192,7 +192,7 @@ impl Bilanz {
                 ist: r.flaeche,
                 innen: r.innen,
                 fenster: Sketch::fenstertiefen(d, r),
-                verbindung,
+                weg,
             })
             .collect();
         // Hinweis zur Lesbarkeit kleiner Zeichnungen. Ersetzt keine Fachprüfung.
@@ -225,6 +225,30 @@ impl Bilanz {
             .collect::<Vec<_>>()
             .join(" · ");
         let mut hinweise = zeilen.iter().flat_map(|r| r.eng()).collect::<Vec<_>>();
+        let mut durchgang = std::collections::BTreeSet::new();
+        for r in &zeilen {
+            if let Some(i) = r.weg.von {
+                let name = &self.raeume[i].name;
+                let typ = name.split_whitespace().next().unwrap_or("").to_lowercase();
+                if matches!(
+                    typ.as_str(),
+                    "schlafen"
+                        | "schlafzimmer"
+                        | "kind"
+                        | "gäste"
+                        | "bad"
+                        | "wc"
+                        | "duschbad"
+                        | "technik"
+                        | "zimmer"
+                ) {
+                    durchgang.insert(name.as_str());
+                }
+            }
+        }
+        for name in durchgang {
+            hinweise.push(format!("Raumfolge prüfen. Ein Zugang führt durch {name}."));
+        }
         let offen = zeilen
             .iter()
             .filter(|r| r.fenster.is_empty())
@@ -330,6 +354,28 @@ impl Bilanz {
             ui.small(format!("Ohne Fenster an der Raumgrenze · {}",fensterlos.join(", "))).on_hover_text("Direkte Zuordnung im Grundriss. Außenbezug, Tageslicht und Lüftung gesondert beurteilen.");
         }
         if self.raeume.len() > 1 {
+            if self.raeume.iter().any(|r| r.weg.art == Verbindung::Zugang) {
+                egui::CollapsingHeader::new("Wege über Türen").show(ui, |ui| {
+                    ui.small("Mögliche Zugänge auf diesem Geschoss. Gezählt werden Türen mit einer oder zwei erkannten Raumseiten.");
+                    for r in &self.raeume {
+                        let Some(id)=r.weg.tuer else {continue};
+                        let von=r.weg.von.map_or("Zugang",|i|self.raeume[i].name.as_str());
+                        ui.label(format!("{von} → {} · Tür {id}",r.name))
+                            .on_hover_ui(|ui|{
+                                let mut schritte=vec![];
+                                let mut jetzt=r;
+                                while let Some(t)=jetzt.weg.tuer {
+                                    schritte.push(format!("Tür {t} → {}",jetzt.name));
+                                    let Some(i)=jetzt.weg.von else {break};
+                                    jetzt=&self.raeume[i];
+                                }
+                                schritte.reverse();
+                                ui.label(schritte.join("\n"));
+                            });
+                    }
+                    ui.small("Treppen, freie Durchgänge und Fluchtwege separat prüfen.");
+                });
+            }
             for (art, hinweis) in [
                 (Verbindung::KeineTuer, "Keine Tür an der Raumgrenze"),
                 (Verbindung::NurInnen, "Nur Innentüren verbunden"),
@@ -337,7 +383,7 @@ impl Bilanz {
                 let offen = self
                     .raeume
                     .iter()
-                    .filter(|r| r.verbindung == art)
+                    .filter(|r| r.weg.art == art)
                     .map(|r| r.name.as_str())
                     .collect::<Vec<_>>();
                 if !offen.is_empty() {

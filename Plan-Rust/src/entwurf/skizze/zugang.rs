@@ -15,9 +15,23 @@ pub(in crate::entwurf) enum Verbindung {
 }
 
 pub(in crate::entwurf) fn verbindungen(d: &Doc, raeume: &[Raum]) -> Vec<Verbindung> {
-    let mut ergebnis = vec![Verbindung::KeineTuer; raeume.len()];
-    let mut nachbarn = vec![Vec::<usize>::new(); raeume.len()];
-    let mut offen = Vec::new();
+    wege(d, raeume).into_iter().map(|w| w.art).collect()
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(in crate::entwurf) struct Weg {
+    pub(in crate::entwurf) art: Verbindung,
+    pub(in crate::entwurf) von: Option<usize>,
+    pub(in crate::entwurf) tuer: Option<u32>,
+}
+
+/// Breitensuche ab allen Türen mit genau einer erkannten Raumseite.
+/// Ein Schritt bedeutet eine Tür. Die Anzahl ist keine Weglänge in Metern.
+/// Pro Raum bleibt eine nachvollziehbare Verbindung erhalten.
+pub(in crate::entwurf) fn wege(d: &Doc, raeume: &[Raum]) -> Vec<Weg> {
+    let mut ergebnis = vec![Weg::default(); raeume.len()];
+    let mut nachbarn = vec![Vec::<(usize, u32)>::new(); raeume.len()];
+    let mut offen = std::collections::VecDeque::new();
     let mut an_wand = std::collections::BTreeMap::<u32, Vec<usize>>::new();
     for (i, r) in raeume.iter().enumerate() {
         for &nr in &r.waende {
@@ -41,25 +55,38 @@ pub(in crate::entwurf) fn verbindungen(d: &Doc, raeume: &[Raum]) -> Vec<Verbindu
             })
             .collect::<Vec<_>>();
         for &i in &seiten {
-            if ergebnis[i] == Verbindung::KeineTuer {
-                ergebnis[i] = Verbindung::NurInnen
+            if ergebnis[i].art == Verbindung::KeineTuer {
+                ergebnis[i].art = Verbindung::NurInnen
             }
         }
         match seiten.as_slice() {
             &[a, b] => {
-                nachbarn[a].push(b);
-                nachbarn[b].push(a);
+                nachbarn[a].push((b, t.id));
+                nachbarn[b].push((a, t.id));
             }
-            &[a] => offen.push(a),
+            &[a] if ergebnis[a].art != Verbindung::Zugang => {
+                ergebnis[a] = Weg {
+                    art: Verbindung::Zugang,
+                    von: None,
+                    tuer: Some(t.id),
+                };
+                offen.push_back(a);
+            }
             _ => {}
         }
     }
-    while let Some(i) = offen.pop() {
-        if ergebnis[i] == Verbindung::Zugang {
-            continue;
+    while let Some(i) = offen.pop_front() {
+        for &(j, t) in &nachbarn[i] {
+            if ergebnis[j].art == Verbindung::Zugang {
+                continue;
+            }
+            ergebnis[j] = Weg {
+                art: Verbindung::Zugang,
+                von: Some(i),
+                tuer: Some(t),
+            };
+            offen.push_back(j);
         }
-        ergebnis[i] = Verbindung::Zugang;
-        offen.extend(nachbarn[i].iter().copied());
     }
     ergebnis
 }

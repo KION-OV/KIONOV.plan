@@ -102,7 +102,11 @@ pub(crate) fn aufteilen(
             "Zu wenig Platz für die Raumfolge. Richtung wechseln oder weniger Räume wählen.".into(),
         );
     }
-    let mut stationen: Vec<_> = (1..256).map(|i| lo + (hi - lo) * i as f64 / 256.).collect();
+    // Die gewünschte Teilung zuerst direkt versuchen. Die Rasterstellen
+    // werden nur gebraucht, wenn mindestens eine Wand ausweichen muss.
+    let mut stationen = Vec::with_capacity(3 * anteile.len());
+    let mut direkt = Vec::with_capacity(anteile.len());
+    let mut vorher = lo;
     for anteil in anteile {
         let (mut unten, mut oben) = (lo, hi);
         for _ in 0..34 {
@@ -113,8 +117,18 @@ pub(crate) fn aufteilen(
                 oben = x
             }
         }
+        if unten >= vorher + abstand && unten <= hi - abstand {
+            if let Some(s) = wand(ring, k, unten).filter(|&s| frei(s)) {
+                direkt.push(s);
+            }
+        }
+        vorher = unten;
         stationen.extend([unten, unten - 0.05 * abstand, oben + 0.05 * abstand]);
     }
+    if direkt.len() == anteile.len() {
+        return Ok(direkt);
+    }
+    stationen.extend((1..256).map(|i| lo + (hi - lo) * i as f64 / 256.));
     stationen.sort_by(f64::total_cmp);
     stationen.dedup_by(|a, b| (*a - *b).abs() < 1e-5);
     let stellen: Vec<_> = stationen

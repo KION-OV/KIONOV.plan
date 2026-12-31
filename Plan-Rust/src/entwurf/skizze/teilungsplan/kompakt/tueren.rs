@@ -113,6 +113,9 @@ pub(super) fn verbinden(
         .min_by(|&a, &b| kosten[a].total_cmp(&kosten[b]))
         .or_else(|| (0..r.len()).min_by(|&a, &b| kosten[a].total_cmp(&kosten[b])))
         .ok_or("Kein erreichbarer Raum.")?;
+    if kosten[wurzel] >= ENDPUNKT && r.len() > 1 {
+        return Err("Angrenzenden Raum am Eingang prüfen.".into());
+    }
     let mut offen = vec![false; r.len()];
     offen[wurzel] = true;
     let mut wert = if eingang.is_empty() {
@@ -129,6 +132,9 @@ pub(super) fn verbinden(
                     return None;
                 }
                 let (alt, neu) = if offen[a] { (a, b) } else { (b, a) };
+                if kosten[alt] >= ENDPUNKT {
+                    return None;
+                }
                 Some((
                     kosten[alt] + 0.001 / z.laenge + 0.00005 * z.seitlich,
                     z,

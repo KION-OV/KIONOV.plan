@@ -19,6 +19,10 @@ fn anteile(werte: &[f64], gesamt: f64) -> Vec<f64> {
         .collect()
 }
 
+// In freien Vorschlägen sind Nebenräume wie WC und Bad Endpunkte.
+// Die manuell eingegebene Reihenfolge bleibt davon unabhängig.
+const ENDPUNKT: f64 = 3.;
+
 fn prio(name: &str) -> f64 {
     match name
         .split_whitespace()
@@ -28,9 +32,9 @@ fn prio(name: &str) -> f64 {
         .as_str()
     {
         "flur" | "diele" | "gang" => 0.,
-        "wohnen" | "wohnzimmer" | "essen" => 0.003,
+        "wohnen" | "wohnzimmer" | "wohnküche" | "essen" => 0.003,
         "küche" => 0.04,
-        "bad" | "wc" | "technik" => 3.,
+        "bad" | "wc" | "duschbad" | "technik" | "abstellraum" | "speisekammer" => ENDPUNKT,
         "kind" | "schlafen" | "gäste" => 0.8,
         _ => 0.12,
     }
@@ -80,9 +84,10 @@ fn formwert(r: &crate::raeume::Raum, name: &str, d: &Doc) -> f64 {
         0.
     } else {
         match name.as_str() {
-            "wohnen" | "wohnzimmer" => 0.075,
-            "schlafen" | "kind" | "büro" | "arbeiten" | "atelier" | "gäste" => 0.045,
-            "küche" | "essen" => 0.025,
+            "wohnen" | "wohnzimmer" | "wohnküche" => 0.45,
+            "schlafen" | "kind" | "zimmer" | "gäste" => 0.28,
+            "büro" | "arbeiten" | "atelier" => 0.17,
+            "küche" | "essen" => 0.065,
             _ => 0.,
         }
     };
@@ -98,7 +103,7 @@ fn formwert(r: &crate::raeume::Raum, name: &str, d: &Doc) -> f64 {
     } else {
         0.018
     };
-    licht + gewicht * form + 0.13 * nischen as f64
+    licht + gewicht * form + 0.50 * nischen as f64
 }
 
 struct Suche<'a> {
@@ -115,10 +120,11 @@ struct Suche<'a> {
 struct Muster {
     k: usize,
     grenze: usize,
+    mitte: bool,
     folge: Vec<usize>,
 }
 impl Suche<'_> {
-    fn schnitte(&self, m: &Muster, ziel: &[f64]) -> R<(Vec<[XY; 2]>, f64)> {
+    fn schnitte(&self, m: &Muster, ziel: &[f64]) -> R<(Vec<[XY; 2]>, Vec<f64>)> {
         use crate::textentwurf::skizze::{aufteilen, bereiche};
         let k = m.k;
         let ring = &self.basis.lines.ring;
@@ -136,14 +142,28 @@ impl Suche<'_> {
         let frei = |paar| self.basis.wand_frei(self.v, self.aussen, paar, None);
         if m.grenze == 0 {
             let w = aufteilen(ring, &anteile(&m.folge), k, self.abstand[k], frei)?;
-            return Ok((w, f64::INFINITY));
+            return Ok((w, Vec::new()));
         }
-        let (a, b) = m.folge.split_at(m.grenze);
-        let ziel = a.iter().map(|&i| ziel[i]).sum::<f64>() / ziel.iter().sum::<f64>();
-        let mut waende = aufteilen(ring, &[ziel], k, self.abstand[k], frei)?;
-        let x = waende[0][0][k];
-        let seiten = bereiche(ring, k, x)?;
-        for (teil, ids) in seiten.iter().zip([a, b]) {
+        let (a, rest) = m.folge.split_at(m.grenze);
+        // Bei zwei Zimmergruppen gegenüber bleibt dazwischen ein
+        // durchgehender Raum für die Erschließung, z. B. eine Diele.
+        let (mitte, b) = rest.split_at(usize::from(m.mitte));
+        let summe = ziel.iter().sum::<f64>();
+        let erste = a.iter().map(|&i| ziel[i]).sum::<f64>() / summe;
+        let mut grenzen = vec![erste];
+        if let [nr] = mitte {
+            grenzen.push(erste + ziel[*nr] / summe)
+        }
+        let mut waende = aufteilen(ring, &grenzen, k, self.abstand[k], frei)?;
+        let x = waende.iter().map(|w| w[0][k]).collect::<Vec<_>>();
+        let [links, rest] = bereiche(ring, k, x[0])?;
+        let rechts = if m.mitte {
+            let [_, rechts] = bereiche(&rest, k, x[1])?;
+            rechts
+        } else {
+            rest
+        };
+        for (teil, ids) in [(&links, a), (&rechts, b)] {
             if ids.len() > 1 {
                 let neu = aufteilen(teil, &anteile(ids), 1 - k, self.abstand[1 - k], frei)?;
                 waende.extend(neu);
@@ -163,13 +183,16 @@ impl Suche<'_> {
         }
         let ort = |r: &crate::raeume::Raum| self.v.bildpunkt(r.mitte);
         let quer = if m.grenze == 0 { k } else { 1 - k };
+        let band = |p: XY| grenze.iter().filter(|&&w| p[k] > w).count();
         raeume.sort_by(|a, b| {
             let (a, b) = (ort(a), ort(b));
-            (a[k] > grenze)
-                .cmp(&(b[k] > grenze))
-                .then(a[quer].total_cmp(&b[quer]))
+            band(a).cmp(&band(b)).then(a[quer].total_cmp(&b[quer]))
         });
-        if m.grenze > 0 && raeume.iter().filter(|r| ort(r)[k] < grenze).count() != m.grenze {
+        if grenze
+            .iter()
+            .enumerate()
+            .any(|(i, &x)| raeume.iter().filter(|r| ort(r)[k] < x).count() != m.grenze + i)
+        {
             return Err("Raumaufteilung am Versprung prüfen.".into());
         }
         let n = raeume.len();
@@ -264,15 +287,28 @@ impl Sketch {
         let ids = (0..n).collect::<Vec<_>>();
         let mut gemein = ids.clone();
         gemein.sort_by(|&a, &b| prio(&wuensche[a].0).total_cmp(&prio(&wuensche[b].0)));
-        for mut f in [ids, gemein] {
-            folgen.insert(f.clone());
-            f.reverse();
-            folgen.insert(f.clone());
-            if n <= 4 {
-                for _ in 1..n {
-                    f.rotate_left(1);
-                    folgen.insert(f.clone());
+        // Der Verteiler kann in der Mitte des Grundrisses liegen.
+        // Die Eingabereihenfolge soll ihn nicht auf einen Rand festlegen.
+        let mut groesse = ids.clone();
+        groesse.sort_by(|&a, &b| ziel[b].total_cmp(&ziel[a]));
+        let zugang = gemein[0];
+        for mut f in [ids, gemein, groesse] {
+            for _ in 0..2 {
+                folgen.insert(f.clone());
+                let index = f.iter().position(|&i| i == zugang).unwrap();
+                for i in 0..n {
+                    let mut probe = f.clone();
+                    probe.swap(i, index);
+                    folgen.insert(probe);
                 }
+                if n <= 5 {
+                    for _ in 1..n {
+                        f.rotate_left(1);
+                        folgen.insert(f.clone());
+                    }
+                    f.rotate_left(1);
+                }
+                f.reverse();
             }
         }
         let mut vorn = vec![];
@@ -282,13 +318,20 @@ impl Sketch {
                     if stop.load(Ordering::Acquire) {
                         return Err("Raumaufteilung abgebrochen.".into());
                     }
-                    let m = Muster {
-                        k,
-                        grenze,
-                        folge: folge.clone(),
-                    };
-                    if let Ok(vorschlag) = suche.bewerten(&m, &ziel) {
-                        vorn.push((m, vorschlag));
+                    let mittig = n >= 4 && grenze > 0 && grenze + 1 < n && folge[grenze] == zugang;
+                    for mitte in [false, true] {
+                        if mitte && !mittig {
+                            continue;
+                        }
+                        let m = Muster {
+                            k,
+                            grenze,
+                            mitte,
+                            folge: folge.clone(),
+                        };
+                        if let Ok(vorschlag) = suche.bewerten(&m, &ziel) {
+                            vorn.push((m, vorschlag));
+                        }
                     }
                 }
             }
@@ -296,7 +339,19 @@ impl Sketch {
         // Fläche und Wege können sich bei einem T-Anschluss sprunghaft
         // ändern. Pro Schnittmuster nur den besten berechneten Stand behalten.
         vorn.sort_by(|a, b| a.1.ordnung.total_cmp(&b.1.ordnung));
-        for (m, best) in vorn.iter_mut().take(12) {
+        // Zuerst die sinnvollen Wege und Fensterzuordnungen optimieren.
+        // Einige zusätzliche Plätze bleiben für besonders flächentreue Lösungen.
+        let mut pruefen = std::collections::BTreeSet::<usize>::from_iter(0..vorn.len().min(15));
+        let mut genau = (0..vorn.len()).collect::<Vec<_>>();
+        genau.sort_by(|&a, &b| {
+            vorn[a]
+                .1
+                .flaechenfehler
+                .total_cmp(&vorn[b].1.flaechenfehler)
+        });
+        pruefen.extend(genau.into_iter().take(8));
+        for nr in pruefen {
+            let (m, best) = &mut vorn[nr];
             for _ in 0..6 {
                 if stop.load(Ordering::Acquire) {
                     return Err("Raumaufteilung abgebrochen.".into());
@@ -328,7 +383,7 @@ impl Sketch {
             }
         }
         if auswahl.is_empty() {
-            return Err("Keine zusammenhängende Aufteilung gefunden. Türbreite, Raumzahl und fixierte Öffnungen prüfen.".into());
+            return Err("Keine passende Raumfolge gefunden. Türbreite, Eingang und Raumzahl prüfen. Bei Bedarf einen Flur vorsehen oder die Wände selbst setzen.".into());
         }
         Ok(auswahl.into_iter().map(|q| q.skizze).collect())
     }
