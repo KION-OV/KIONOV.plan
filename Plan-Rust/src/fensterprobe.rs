@@ -146,6 +146,7 @@ struct Run {
     cae: bool,
     aufzug: bool,
     skizze: bool,
+    zonen: bool,
     dir: PathBuf,
     index: usize,
     start: Instant,
@@ -309,18 +310,21 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
     let cae = std::env::args_os().any(|a| a == "--cae-probe");
     let aufzug = cae && std::env::args_os().any(|a| a == "--cae-kollision");
     let skizze = cae && !aufzug && std::env::args_os().any(|a| a == "--cae-skizze");
+    let zonen = cae && !aufzug && !skizze && std::env::args_os().any(|a| a == "--cae-zonen");
     let dir = if cae {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/CAE")
             .join(env!("CARGO_PKG_VERSION")).join(dir.file_name().unwrap())
     } else { dir };
-    let dir = if aufzug { dir.join("Aufzug") } else if skizze { dir.join("Skizze") } else { dir };
+    let dir = if aufzug { dir.join("Aufzug") } else if skizze { dir.join("Skizze") } else if zonen { dir.join("Zonen") } else { dir };
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
     startzustand(p);
-    let index = if cae && !aufzug && !skizze { cae::einzelbild().unwrap_or(0) } else { 0 };
+    let index = if cae && !aufzug && !skizze && !zonen { cae::einzelbild().unwrap_or(0) } else { 0 };
     if aufzug {
         kollisionsbild::hotel(p, 0, width, &dir);
     } else if skizze {
         p.skizzenprobe(0).expect("Bildvorlage und leerer Entwurf");
+    } else if zonen {
+        zonenbild::einzeln(p, 0);
     } else if cae {
         // Diese drei Einzelaufnahmen setzen die jeweils vorige Auswahl voraus.
         if matches!(index, 1 | 9 | 11) { cae::screen(p, index - 1, width); }
@@ -331,9 +335,10 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
         d.insert_temp(
             id(),
             Arc::new(Mutex::new(Run {
-                cae: cae && !aufzug && !skizze,
+                cae: cae && !aufzug && !skizze && !zonen,
                 aufzug,
                 skizze,
+                zonen,
                 dir,
                 index,
                 start: Instant::now(),
@@ -622,6 +627,9 @@ impl Plan {
             names = kollisionsbild::AUFZUG.to_vec();
         } else if r.skizze {
             names = Plan::skizzenbilder().to_vec();
+        } else if r.zonen {
+            names = zonenbild::NAMEN.to_vec();
+            names.extend(zonenbild::VERGLEICH);
         } else if r.cae {
             names = cae::NAMEN.to_vec();
             if let Some(ix)=cae::einzelbild(){
@@ -665,7 +673,7 @@ impl Plan {
             if r.cae && r.index==0 && std::env::args_os().any(|a|a=="--cae-fenster"){
                 if cae::fenster(self,c,r.frames,&r.dir){return true}
             }
-            if r.frames > if r.index >= bedienbild::START || r.skizze { 24 } else { 5 }
+            if r.frames > if r.index >= bedienbild::START || r.skizze || r.zonen { 24 } else { 5 }
                 && (!matches!(r.index,147..=159|184..=196) || self.studio.settled())
                 && (!matches!(
                     name,
@@ -786,6 +794,12 @@ impl Plan {
             if r.index>=names.len() {
                 self.allow_exit=true;
                 c.send_viewport_cmd(ViewportCommand::Close);
+                return true;
+            }
+            if r.zonen {
+                r.awaiting = false;
+                zonenbild::einzeln(self, r.index);
+                r.start = Instant::now();
                 return true;
             }
             if r.aufzug {

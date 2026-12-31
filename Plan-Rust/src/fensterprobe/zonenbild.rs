@@ -52,6 +52,64 @@ pub(super) fn screen(p: &mut Plan, ix: usize) {
     p.zonen_abwarten(Duration::from_secs(60));
 }
 
+/// Keep the numbering of the full PLAN gallery unchanged. The two
+/// comparisons are local to the separate --cae-zonen run.
+pub(super) const VERGLEICH: [&str; 2] = ["Zonen-Innenwaende", "Zonen-Wandende"];
+
+pub(super) fn einzeln(p: &mut Plan, ix: usize) {
+    use crate::kern::Pt;
+    use crate::referenzgebaeude::{bauen, wand, zeichnen};
+    use crate::zonen::stand::{Stufe, Ziel};
+    if ix < NAMEN.len() {
+        screen(p, ix);
+        return;
+    }
+    technikbild::schliessen(p);
+    p.zonen = Default::default();
+    p.entry.open = false;
+    p.section.open = false;
+    let wohnhaus = ix == NAMEN.len();
+    let (mut q, name) = if wohnhaus {
+        let mut q = bauen(&crate::referenzwohnhaus::GEBAEUDE).expect("Referenzwohnhaus");
+        if q.book.zonen.liste.is_empty() {
+            Auftrag::VorschlagUebernehmen.ausfuehren(&mut q).expect("Thermische Zonen");
+        }
+        (q, "Wohnhaus nach Umbau")
+    } else {
+        (pruefhaus::zwei_zonen().expect("Zwei Räume"), pruefhaus::ZWEI)
+    };
+    let innen = (Pt::new(0., 1.2), Pt::new(1.5, 1.2));
+    let ausserhalb = (Pt::new(0., 3.8), Pt::new(-1.5, 3.8));
+    if !wohnhaus {
+        zeichnen(&mut q, 2.5, &[(innen, 0.1)]).expect("Innenwand");
+        zeichnen(&mut q, 2.5, &[(ausserhalb, 0.1)]).expect("Freies Wandende");
+    }
+    p.load_project(std::mem::take(&mut q.doc), std::mem::take(&mut q.book), name);
+    p.perspective = false;
+    p.fit = true;
+    p.ng.stamps = true;
+    p.ng.agenda = false;
+    p.zonen.zeigen(3, None);
+    p.zonen_abwarten(Duration::from_secs(60));
+    let s = p.zonen.stand().expect("Zonenstand");
+    let befund = |id, stufe| {
+        s.befunde.iter().any(|b| {
+            b.ziel == Some(Ziel::Bauteil { ix: p.book.index(), id }) && b.stufe == stufe
+        })
+    };
+    if wohnhaus {
+        assert_eq!(s.raeume.len(), 14);
+        assert_eq!(s.offen(), 0, "{:?}", s.befunde);
+        for id in [6, 59] {
+            assert!(befund(id, Stufe::Hinweis), "W{id} im Wohnhaus");
+        }
+    } else {
+        let id = wand(p, innen).expect("Wand im Raum");
+        assert!(befund(id, Stufe::Hinweis) && !befund(id, Stufe::Offen));
+        assert!(befund(wand(p, ausserhalb).expect("Wand außen"), Stufe::Offen));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,13 +121,13 @@ mod tests {
         let mut p = Box::new(Plan::new(&c));
         p.entry.open = false;
         p.konto.ohne_ki();
-        for ix in 0..NAMEN.len() {
-            screen(&mut p, ix);
+        for (ix, name) in NAMEN.into_iter().chain(VERGLEICH).enumerate() {
+            einzeln(&mut p, ix);
             for _ in 0..3 {
                 let _ = c.run(Default::default(), |c| p.ui(c));
             }
-            assert_eq!(p.zonen.fenster, ix != 4, "{}", NAMEN[ix]);
-            assert!(p.zonen_sichtbar() && p.zonen.stand().is_some(), "{}", NAMEN[ix]);
+            assert_eq!(p.zonen.fenster, ix != 4, "{name}");
+            assert!(p.zonen_sichtbar() && p.zonen.stand().is_some(), "{name}");
         }
     }
 }
