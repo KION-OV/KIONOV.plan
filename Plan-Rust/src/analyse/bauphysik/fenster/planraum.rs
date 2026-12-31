@@ -380,7 +380,10 @@ impl Arbeitsplatz {
             ));
             ui.add_enabled_ui(sperre.is_none(), |ui| {
                 for i in 0..2 {
-                    ui.selectable_value(&mut s.selected, i, &s.project.cases[i].name);
+                    let r = ui.selectable_value(&mut s.selected, i, &s.project.cases[i].name);
+                    if i == 1 {
+                        super::probe::knopf(r, "Variante B");
+                    }
                 }
                 let m = &s.project.cases[s.selected].model;
                 ComboBox::from_id_salt("bp_raum")
