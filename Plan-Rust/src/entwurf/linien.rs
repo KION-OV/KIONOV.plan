@@ -1,5 +1,11 @@
 //! ENT-03. Alle Griffe bleiben bis zur Kalibrierung in Bildkoordinaten.
 use image::GrayImage;
+mod mauerwerk;
+mod raumkante;
+mod raumzug;
+pub(super) mod strich;
+use mauerwerk::{massiv, schwelle};
+use raumkante::{einzellinie, konturpruefung, tuerzeichen};
 pub(super) type P = [f64; 2];
 pub(super) fn dist(a: P, b: P) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
@@ -13,6 +19,8 @@ pub(super) fn project([a, b]: [P; 2], p: P) -> (P, f64) {
 pub(super) struct Lines {
     pub ring: Vec<P>,
     pub inside: Vec<[P; 2]>,
+    // Bildmarken ohne gesicherte Öffnungsart, nie als Bauteil einfügen.
+    pub luecken: Vec<[P; 2]>,
     // Wandindex ab 0, relative Mitte, Breite in Bildpunkten, Fenster
     pub cuts: Vec<(usize, f64, f64, bool)>,
 }
@@ -245,9 +253,8 @@ fn outline(xs: &[Band], ys: &[Band], d: f64) -> Vec<P> {
     }
     best
 }
-pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
+fn kontrastmaske(img: &GrayImage) -> (Vec<bool>, usize) {
     let (w, h) = (img.width() as usize, img.height() as usize);
-    let d = w.min(h) as f64;
     let mut hist = [0usize; 256];
     for &v in img.as_raw() {
         hist[v as usize] += 1;
@@ -269,6 +276,37 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
         .iter()
         .map(|&v| (v as usize) < threshold.min(paper.saturating_sub(26)))
         .collect();
+    (mask, paper.saturating_sub(ink))
+}
+
+/// Die freie Fläche unter dem Zeiger bestimmt die Auswahl. Der Punkt
+/// liegt immer im aktuell sichtbaren, gegebenenfalls entzerrten Bild.
+pub(super) fn waehlen(img: &GrayImage, p: P, einzel: bool) -> Result<Lines, String> {
+    let (w, h) = img.dimensions();
+    if !(0.0..w as f64).contains(&p[0]) || !(0.0..h as f64).contains(&p[1]) {
+        return Err("Innerhalb der Zeichnung in den gewünschten Raum klicken.".into());
+    }
+    let (maske, kontrast) = kontrastmaske(img);
+    if kontrast < 52 {
+        return Err("Die Linien sind zu blass. Einen kleineren Ausschnitt wählen oder die Ecken nachzeichnen.".into());
+    }
+    let start = p[1] as u32 * w + p[0] as u32;
+    if maske[start as usize] {
+        return Err("In eine freie Fläche zwischen den Wänden klicken.".into());
+    }
+    raumzug::lesen(&maske,w as usize,h as usize,w.min(h) as f64,Some((start,einzel)))
+        .ok_or("Hier ist kein geschlossener Raum erkennbar. Freie Bodenfläche anklicken, den Ausschnitt verkleinern oder Ecken setzen.")?
+}
+
+pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let d = w.min(h) as f64;
+    let (mask, kontrast) = kontrastmaske(img);
+    if !room && kontrast >= 80 {
+        if let Some(grundriss) = raumzug::lesen(&mask, w, h, d, None) {
+            return grundriss;
+        }
+    }
     let mut xs = bands(&mask, w, h, true, d);
     let mut ys = bands(&mask, w, h, false, d);
     // Der fotografierte Blattrand ist keine Gebäudekante.
@@ -344,16 +382,39 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
             lines.retain(|l| l.half > d * 0.007);
         }
     }
-    let ring = outline(&xs, &ys, d);
+    let mut ring = outline(&xs, &ys, d);
+    schwelle(&mut ring, &mask, w, h, d);
+    if room && !(double(&xs) && double(&ys)) {
+        einzellinie(&mut ring, &mask, w, h, d);
+    }
     if ring.len() < 3 {
         return Err(
             "Kein geschlossener Umriss. Ausschnitt eingrenzen oder die Ecken selbst setzen.".into(),
         );
     }
+    for k in 0..2 {
+        let unten = ring.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
+        let oben = ring.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max);
+        let quer = if k == 1 { &ys } else { &xs };
+        if oben - unten < d * 0.25
+            && quer.iter().any(|q| {
+                (q.u < unten - d * 0.15 || q.u > oben + d * 0.15) && q.hi - q.lo > d * 0.18
+            })
+        {
+            return Err("Es ist nur ein schmaler Teil des Plans geschlossen. Bitte den gewünschten Grundriss eingrenzen.".into());
+        }
+    }
     let mut lines = Lines {
         ring,
         ..Default::default()
     };
+    if d < 220. {
+        return Ok(lines);
+    }
+    if massiv(&mut lines, &mask, w, h, d, room)? {
+        return Ok(lines);
+    }
+    konturpruefung(&lines, &mask, w, h, d)?;
     let paired = lines
         .edges()
         .filter(|[a, b]| {
@@ -515,13 +576,25 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
                     && y < h as i32
                     && mask[y as usize * w + x as usize]
             };
-            let any = |off: f64| (-r..=r).any(|s| at((l.u + off).round() as i32 + s));
+            // Ein Fenster braucht einen eigenen Strich im Kern und helle
+            // Zwischenräume zu beiden Flanken. Eine leicht versetzte Wandkante
+            // oder eine geschwärzte Wand erfüllt diese Bedingung nicht.
+            let kernstrich = || {
+                let mitte = l.u.round() as i32;
+                let halbe = l.half.round() as i32;
+                let innen = (l.half * 0.44).round().max(1.) as i32;
+                (-innen..=innen).any(|s| {
+                    at(mitte + s)
+                        && (-halbe..s).any(|q| !at(mitte + q))
+                        && (s + 1..=halbe).any(|q| !at(mitte + q))
+                })
+            };
             let wide = (l.half.round() as i32 + r).max(r * 2);
             let typ = if j == n {
                 0
             } else if !(-wide..=wide).any(|s| at(l.u.round() as i32 + s)) {
                 1
-            } else if paired && l.half > r as f64 * 1.35 && any(0.) {
+            } else if paired && l.half > r as f64 * 1.35 && kernstrich() {
                 2
             } else {
                 0
@@ -557,6 +630,9 @@ pub(super) fn detect(img: &GrayImage, room: bool) -> Result<Lines, String> {
                 state = typ;
             }
         }
+    }
+    if room {
+        tuerzeichen(&mut lines, &mask, w, h, d)
     }
     Ok(lines)
 }

@@ -460,7 +460,7 @@ pub(super) struct Variant {
     pub floor: Floor,
     pub review: Review,
 }
-fn near_edge(p: Pt, vertices: &[Pt]) -> bool {
+pub(super) fn near_edge(p: Pt, vertices: &[Pt]) -> bool {
     vertices
         .iter()
         .zip(vertices.iter().cycle().skip(1))

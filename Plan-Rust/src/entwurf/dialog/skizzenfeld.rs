@@ -7,9 +7,16 @@ use super::*;
 use egui::{Color32, Pos2, Rect, Sense};
 use std::sync::Arc;
 mod ausschnitt;
+mod bildarbeit;
+use bildarbeit::Schritt;
+mod bleistift;
 mod masse;
 mod probe;
-type State = (Sketch, Option<Arc<Photo>>);
+mod raumplan;
+mod stellen;
+// Skizze, sichtbarer Ausschnitt und dazugehöriges Original bilden
+// auch beim Zurückgehen über einen Bildwechsel einen gemeinsamen Stand.
+type State = (Sketch, Option<Arc<Photo>>, Option<Arc<Photo>>);
 #[derive(Default, Copy, Clone, PartialEq)]
 enum Tool {
     #[default]
@@ -24,6 +31,7 @@ enum Tool {
     Measure,
     Kontrolle,
     Crop,
+    Teil,
     Label,
 }
 #[derive(Default)]
@@ -37,18 +45,71 @@ pub(super) struct Pad {
     drag: Option<XY>,
     stroke: Vec<XY>,
     hidden: bool,
+    folge: bool,
+    kontrast: bool,
+    spur: Option<linien::strich::Vorschlag>,
     ratio: f64,
     use_ratio: bool,
     selected: Option<usize>,
     preview: Option<Proposal>,
     spatial: bool,
-    original: Option<Arc<Photo>>,
+    arbeit: Option<bildarbeit::Arbeit>,
     initialized: bool,
-    wishes: String,
-    horizontal: bool,
+    teilung: raumplan::Eingabe,
+    bilanz: Option<raumplan::Bilanz>,
     blatt: ausschnitt::Ausschnitt,
 }
 impl Pad {
+    fn oeffnung_beziehen(&mut self, ui: &mut Ui) -> R<()> {
+        let skizze = &mut self.state.0;
+        if skizze.locked || skizze.lines.cuts.is_empty() {
+            return Ok(());
+        }
+        let mut nr = self
+            .selected
+            .or_else(|| skizze.referenztuer())
+            .unwrap_or(0)
+            .min(skizze.lines.cuts.len() - 1);
+        let label = |n: usize| {
+            let (wand, _, _, fenster) = skizze.lines.cuts[n];
+            let art = if fenster { "Fenster" } else { "Tür" };
+            format!("{art} {} an Wand {}", n + 1, wand + 1)
+        };
+        let mut wahl = None;
+        let mut feld = |ui: &mut Ui| {
+            egui::ComboBox::from_id_salt("skizze_bezug_loch")
+                .selected_text(label(nr))
+                .show_ui(ui, |ui| {
+                    for j in 0..skizze.lines.cuts.len() {
+                        ui.selectable_value(&mut nr, j, label(j));
+                    }
+                });
+            self.selected = Some(nr);
+            ui.horizontal_wrapped(|ui|{
+                if ui.button("Breite als Maßstab").on_hover_text("Die markierten Laibungen ersetzen die Bezugsstrecke. Danach die gemessene Breite eingeben.").clicked(){
+                    wahl=Some(false);
+                }
+                if !skizze.lines.cuts[nr].3 && ui.button("90 cm annehmen").on_hover_text("Alle Maße im Entwurf beruhen vorläufig auf einer angenommenen Türbreite von 90 cm.").clicked(){
+                    wahl=Some(true)
+                }
+            });
+            if !skizze.reference.is_empty() {
+                ui.small("Ersetzt den bisherigen Maßstab. Kontrollmaß erneut prüfen.");
+            }
+        };
+        if skizze.reference.is_empty() && skizze.length == 0. {
+            ui.label(bold("Mit einer Öffnung beginnen", 15.));
+            feld(ui);
+        } else {
+            ui.collapsing("Öffnung als neuen Maßstab wählen", feld);
+        }
+        if let Some(annahme) = wahl {
+            skizze.oeffnungsbezug(nr, annahme)?;
+            self.reset_tool(Tool::Move);
+        }
+        Ok(())
+    }
+
     pub(super) fn geschoss(&self, b: &Book) -> String {
         let ix = if self.initialized {
             self.state.0.level
@@ -65,12 +126,37 @@ impl Pad {
     fn erkennen(&mut self) -> R<()> {
         let img = &self.state.1.as_ref().ok_or("Zuerst das Bild laden.")?.gray;
         let found = linien::detect(img, self.state.0.room)?;
+        self.gefunden(found);
+        Ok(())
+    }
+
+    fn gefunden(&mut self, found: linien::Lines) {
+        // Bei einer weiteren Auswahl auf demselben Blatt bleibt die
+        // Nullmarke des Bildes unverändert, auch bei Drehung und Kontrollmaß.
+        if self.tool == Tool::Teil {
+            self.state.0.auswahl_ausrichten(&found);
+            if self.folge {
+                self.teilung = Default::default();
+                self.bilanz = None;
+                self.state.0.locked = false;
+                self.folge = false;
+            }
+        }
         self.state.0.lines = found;
         self.state.0.stroke.clear();
         self.state.0.labels.clear();
+        self.state.0.soll.clear();
         self.selected = None;
         self.reset_tool(Tool::Move);
-        Ok(())
+    }
+
+    fn weiterer_teil(&mut self) {
+        self.folge = true;
+        self.hidden = false;
+        self.spatial = false;
+        self.past.clear();
+        self.future.clear();
+        self.reset_tool(Tool::Teil);
     }
 
     fn uebernehmen(&mut self, p: &mut Plan) -> R<()> {
@@ -82,6 +168,13 @@ impl Pad {
         p.floor_change_ready()?;
         p.commit_identified(built.doc.clone(), built.book.clone(), false)?;
         p.select(None);
+        if self.state.0.hausaufbau.is_some() {
+            p.bau.inputs = None;
+            p.bau.gap = 0.;
+            p.bau.cap = true;
+            p.height = p.current_height();
+            p.perspective = true;
+        }
         p.fit = true;
         p.note(
             "Handskizze übernommen · Strg+Z nimmt den Schritt zurück.",
@@ -99,6 +192,8 @@ impl Pad {
         self.tool = tool;
     }
     fn record(&mut self, before: State) {
+        self.teilung.ersetzen = false;
+        self.bilanz = None;
         if self.past.len() >= 40 {
             self.past.remove(0);
         }
@@ -107,6 +202,8 @@ impl Pad {
         self.preview = None;
     }
     fn history(&mut self, redo: bool) {
+        self.teilung.ersetzen = false;
+        self.bilanz = None;
         let (from, to) = if redo {
             (&mut self.future, &mut self.past)
         } else {
@@ -124,14 +221,20 @@ impl Pad {
         self.reset_tool(Tool::Move);
     }
     fn source(&mut self, img: Option<Arc<Photo>>, ix: usize) {
+        self.teilung = Default::default();
+        self.spur = None;
+        self.bilanz = None;
         self.blatt = Default::default();
+        self.folge = false;
         self.state = (
             Sketch {
                 level: ix,
                 room: self.state.0.room,
+                innen: self.state.0.innen,
                 ..Default::default()
             },
             img,
+            self.state.2.clone(),
         );
         self.texture = None;
         self.selected = None;
@@ -148,26 +251,11 @@ impl Pad {
         })
     }
     fn cut(&mut self) -> R<()> {
-        use crate::papierplan::{Entzerrung, Format, Grau};
-        let corners: [XY; 4] = self
-            .pending
-            .clone()
-            .try_into()
-            .map_err(|_| "Vier Ecken setzen.")?;
-        let img = &self.state.1.as_ref().ok_or("Bild laden.")?.gray;
-        let g = Grau::aus(
-            img.width() as usize,
-            img.height() as usize,
-            img.as_raw().clone(),
+        let photo = Self::entzerren(
+            self.state.1.as_deref(),
+            &self.pending,
+            self.use_ratio.then_some(self.ratio),
         )?;
-        let fmt = if self.use_ratio {
-            Format::Eigen(self.ratio)
-        } else {
-            Format::WieImBild
-        };
-        let e = Entzerrung::neu(corners.map(point), fmt)?;
-        let out = e.raster(&g, 1.)?;
-        let photo = Photo::load(&out.png()?)?;
         self.source(Some(Arc::new(photo)), self.state.0.level);
         Ok(())
     }
@@ -183,8 +271,10 @@ impl Pad {
         }
         let before = self.state.clone();
         let epoch = p.revision.epoch();
+        let folge = self.folge;
         let result = self.fields(ui, p, plot);
-        if p.revision.epoch() == epoch
+        if !folge
+            && p.revision.epoch() == epoch
             && (self.state.0 != before.0 || !same(&before.1, &self.state.1))
         {
             self.record(before);
@@ -193,8 +283,27 @@ impl Pad {
     }
     fn fields(&mut self, ui: &mut Ui, p: &mut Plan, plot: &mut Option<Plot>) -> R<bool> {
         ui.label(bold("Handskizze", 18.));
+        if self.arbeit.is_some() {
+            self.fortsetzen(ui)?;
+            return Ok(false);
+        }
+        if self.folge {
+            ui.label("Übernommen. Auf demselben Blatt einen weiteren Teil anklicken. Maßstab, Drehung und Lage bleiben erhalten.");
+            if self.state.0.assumed {
+                ui.colored_label(RED, "Der Maßstab beruht weiter auf einer Annahme.");
+            }
+            return Ok(ui.button("Fertig").clicked());
+        }
+        if self.vorschau_kanten(ui) {
+            return Ok(false);
+        }
         if let Some(built) = &self.preview {
-            let ix = self.state.0.level;
+            let haus = self.state.0.hausaufbau.is_some();
+            let ix = if haus {
+                built.book.index()
+            } else {
+                self.state.0.level
+            };
             let plan = built
                 .book
                 .house
@@ -207,11 +316,10 @@ impl Pad {
                 .filter(|h| ix < h.levels.len())
                 .map_or(&p.doc, |h| h.doc(&p.doc, ix));
             let new = |w: &&Item| !old.items.iter().any(|o| o.id == w.id);
-            ui.label(format!(
-                "{} · {} Räume",
-                built.book.level_name(ix),
-                crate::raeume::erkennen(plan).len()
-            ));
+            let bilanz = self
+                .bilanz
+                .get_or_insert_with(|| raumplan::Bilanz::neu(&self.state.0, plan, &built.book, ix));
+            bilanz.kopf(ui, &built.book.level_name(ix));
             ui.label(format!(
                 "Neu · {} Wände und {} Öffnungen",
                 plan.items
@@ -225,7 +333,28 @@ impl Pad {
                     .filter(|w| w.kind.is_opening())
                     .count()
             ));
-            ui.label("Die vorhandenen Bauteile bleiben erhalten. Maße, Fenster und Türen vor der Übernahme prüfen.");
+            if haus {
+                if let Some(h) = &built.book.house {
+                    ui.separator();
+                    ui.label(bold("Vorschlag für das Haus", 15.));
+                    for i in (0..h.levels.len()).rev() {
+                        let eg = if i == ix {
+                            " · gezeichnet"
+                        } else {
+                            " · abgeleitet"
+                        };
+                        let hoehe = format!("{:.2}", h.levels[i].clear).replace('.', ",");
+                        ui.label(format!("{} · {hoehe} m{eg}", built.book.level_name(i)));
+                    }
+                    ui.small("Keller und Obergeschoss übernehmen die Innenwände und Innentüren. Das Obergeschoss übernimmt auch die Fenster. Der Vorschlag umfasst Bodenplatte, Decken und Satteldach.");
+                    ui.small("Treppen, Gründung, Kellerbelichtung und Anschlüsse noch planen.");
+                }
+            } else {
+                ui.label("Die vorhandenen Bauteile bleiben erhalten. Maße, Fenster und Türen vor der Übernahme prüfen.");
+            }
+            if self.state.0.innen {
+                ui.label("Die Linien der Skizze liegen auf den Innenseiten der Wände.");
+            }
             if self.state.0.assumed {
                 ui.colored_label(RED, "Maßstab angenommen");
             }
@@ -235,15 +364,31 @@ impl Pad {
             if self.state.1.is_some() {
                 ui.label("Der sichtbare Bildausschnitt wird lokal im Projekt gespeichert.");
             }
+            if let Some(j) = bilanz.zeigen(ui) {
+                self.selected = Some(j);
+                self.preview = None;
+                self.spatial = false;
+                self.reset_tool(Tool::Move);
+                return Ok(false);
+            }
             ui.checkbox(&mut self.spatial, "3D-Vorschau");
             let done = primary(ui, "Ins Modell übernehmen");
-            let more = self.original.is_some()
+            let more = !haus
+                && self.state.2.is_some()
                 && ui.button("Übernehmen und nächsten Plan wählen").clicked();
-            if done || more {
+            let teil=!haus && self.state.1.is_some() && !self.state.0.innen &&
+                ui.button(if self.state.0.room{"Übernehmen und weiteren Raum wählen"}else{"Übernehmen und weiteren Gebäudeteil wählen"})
+                .on_hover_text("Ein weiterer Bereich aus derselben Zeichnung auf diesem Geschoss. Die Lage zum ersten Teil bleibt erhalten.").clicked();
+            if done || more || teil {
                 self.uebernehmen(p)?;
+                if teil {
+                    self.weiterer_teil();
+                    *plot = None;
+                    return Ok(false);
+                }
                 if more {
                     let ix = p.book.house.as_ref().map_or(1, |h| h.levels.len());
-                    self.source(self.original.clone(), ix);
+                    self.source(self.state.2.clone(), ix);
                     self.past.clear();
                     self.future.clear();
                     self.preview = None;
@@ -260,9 +405,24 @@ impl Pad {
             }
             return Ok(false);
         }
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.state.0.room, false, "Gebäude");
-            ui.selectable_value(&mut self.state.0.room, true, "Einzelraum");
+        ui.add_enabled_ui(!self.state.0.locked,|ui|{
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.state.0.room, false, "Gebäude");
+                ui.selectable_value(&mut self.state.0.room, true, "Einzelraum");
+            });
+            let skizze=&mut self.state.0;
+            if skizze.room {
+                ui.horizontal_wrapped(|ui|{
+                    ui.selectable_value(&mut skizze.innen,false,"Wandachsen");
+                    ui.selectable_value(&mut skizze.innen,true,"Lichte Raummaße");
+                });
+                if skizze.innen {
+                    let wert=format!("{:.1}",50.*skizze.widths[0]).replace('.',",");
+                    ui.small(format!("Die Wandachsen liegen {wert} cm außerhalb des gezeichneten Raums."));
+                } else if skizze.lines.cuts.iter().any(|&(i,_,w,_)| skizze.lines.edges().nth(i).is_some_and(|[a,b]|w>=dist(a,b)*0.999)) {
+                    ui.colored_label(RED,"Die Öffnung reicht bis zur Ecke. Bei einer Messung von innen „Lichte Raummaße“ wählen.");
+                }
+            }else{skizze.innen=false;}
         });
         let levels = p.book.house.as_ref().map_or(1, |h| h.levels.len());
         egui::ComboBox::from_id_salt("skizze_geschoss")
@@ -283,14 +443,20 @@ impl Pad {
             ui.small("Die aktive Ansicht bleibt beim Übernehmen auf dem bisherigen Geschoss.");
         }
         if !self.state.0.locked {
+            if let Some(datei) = self.ablegen(ui)? {
+                self.starten(ui, Schritt::Laden(datei))?;
+                return Ok(false);
+            }
+            if self.state.1.is_none() {
+                ui.small("JPEG oder PNG direkt ins Fenster ziehen.");
+            }
             if ui.button("Foto oder Zeichnung laden …").clicked() {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter("Bild", &["jpg", "jpeg", "png"])
                     .pick_file()
                 {
-                    let g = Arc::new(Photo::load(&quelle::read(&path, 20 * 1024 * 1024)?)?);
-                    self.original = Some(g.clone());
-                    self.source(Some(g), self.state.0.level);
+                    self.starten(ui, Schritt::Laden(path))?;
+                    return Ok(false);
                 }
             }
             if self.state.1.is_some() {
@@ -312,14 +478,15 @@ impl Pad {
                         )
                         .clicked()
                     {
-                        self.cut()?
+                        self.starten(ui, Schritt::Zuschneiden)?;
+                        return Ok(false);
                     }
                     if ui.button("Punkte neu setzen").clicked() {
                         self.pending.clear();
                     }
                 }
                 if ui.button("Ganzes Blatt wieder anzeigen").clicked() {
-                    self.source(self.original.clone(), self.state.0.level);
+                    self.source(self.state.2.clone(), self.state.0.level);
                 }
                 if !self.state.0.lines.ring.is_empty()
                     && ui.button("Umriss neu nachziehen").clicked()
@@ -327,15 +494,48 @@ impl Pad {
                     self.state.0.lines = Default::default();
                     self.state.0.stroke.clear();
                     self.state.0.labels.clear();
+                    self.state.0.soll.clear();
                     self.reset_tool(Tool::Corner);
                 }
-                if ui.button("Wände vorschlagen").clicked() {
-                    self.erkennen()?;
+                let beschriftung = if self.state.0.room {
+                    "Raum im Bild wählen"
+                } else {
+                    "Gebäudeteil wählen"
+                };
+                if ui.selectable_label(self.tool==Tool::Teil,beschriftung)
+                    .on_hover_text("In einen geschlossenen Raum der Zeichnung klicken. Ersetzt die Linien im Entwurf. Mit Zurück wiederherstellbar.").clicked(){
+                    self.hidden=false;
+                    self.reset_tool(Tool::Teil);
+                }
+                if ui.button("Wände vorschlagen").on_hover_text("Ersetzt die gezeichneten Linien im Ausschnitt. Mit Zurück wiederherstellbar.").clicked() {
+                    self.starten(ui,Schritt::Vorschlag)?;
+                    return Ok(false);
+                }
+                let l = &self.state.0.lines;
+                if l.ring.len() >= 3
+                    && l.inside.is_empty()
+                    && l.cuts.is_empty()
+                    && l.luecken.is_empty()
+                    && self.tool != Tool::Crop
+                {
+                    if ui.button("Linien an meinen Ecken suchen").on_hover_text("Für blasse oder schräg gezeichnete Umrisse. Die eigene Kontur bleibt bis zur Übernahme stehen.").clicked(){
+                        self.starten(ui,Schritt::Spur(l.ring.clone()))?;
+                        return Ok(false)
+                    }
+                } else if l.ring.is_empty() && self.tool == Tool::Corner {
+                    ui.small("Grobe Ecken des Umrisses setzen. Danach kann PLAN den gezeichneten Linien folgen.");
+                }
+                if self.size().into_iter().any(|v| v < 220.) {
+                    ui.small(
+                        "Kleine Bildvorlage. Innenwände und Öffnungen bitte selbst einzeichnen.",
+                    );
                 }
             }
         }
         ui.separator();
+        self.oeffnung_beziehen(ui)?;
         self.masse(ui);
+        self.stellen(ui)?;
         let sketch = &mut self.state.0;
         ui.checkbox(
             &mut sketch.locked,
@@ -350,43 +550,17 @@ impl Pad {
                     | Tool::Measure
                     | Tool::Kontrolle
                     | Tool::Crop
+                    | Tool::Teil
             )
         {
             self.tool = Tool::Wall;
             self.pending.clear();
         }
-        if sketch.locked
-            && !sketch.room
-            && sketch.lines.inside.is_empty()
-            && sketch.labels.is_empty()
-        {
-            ui.label("Innen aufteilen");
-            ui.small("Nur Raumnamen, zum Beispiel Küche, Wohnen, Bad. Gleich breite Abschnitte als Vorschlag. Bestehende Öffnungen bleiben erhalten.");
-            ui.text_edit_singleline(&mut self.wishes);
-            ui.checkbox(&mut self.horizontal, "Von oben nach unten");
-            if ui.button("Aufteilung vorschlagen").clicked() {
-                let brief = varianten::Brief::parse(&self.wishes)?;
-                if brief
-                    .rooms
-                    .iter()
-                    .any(|r| r.area.is_some() || r.side.is_some() || r.near.is_some())
-                {
-                    return Err("Für die einfache Aufteilung nur die Raumnamen nennen.".into());
-                }
-                let (walls, labels) = crate::textentwurf::skizze::aufteilen(
-                    &sketch.lines.ring,
-                    brief.rooms.len(),
-                    !self.horizontal,
-                )?;
-                let mut next = sketch.clone();
-                next.lines.inside = walls;
-                next.labels = labels
-                    .into_iter()
-                    .zip(brief.rooms.into_iter().map(|r| r.name))
-                    .collect();
-                next.prepare(p, None, plot.as_ref())?;
-                *sketch = next;
-            }
+        self.bilanz = None;
+        if self.teilung.zeigen(ui, sketch, p, plot.as_ref())? {
+            self.selected = None;
+            self.pending.clear();
+            self.tool = Tool::Move;
         }
         if !sketch.lines.cuts.is_empty() {
             ui.separator();
@@ -445,12 +619,56 @@ impl Pad {
                 self.selected = None;
             }
         }
-        for (_, name) in &mut sketch.labels {
-            ui.text_edit_singleline(name);
+        if !sketch.labels.is_empty() {
+            ui.separator();
+            ui.label("Raum und Sollfläche");
+            ui.small("0 m² lässt die Fläche offen.");
+            for (i, (_, name)) in sketch.labels.iter_mut().enumerate() {
+                let mut ziel = sketch.soll.get(i).copied().unwrap_or_default();
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(name)
+                            .desired_width((ui.available_width() - 100.).clamp(72., 160.)),
+                    );
+                    if ui
+                        .add(
+                            egui::DragValue::new(&mut ziel)
+                                .range(0.0..=2000.)
+                                .suffix(" m²")
+                                .speed(0.1)
+                                .max_decimals(2),
+                        )
+                        .changed()
+                    {
+                        if sketch.soll.len() <= i {
+                            sketch.soll.resize(i + 1, 0.);
+                        }
+                        sketch.soll[i] = ziel;
+                    }
+                });
+            }
         }
+        if sketch.neues_haus(p) {
+            let mut aufbau = sketch.hausaufbau.is_some();
+            if ui
+                .checkbox(&mut aufbau, "Keller, Obergeschoss und Dach vorschlagen")
+                .changed()
+            {
+                sketch.hausaufbau = aufbau.then(Default::default);
+            }
+            if let Some(daten) = &mut sketch.hausaufbau {
+                ui.small("Die Skizze bildet das Erdgeschoss. Das Satteldach folgt dem umschließenden Rechteck. Bei Rücksprüngen die Überdachung prüfen.");
+                daten.eingabe(ui);
+            }
+        } else {
+            sketch.hausaufbau = None;
+        }
+        let mut ausrichten = None;
         ui.collapsing("Annahmen und Lage", |ui| {
             number(ui, "Wandhöhe in m", &mut sketch.height, 2.5..=5.);
-            number(ui, "Umriss in m", &mut sketch.widths[0], 0.06..=0.8);
+            ui.add_enabled_ui(!sketch.locked,|ui|{
+                number(ui, "Umriss in m", &mut sketch.widths[0], 0.06..=0.8);
+            });
             number(ui, "Innen in m", &mut sketch.widths[1], 0.06..=0.8);
             ui.small("Im Haus gilt die vorhandene Geschosshöhe. Standardhöhen für Türen und Fenster prüfen.");
             ui.add_enabled_ui(!sketch.locked, |ui| {
@@ -458,7 +676,7 @@ impl Pad {
                 number(ui, "Ecke 1 · X in m", &mut sketch.shift[0], -1000.0..=1000.);
                 number(ui, "Ecke 1 · Y in m", &mut sketch.shift[1], -1000.0..=1000.);
                 let first = sketch.lines.edges().next();
-                if let Some([dx,dy]) = first.and_then(|e|sketch.vektor(e).ok()) {
+                if first.is_some() && sketch.scale().is_ok() {
                     let doc = p.book.house.as_ref().filter(|h| sketch.level < h.levels.len())
                         .map_or(&p.doc, |h| h.doc(&p.doc, sketch.level));
                     if sketch.level < levels && !doc.items.is_empty() {
@@ -469,9 +687,7 @@ impl Pad {
                                     ui.label(format!("Wand {}", w.id));
                                     for (title,x,y) in [("ab Anfang",w.a,w.b),("ab Ende",w.b,w.a)] {
                                         if ui.button(title).clicked(){
-                                            let direction = (y.y-x.y).atan2(y.x-x.x);
-                                            sketch.angle = (direction-dy.atan2(dx)).to_degrees();
-                                            sketch.shift = [x.x,x.y];
+                                            ausrichten=Some((x,y));
                                         }
                                     }
                                 });
@@ -481,6 +697,9 @@ impl Pad {
                 }
             });
         });
+        if let Some((a, b)) = ausrichten {
+            sketch.anlegen(a, b)?;
+        }
         if p.book.site.is_empty() {
             if ui.button("Grundstück aus GeoJSON …").clicked() {
                 if let Some(path) = rfd::FileDialog::new()
@@ -500,7 +719,7 @@ impl Pad {
                 return Err("Zweiten Messpunkt setzen oder die Eingabe abbrechen.".into());
             }
             self.preview = Some(sketch.prepare(p, self.state.1.as_deref(), plot.as_ref())?);
-            self.spatial = false;
+            self.spatial = sketch.hausaufbau.is_some();
         }
         Ok(false)
     }
@@ -518,13 +737,13 @@ impl Pad {
                 return Ok(());
             }
         }
-        let live = self.preview.is_none();
+        let live = self.preview.is_none() && self.arbeit.is_none() && self.spur.is_none();
         if live {
             view.pick(None);
             // Auch ohne Fensterauswahl kann die Geometrie geändert worden sein.
             view.piece = None;
         }
-        if live {
+        if live && !self.folge {
             ui.horizontal_wrapped(|ui| {
                 let locked = self.state.0.locked;
                 for (tool, name) in [
@@ -561,7 +780,8 @@ impl Pad {
         }
         ui.horizontal_wrapped(|ui| {
             if self.state.1.is_some() || !self.state.0.stroke.is_empty() {
-                ui.checkbox(&mut self.hidden, "Skizze ausblenden");
+                if self.tool!=Tool::Teil{ui.checkbox(&mut self.hidden, "Skizze ausblenden");}
+                if !self.hidden && self.state.1.is_some() && ui.checkbox(&mut self.kontrast,"Bleistift verstärken").on_hover_text("Nur die Darstellung, die Bilddatei bleibt unverändert.").changed(){self.texture=None;}
             }
             self.blatt.leiste(ui);
             if live && self.blatt.zeichnen() {
@@ -574,6 +794,7 @@ impl Pad {
                     Tool::Door | Tool::Window => "Beide Laibungen auf derselben Wand anklicken.",
                     Tool::Measure => "Anfang und Ende der bekannten Strecke wählen.",
                     Tool::Kontrolle => "Zwei Punkte für die zweite bekannte Strecke wählen, möglichst quer zum Bezug.",
+                    Tool::Teil=>if self.state.0.room{"In die freie Fläche des gewünschten Raums klicken."}else{"In einen Raum klicken, um alle angrenzenden Räume des Gebäudeteils auszuwählen."},
                     Tool::Crop => "Ausschnitt ab oben links im Uhrzeigersinn markieren.",
                     Tool::Label => "In den Raum klicken, dann rechts benennen.",
                     Tool::Split => "Auf die Außenkante klicken, um eine Ecke einzufügen.",
@@ -607,7 +828,7 @@ impl Pad {
                 let t = self.texture.get_or_insert_with(|| {
                     ui.ctx().load_texture(
                         "Skizzenausschnitt",
-                        egui::ColorImage::from_gray([w as usize, h as usize], img.gray.as_raw()),
+                        bleistift::anzeige(&img.gray, self.kontrast),
                         Default::default(),
                     )
                 });
@@ -625,7 +846,11 @@ impl Pad {
                 let v = pixel(q);
                 if response.clicked() && rect.contains(q) {
                     let before = self.state.clone();
-                    self.click(v, tol)?;
+                    if self.tool == Tool::Teil {
+                        self.starten(ui, Schritt::Teil(v))?;
+                    } else {
+                        self.click(v, tol)?;
+                    }
                     if before.0 != self.state.0 {
                         self.record(before);
                     }
@@ -673,6 +898,7 @@ impl Pad {
                         ..Default::default()
                     };
                     self.state.0.labels.clear();
+                    self.state.0.soll.clear();
                     self.selected = None;
                     self.reset_tool(Tool::Move);
                 }
@@ -694,6 +920,14 @@ impl Pad {
         };
         if let Ok(v) = s.placement() {
             let inv = |a: Pt| pos(v.bildpunkt(a));
+            if s.innen {
+                if let Ok(achsen) = s.wandachsen(&v) {
+                    painter.add(egui::Shape::closed_line(
+                        achsen.into_iter().map(inv).collect(),
+                        Stroke::new(1.5_f32, NAVY),
+                    ));
+                }
+            }
             if let Some(site) = plot {
                 painter.add(egui::Shape::closed_line(
                     site.ring.iter().copied().map(inv).collect(),
@@ -728,7 +962,7 @@ impl Pad {
             let m = pos(a).lerp(pos(b), 0.5);
             let length = s
                 .wandmass([a, b])
-                .map(|scale| format!(" · {:.2} m", scale * dist(a, b)))
+                .map(|scale| format!(" · {:.2} m", scale * dist(a, b)).replace('.', ","))
                 .unwrap_or_default();
             painter.text(
                 m,
@@ -754,6 +988,20 @@ impl Pad {
         }
         if let Some(&first) = s.lines.ring.first() {
             label(first, "1".into(), NAVY);
+        }
+        for (i, &[a, b]) in s.lines.luecken.iter().enumerate() {
+            let farbe = if i == 0 {
+                RED
+            } else {
+                Color32::from_rgb(145, 71, 7)
+            };
+            painter.line_segment(
+                [pos(a), pos(b)],
+                Stroke::new(if i == 0 { 7_f32 } else { 3_f32 }, farbe),
+            );
+            if i == 0 {
+                label(lerp(a, b, 0.5), "A · Öffnung?".into(), farbe);
+            }
         }
         for (j, &(i, t, width, window)) in s.lines.cuts.iter().enumerate() {
             if let Some([a, b]) = s.lines.edges().nth(i) {
@@ -788,8 +1036,9 @@ impl Pad {
             label(q, format!("K{}", i + 1), blau);
         }
         for k in s.kontrollpunkte.windows(2) {
-            painter.line_segment([pos(k[0]), pos(k[1])], Stroke::new(1.6, blau));
+            painter.line_segment([pos(k[0]), pos(k[1])], Stroke::new(1.6_f32, blau));
         }
+        self.kanten_zeigen(&painter, pos);
         if self.tool == Tool::Pen {
             for e in self.stroke.windows(2) {
                 painter.line_segment([pos(e[0]), pos(e[1])], Stroke::new(2_f32, INK));
@@ -925,6 +1174,9 @@ impl Pad {
                     }
                 } else if let Some(i) = s.labels.iter().position(|v| dist(v.0, q) < tol) {
                     s.labels.remove(i);
+                    if i < s.soll.len() {
+                        s.soll.remove(i);
+                    }
                 } else if let Some((i, _, _, _)) = edge.filter(|e| e.0 >= n) {
                     s.lines.inside.remove(i - n);
                     s.lines.cuts.retain(|c| c.0 != i);

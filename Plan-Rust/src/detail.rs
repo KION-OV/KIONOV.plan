@@ -957,6 +957,10 @@ fn validate_modules(doc: &Doc, book: &Book) -> Result<(), String> {
     book.uebergaben.pruefe()?; // PLN-12, KOD-07
     book.durchbrueche.pruefe()?; // KOD-06
     crate::entwurf::Vorlage::validate(&book.skizzen)?;
+    let anzahl = book.house.as_ref().map_or(1, |h| h.levels.len());
+    if book.skizzen.iter().any(|bild| bild.level >= anzahl) {
+        return Err("Für eine Handskizze fehlt das zugehörige Geschoss.".into());
+    }
     book.papierplaene.pruefe()?; // ENT-04
     book.fachbauteile.pruefe()?; // IFC-10
     book.keller.pruefe(book.house.is_some())?; // BIM-37

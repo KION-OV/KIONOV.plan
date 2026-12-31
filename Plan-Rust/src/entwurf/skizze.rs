@@ -3,6 +3,10 @@ use super::kontrollmass::{Abgleich, Wahl};
 use super::linien::{dist, Lines};
 use super::*;
 use crate::raumdaten::auftrag::{Angabe, Auftrag, Bezug};
+mod bezug;
+mod innenmass;
+mod teilungsplan;
+pub(super) mod zugang;
 use base64::{engine::general_purpose::STANDARD, Engine};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Vorlage {
@@ -13,6 +17,8 @@ pub(crate) struct Vorlage {
     pub png: String,
     pub stroke: Vec<XY>,
     pub assumed: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub innen: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) abgleich: Option<Abgleich>,
 }
@@ -74,11 +80,15 @@ pub(super) struct Sketch {
     pub wahl: Option<Wahl>,
     pub assumed: bool,
     pub labels: Vec<(XY, String)>,
+    /// Räume in der Reihenfolge der Stempel. Fehlende Ziele bleiben leer.
+    pub soll: Vec<f64>,
     pub widths: XY,
     pub height: f64,
     pub angle: f64,
     pub shift: XY,
     pub room: bool,
+    pub innen: bool,
+    pub hausaufbau: Option<crate::ebenen::aufbau::Settings>,
     pub level: usize,
     pub locked: bool,
 }
@@ -94,17 +104,29 @@ impl Default for Sketch {
             wahl: None,
             assumed: false,
             labels: vec![],
+            soll: vec![],
             widths: default_widths(),
             height: 2.8,
             angle: 0.,
             shift: [0.; 2],
             room: false,
+            innen: false,
+            hausaufbau: None,
             level: 0,
             locked: false,
         }
     }
 }
 impl Sketch {
+    pub fn neues_haus(&self, p: &Plan) -> bool {
+        !self.room
+            && self.level == 0
+            && p.doc.items.is_empty()
+            && p.book.house.is_none()
+            && p.book.volumes.is_empty()
+            && p.book.skizzen.is_empty()
+    }
+
     pub fn scale(&self) -> R<f64> {
         let [a, b] = self.reference.as_slice() else {
             return Err("Zwei Punkte für das Bezugsmaß setzen.".into());
@@ -113,6 +135,12 @@ impl Sketch {
             return Err("Längere Strecke wählen und ihre Länge in Metern eingeben.".into());
         }
         Ok(self.length / dist(*a, *b))
+    }
+    pub(super) fn auswahl_ausrichten(&mut self, neue: &Lines) {
+        if let (Ok(v), Some(&ecke)) = (self.placement(), neue.ring.first()) {
+            let neu = v.world(ecke);
+            self.shift = [neu.x, neu.y];
+        }
     }
     pub fn placement(&self) -> R<Vorlage> {
         let mut view = Vorlage {
@@ -124,13 +152,14 @@ impl Sketch {
             png: String::new(),
             stroke: self.stroke.clone(),
             assumed: self.assumed,
+            innen: self.innen,
         };
         let o = view.world(*self.lines.ring.first().ok_or("Erste Ecke setzen.")?);
         view.origin = [self.shift[0] - o.x, self.shift[1] - o.y];
         Ok(view)
     }
     fn floor(&self, view: &Vorlage) -> R<(Floor, Pt)> {
-        let ring: Vec<_> = self.lines.ring.iter().map(|&a| view.world(a)).collect();
+        let ring = self.wandachsen(view)?;
         let min = ring
             .iter()
             .fold(ring[0], |a, p| Pt::new(a.x.min(p.x), a.y.min(p.y)));
@@ -139,7 +168,7 @@ impl Sketch {
             [a.x, a.y]
         };
         let mut f = Floor {
-            hull: self.lines.ring.iter().copied().map(local).collect(),
+            hull: ring.iter().map(|a| [a.x - min.x, a.y - min.y]).collect(),
             walls: self.lines.inside.iter().map(|e| e.map(local)).collect(),
             height: self.height,
             wall_widths_m: self.widths,
@@ -159,10 +188,13 @@ impl Sketch {
                 .ok_or("Öffnung einer Wand zuordnen.")?;
             let mass = self.wandmass([a, b])?;
             let width = w * mass;
-            let length = dist(a, b) * mass;
-            if !t.is_finite()
-                || t * length < width / 2.
-                || (1. - t) * length < width / 2.
+            let (mitte, length) = self.lage(view, &ring, i, [a, b], t)?;
+            if self.room && !self.innen && (t.min(1. - t) * length - width * 0.5) < 0.06 {
+                return Err(format!("Öffnung an Wand {} reicht bis an die Ecke. Lichte Raummaße wählen oder Laibungen prüfen.",i+1));
+            }
+            if !(0.0..=1.0).contains(&t)
+                || mitte + 1e-8 < width / 2.
+                || length - mitte + 1e-8 < width / 2.
                 || !(0.3..=8.).contains(&width)
             {
                 return Err(format!(
@@ -171,7 +203,7 @@ impl Sketch {
                 ));
             }
             let cuts = if window { &mut f.windows } else { &mut f.doors };
-            cuts.push((i + 1, t * length, width));
+            cuts.push((i + 1, mitte, width));
         }
         f.validate()?;
         Ok((f, min))
@@ -186,6 +218,12 @@ impl Sketch {
         plot: Option<&quelle::Plot>,
     ) -> R<Proposal> {
         p.floor_change_ready()?;
+        if !self.lines.luecken.is_empty() {
+            return Err("Stelle A prüfen. Als Tür oder Fenster übernehmen oder die Wand ohne Öffnung belassen.".into());
+        }
+        if self.hausaufbau.is_some() && !self.neues_haus(p) {
+            return Err("Für den Hausaufbau im leeren Projekt das Erdgeschoss zeichnen.".into());
+        }
         let mut view = self.placement()?;
         let (f, delta) = self.floor(&view)?;
         let (mut d, mut b) = (p.doc.clone(), p.book.clone());
@@ -261,8 +299,10 @@ impl Sketch {
             let raeume = f
                 .rooms
                 .iter()
-                .map(|(q, name)| Angabe {
+                .enumerate()
+                .map(|(nr, (q, name))| Angabe {
                     name: Some(name.clone()),
+                    sollflaeche: self.soll.get(nr).copied().filter(|v| *v > 0.),
                     ..Angabe::neu(ix, Bezug::Punkt(at(*q)))
                 })
                 .collect();
@@ -271,9 +311,39 @@ impl Sketch {
         if let Some(img) = img {
             view.png = STANDARD.encode(&img.png);
         }
-        b.skizzen.push(view);
+        // Bei mehreren aufeinanderfolgenden Auswahlen genügt eine einzige
+        // Bildkopie. In anderen Geschossen oder in anderer Lage bleibt sie
+        // eigenständig, ebenso eine zusätzlich gezeichnete Stiftspur.
+        let bekannt = !view.png.is_empty()
+            && view.stroke.is_empty()
+            && b.skizzen.iter().any(|alt| {
+                alt.level == view.level
+                    && alt.stroke.is_empty()
+                    && alt.scale == view.scale
+                    && alt.angle == view.angle
+                    && alt.abgleich == view.abgleich
+                    && alt.assumed == view.assumed
+                    && alt.innen == view.innen
+                    && dist(alt.origin, view.origin) < 1e-8
+                    && alt.png == view.png
+            });
+        if !bekannt {
+            b.skizzen.push(view);
+        }
+        if self.hausaufbau.is_some() {
+            let mut platte = Body::new(Shape::Slab, ring, &b);
+            platte.label = "Bodenplatte · Entwurf".into();
+            b.volumes.bodies.push(platte);
+        }
         b.sync(&d);
         let b = Plan::checked_identified(&p.doc, &p.book, &d, b)?;
+        let (d, b) = if let Some(optionen) = self.hausaufbau {
+            let (haus, buch) = crate::ebenen::aufbau::prepare(&d, &b, optionen)?;
+            let geprueft = Plan::checked_identified(&p.doc, &p.book, &haus, buch)?;
+            (haus, geprueft)
+        } else {
+            (d, b)
+        };
         crate::modellkern::BuildingModel::new(&d, &b)?;
         Ok(Proposal {
             doc: d,
@@ -357,6 +427,9 @@ pub(crate) fn toggle(ui: &mut eframe::egui::Ui, b: &Book) {
         .enumerate()
         .filter(|(_, v)| v.level == b.index())
     {
+        if v.innen {
+            ui.small(format!("Skizze {} · lichte Raummaße", i + 1));
+        }
         if let Some(k) = v.abgleich {
             ui.small(format!("Skizze {} · {}", i + 1, k.hinweis(v.scale)));
         }
@@ -449,4 +522,45 @@ pub(super) fn insert(target: &mut Doc, f: &Floor, delta: Pt, mut id: u32, height
     kern::validate(target)?;
 
     Ok(())
+}
+
+/// Reproduzierbares Flurstück für den örtlichen Vergleich von zwei
+/// Aufteilungen derselben Außenwände und der Fensterprobe in PLAN.
+pub(in crate::entwurf) fn grundstueck_l() -> (Sketch, quelle::Plot) {
+    let grund = quelle::Plot {
+        ring: vec![
+            Pt::new(0., 0.),
+            Pt::new(13., 0.7),
+            Pt::new(15., 10.5),
+            Pt::new(-1., 11.5),
+        ],
+        source: "ENT-03 · schräges Grundstück".into(),
+        survey: None,
+    };
+    let s = Sketch {
+        lines: linien::Lines {
+            ring: vec![
+                [80., 60.],
+                [880., 60.],
+                [880., 360.],
+                [580., 360.],
+                [580., 660.],
+                [80., 660.],
+            ],
+            cuts: vec![
+                (0, 0.5, 120., true),
+                (5, 0.4, 100., false),
+                (2, 0.35, 100., true),
+            ],
+            ..Default::default()
+        },
+        length: 8.,
+        reference: vec![[80., 60.], [880., 60.]],
+        locked: true,
+        shift: [3., 2.],
+        angle: 12.,
+        ..Default::default()
+    };
+
+    (s, grund)
 }

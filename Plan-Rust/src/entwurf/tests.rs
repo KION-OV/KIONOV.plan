@@ -1,4 +1,5 @@
 use super::*;
+mod skizzen;
 fn blank() -> Plan {
     let mut p = Plan::new(&Default::default());
     p.replace(Doc::default(), "Test");
@@ -348,8 +349,16 @@ fn hausaufbau_kopiert_ausstattung_und_freiraeume() {
     let a = crate::oeffnung::vorlage(bauart).unwrap().ausstattung();
     plan.book.oeffnungen.0.insert(fenster, a);
     let freiraum = Freiraum { fuge_unten: Some(35.), quelle: "Synthetisch".into(), ..Freiraum::default() };
-    let (book, _, _) = Befehl::Setzen { teil: fenster, freiraum }.anwenden(&plan.doc, &plan.book).unwrap();
+    let (mut book, _, _) = Befehl::Setzen { teil: fenster, freiraum }.anwenden(&plan.doc, &plan.book).unwrap();
+    let mut blatt = skizze::Sketch::default();
+    blatt.lines.ring = vec![[0., 0.], [120., 0.], [120., 90.], [0., 90.]];
+    blatt.reference = blatt.lines.ring[0..2].to_vec();
+    blatt.length = 12.;
+    book.skizzen.push(blatt.placement().unwrap());
     let (_, haus) = crate::ebenen::aufbau::prepare(&plan.doc, &book, Default::default()).unwrap();
+    assert_eq!(book.skizzen[0].level, 0);
+    assert_eq!(haus.skizzen.len(), 1);
+    assert_eq!(haus.skizzen[0].level, 1);
     let og = &haus.house.as_ref().unwrap().levels[2].plan;
     let kopien: Vec<u32> = og.items.iter().map(|i| i.id).filter(|id| haus.freiraeume.zu(*id).is_some()).collect();
     assert_eq!(kopien.len(), 1);
@@ -376,6 +385,7 @@ fn skizze_l_form_anbau_und_ruecknahme() {
             ],
             inside: vec![[[0., 300.], [500., 300.]]],
             cuts: vec![(0, 0.5, 120., true), (6, 0.5, 90., false)],
+            ..Default::default()
         },
         labels: vec![([100., 100.], "Küche".into()), ([100., 450.], "Bad".into())],
         reference: vec![[100., 0.], [500., 0.]],
@@ -431,7 +441,12 @@ fn skizze_l_form_anbau_und_ruecknahme() {
     assert_eq!(p.doc, expected);
     r.level = 1;
     let second = r.prepare(&p, None, None).unwrap();
-    assert_eq!(second.book.house.unwrap().levels[1].plan.items.len(), 4);
+    assert_eq!(second.book.house.as_ref().unwrap().levels[1].plan.items.len(), 4);
+    assert_eq!(second.book.skizzen.last().unwrap().level, 1);
+    let (doc, mut ohne) = crate::geschossende::prepare(&second.doc, &second.book).unwrap();
+    assert_eq!(ohne.skizzen, p.book.skizzen);
+    ohne.skizzen.push(second.book.skizzen.last().unwrap().clone());
+    assert!(decode(encode(&doc, &ohne).as_bytes()).err().unwrap().contains("Handskizze"));
 }
 
 /// Zwei Referenzmaße, die sich bei isotroper Kalibrierung widersprechen.
@@ -444,7 +459,8 @@ fn skizze_kontrollmass_bild_wand_oeffnung_und_speichern() {
         lines:Lines{
             ring:vec![[10.,10.],[970.,10.],[970.,670.],[10.,670.]],
             inside:vec![],
-            cuts:vec![(0,0.5,200.,true),(1,0.5,165.,false)]
+            cuts:vec![(0,0.5,200.,true),(1,0.5,165.,false)],
+            ..Default::default()
         },
         reference:vec![[10.,10.],[970.,10.]],
         kontrollpunkte:vec![[10.,670.],[10.,10.]],

@@ -1,16 +1,27 @@
 //! ENT-03 · Nur die ausdrücklich gestartete lokale Fensterprobe verwendet
-//! diese zwei externen, im Prüfblatt benannten Vorlagen. Kein Nutzerprojekt.
+//! diese externen, im Prüfblatt benannten Vorlagen. Kein Nutzerprojekt.
 use super::*;
 use crate::{entwurf::kontrollmass::Wahl, modellkern};
 use std::path::PathBuf;
 
 impl Plan {
-    pub(crate) const SKIZZENBILDER: [&'static str; 5] = [
+    pub(crate) const SKIZZENBILDER: [&'static str; 16] = [
         "Studio-Ausschnitt",
         "Studio-Kontrollmass",
         "Studio-Vorschau",
         "Studio-Wiedereroeffnet",
         "Zimmer-Einzelraum",
+        "Zimmer-Innenmass",
+        "Siedlung-Ausschnitt",
+        "Siedlung-Oeffnungen",
+        "Siedlung-Modell",
+        "Siedlung-Haus",
+        "Chalet-Bleistift",
+        "Raumfolge-Grundstueck",
+        "Auswahl-Einzelraum",
+        "Auswahl-Zweiter-Teil",
+        "Auswahl-Wiedereroeffnet",
+        "Schraege-Fassade",
     ];
 
     pub(crate) fn skizzenprobe(&mut self, n: usize) -> R<()> {
@@ -22,21 +33,29 @@ impl Plan {
         if n == 0 {
             std::fs::create_dir(&ziel).map_err(|e| e.to_string())?;
         }
-        if n == 0 || n == 4 {
+        if n == 11 {
             self.replace(Doc::default(), "Handskizze");
             self.run_entry_action(crate::einstieg::Action::Handskizze);
             assert!(self.concept.open && self.concept.mode == Mode::Sketch);
-            let name = if n == 0 {
-                "02_hand_drawn_sketch_photo.png"
-            } else {
-                "BedroomHandDrawnPlan.jpg"
+        }
+        if matches!(n, 0 | 4 | 6 | 10 | 12 | 15) {
+            self.replace(Doc::default(), "Handskizze");
+            self.run_entry_action(crate::einstieg::Action::Handskizze);
+            assert!(self.concept.open && self.concept.mode == Mode::Sketch);
+            let name = match n {
+                0 => "02_hand_drawn_sketch_photo.png",
+                4 => "BedroomHandDrawnPlan.jpg",
+                10 => "Chalet-L0035001.jpg",
+                12 => "ROBIN-Hand/ROBIN_4_rooms_Cat24_1_wf.jpg",
+                15 => "ROBIN-Hand/ROBIN_4_rooms_Cat23_1_wf.jpg",
+                _ => "Grundriss_Kleinsiedlung_1951.png",
             };
             let img = Arc::new(Photo::load(&quelle::read(
                 &eingang.join(name),
                 20 * 1024 * 1024,
             )?)?);
             let pad = &mut self.concept.pad;
-            pad.original = Some(img.clone());
+            pad.state.2 = Some(img.clone());
             pad.source(Some(img), 0);
             pad.initialized = true;
         }
@@ -149,10 +168,332 @@ impl Plan {
                 }
                 pad.state.0.length = 1.;
                 let s = &pad.state.0;
+                let &[(nr, t, breite, false)] = s.lines.cuts.as_slice() else {
+                    return Err("Einzelraum · die Tür ist noch nicht sicher zugeordnet.".into());
+                };
+                assert_eq!(nr, 3);
+                assert!((t - 0.5).abs() < 0.01);
+                assert!((breite * s.scale()? - 0.80).abs() < 0.012);
+                assert!(s.prepare(self, pad.state.1.as_deref(), None).is_err());
+                assert!(self.doc.items.is_empty());
+                println!(
+                    "Einzelraum · 8 Ecken · Tür am Versprung erkannt · aus dem Bild {:.3} m.",
+                    breite * s.scale()?
+                );
+            }
+            5 => {
+                let s = &mut pad.state.0;
+                s.innen = true;
+                let mass = s.wandmass(s.lines.edges().nth(3).ok_or("Türwand fehlt.")?)?;
+                s.lines.cuts[0].2 = 0.80 / mass;
                 let b = s.prepare(self, pad.state.1.as_deref(), None)?;
-                assert_eq!(b.doc.items.len(), 8);
+                let tuer = b
+                    .doc
+                    .items
+                    .iter()
+                    .find(|i| i.kind == Kind::Door)
+                    .ok_or("Tür fehlt.")?;
+                let wand = b
+                    .doc
+                    .items
+                    .iter()
+                    .find(|i| i.id == tuer.host)
+                    .ok_or("Zugehörige Wand fehlt.")?;
+                assert!((tuer.a.dist(tuer.b) - 0.80).abs() < 1e-8);
+                let abstand = wand.a.dist(tuer.a);
+                assert!((abstand - 0.5 * s.widths[0]).abs() < 0.006);
+                assert_eq!(b.doc.items.len(), 9);
                 assert_eq!(crate::raeume::erkennen(&b.doc).len(), 1);
-                println!("Einzelraum · 8 Ecken. Tür und hintere Wandflucht von Hand prüfen.");
+                println!("Einzelraum · licht 0,80 m laut Beschriftung · Achslänge {:.3} m · Rand {:.3} m.",wand.a.dist(wand.b),abstand);
+                let path = ziel.join("Zimmer.kplan");
+                if path.exists() {
+                    return Err("Vorhandene Datei bleibt unverändert.".into());
+                }
+                let rev = modellkern::save(&path, &b.doc, &b.book, None)?.revision;
+                let (d, book, r) = modellkern::load(&path)?;
+                assert_eq!(r, rev);
+                assert_eq!(d, b.doc);
+                assert_eq!(book.skizzen, b.book.skizzen);
+                pad.preview = Some(b);
+                pad.spatial = true;
+            }
+            6 => {
+                pad.state.0.room = false;
+                pad.state.0.innen = false;
+                let fehler = pad
+                    .erkennen()
+                    .err()
+                    .ok_or("Die zwei Zeichnungen wurden zusammengeführt.")?;
+                assert!(fehler.contains("Ausschnitt"));
+                assert!(self.doc.items.is_empty());
+                pad.reset_tool(Tool::Crop);
+                for q in [[161., 125.], [762., 125.], [762., 847.], [161., 847.]] {
+                    pad.click(q, 6.)?
+                }
+            }
+            7 => {
+                pad.cut()?;
+                pad.erkennen()?;
+                let l = &pad.state.0.lines;
+                assert_eq!((l.ring.len(), l.inside.len(), l.luecken.len()), (6, 6, 2));
+                assert_eq!(l.cuts.iter().filter(|v| v.3).count(), 7);
+                assert_eq!(l.cuts.iter().filter(|v| !v.3).count(), 4);
+                pad.reset_tool(Tool::Measure);
+                // Projektion der Maßkette von 7,00 m auf den linken Ausschnitt.
+                for q in [[36., 650.], [589., 650.]] {
+                    pad.click(q, 6.)?
+                }
+                pad.state.0.length = 7.;
+                assert!(pad
+                    .state
+                    .0
+                    .prepare(self, pad.state.1.as_deref(), None)
+                    .is_err());
+                println!("Siedlung · 6 Ecken, 6 Innenwände, 7 Fenster, 4 Türen. Zwei Stellen an den Innenwänden sind offen.");
+            }
+            8 => {
+                let s = &mut pad.state.0;
+                // Abgegrenzte Entwurfsannahme für die zwei unbekannten
+                // Öffnungsarten. Die Vorlage belegt keine Durchgangshöhen.
+                s.zuordnen(None)?;
+                s.zuordnen(None)?;
+                let b = s.prepare(self, pad.state.1.as_deref(), None)?;
+                let anzahl = crate::raeume::erkennen(&b.doc).len();
+                assert_eq!(
+                    b.doc.items.iter().filter(|v| v.kind == Kind::Wall).count(),
+                    12
+                );
+                assert_eq!(b.doc.items.len(), 23);
+                if anzahl < 2 {
+                    return Err("Die Aufteilung hat keine getrennten Räume erzeugt.".into());
+                }
+                let path = ziel.join("Siedlung.kplan");
+                if path.exists() {
+                    return Err("Vorhandene Datei bleibt unverändert.".into());
+                }
+                let rev = modellkern::save(&path, &b.doc, &b.book, None)?.revision;
+                let (d, book, r) = modellkern::load(&path)?;
+                assert_eq!(r, rev);
+                assert_eq!(d, b.doc);
+                assert_eq!(book.skizzen, b.book.skizzen);
+                let geb = modellkern::BuildingModel::new(&d, &book)?;
+                for i in &d.items {
+                    geb.reference(i.id)?;
+                }
+                println!("Siedlung · {anzahl} Raumkonturen · 23 editierbare Bauteile · zwei unklare Stellen für diese Prüfung als Wand belassen.");
+                pad.preview = Some(b);
+                pad.spatial = true;
+            }
+            9 => {
+                let s = &mut pad.state.0;
+                s.hausaufbau = Some(Default::default());
+                let b = s.prepare(self, pad.state.1.as_deref(), None)?;
+                let h = b.book.house.as_ref().ok_or("Das Haus fehlt.")?;
+                assert_eq!((h.levels.len(), h.active), (3, 1));
+                assert_eq!(b.book.skizzen.len(), 1);
+                assert_eq!(b.book.skizzen[0].level, 1);
+                let mut grenzen = vec![];
+                for ix in 0..h.levels.len() {
+                    let geschoss = h.doc(&b.doc, ix);
+                    let anzahl = crate::raeume::erkennen(geschoss).len();
+                    assert!(anzahl > 1);
+                    grenzen.push((geschoss.items.len(), anzahl));
+                }
+                let path = ziel.join("Siedlung-Haus.kplan");
+                if path.exists() {
+                    return Err("Vorhandene Datei bleibt unverändert.".into());
+                }
+                let rev = modellkern::save(&path, &b.doc, &b.book, None)?.revision;
+                let (d, book, r) = modellkern::load(&path)?;
+                assert_eq!(r, rev);
+                assert_eq!(d, b.doc);
+                assert_eq!(book.skizzen, b.book.skizzen);
+                let haus = book
+                    .house
+                    .as_ref()
+                    .ok_or("Geschosse nach dem Öffnen prüfen.")?;
+                assert_eq!(haus.levels.len(), 3);
+                let geb = modellkern::BuildingModel::new(&d, &book)?;
+                for ix in 0..3 {
+                    for i in &haus.doc(&d, ix).items {
+                        geb.reference(i.id)?;
+                    }
+                }
+                println!("Siedlung · Hausvariante, nur EG gezeichnet, UG und OG abgeleitet · (Objekte, Räume) je Ebene {grenzen:?}.");
+                studio.view.piece = None;
+                pad.preview = Some(b);
+                pad.spatial = true;
+            }
+            10 => {
+                let [w, h] = pad.size();
+                let px = |p: XY| [p[0] * w / 2304., p[1] * h / 1921.];
+                let graubild = &pad.state.1.as_ref().unwrap().gray;
+                let oben = [[271., 462.], [859., 480.], [832., 916.], [269., 867.]].map(px);
+                let abgelesen = [[285., 451.], [846., 489.], [822., 907.], [256., 881.]].map(px);
+                let v = linien::strich::folgen(graubild, &oben)?;
+                let abstand = |r: &[XY]| {
+                    r.iter()
+                        .zip(abgelesen)
+                        .map(|(&a, b)| dist(a, b))
+                        .sum::<f64>()
+                        / 4.
+                };
+                println!(
+                    "Chalet · mittlerer Eckabstand zur Handmarkierung {:.2} → {:.2} px",
+                    abstand(&oben),
+                    abstand(&v.ring)
+                );
+                assert_eq!(v.versetzt.len(), 4);
+                assert!(abstand(&v.ring) < 4.0 && abstand(&v.ring) < abstand(&oben));
+                let unten = [[238., 1421.], [766., 1436.], [754., 1845.], [235., 1831.]].map(px);
+                if linien::strich::folgen(graubild, &unten).is_err() {
+                    println!("Chalet · unteres Geschoss ohne sichere Spur, keine Änderung.");
+                }
+                pad.state.0.lines.ring = oben.to_vec();
+                pad.kontrast = true;
+                pad.spur = Some(v);
+                assert!(self.doc.items.is_empty());
+            }
+            11 => {
+                let (s, grund) = crate::entwurf::skizze::grundstueck_l();
+                let best = s.vergleichen(
+                    &[
+                        ("Küche".into(), Some(11.)),
+                        ("Bad".into(), Some(6.)),
+                        ("Wohnen".into(), None),
+                    ],
+                    Some(0.90),
+                    false,
+                )?;
+                let b = best.prepare(self, None, Some(&grund))?;
+                let r = crate::raeume::im_projekt(&b.doc, &b.book, 0);
+                assert_eq!(r.len(), 3);
+                let st = crate::raumdaten::stamps(&b.book, 0, &r);
+                for (e, m) in st.iter().zip(&r) {
+                    println!(
+                        "{} · Ziel {:.2} m² · Raum {:.3} m²",
+                        e.info.name, e.info.target, m.flaeche
+                    )
+                }
+                let path = ziel.join("Raumfolge.kplan");
+                if path.exists() {
+                    return Err("Vorhandene Datei bleibt unverändert.".into());
+                }
+                let rev = modellkern::save(&path, &b.doc, &b.book, None)?.revision;
+                let (d, book, r) = modellkern::load(&path)?;
+                assert_eq!(r, rev);
+                assert_eq!(d, b.doc);
+                assert_eq!(book.skizzen, b.book.skizzen);
+                pad.initialized = true;
+                pad.state.0 = best;
+                pad.preview = Some(b);
+                studio.plot = Some(grund);
+                pad.spatial = false;
+            }
+            12 => {
+                let g = &pad.state.1.as_ref().unwrap().gray;
+                let grund = linien::detect(g, false).expect_err(
+                    "Getrennte Grundrisse dürfen sich nicht zu einem Gebäude schließen.",
+                );
+                assert!(grund.contains("Gebäudeteil"));
+                let r = linien::waehlen(g, [178., 115.], true)?;
+                pad.state.0.room = true;
+                pad.reset_tool(Tool::Teil);
+                pad.gefunden(r);
+                let s = &mut pad.state.0;
+                let nr = s.referenztuer().ok_or("Keine Tür im Einzelraum erkannt.")?;
+                s.oeffnungsbezug(nr, true)?;
+                let b = s.prepare(self, pad.state.1.as_deref(), None)?;
+                assert_eq!(crate::raeume::erkennen(&b.doc).len(), 1);
+                assert!(s.assumed && b.book.skizzen[0].assumed);
+                assert!(self.doc.items.is_empty());
+                pad.preview = Some(b);
+                println!("Einzelraum aus einem Vierzimmerblatt · Maßstab ausdrücklich über eine angenommene Tür von 90 cm.");
+            }
+            13 => {
+                pad.preview = None;
+                pad.state.0.room = false;
+                pad.reset_tool(Tool::Teil);
+                let g = &pad.state.1.as_ref().unwrap().gray;
+                let oben = linien::waehlen(g, [178., 115.], false)?;
+                let unten = linien::waehlen(g, [760., 790.], false)?;
+                assert!(linien::waehlen(g, [320., 702.], false).is_err());
+                pad.gefunden(oben);
+                let v = pad.state.0.placement()?;
+                let b = pad.state.0.prepare(self, pad.state.1.as_deref(), None)?;
+                assert_eq!(crate::raeume::erkennen(&b.doc).len(), 2);
+                pad.preview = Some(b);
+                pad.uebernehmen(self)?;
+                pad.weiterer_teil();
+                assert!(pad.folge);
+                pad.gefunden(unten);
+                assert!(!pad.folge);
+                let s = &pad.state.0;
+                let punkt = [546., 516.];
+                let versatz = s.placement()?.world(punkt).dist(v.world(punkt));
+                assert!(versatz < 1e-8);
+                let b = s.prepare(self, pad.state.1.as_deref(), None)?;
+                assert!(b.doc.items.starts_with(&self.doc.items));
+                assert_eq!(b.book.skizzen.len(), 1);
+                assert_eq!(crate::raeume::erkennen(&b.doc).len(), 4);
+                println!("Getrennte Gebäudeteile · 2 und 2 Räume · gemeinsamer Eckpunkt · Bildversatz {versatz:.12} m · eine Vorlage.");
+                pad.preview = Some(b);
+            }
+            14 => {
+                let erster = self.doc.clone();
+                pad.uebernehmen(self)?;
+                let beide = self.doc.clone();
+                assert!(self.apply_step(false)?);
+                assert_eq!(self.doc, erster);
+                assert!(self.apply_step(true)?);
+                assert_eq!(self.doc, beide);
+                let path = ziel.join("Zwei-Teile.kplan");
+                if path.exists() {
+                    return Err("Vorhandene Datei bleibt unverändert.".into());
+                }
+                let rev = modellkern::save(&path, &self.doc, &self.book, None)?.revision;
+                let (d, book, r) = modellkern::load(&path)?;
+                assert_eq!(r, rev);
+                assert_eq!(d, beide);
+                assert_eq!(book.skizzen.len(), 1);
+                assert_eq!(book.skizzen, self.book.skizzen);
+                assert_eq!(crate::raeume::erkennen(&d).len(), 4);
+                let m = modellkern::BuildingModel::new(&d, &book)?;
+                for w in &d.items {
+                    m.reference(w.id)?;
+                }
+                self.load_project(d, book, "Zwei Teile");
+                self.single_plan();
+                self.fit = true;
+                println!("Getrennte Gebäudeteile · nur den zweiten Teil rückgängig gemacht, wiederholt, gespeichert und geöffnet.");
+                return Ok(());
+            }
+            15 => {
+                pad.erkennen()?;
+                let s = &mut pad.state.0;
+                assert_eq!((s.lines.ring.len(), s.lines.inside.len()), (6, 3));
+                let nr = s
+                    .referenztuer()
+                    .ok_or("Türbreite zum Kalibrieren wählen.")?;
+                s.oeffnungsbezug(nr, true)?;
+                let b = s.prepare(self, pad.state.1.as_deref(), None)?;
+                assert_eq!(crate::raeume::erkennen(&b.doc).len(), 4);
+                let path = ziel.join("Schraege-Fassade.kplan");
+                if path.exists() {
+                    return Err("Vorhandene Datei bleibt unverändert.".into());
+                }
+                let rev = modellkern::save(&path, &b.doc, &b.book, None)?.revision;
+                let (d, book, r) = modellkern::load(&path)?;
+                assert_eq!(r, rev);
+                assert_eq!(d, b.doc);
+                assert_eq!(book.skizzen, b.book.skizzen);
+                let m = modellkern::BuildingModel::new(&d, &book)?;
+                for w in &d.items {
+                    m.reference(w.id)?;
+                }
+                println!("Schräge Fassade · 6 Ecken, 3 Innenwände, {} Türen, 4 Räume, Türbreite von 90 cm als Annahme.",s.lines.cuts.len());
+                pad.preview = Some(b);
+                pad.spatial = true;
             }
             _ => return Err("Unbekannte Skizzenansicht.".into()),
         }

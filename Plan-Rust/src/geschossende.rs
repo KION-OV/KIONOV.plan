@@ -28,6 +28,8 @@ pub fn prepare(d: &Doc, b: &Book) -> Result<(Doc, Book), String> {
     }
     h.datum.truncate(ix)?;
     let removed = h.levels.pop().ok_or("Das Geschoss fehlt.")?;
+    // Beim späteren Anfügen darf kein früheres Blatt auf dem neuen Geschoss liegen.
+    book.skizzen.retain(|bild| bild.level < ix);
     let ids: HashSet<_> = removed.plan.items.iter().map(|i| i.id).collect();
     h.stairs.retain(|s| s.lower < ix - 1);
     // Ein früherer Lauf kann bereits wieder entfernt worden sein. Das

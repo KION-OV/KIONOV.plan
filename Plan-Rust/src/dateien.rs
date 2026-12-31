@@ -103,6 +103,7 @@ use crate::referenzgebaeude::LISTE; // BIM-20
 enum Next {
     Empty,
     Concept,
+    Handskizze,
     Example,
     Campus,
     Residence,
@@ -117,6 +118,7 @@ impl Next {
         match self {
             Next::Empty => "Leeres Blatt öffnen".into(),
             Next::Concept => "Neues Gebäude entwerfen".into(),
+            Next::Handskizze => "Neue Handskizze öffnen".into(),
             Next::Example => "Beispiel öffnen".into(),
             Next::Campus => "Büropark öffnen".into(),
             Next::Residence => "Wohnhaus mit Anbau öffnen".into(),
@@ -439,6 +441,9 @@ impl Plan {
             || self.tragwerk.eingaben() // STR-12
             || !Snapshot::capture(self).is_empty()
     }
+    pub(crate) fn request_sketch(&mut self) {
+        self.request(Next::Handskizze)
+    }
     pub(crate) fn request_concept(&mut self) {
         self.request(Next::Concept)
     }
@@ -558,6 +563,10 @@ impl Plan {
                 self.replace(Doc::default(), "Unbenannt");
                 // UX-05: Typliste beim ersten Wandzug nicht leer.
                 self.leer_typen();
+            }
+            Next::Handskizze => {
+                self.replace(Doc::default(), "Unbenannt");
+                self.handskizze_oeffnen();
             }
             Next::Concept => {
                 self.replace(Doc::default(), "Unbenannt");

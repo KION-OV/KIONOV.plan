@@ -2,13 +2,30 @@
 use super::*;
 use crate::baukoerper::{Body, Kind as Shape};
 type R<T> = Result<T, String>;
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Settings {
     ug: f64,
     og: f64,
     pitch: f64,
     edge: f64,
     rotate: bool,
+}
+impl Settings {
+    pub(crate) fn eingabe(&mut self, ui: &mut Ui) {
+        let s = self;
+        for (label, v, range, suffix) in [
+            ("Keller · lichte Höhe", &mut s.ug, 2.1..=5., " m"),
+            ("Obergeschoss · lichte Höhe", &mut s.og, 2.1..=5., " m"),
+            ("Dachneigung", &mut s.pitch, 5.0..=65., "°"),
+            ("Überstand ab Achsrahmen", &mut s.edge, 0.2..=2., " m"),
+        ] {
+            ui.horizontal_wrapped(|ui| {
+                ui.add(DragValue::new(v).range(range).speed(0.01).suffix(suffix));
+                ui.label(label);
+            });
+        }
+        ui.checkbox(&mut s.rotate, "First um 90° drehen");
+    }
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -88,6 +105,10 @@ pub(crate) fn prepare(doc: &Doc, b: &Book, s: Settings) -> R<(Doc, Book)> {
     h.add(doc, true)?;
     let cellar = h.levels.pop().unwrap();
     h.levels.insert(0, cellar);
+    // Die vorhandene Handskizze gehört weiterhin zum Erdgeschoss.
+    for vorlage in &mut next.skizzen {
+        vorlage.level = 1;
+    }
     h.active = 1;
     h.datum.ground = 1;
     h.levels[0].plate.slab = base.depth;
@@ -183,18 +204,7 @@ impl Plan {
         ui.set_width(332.);
         ui.label(bold("Vom Erdgeschoss zum Wohnhaus", 16.));
         let mut s = self.bau.settings;
-        for (label, v, range, suffix) in [
-            ("Keller · lichte Höhe", &mut s.ug, 2.1..=5., " m"),
-            ("Obergeschoss · lichte Höhe", &mut s.og, 2.1..=5., " m"),
-            ("Dachneigung", &mut s.pitch, 5.0..=65., "°"),
-            ("Überstand ab Achsrahmen", &mut s.edge, 0.2..=2., " m"),
-        ] {
-            ui.horizontal(|ui| {
-                ui.add(DragValue::new(v).range(range).speed(0.01).suffix(suffix));
-                ui.label(label);
-            });
-        }
-        ui.checkbox(&mut s.rotate, "First um 90° drehen");
+        s.eingabe(ui);
         self.bau.settings = s;
         if self.job.is_some() || self.proposal.is_some() {
             ui.label("Zuerst den laufenden Vorschlag abschließen.");

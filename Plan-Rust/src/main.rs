@@ -212,6 +212,7 @@ fn design_capture_arg(arg: &str) -> bool {
 #[test]
 fn interactive_design_does_not_run_capture() {
     assert!(!design_capture_arg("--entwurf"));
+    assert!(!design_capture_arg("--handskizze"));
     assert!(design_capture_arg("--entwurf-bilder"));
     assert!(design_capture_arg("--entwurf-ki"));
 }
@@ -667,7 +668,7 @@ fn main() {
                 && !std::env::args().any(|a| {
                     matches!(
                         a.as_str(),
-                        "--studio" | "--parallel" | "--bilder" | "--ablauf" | "--entwurf" | "--raumentwurf" | "--moebel"
+                        "--studio" | "--parallel" | "--bilder" | "--ablauf" | "--entwurf" | "--handskizze" | "--raumentwurf" | "--moebel"
                     )
                 })
             {
@@ -763,7 +764,7 @@ fn main() {
             } else if entry.is_some()
                 || std::env::args_os()
                     .skip(1)
-                    .all(|a| a == "--cpu" || a == "--geteilt" || a == "--hanghaus" || a == "--wohnhaus" || a == "--rendern" || a == "--entwurf")
+                    .all(|a| a == "--cpu" || a == "--geteilt" || a == "--hanghaus" || a == "--wohnhaus" || a == "--rendern" || a == "--entwurf" || a == "--handskizze")
             {
                 p.enable_files(
                     std::env::current_exe()
@@ -777,6 +778,8 @@ fn main() {
                 if let Some(path) = entry {
                     p.start_fachansicht = std::env::args_os().any(|a| a == "--plan-3d");
                     p.request_path(path);
+                } else if std::env::args_os().any(|a| a == "--handskizze") {
+                    p.request_sketch();
                 } else if std::env::args_os().any(|a| a == "--entwurf") {
                     p.request_concept();
                 } else if std::env::args_os().any(|a| a == "--hanghaus") {
