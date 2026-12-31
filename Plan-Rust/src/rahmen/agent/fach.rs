@@ -13,8 +13,10 @@ use crate::agent::fachauftraege::{
 };
 use crate::konto::massauftrag::{Packet, Review};
 
+mod bauphysik;
 mod entscheidung;
 mod karte;
+use crate::analyse::bauphysik::fachauftrag as physik;
 
 /// So viele Änderungen und betroffene Bauteile speichert eine Karte.
 const GRENZE_KARTE: usize = 60;
@@ -62,6 +64,7 @@ pub(crate) struct Fachzustand {
     gewaehlt: Option<&'static Fachauftrag>,
     /// Lokale Anfrage.
     lauf: Option<Lauf>,
+    rechnung: Option<Box<physik::Rechnung>>,
     /// Externe Anfrage: Einzelfreigabe und der Ausschnitt, für den sie gilt.
     freigabe: Review,
     anfrage: Option<Anfrage>,
@@ -75,7 +78,7 @@ impl Fachzustand {
     }
     /// Eine Anfrage läuft oder wartet auf die Freigabe.
     pub(super) fn arbeitet(&self) -> bool {
-        self.lauf.is_some() || self.freigabe.open()
+        self.lauf.is_some() || self.freigabe.open() || self.rechnung.is_some()
     }
     /// Warum gerade kein neuer Auftrag möglich ist.
     pub(super) fn gesperrt(&self) -> Option<&'static str> {
@@ -88,7 +91,9 @@ impl Fachzustand {
         }
     }
     pub(super) fn zustand(&self) -> Option<(Color32, String)> {
-        if let Some(l) = &self.lauf {
+        if self.rechnung.is_some() {
+            Some((TEAL, "Bauphysik wird lokal berechnet".into()))
+        } else if let Some(l) = &self.lauf {
             Some((TEAL, format!("Arbeitet · {} s", l.seit.elapsed().as_secs())))
         } else if self.freigabe.running() {
             Some((TEAL, "Wartet auf ChatGPT".to_owned()))
@@ -116,6 +121,7 @@ pub(super) enum Fachwahl {
 impl Panel {
     /// Schließt die offene Fachkarte und gibt sie zurück.
     fn fach_schliessen(&mut self, zustand: Zustand, stand: Option<[u64; 2]>) -> Option<Karte> {
+        self.fach.rechnung = None;
         self.fach.offen = None;
         self.unten = true;
         let k = self
@@ -177,7 +183,10 @@ impl Plan {
     }
     /// Fragt der Auftrag nach etwas, das ein anderes KIONOV-Modul leistet,
     /// nennt der Agent es sofort. Dann wird nichts gesendet.
-    pub(super) fn fach_verweisen(&mut self) -> bool {
+    pub(super) fn fach_verweisen(&mut self, c: &Context) -> bool {
+        if self.bauphysik_lokal(c) {
+            return true;
+        }
         let text = self.prompt.trim().to_owned();
         if text.starts_with('{') {
             return false;
@@ -228,6 +237,7 @@ impl Plan {
     }
     /// Holt fertige Antworten ab. Läuft in jedem Bild.
     pub(super) fn fach_beobachten(&mut self) {
+        self.bauphysik_abholen();
         let fertig = match &self.rahmen.agent.fach.lauf {
             Some(l) => l.holen().map(|r| (l.anfrage.clone(), r)),
             None => None,
@@ -363,6 +373,11 @@ impl Plan {
     }
     /// Bricht Anfrage oder Freigabe ab. `false`, wenn nichts läuft.
     pub(super) fn fach_abbrechen(&mut self) -> bool {
+        if self.rahmen.agent.fach.rechnung.is_some() {
+            self.fach_verwerfen();
+            self.rahmen.agent.sagen(Rolle::Agent, "Bauphysik abgebrochen. Das Projekt ist unverändert.");
+            return true;
+        }
         let a = &mut self.rahmen.agent;
         if !a.fach.arbeitet() {
             return false;

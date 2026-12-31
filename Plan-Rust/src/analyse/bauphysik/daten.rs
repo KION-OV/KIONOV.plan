@@ -865,6 +865,10 @@ impl Daten {
             }
         }
     }
+    pub(super) fn zuordnung_offen(&self) -> bool {
+        !self.verwaist.is_empty()
+    }
+
     pub fn pruefen(&self, i: usize) -> R<()> {
         if !self.verwaist.is_empty() {
             return Err("Unter Offene Punkte frühere Räume zuordnen.".into());

@@ -62,6 +62,12 @@ impl Plan {
         let json = teil.as_ref().map_or(&o.json, |(json, _)| json);
         let vorher = self.revision.current();
         let meldung = (o.fach.ausfuehren)(self, json)?;
+        if self.rahmen.agent.fach.rechnung.is_some() {
+            // The accepted local job is committed once, after its final
+            // model and file checks, by the same decision path.
+            self.rahmen.agent.sagen(Rolle::Agent, meldung);
+            return Ok(());
+        }
         let geaendert = self.revision.current() != vorher;
         if matches!(o.fach.ruecknahme, Ruecknahme::Verlauf) && !geaendert {
             let a = &mut self.rahmen.agent;

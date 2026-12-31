@@ -300,6 +300,43 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
         signatur,
     })
 }
+#[path = "fachauftrag.rs"]
+pub(crate) mod fachauftrag;
+
+fn aufnehmen(
+    d: &mut Daten,
+    verfahren: usize,
+    signatur: &str,
+    out: Ausgang,
+    land: Option<&mut super::land::Arbeit>,
+) -> R<String> {
+    match out {
+        Ausgang::Rechnung(r) => {
+            if super::auswertung::eintragen(d, r) {
+                Ok("Berechnet · Entwurf".into())
+            } else {
+                Err("Eingaben geändert · bitte neu berechnen".into())
+            }
+        }
+        Ausgang::Feuchte(r) => {
+            let daten = super::auswertung::anschluss(&r, d.studie.lang);
+            d.studie.accept_survey(r).map_err(|e| e.to_string())?;
+            d.zusatz_abgeben(7, signatur.into(), daten);
+            Ok("Anschlussfeuchte berechnet".into())
+        }
+        Ausgang::Blatt(run, v) => {
+            if let Some(land) = land {
+                land.lauf[d.studie.selected] = Some((signatur.into(), run));
+            }
+            d.zusatz_abgeben(9, signatur.into(), v);
+            Ok("Rechenblatt berechnet · Fachformulare unter Eingaben".into())
+        }
+        Ausgang::Zusatz(v) => {
+            d.zusatz_abgeben(verfahren, signatur.into(), v);
+            Ok("Berechnet · Entwurf".into())
+        }
+    }
+}
 impl Arbeitsplatz {
     pub(in crate::analyse) fn minimieren(&mut self) -> bool {
         std::mem::take(&mut self.hintergrund)
@@ -351,33 +388,16 @@ impl Arbeitsplatz {
                 Ok(Ok(_)) if l.signatur != signatur(d, self.verfahren) => {
                     Some("Eingaben geändert. Lauf verworfen.".into())
                 }
-                Ok(Ok(Ausgang::Rechnung(r))) => Some(
-                    if super::auswertung::eintragen(d, r) {
-                        "Berechnet · Entwurf"
-                    } else {
-                        "Eingaben geändert · bitte neu berechnen"
-                    }
-                    .into(),
+                Ok(Ok(out)) => Some(
+                    aufnehmen(
+                        d,
+                        self.verfahren,
+                        &l.signatur,
+                        out,
+                        Some(&mut self.auswahl.land),
+                    )
+                    .unwrap_or_else(|e| e),
                 ),
-                Ok(Ok(Ausgang::Feuchte(r))) => {
-                    let daten = super::auswertung::anschluss(&r, d.studie.lang);
-                    match d.studie.accept_survey(r) {
-                        Ok(()) => {
-                            d.zusatz_abgeben(7, l.signatur.clone(), daten);
-                            Some("Anschlussfeuchte berechnet".into())
-                        }
-                        Err(e) => Some(e.to_string()),
-                    }
-                }
-                Ok(Ok(Ausgang::Blatt(run, v))) => {
-                    self.auswahl.land.lauf[d.studie.selected] = Some((l.signatur.clone(), run));
-                    d.zusatz_abgeben(9, l.signatur.clone(), v);
-                    Some("Rechenblatt berechnet · Fachformulare unter Eingaben".into())
-                }
-                Ok(Ok(Ausgang::Zusatz(v))) => {
-                    d.zusatz_abgeben(self.verfahren, l.signatur.clone(), v);
-                    Some("Berechnet · Entwurf".into())
-                }
                 Ok(Err(e)) => Some(e),
                 Err(TryRecvError::Disconnected) => Some("Lauf unerwartet beendet.".into()),
                 Err(TryRecvError::Empty) => None,

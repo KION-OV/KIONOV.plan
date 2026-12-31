@@ -16,7 +16,10 @@ impl Plan {
         let offen = k.zustand == Zustand::Offen && self.rahmen.agent.fach.offen.is_some();
         let aktuell = offen && self.fach_aktuell();
         let letzte = self.fach_ruecknehmbar().filter(|l| l.karte == *k);
-        let (status, farbe) = if f.auskunft {
+        let rechnet = offen && self.rahmen.agent.fach.rechnung.is_some();
+        let (status, farbe) = if rechnet {
+            ("Rechnung läuft", TEAL)
+        } else if f.auskunft {
             ("Auskunft", SUB)
         } else if offen && !aktuell {
             ("veraltet", RED)
@@ -48,7 +51,11 @@ impl Plan {
                 };
                 inhalt(ui, k, f, auswahl, wahl);
                 ui.add_space(2.);
-                if offen {
+                if rechnet {
+                    if knopf(ui, "Rechnung abbrechen", false, 180.).clicked() {
+                        *wahl = Some(Wahl::Fach(Fachwahl::Verwerfen));
+                    }
+                } else if offen {
                     entscheidung(ui, aktuell, wahl);
                 } else if let Some(l) = letzte {
                     let hinweis = match l.fach.ruecknahme {
