@@ -274,7 +274,7 @@ mod tests {
         let r = Rect::from_min_size(Pos2::ZERO, vec2(920., 680.));
         p.kollision_einpassen(r);
         assert!(p.center.dist(ort) < 1e-6 && (p.scale - 92.).abs() < 1e-3);
-        let klein = Rect::from_min_size(egui::pos2(84., 30.), vec2(920., 330.));
+        let klein = Rect::from_min_size(pos2(84., 30.), vec2(920., 330.));
         assert!(p.kollision_zentriert());
         p.kollision_einpassen(klein);
         assert!(p.center.dist(ort) < 1e-6 && (p.scale - 60.).abs() < 1e-3);
