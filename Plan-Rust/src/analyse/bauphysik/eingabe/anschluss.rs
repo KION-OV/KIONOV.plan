@@ -3,6 +3,28 @@
 use super::*;
 use bp::junctions::{Inventory, Rule};
 use bp::library::joints::{Kind, Line};
+mod oeffnungsbild;
+
+fn messwert(l: &Line) -> String {
+    format!("{:.3} m", l.metres).replace('.', ",")
+}
+fn benennung(l: &Line) -> String {
+    l.parts
+        .iter()
+        .map(|t| {
+            let Some((a, b)) = t.split_once('-') else {
+                return t.clone();
+            };
+            if matches!(a, "W" | "F" | "T") {
+                if let Ok(i) = b.parse::<u32>() {
+                    return format!("{a}{i}");
+                }
+            }
+            t.clone()
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
 
 pub(super) fn kennwert(
     ui: &mut Ui,
@@ -160,11 +182,12 @@ pub(super) fn waehlen(
         let l = &liste[k];
         *grenze = hinweis(l);
         ui.strong(format!(
-            "{} · {} · {:.3} m",
+            "{} · {} · {}",
             l.kind.name(false),
-            l.label(),
-            l.metres
-        ));
+            benennung(l),
+            messwert(l)
+        ))
+        .on_hover_text(l.label());
         ui.horizontal_wrapped(|ui| {
             let namen = l
                 .zones
@@ -178,11 +201,22 @@ pub(super) fn waehlen(
             }
         });
         let (a, b, _) = super::super::planstrecke(l);
-        ui.monospace(format!(
-            "A  {:.3} / {:.3} / {:.3} m\nB  {:.3} / {:.3} / {:.3} m",
-            a[0], a[1], a[2], b[0], b[1], b[2]
-        ))
+        ui.monospace(
+            format!(
+                "A  {:.3} / {:.3} / {:.3} m\nB  {:.3} / {:.3} / {:.3} m",
+                a[0], a[1], a[2], b[0], b[1], b[2]
+            )
+            .replace('.', ","),
+        )
         .on_hover_text("Koordinaten in PLAN · X rechts, Y unten, Z oben");
+        if let Some(j) = oeffnungsbild::zeigen(ui, c, liste, k) {
+            let wahl = &liste[j];
+            *sel = Some(bp::store::fingerprint(wahl));
+            *linie = j;
+            *grenze = hinweis(wahl);
+            ziel = raumbezug(c, wahl, z);
+            ui.ctx().request_repaint();
+        }
         if let Some(t) = *grenze {
             ui.label(t);
         } else {
@@ -226,11 +260,11 @@ pub(super) fn waehlen(
         for k in range {
             let l = &liste[k];
             let t = format!(
-                "{} · {} · {} · {:.3} m",
+                "{} · {} · {} · {}",
                 k + 1,
                 l.kind.name(false),
-                l.label(),
-                l.metres
+                benennung(l),
+                messwert(l)
             );
             if ui
                 .selectable_label(treffer == Some(k), &t)
