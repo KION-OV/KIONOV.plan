@@ -757,6 +757,45 @@ fn modellvergleich() -> R<()> {
         wert,
         a.contacts.len()
     );
+    // Floor impact and room decay refer to the same zone and volume
+    // as the vertical contact above. The blanket floor value is an
+    // explicit test assumption, with no product ratings assigned.
+    let band = &a.bands[3];
+    let vorher = band.impact.ok_or("Trittschall über der gewählten Zone fehlt")?;
+    let volumen = d.studie.case().model.zones[z].volume;
+    let erwartung = 68. + 10. * (10. / band.area).log10();
+    if a.above.is_none() || band.hz != 500 || !vorher.is_finite()
+        || !band.diffuse_s.is_finite() || !(band.area > 0.)
+        || (vorher - erwartung).abs() > 1e-8
+        || (band.diffuse_s - 0.161 * volumen / band.area).abs() > 1e-8
+    {
+        return Err("Trittschall oder diffuse Nachhallzeit im Bezugsraum prüfen.".into());
+    }
+    d.studie.project.cases[0].sound.flooring_db = 12.;
+    let Output::Sound(mit) = berechne(&d, 4)? else {
+        return Err("Schallvergleich mit Belag fehlt".into());
+    };
+    for (alt, neu) in a.bands.iter().zip(&mit.bands) {
+        let delta = alt.impact.zip(neu.impact).map(|(x, y)| x - y);
+        if alt.hz != neu.hz || !delta.is_some_and(|db| (db - 12.).abs() < 1e-8)
+            || (alt.diffuse_s - neu.diffuse_s).abs() > 1e-8
+        {
+            return Err(format!("Belag · {} Hz · 12 dB prüfen", alt.hz));
+        }
+    }
+    d.studie.project.cases[0].sound.present[2] = false;
+    let Output::Sound(fehlt) = berechne(&d, 4)? else {
+        return Err("Schallvergleich ohne Quelle fehlt".into());
+    };
+    if a.bands.len() != 7 || mit.bands.len() != 7 || fehlt.bands.len() != 7
+        || fehlt.bands.iter().any(|b| b.impact.is_some())
+    {
+        return Err("Trittschall ohne Quelle muss in allen Bändern offen bleiben.".into());
+    }
+    println!(
+        "R04 · 500 Hz · {volumen:.4} m³ · A {:.4} m² · diffus {:.5} s · Trittschall {vorher:.4} → {:.4} dB · ohne Quelle offen",
+        band.area, band.diffuse_s, mit.bands[3].impact.unwrap()
+    );
     Daten::teilungsprobe()?;
     Ok(())
 }
@@ -813,6 +852,9 @@ fn schall(c: &mut bp::model::Case, z: usize, room: &String) -> R<String> {
         source: [0.60, 0.22, 0.50],
         receiver: [0.76, 0.34, 0.45],
         rays: 128,
+        // Reference for the seven-band check below.
+        impact: [64., 68., 71., 68., 65., 61., 58.],
+        flooring_db: 0.,
         ..Default::default()
     };
     let wege = acoustic::contacts(c, z).map_err(|e| e.to_string())?;
