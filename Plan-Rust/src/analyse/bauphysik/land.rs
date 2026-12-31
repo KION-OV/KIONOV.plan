@@ -230,13 +230,15 @@ impl Arbeit {
             d.studie.case().name
         ))
         .on_hover_text(&t.sha256);
-        if let Some(mut next) = self.fach.show(ui, &d.studie, t, run, &key, |i| {
+        let next = self.fach.show(ui, &d.studie, t, run, &key, |i| {
             let q = super::auswertung::aktuell(d, i, 9)?;
             serde_json::from_value::<kh::ResultSet>(q.werte.clone())
                 .ok()?
                 .review
                 .economics
-        }) {
+        });
+        super::fenster::probe::formulare(ui.ctx(), self.fach.navigation());
+        if let Some(mut next) = next {
             let c = &mut d.studie.project.cases[i];
             if c.kh_static.as_ref().map(|q| &q.stock) != Some(&next.stock)
                 && (!next.stock.items.is_empty()

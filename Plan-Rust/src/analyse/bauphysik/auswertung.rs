@@ -112,7 +112,7 @@ pub(super) fn archiv(ui: &mut Ui, d: &Daten, i: usize, v: usize) {
     }
 }
 #[derive(Default)]
-pub(super) struct Liste(Vec<(String, String, Option<f64>)>);
+pub(super) struct Liste(Vec<(String, String, Option<f64>)>, BTreeMap<usize, String>);
 impl Liste {
     fn wert(&mut self, n: impl Into<String>, u: &str, a: impl Into<Option<f64>>) {
         self.0
@@ -233,7 +233,30 @@ fn werte(v: usize, x: &Value, l: Lang) -> Liste {
             if let Ok(result) = serde_json::from_value::<kh::ResultSet>(x.clone()) {
                 for m in kh::metrics() {
                     let label = format!("{} · {}", m.label(l), m.addr());
-                    if result.num(m.id).is_some() || !m.unit.is_empty() {
+                    // Preserve text, flags and explicit cell errors. Never turn
+                    // a failed or blank formula into a numeric comparison.
+                    let text = result.errors.get(m.id).cloned().or_else(|| {
+                        match result.values.get(m.id)? {
+                            kh::Input::Text(s) if !s.trim().is_empty() => Some(match s.as_str() {
+                                "Non soddisfatto" => l.t("nicht erfüllt", "Non soddisfatto").into(),
+                                "Soddisfatto" => l.t("erfüllt", "Soddisfatto").into(),
+                                _ => s.clone(),
+                            }),
+                            kh::Input::Flag(v) => Some(
+                                if *v {
+                                    l.t("Ja", "Sì")
+                                } else {
+                                    l.t("Nein", "No")
+                                }
+                                .into(),
+                            ),
+                            _ => None,
+                        }
+                    });
+                    if let Some(text) = text {
+                        r.1.insert(r.0.len(), text);
+                        r.wert(label, m.unit, None);
+                    } else {
                         r.wert(label, m.unit, result.num(m.id));
                     }
                 }
@@ -613,9 +636,10 @@ fn formatwert(l: Lang, x: Option<f64>) -> String {
 fn paar(a: Liste, b: Liste, l: Lang, vergleichbar: bool) -> Vec<[String; 5]> {
     let mut index = BTreeMap::new();
     let mut records: Vec<((String, String), [Option<f64>; 2])> = Vec::new();
+    let mut texte = BTreeMap::new();
     for (i, list) in [a, b].into_iter().enumerate() {
         let mut nr = BTreeMap::new();
-        for (n, u, w) in list.0 {
+        for (j, (n, u, w)) in list.0.into_iter().enumerate() {
             let count = nr.entry((n.clone(), u.clone())).or_insert(0usize);
             *count += 1;
             let name = if *count > 1 {
@@ -628,16 +652,20 @@ fn paar(a: Liste, b: Liste, l: Lang, vergleichbar: bool) -> Vec<[String; 5]> {
                 records.len() - 1
             });
             records[id].1[i] = w;
+            if let Some(text) = list.1.get(&j) {
+                texte.insert((id, i), text.clone());
+            }
         }
     }
     records
         .into_iter()
-        .map(|((n, u), [a, b])| {
+        .enumerate()
+        .map(|(id, ((n, u), [a, b]))| {
             [
                 n,
                 u,
-                formatwert(l, a),
-                formatwert(l, b),
+                texte.remove(&(id, 0)).unwrap_or_else(|| formatwert(l, a)),
+                texte.remove(&(id, 1)).unwrap_or_else(|| formatwert(l, b)),
                 formatwert(l, a.zip(b).filter(|_| vergleichbar).map(|(x, y)| x - y)),
             ]
         })
@@ -731,11 +759,12 @@ fn grid(ui: &mut Ui, rows: &[[String; 5]], cols: usize) {
 fn tabelle(ui: &mut Ui, r: &Liste, l: Lang) {
     let rows =
         r.0.iter()
-            .map(|(n, u, v)| {
+            .enumerate()
+            .map(|(j, (n, u, v))| {
                 [
                     n.clone(),
                     u.clone(),
-                    formatwert(l, *v),
+                    r.1.get(&j).cloned().unwrap_or_else(|| formatwert(l, *v)),
                     String::new(),
                     String::new(),
                 ]
@@ -845,6 +874,7 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
     let ziel = dir.join(format!("Bauphysik-{id}"));
     match art {
         0 => ergebnis::bericht(&neu, &ziel)?,
+        8 => ergebnis::bericht_mit_tabellen(&neu, &ziel, true)?,
         6 | 7 => super::gutachten::export(&neu, &ziel, art == 7)?,
         1 | 3 | 4 => {
             let (path, sha) = neu
@@ -966,10 +996,13 @@ pub(super) fn mit_abgleich(d: &Daten, dir: &Path, art: usize, datei: Option<&Pat
     }
     Ok(format!("Ausgabe in {}", ziel.display()))
 }
-pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
+pub(super) fn tabellen(d: &Daten, ziel: &Path, voll: bool) -> R<()> {
     let s = &d.studie;
     let mut sections = Vec::new();
-    let mut csv=String::from("\u{feff}Verfahren;Projekt;Raum;A · Quelle und Stand;B · Quelle und Stand;Größe;Einheit;A;B;A − B\r\n");
+    let mut csv=String::from(s.lang.t(
+        "\u{feff}Verfahren;Projekt;Raum;A · Quelle und Stand;B · Quelle und Stand;Größe;Einheit;A;B;A − B\r\n",
+        "\u{feff}Metodo;Progetto;Locale;A · Fonte ed edizione;B · Fonte ed edizione;Grandezza;Unità;A;B;A − B\r\n"
+    ));
     fn quote(x: &str) -> String {
         let guard = if x.trim_start().starts_with(['=', '+', '-', '@'])
             && x.replace(',', ".").parse::<f64>().is_err()
@@ -1036,7 +1069,10 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
         let schreiben = || -> std::io::Result<()> {
             use std::io::Write;
             let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
-            writeln!(out,"\u{feff}Variante;Quelle;Ausgabe;Eingabekennung;Raum-ID;Raum;Stundenende UTC;Luft [°C];Operativ [°C];Oberfläche [°C];rF [%];CO₂ [ppm];Kondensat [g];Heizen [kWh];Kühlen [kWh];Solar [kWh]")?;
+            writeln!(out,"{}",l.t(
+                "\u{feff}Variante;Quelle;Ausgabe;Eingabekennung;Raum-ID;Raum;Stundenende UTC;Luft [°C];Operativ [°C];Oberfläche [°C];rF [%];CO₂ [ppm];Kondensat [g];Heizen [kWh];Kühlen [kWh];Solar [kWh]",
+                "\u{feff}Variante;Fonte;Edizione;Identificatore dati;ID locale;Locale;Fine ora UTC;Aria [°C];Operante [°C];Superficie [°C];UR [%];CO₂ [ppm];Condensa [g];Riscaldamento [kWh];Raffrescamento [kWh];Solare [kWh]"
+            ))?;
             let c = &s.project.cases[i];
             if c.model.zones.len() != e.zones.len() {
                 return Err(std::io::Error::other("Raumbezug fehlt"));
@@ -1086,6 +1122,13 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
         };
         schreiben().map_err(|e| e.to_string())?;
     }
+    let titel = format!(
+        "{} · {} · {} · {}",
+        s.project.name,
+        s.project.sheet,
+        s.lang.t("Raumbezogene Verfahren", "Metodi per locale"),
+        s.case().model.zones[s.zone].name
+    );
     for (v, name) in NAMEN.iter().enumerate() {
         let a = kontext(d, v, 0);
         let b = kontext(d, v, 1);
@@ -1109,15 +1152,46 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
             csv.push_str(&cells.join(";"));
             csv.push_str("\r\n");
         }
+        // Long grids are printed in bounded volumes to limit peak memory.
+        // Every volume carries both input stamps and the source of each case.
+        let inhalt = if voll { 600 } else { 200 };
+        if voll && rows.len() > inhalt {
+            for (j, part) in rows[inhalt..].chunks(inhalt).enumerate() {
+                let from = (j + 1) * inhalt;
+                let context = format!(
+                    "{a}   /   {b} · {} · {}–{} / {} · Fachwerte.csv",
+                    l.t("Entwurf", "Bozza"),
+                    from + 1,
+                    from + part.len(),
+                    rows.len()
+                );
+                let bytes = bp::pdf::comparison_tables(
+                    l,
+                    titel.clone(),
+                    &[(name.to_string(), context, part.to_vec())],
+                )
+                .map_err(|e| e.to_string())?;
+                std::fs::write(
+                    ziel.join(format!("Fachvergleich-{:02}-{:04}.pdf", v + 1, j + 2)),
+                    bytes,
+                )
+                .map_err(|e| e.to_string())?;
+            }
+        }
         sections.push((
             name.to_string(),
             format!(
-                "{a}   /   {b} · {} · {} / {} · Fachwerte.csv",
+                "{a}   /   {b} · {} · {} / {} · Fachwerte.csv{}",
                 s.lang.t("Entwurf", "Bozza"),
-                rows.len().min(50),
-                rows.len()
+                rows.len().min(inhalt),
+                rows.len(),
+                if voll && rows.len() > inhalt {
+                    format!(" · Fachvergleich-{:02}-0002.pdf …", v + 1)
+                } else {
+                    String::new()
+                }
             ),
-            rows.into_iter().take(50).collect(),
+            rows.into_iter().take(inhalt).collect(),
         ));
     }
     let write = |name: &str, bytes: &[u8]| {
@@ -1125,18 +1199,8 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path) -> R<()> {
     };
     write("Fachwerte.csv", csv.as_bytes())?;
     if !sections.is_empty() {
-        let bytes = bp::pdf::comparison_tables(
-            s.lang,
-            format!(
-                "{} · {} · {} · {}",
-                s.project.name,
-                s.project.sheet,
-                s.lang.t("Raumbezogene Verfahren", "Metodi per locale"),
-                s.case().model.zones[s.zone].name
-            ),
-            &sections,
-        )
-        .map_err(|e| e.to_string())?;
+        let bytes =
+            bp::pdf::comparison_tables(s.lang, titel, &sections).map_err(|e| e.to_string())?;
         write("Fachvergleich.pdf", &bytes)?;
     }
     Ok(())

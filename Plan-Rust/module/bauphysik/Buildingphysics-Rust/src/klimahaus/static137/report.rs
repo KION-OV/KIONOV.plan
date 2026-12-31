@@ -14,7 +14,7 @@ pub struct Metric {
 impl Metric {
     /// Keep a single result and Excel comparison per cell. The annual view
     /// also shows the heating class next to the overall rating.
-    pub(crate) fn for_page(group: usize) -> impl Iterator<Item = &'static Self> {
+    pub fn for_page(group: usize) -> impl Iterator<Item = &'static Self> {
         let winter = metrics()
             .iter()
             .find(|m| group == 0 && m.id == "winter_class");

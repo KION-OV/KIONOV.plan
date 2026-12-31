@@ -9,6 +9,9 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub(super) fn bericht(d: &Daten, ziel: &Path) -> Result<(), String> {
+    bericht_mit_tabellen(d, ziel, false)
+}
+pub(super) fn bericht_mit_tabellen(d: &Daten, ziel: &Path, voll: bool) -> Result<(), String> {
     let s = &d.studie;
     d.pruefen(s.selected)?;
     if s.records.iter().any(|r| {
@@ -48,11 +51,23 @@ pub(super) fn bericht(d: &Daten, ziel: &Path) -> Result<(), String> {
         serde_json::to_vec_pretty(&roh).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    super::auswertung::tabellen(d, &tmp)?;
+    super::auswertung::tabellen(d, &tmp, voll)?;
     if d.zusatz.iter().any(|q| q.v == 9)
         && d.pruefung.vorlage != super::fenster::vorlagenschluessel(d.vorlage.as_deref()).ok()
     {
         return Err("Vorlage während der Ausgabe geändert. Bericht erneut erstellen.".into());
+    }
+    let benutzt_solver = s.records.iter().any(|r| {
+        matches!(&r.result, Output::Hygro(_))
+            && s.active(Method::Hygro, r.case, r.zone)
+                .is_some_and(|a| a.id == r.id)
+    }) || (0..2).any(|i| {
+        [7, 13]
+            .iter()
+            .any(|&v| super::auswertung::aktuell(d, i, v).is_some())
+    });
+    if benutzt_solver && !d.pruefung.passend(&super::dateien::solver()?) {
+        return Err("Solver während der Ausgabe geändert. Bericht erneut erstellen.".into());
     }
     std::fs::rename(tmp, ziel).map_err(|e| e.to_string())
 }

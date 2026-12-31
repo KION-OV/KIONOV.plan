@@ -367,9 +367,85 @@ fn kurve(ui: &mut Ui, k: &mut Option<usize>, titel: &str) -> bool {
         });
     *k != alt
 }
+pub(super) fn referenzwand(c: &mut Case, e: &bp::library::Entry) -> Result<(), String> {
+    if c.section.is_some() || c.assigned_walls() {
+        return Err("Gebundene Wände in der PLAN-Bauteilbibliothek ändern.".into());
+    }
+    e.check()?;
+    c.fabric.layers = e.stack();
+    c.fabric.strip = None;
+    c.fabric.extra_strips.clear();
+    c.catalogue = Some(e.clone());
+    Ok(())
+}
+fn bibliothek(ui: &mut Ui, c: &mut Case, l: Lang, fehler: &mut String) {
+    use bp::library::{Entry, Library};
+    let id = ui.id().with("freie-wand");
+    if c.section.is_none() && !c.assigned_walls() {
+        ui.label("Eintrag als freien Referenzaufbau übernehmen. Der Entwurf ersetzt nur dessen Schichten, Parallelpfade und zugehörige Materialdaten.");
+        if ui.button("Wandbibliothek öffnen …").clicked() {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("KIONOV.library", &["json"])
+                .pick_file()
+            {
+                ui.data_mut(|d| d.remove::<Vec<Entry>>(id));
+                match Library::load(&path) {
+                    Ok(list) => {
+                        ui.data_mut(|d| d.insert_temp(id, list));
+                        fehler.clear();
+                    }
+                    Err(e) => *fehler = e,
+                }
+            }
+        }
+        if let Some(list) = ui.data(|d| d.get_temp::<Vec<Entry>>(id)) {
+            for e in list {
+                ui.push_id(&e.wall.id, |ui| {
+                    ui.collapsing(
+                        format!("{} · {} · {}", e.wall.id, e.wall.name, e.wall.revision),
+                        |ui| {
+                            ui.label(&e.wall.source);
+                            for (layer, mm) in e.materials.iter().zip(e.wall.mm) {
+                                ui.label(format!(
+                                    "{} · {} mm · λ {} W/(mK) · {}",
+                                    layer.name,
+                                    l.num(mm as f64, 1),
+                                    l.num(layer.lambda, 4),
+                                    layer.source
+                                ));
+                            }
+                            if let Some(source) = &e.wall.r_source {
+                                ui.label(format!("Schalldämmung · {source}"));
+                            }
+                            if ui.button("Schichten im Entwurf ersetzen").clicked() {
+                                *fehler = referenzwand(c, &e).err().unwrap_or_default();
+                            }
+                        },
+                    );
+                });
+            }
+        }
+        if let Some(e) = c.active_wall() {
+            ui.label(format!(
+                "Aktiv · {} · {} · {}",
+                e.wall.name, e.wall.revision, e.wall.source
+            ));
+        } else if c.catalogue.is_some() {
+            ui.label("Aufbau geändert · Produktdaten des Katalogs sind inaktiv.");
+        }
+    } else {
+        ui.label("Gebundene Wände in der PLAN-Bauteilbibliothek ändern.");
+    }
+    bauphysik_formulare::save_wall(ui, c, l);
+}
 fn schichten(ui: &mut Ui, c: &mut Case) {
     ui.strong("Referenzaufbau · außen nach innen");
     ui.label("Zugeordnete PLAN-Aufbauten haben bei der Gebäuderechnung Vorrang. Den Referenzaufbau für freie Flächen und Details prüfen.");
+    let annahme = Finish {
+        reflectance: c.optics.wall,
+        alpha: c.sound.absorption,
+        source: String::new(),
+    };
     let f = &mut c.fabric;
     if let Some(key) = &c.section {
         if let Some(s) = c.parts.get(key) {
@@ -406,11 +482,13 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
     );
     let mut loeschen = None;
     let mut verschieben = None;
+    let innen = f.layers.len().saturating_sub(1);
     for (i, l) in f.layers.iter_mut().enumerate() {
         ui.push_id(i, |ui| {
             ui.collapsing(format!("{} · {} · {:.1} mm", i + 1, l.name, l.mm), |ui| {
                 ui.text_edit_singleline(&mut l.name);
                 if kurve(ui, &mut l.material, "Materialkurve") {
+                    l.origin = None;
                     if let Some(v) = l.material.and_then(|k| hygro::CURVES.get(k)) {
                         l.mm = l.mm.max(0.1);
                         l.name = v["name"].as_str().unwrap_or("Material").into();
@@ -427,6 +505,7 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
                         }
                     }
                 }
+                let alt = (l.conductivity, l.density, l.capacity, l.mu);
                 werte(
                     ui,
                     &mut [
@@ -437,6 +516,10 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
                         ("μ [–]", &mut l.mu),
                     ],
                 );
+                if alt != (l.conductivity, l.density, l.capacity, l.mu) {
+                    l.material = None;
+                    l.origin = None;
+                }
                 let mut quelle = l.origin.clone().unwrap_or_default();
                 ui.label("Quelle der Schicht");
                 if ui.text_edit_singleline(&mut quelle).changed() {
@@ -444,6 +527,37 @@ fn schichten(ui: &mut Ui, c: &mut Case) {
                 }
                 if hygro::curve_for(l).is_none() {
                     ui.label("Passende Feuchtekurve offen");
+                }
+                let mut aktiv = l.finish.is_some();
+                if ui.checkbox(&mut aktiv, "Oberfläche für Licht und Schall").changed() {
+                    l.finish = aktiv.then(|| annahme.clone());
+                }
+                if let Some(q) = &mut l.finish {
+                    ui.label(if i == innen {
+                        "Innenseite · überschreibt Wandreflexion und Wandabsorption in allen Räumen dieser Variante."
+                    } else {
+                        "Gespeichert. Nur die innerste Schicht wirkt auf das Raumlicht und die Akustik."
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Quelle");
+                        ui.text_edit_singleline(&mut q.source);
+                        if q.source.trim().is_empty() {
+                            ui.colored_label(crate::app::RED, "Quelle der Oberfläche fehlt");
+                        }
+                    });
+                    let anteil = |ui: &mut Ui, name: &str, x: &mut f64| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(name);
+                            ui.add(DragValue::new(x).speed(0.005));
+                            if !(0.0..=1.).contains(x) {
+                                ui.colored_label(crate::app::RED, "Wert von 0 bis 1 erforderlich");
+                            }
+                        });
+                    };
+                    anteil(ui, "Lichtreflexion", &mut q.reflectance);
+                    for (hz, x) in BANDS.into_iter().zip(&mut q.alpha) {
+                        anteil(ui, &format!("Absorption α · {hz} Hz"), x);
+                    }
                 }
                 if ui.button("Entfernen").clicked() {
                     loeschen = Some(i);
@@ -668,7 +782,7 @@ fn nutzung(ui: &mut Ui, u: &mut Usage) {
     }
 }
 
-fn schall(ui: &mut Ui, a: &mut Acoustics, fehler: &mut String) {
+fn schall(ui: &mut Ui, a: &mut Acoustics, fehler: &mut String, gebunden: bool) {
     if ui.button("Oktavdaten aus CSV einlesen …").clicked() {
         if let Some(datei) = rfd::FileDialog::new()
             .add_filter("CSV", &["csv"])
@@ -730,6 +844,9 @@ fn schall(ui: &mut Ui, a: &mut Acoustics, fehler: &mut String) {
                 ("Außen [dB]", &mut a.outside),
                 ("Körperschall [dB]", &mut a.structure),
             ] {
+                if name == "α Wand" && gebunden {
+                    continue;
+                }
                 ui.label(name);
                 for v in reihe {
                     ui.add(DragValue::new(v).speed(0.01));
@@ -912,8 +1029,11 @@ pub(super) fn formular(
         ui.label("Variante");
         ui.text_edit_singleline(&mut c.name);
     });
-    if matches!(v, 0 | 1 | 2 | 5 | 6 | 7 | 8 | 13) {
+    if matches!(v, 0..=8 | 12 | 13) {
         ui.collapsing("Schichten und Randbedingungen", |ui| schichten(ui, c));
+        ui.collapsing("Wandbibliothek und Produktdaten", |ui| {
+            bibliothek(ui, c, s.lang, fehler)
+        });
     }
     if matches!(v, 6 | 13) {
         super::gutachten::formular(ui, c, &mut d.stand.gutachten[i], s.lang, fehler);
@@ -937,6 +1057,30 @@ pub(super) fn formular(
     }
     if matches!(v, 2 | 3 | 12) {
         ui.collapsing("Modellverschattung und Umgebung", |ui| umgebung(ui, c));
+    }
+    if matches!(v, 3 | 4 | 12) {
+        if let Some(q) = c.finish() {
+            ui.label(format!(
+                "Innere Oberfläche · {} · {} · Wandwerte im Raumprofil sind inaktiv",
+                c.fabric.layers.last().map_or("", |l| l.name.as_str()),
+                q.source
+            ));
+            if q.source.trim().is_empty() {
+                ui.colored_label(
+                    crate::app::RED,
+                    "Quelle unter Schichten und Randbedingungen ergänzen.",
+                );
+            }
+            if v == 4 {
+                ui.horizontal_wrapped(|ui| {
+                    for (hz, x) in BANDS.into_iter().zip(q.alpha) {
+                        ui.label(format!("{hz} Hz · α {}", s.lang.num(x, 3)));
+                    }
+                });
+            } else {
+                ui.label(format!("Lichtreflexion {}", s.lang.num(q.reflectance, 3)));
+            }
+        }
     }
     if v == 3 {
         ui.collapsing("Kunstlicht und Regelung", |ui| beleuchtung(ui, c, z));
@@ -1018,7 +1162,11 @@ pub(super) fn formular(
             });
         }
         3 | 12 => {
+            let gebunden = c.finish().is_some();
             let a = &mut c.optics;
+            if !gebunden {
+                feld(ui, "Reflexion Wand", &mut a.wall, 0.005);
+            }
             feld(ui, "Tag im Jahr", &mut a.day, 1.);
             werte(
                 ui,
@@ -1027,7 +1175,6 @@ pub(super) fn formular(
                     ("Himmel [lx]", &mut a.sky_lux),
                     ("Sonne [lx]", &mut a.sun_lux),
                     ("Transmission", &mut a.transmittance),
-                    ("Reflexion Wand", &mut a.wall),
                     ("Decke", &mut a.ceiling),
                     ("Boden", &mut a.floor),
                     ("Nutzebene [m]", &mut a.workplane),
@@ -1046,7 +1193,8 @@ pub(super) fn formular(
             ui.collapsing("Verbindungen zu Nachbarräumen und Fassade", |ui| {
                 wege(ui, c, z)
             });
-            schall(ui, &mut c.sound, fehler)
+            let gebunden = c.finish().is_some();
+            schall(ui, &mut c.sound, fehler, gebunden)
         }
         5 | 7 => {
             feuchte(ui, c, v == 7);

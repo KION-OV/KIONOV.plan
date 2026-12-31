@@ -415,7 +415,7 @@ impl Arbeitsplatz {
             .enumerate()
             {
                 let r = ui.selectable_value(&mut self.seite, i, *n);
-                if i == 3 || i == 6 {
+                if matches!(i, 1 | 3 | 6) {
                     probe::knopf(r, n);
                 }
             }
@@ -557,7 +557,7 @@ impl Arbeitsplatz {
                 }
                 let mut aktion=None;
                 ui.menu_button("Ausgabe …",|ui|{
-                    for (art, name) in [(0,"Bericht und Tabellen"),(1,"KlimaHaus-Ausgabe"),(3,"Dossier"),(4,"XLSM abgleichen"),(5,"Fachpläne"),(6,"Glasergutachten DE und IT"),(7,"Dynamisches Gutachten DE und IT"),(2,"Studie sichern")]{
+                    for (art, name) in [(0,"Bericht und Tabellen"),(8,"Bericht mit vollständigem PDF-Vergleich"),(1,"KlimaHaus-Ausgabe"),(3,"Dossier"),(4,"XLSM abgleichen"),(5,"Fachpläne"),(6,"Glasergutachten DE und IT"),(7,"Dynamisches Gutachten DE und IT"),(2,"Studie sichern")]{
                         if (art==6 && self.verfahren!=6) || (art==7 && self.verfahren!=13) || (matches!(art,1|3|4) && self.verfahren!=9) || (art==5 && !matches!(self.verfahren,8|9)){continue}
                         let mut button=ui.button(name);
                         if art==4{button=button.on_hover_text("Separate lokale Vergleichsdatei für die aktive Variante. Die Quelle bleibt unverändert.");}
