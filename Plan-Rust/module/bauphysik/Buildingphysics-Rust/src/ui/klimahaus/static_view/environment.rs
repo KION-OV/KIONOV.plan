@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 #[derive(Default)]
 pub(super) struct Products {
     focus: Option<String>,
+    original: (String, [String; 6]),
     source: String,
     values: [String; 6],
     error: String,
@@ -21,6 +22,10 @@ fn title(x: &Slot, l: Lang) -> String {
     )
 }
 impl Products {
+    pub(super) fn pending(&self) -> bool {
+        self.focus.is_some() && (self.original.0 != self.source || self.original.1 != self.values)
+    }
+
     pub(super) fn select(&mut self, entry: &Slot, s: &Settings, run: &Run) {
         self.select_plan(entry, s, &run.plan);
     }
@@ -42,6 +47,7 @@ impl Products {
                 self.values[i] = n.to_string().replace('.', ",");
             }
         }
+        self.original = (self.source.clone(), self.values.clone());
         self.error.clear();
     }
     fn parse(&self, slot: &Slot, l: Lang) -> anyhow::Result<Declaration> {
@@ -116,11 +122,12 @@ impl Products {
                         ui,
                         "kh-eco-back",
                         "back",
-                        l.t("Alle Produkte", "Tutti i prodotti"),
+                        if self.pending(){l.t("Entwurf verwerfen und zurück","Scarta modifiche e torna indietro")}else{l.t("Alle Produkte", "Tutti i prodotti")},
                     ) {
                         self.focus = None;
                     }
                     heading(ui, &title(entry,l));
+                    text(ui, &entry.key);
                     let hits=plan.products.iter().filter(|v|v.key==entry.key).count();
                     if hits>1{
                         note(ui,&format!("{} {hits}. {}",l.t("Zuordnungen für dieses Produkt","Assegnazioni di questo prodotto"),
@@ -154,7 +161,9 @@ impl Products {
                             .show_ui(ui, |ui| {
                                 for x in copies {
                                     if ui.selectable_label(false, title(x,l)).clicked() {
+                                        let original=std::mem::take(&mut self.original);
                                         self.select_plan(x, &s, plan);
+                                        self.original=original;
                                         self.focus = Some(entry.key.clone());
                                     }
                                 }
@@ -325,7 +334,7 @@ impl Products {
                     (l.t("Aufbau", "Elemento"), 0.21),
                     (l.t("Produkt", "Prodotto"), 0.48),
                     (l.t("Basis", "Base"), 0.12),
-                    ("Status", 0.19),
+                    (l.t("Status", "Stato"), 0.19),
                 ],
                 &rows,
                 None,

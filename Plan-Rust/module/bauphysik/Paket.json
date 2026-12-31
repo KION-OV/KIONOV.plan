@@ -746,8 +746,8 @@
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/economics/calendar.rs": "e0e29ae9addfbc766469d81b373e3fc14cb3c34554664ddc442c995ff2cd5d44",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/economics/comparison.rs": "3a37cedbd02d20fb06a4b2588b210927d62ff6ba8619ab276d6c63f9dc54d2c4",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/economics/details.rs": "065b503c66be537c3560ec64a2944c6ff718a8f6301ee353cdfb7d9c15153ee5",
-    "Buildingphysics-Rust/src/ui/klimahaus/static_view/environment.rs": "a52b0a53e84d9ae00c7649a96907ddbbef7830948d4b5054654741edd4c7514d",
-    "Buildingphysics-Rust/src/ui/klimahaus/static_view/form.rs": "691ec899b0acf6a6b8710925a9b8055c51d9edc1b866fdef0d447ab13cdb510b",
+    "Buildingphysics-Rust/src/ui/klimahaus/static_view/environment.rs": "8018bc654dc065250c2396c1b0c3cd25fd60991cbdfc8accf7bef42b47e9bfbf",
+    "Buildingphysics-Rust/src/ui/klimahaus/static_view/form.rs": "1b441e7b8d2f9279f5d07f3a7f9edcb5f718f712160d77d2a1e079ea51a2ef3d",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/formulas.rs": "f72511ba99480b6ebe25b6cde5766252f96997a7523cde6a278b3a5ed3fb2c28",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/guide.rs": "14c5571466e8a64f0f57d2c5541a07b185209052b5b14bb9c7f13e3d2c9874b9",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/guide/generation.rs": "deb87d1c2707e7362f9f151296a49a8c7292a945b7c76b628dc6396547ef01bb",
@@ -830,6 +830,6 @@
     "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
     "THIRD_PARTY_NOTICES.md": "c3d05349a4b51afa8ef61f2c76a3bf80d0014b08ebd6c6a1459762616337801a"
   },
-  "revision": "b69b59d302db9a159ecff937ff63217984d134b5",
+  "revision": "9137ae7baa7ba97fc3b6c497a7b7ab32008b06d9",
   "source": "https://github.com/KION-OV/KIONOV.buildingphysics"
 }
