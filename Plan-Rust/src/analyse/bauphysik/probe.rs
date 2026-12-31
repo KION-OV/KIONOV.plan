@@ -215,6 +215,9 @@ const FORMULARE: [usize; 37] = [
 ];
 const AGENT: usize = 100;
 fn titel(i: usize) -> String {
+    if zeitraum::aktiv() && i < 3 {
+        return ["70-Operativ", "71-Solar", "72-Kuehlen"][i].into();
+    }
     if i >= AGENT && std::env::args_os().any(|a| a == "--sommer") {
         ["63-Differenz", "64-Sommer", "65-Uebernommen", "66-Zurueck"][i - AGENT].into()
     } else if i >= AGENT {
@@ -278,10 +281,18 @@ fn nummer(c: &Context) -> Option<usize> {
     }
     c.data(|d| d.get_temp::<usize>(id()))
 }
+#[path = "probe/zeitraum.rs"]
+mod zeitraum;
+
 pub(super) fn eingabe(c: &Context, a: &mut Arbeitsplatz, d: &mut Daten) {
     let Some(i) = nummer(c) else { return };
     if std::env::args_os().any(|a| a == "--italiano") {
         d.studie.lang = Lang::It;
+    }
+    if zeitraum::aktiv() {
+        zeitraum::marker(c);
+        zeitraum::vorbereiten(d, a).expect("Synthetischer Julitag");
+        return;
     }
     if i >= 12 {
         vorbereiten(d, false);
@@ -370,6 +381,7 @@ pub(super) fn stand(
 ) {
     if let Some(i) = nummer(c) {
         let ok = match i {
+            0..=2 if zeitraum::aktiv() => seite == 3 && zeitraum::bereit(c, i),
             0 => true,
             14 => {
                 daten.studie.selected == 1
@@ -415,7 +427,8 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     let i = r.index;
     let it = i >= AGENT && std::env::args_os().any(|a| a == "--italiano");
     let sommer = i >= AGENT && std::env::args_os().any(|a| a == "--sommer");
-    if i >= AGENT + 3 + usize::from(sommer)
+    let kurve = zeitraum::aktiv();
+    if (kurve && i >= 3) || i >= AGENT + 3 + usize::from(sommer)
         || (i < AGENT && i >= TITEL.len() + FORMULARE.len())
         || (i == 17 && !std::env::args_os().any(|a| a == "--formulare"))
         || (i == 12 && !std::env::args_os().any(|a| a == "--gutachten"))
@@ -444,6 +457,9 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 _ => &crate::referenzwohnhaus::GEBAEUDE,
             };
             let mut q = crate::referenzgebaeude::bauen(g).expect("Referenzgebäude");
+            if kurve && q.book.zonen.liste.is_empty() {
+                crate::zonen::Auftrag::VorschlagUebernehmen.ausfuehren(&mut q).expect("Zonenvorschlag");
+            }
             if i == 10 {
                 pruefbauteile(&mut q, false).expect("Planbauteile");
             }
@@ -510,7 +526,10 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             r.start = Instant::now();
         }
     } else {
-        if i == 1 && r.frames == 6 {
+        if kurve && i > 0 && r.frames == 6 && !zeitraum::wechsel(c,i) {
+            r.fehler = true;
+        }
+        if !kurve && i == 1 && r.frames == 6 {
             if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(id().with("Breite"))) {
                 crate::fensterprobe::bedienbild::zahl(c, pos, "3.00");
             }
@@ -608,7 +627,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 crate::fensterprobe::bedienbild::zeiger(c, pos, Some(egui::PointerButton::Primary));
             }
         }
-        if i > 0
+        if !kurve && i > 0
             && i != 10
             && i < 15
             && r.frames

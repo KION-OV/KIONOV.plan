@@ -1,4 +1,5 @@
 //! Fachlich beschriftete Ergebnisse für die Oberfläche, A/B, PDF und Tabellen.
+mod zeitraum;
 use super::{
     dateien,
     daten::{Daten, Zusatz},
@@ -61,19 +62,22 @@ pub(super) fn archiv(ui: &mut Ui, d: &Daten, i: usize, v: usize) {
     let teil = aktuell(d, i, v);
     let s = &d.studie;
     let c = &s.project.cases[i];
+    let raum = zeitraum::raum(d, i)
+        .map(|j| c.model.zones[j].name.as_str())
+        .unwrap_or_else(|| sp.t("Zuordnung offen", "Associazione da verificare"));
     let ort = match v {
         3 | 4 | 12 => fachtext!(
             sp,
             "Raum {} · Nordrichtung {}°",
             "Locale {} · Nord {}°",
-            c.model.zones[s.zone].name,
+            raum,
             s.lang.num(s.project.site.north, 1)
         ),
         2 => fachtext!(
             sp,
             "Gebäude und Raum {}",
             "Edificio e locale {}",
-            c.model.zones[s.zone].name
+            raum
         ),
         1 | 5 | 6 | 13 => fachtext!(
             sp,
@@ -525,9 +529,16 @@ fn daten(d: &Daten, i: usize, v: usize) -> Liste {
     let Some(&m) = Method::ALL.get(v) else {
         return aktuell(d, i, v).map_or_else(Liste::default, |q| werte(v, &q.werte, s.lang));
     };
-    let Some(q) = s.active(m, i, s.zone) else {
+    let index = if matches!(m, Method::Light | Method::Sound) {
+        let Some(j) = zeitraum::raum(d, i) else { return r };
+        j
+    } else { s.zone };
+    let Some(q) = s.active(m, i, index) else {
         return r;
     };
+    if let Output::Energy(e) = &q.result {
+        if !zeitraum::zeitbezug(e, &s.project.weather.hours) { return r; }
+    }
     basis(d, q, false)
 }
 fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
@@ -593,8 +604,9 @@ fn basis(d: &Daten, q: &Record, archiv: bool) -> Liste {
                     )
                 }
             }
-            if let Some(hours) = e.zones.get(s.zone).filter(|h| !archiv && !h.is_empty()) {
-                let z = &s.project.cases[q.case].model.zones[s.zone].name;
+            if let Some(serie) = (!archiv).then(|| zeitraum::reihe(d, q.case, e)).flatten() {
+                let hours = serie.werte;
+                let z = &s.case().model.zones[s.zone].name;
                 for (n, x) in [
                     (
                         sp.t("Heizen", "Riscaldamento"),
@@ -783,39 +795,19 @@ fn stunden(ui: &mut Ui, d: &Daten) {
     let sp = d.studie.lang;
     let s = &d.studie;
     let [a, b] = [0, 1].map(|i| {
-        s.active(Method::Energy, i, s.zone)
-            .and_then(|r| match &r.result {
-                Output::Energy(e) => Some(e),
-                _ => None,
-            })
+        s.active(Method::Energy, i, s.zone).and_then(|r| match &r.result {
+            Output::Energy(e) => zeitraum::reihe(d, i, e),
+            _ => None,
+        })
     });
-    let Some(e) = a.or(b) else { return };
-    let n = a.into_iter().chain(b).map(|e| e.hours).max().unwrap_or(0);
-    if n == 0 {
+    let ok = a.is_some() && b.is_some() && zeitraum::vergleichbar(d);
+    let Some(step) = zeitraum::anzeigen(ui, d, [a, b], ok) else {
+        ui.label(sp.t("Für diesen Raum fehlt eine eindeutige, aktuelle Stundenreihe.", "Per questo locale manca una serie oraria aggiornata e univoca."));
         return;
-    }
-    let id = ui.make_persistent_id("energie-zeit");
-    let mut step = ui
-        .data(|d| d.get_temp::<usize>(id))
-        .unwrap_or(1)
-        .clamp(1, n);
-    ui.add(egui::Slider::new(&mut step, 1..=n).text(sp.t("Stunde", "Ora")));
-    ui.data_mut(|d| d.insert_temp(id, step));
-    ui.label(fachtext!(
-        sp,
-        "Stundenende · {} · Raum {}",
-        "Fine ora · {} · Locale {}",
-        s.project
-            .weather
-            .hours
-            .get(step - 1)
-            .map(|w| w.time.to_rfc3339())
-            .unwrap_or_else(|| e.start.to_rfc3339()),
-        s.case().model.zones[s.zone].name
-    ));
+    };
     let [l, r] = [a, b].map(|o| {
         let mut r = Liste::default();
-        if let Some(h) = o.and_then(|e| e.zones.get(s.zone)?.get(step - 1)) {
+        if let Some(h) = o.and_then(|e| e.werte.get(step - 1)) {
             for (n, u, v) in [
                 (sp.t("Luft", "Aereo"), "°C", h.air),
                 (sp.t("Operativ", "Operante"), "°C", h.operative),
@@ -830,24 +822,14 @@ fn stunden(ui: &mut Ui, d: &Daten) {
                 r.wert(
                     n,
                     u,
-                    (n != sp.t("Solar", "Solare") || o.is_some_and(|e| e.solar_available))
+                    (n != sp.t("Solar", "Solare") || o.is_some_and(|e| e.solar))
                         .then_some(v),
                 );
             }
         }
         r
     });
-    let ok = a.zip(b).is_some_and(|(x, y)| x.start == y.start);
-    if let Some((a, b)) = a.zip(b).filter(|_| !ok) {
-        ui.label(fachtext!(
-            sp,
-            "Verschiedene Zeitbezüge · A {} · B {}. Differenz offen.",
-            "Periodi diversi · A {} · B {}. Differenza non disponibile.",
-            a.start,
-            b.start
-        ));
-    }
-    ui.push_id(id, |ui| grid(sp, ui, &paar(l, r, s.lang, ok), 5));
+    ui.push_id("energie-einzelstunde", |ui| grid(sp, ui, &paar(l, r, s.lang, ok), 5));
 }
 fn formatwert(l: Lang, x: Option<f64>) -> String {
     x.map_or_else(
@@ -902,7 +884,8 @@ fn paar(a: Liste, b: Liste, l: Lang, vergleichbar: bool) -> Vec<[String; 5]> {
 pub(super) fn zeilen(d: &Daten, v: usize) -> Vec<[String; 5]> {
     let c = &d.studie.project.cases;
     let ok = match v {
-        2 | 3 | 5 | 7 | 9 | 12 => {
+        2 => zeitraum::vergleichbar(d),
+        3 | 5 | 7 | 9 | 12 => {
             d.studie.project.site.oriented && c[0].model.revision == c[1].model.revision
         }
         6 => {
@@ -1105,10 +1088,9 @@ pub(super) fn vergleich(ui: &mut Ui, d: &Daten, v: usize) {
         return;
     }
     if v == 2 {
-        ui.collapsing(
-            sp.t("Stundenwerte im Raum", "Valori orari del locale"),
-            |ui| stunden(ui, d),
-        );
+        egui::CollapsingHeader::new(sp.t("Stunden und Zeiträume im Raum", "Ore e periodi del locale"))
+            .default_open(true)
+            .show(ui, |ui| stunden(ui, d));
     }
     grid(sp, ui, &r, 5);
     ui.small(sp.t("A − B aus ungerundeten Werten. Unterschiedliche Bezugsstände oder fehlende Angaben bleiben offen.","A − B calcolato prima degli arrotondamenti. Dati mancanti o riferimenti diversi restano in sospeso."));
@@ -1379,6 +1361,9 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path, voll: bool) -> R<()> {
         let Output::Energy(e) = &record.result else {
             continue;
         };
+        if !zeitraum::zeitbezug(e, &s.project.weather.hours) {
+            return Err(sp.t("Stunden und Wetterzeitraum stimmen nicht überein.", "Le ore non corrispondono al periodo meteo.").into());
+        }
         let path = ziel.join(if i == 0 {
             "Raumstunden-A.csv"
         } else {
@@ -1409,7 +1394,7 @@ pub(super) fn tabellen(d: &Daten, ziel: &Path, voll: bool) -> R<()> {
                 .map(|s| quote(s))
                 .join(";");
                 if !hours.is_empty()
-                    && (hours.len() != e.hours || hours.len() > s.project.weather.hours.len())
+                    && (hours.len() != e.hours || hours.len() != s.project.weather.hours.len())
                 {
                     return Err(std::io::Error::other(
                         sp.t("Stundenbezug fehlt", "Manca il riferimento orario"),
