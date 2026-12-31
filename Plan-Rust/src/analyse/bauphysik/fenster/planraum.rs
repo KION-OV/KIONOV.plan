@@ -312,6 +312,14 @@ impl Arbeitsplatz {
     pub(in crate::analyse) fn sperre(&self) -> Option<&'static str> {
         if self.lauf.is_some() {
             Some("Vor dem Wechsel die laufende Berechnung abschließen oder abbrechen.")
+        } else if self.ausgabe.is_some() {
+            Some("Bitte warten, bis die Ausgabe geschrieben und geprüft ist.")
+        } else if self
+            .daten
+            .as_ref()
+            .is_some_and(|d| self.auswahl.land.offen(&d.studie))
+        {
+            Some("Offene KlimaHaus-Eingaben im Fachformular übernehmen oder verwerfen.")
         } else if self
             .daten
             .as_ref()
