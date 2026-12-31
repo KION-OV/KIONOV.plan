@@ -125,8 +125,8 @@ impl Plan {
         if innen && !r.expand(12.).contains(ort) {
             let e = r.clamp(ort);
             let start = ort + (e - ort).normalized() * 12.;
-            p.line_segment([start, e], Stroke::new(4.0, WHITE));
-            p.line_segment([start, e], Stroke::new(1.3, farbe));
+            p.line_segment([start, e], Stroke::new(4.0_f32, WHITE));
+            p.line_segment([start, e], Stroke::new(1.3_f32, farbe));
         }
         let rand = if zeigen.hovered() {
             TEAL
@@ -134,7 +134,7 @@ impl Plan {
             Color32::from_rgb(185, 200, 209)
         };
         p.rect_filled(r, 5, WHITE);
-        p.rect_stroke(r, 5, Stroke::new(1., rand), StrokeKind::Inside);
+        p.rect_stroke(r, 5, Stroke::new(1_f32, rand), StrokeKind::Inside);
         p.rect_filled(
             Rect::from_min_size(r.min + vec2(2., 3.), vec2(3., r.height() - 6.)),
             2,

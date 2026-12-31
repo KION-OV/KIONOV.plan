@@ -1211,9 +1211,6 @@ impl Plan {
             .collect();
         drop(handlagen);
         let blick = bildschirm::Blick { ansicht, abbildung, schilder };
-        if idle && !placing && !raumwahl && self.tool == Tool::Select {
-            self.kollision_rueckweg(ui, &p, o, scale);
-        }
         if idle && !placing && !raumwahl {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
                 if let Some(k) = stair {
@@ -1239,6 +1236,9 @@ impl Plan {
             }
         }
         self.schild_merken(blick);
+        if idle && !placing && !raumwahl && self.tool == Tool::Select {
+            self.kollision_rueckweg(ui, &p, o, scale);
+        }
         if idle && placing {
             self.place_model_line(&p, &resp, r, o, scale, q);
             return;
