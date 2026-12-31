@@ -1282,6 +1282,51 @@ impl Plan {
                 q,
             );
         }
+        if can && self.rahmen.cae.rollen && self.daten_sichtbar(ui.ctx()) {
+            let stand = self.modellrevision();
+            let farbe = Color32::from_rgb(0, 115, 113);
+            let mut marken = Vec::new();
+            let mut oeffnungen = std::collections::HashMap::<u32, Vec<&Item>>::new();
+            for i in self.doc.items.iter().filter(|i| i.kind.is_opening()) {
+                oeffnungen.entry(i.host).or_default().push(i);
+            }
+            for w in self.doc.items.iter().filter(|i| i.kind == Kind::Wall) {
+                let key = crate::tragangaben::wand(&self.book, w.id);
+                if !self.rahmen.cae.tragliste.markiert(&key, stand) {
+                    continue;
+                }
+                // Die Markierung unterbricht an Öffnungen. Der Haken steht
+                // auf dem längsten freien Wandstück, nie im Fenster.
+                let mut luecken: Vec<_> = oeffnungen.remove(&w.id).unwrap_or_default()
+                    .into_iter().filter_map(|i| kern::interval(w, i).ok()).collect();
+                luecken.sort_by(|x,y| x.0.total_cmp(&y.0));
+                let laenge = w.a.dist(w.b);
+                if laenge <= 0. { continue; }
+                let achse = (w.b - w.a) * (1. / laenge);
+                luecken.push((laenge, laenge));
+                let mut von = 0.;
+                let mut laengste = 16.;
+                let mut marke = None;
+                for (bis, weiter) in luecken {
+                    if bis > von {
+                        let a = map(w.a + achse * von);
+                        let b = map(w.a + achse * bis);
+                        p.line_segment([a, b], Stroke::new(3_f32, farbe));
+                        if a.distance(b) > laengste {
+                            marke = Some(a.lerp(b, 0.5));
+                            laengste = a.distance(b);
+                        }
+                    }
+                    von = weiter;
+                }
+                marken.extend(marke);
+            }
+            for m in marken {
+                p.circle_filled(m, 8., farbe);
+                p.line_segment([m + vec2(-4., 0.), m + vec2(-1., 3.)], Stroke::new(2_f32, Color32::WHITE));
+                p.line_segment([m + vec2(-1., 3.), m + vec2(4., -3.)], Stroke::new(2_f32, Color32::WHITE));
+            }
+        }
         if inside {
             let icon = if self.group.drawing() {
                 CursorIcon::Crosshair

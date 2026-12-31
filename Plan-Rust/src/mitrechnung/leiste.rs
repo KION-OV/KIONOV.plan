@@ -295,6 +295,20 @@ impl Plan {
             self.standortlasten_oeffnen();
         }
         if let Some((geschoss, id)) = ziel {
+            if feld == Feld::Fach(Fach::Tragwerk) && self.book.level(id) == geschoss {
+                let key = crate::tragangaben::wand(&self.book, id);
+                if crate::tragangaben::bauteile(&self.doc, &self.book).iter().any(|t| t.key == key) {
+                    if let Err(e) = self.tragangabe_zeigen(&key) {
+                        self.note(e, true);
+                    } else {
+                        self.mitrechnung.offen = None;
+                        self.fit = true;
+                        self.rahmen.cae.rollen = true;
+                        self.rahmen.cae.daten = Some(true);
+                    }
+                    return;
+                }
+            }
             self.meldung_zeigen(geschoss, id);
         }
     }

@@ -304,6 +304,9 @@ impl Plan {
         }
         true
     }
+    pub(crate) fn hat_rueckweg(&self) -> bool {
+        self.rahmen.cae.zurueck.is_some()
+    }
     pub(crate) fn letzte_auswahl(&mut self) {
         if let Some((g, key, mitte, massstab)) = self.rahmen.cae.zurueck.take() {
             let ziel = if let Some(key) = &key {
@@ -331,6 +334,7 @@ impl Plan {
                 (g, None)
             };
             if self.objekt_zeigen(ziel.0, ziel.1, false) {
+                self.workspace.plan_rect = None;
                 self.center = mitte;
                 self.scale = massstab;
                 self.fit = false;
@@ -817,7 +821,8 @@ impl Plan {
                         .and_then(|id| find(&self.doc, id))
                         .filter(|i| i.kind == Kind::Wall)
                         .map(|i| crate::tragangaben::wand(&self.book, i.id));
-                    self.rahmen.cae.tragliste.fokus(wand);
+                    let stand = self.modellrevision();
+                    self.rahmen.cae.tragliste.fokus(wand, &self.book, stand);
                     self.rahmen.cae.tragliste.zeigen(ui, &self.doc, &self.book)
                 })
                 .inner;

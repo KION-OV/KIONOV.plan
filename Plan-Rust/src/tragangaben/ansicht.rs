@@ -68,26 +68,31 @@ impl Eingabe {
         angabe.pruefe().err()
     }
 
-    pub fn felder(&mut self, ui: &mut Ui) {
+    pub fn felder(&mut self, ui: &mut Ui) -> (bool, bool) {
         ui.horizontal_wrapped(|ui| {
             for wahl in Wahl::ALLE {
                 ui.selectable_value(&mut self.wahl, wahl, wahl.titel());
             }
         });
         if self.wahl == Wahl::Ungeklaert {
-            return;
+            return (false, false);
         }
+        let mut esc = false;
+        let mut enter = false;
         let breite = ui.available_width().min(320.);
         for (feld, hinweis) in [
             (&mut self.quelle, "Quelle, z. B. Tragwerksplan"),
             (&mut self.stand, "Stand, z. B. Index B oder Datum"),
         ] {
-            ui.add(
+            let feld = ui.add(
                 TextEdit::singleline(feld)
                     .desired_width(breite)
                     .hint_text(hinweis),
             );
+            esc |= feld.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape));
+            enter |= feld.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         }
+        (enter, esc)
     }
 }
 
@@ -110,7 +115,10 @@ pub(crate) fn eigenschaften(ui: &mut Ui, book: &Book, key: &str) -> Option<Auftr
         Some(a) => ui.label(txt(format!("{} · {}", titel(jetzt), a.herkunft())).color(SUB)),
         None => ui.label(txt("ungeklärt · keine belegte Angabe").color(WARNUNG)),
     };
-    eingabe.felder(ui);
+    let (enter, esc) = eingabe.felder(ui);
+    if esc {
+        eingabe = Eingabe::aus(jetzt);
+    }
     let mut auftrag = None;
     if eingabe != Eingabe::aus(jetzt) {
         let luecke = eingabe.luecke();
@@ -125,7 +133,7 @@ pub(crate) fn eigenschaften(ui: &mut Ui, book: &Book, key: &str) -> Option<Auftr
         ui.horizontal_wrapped(|ui| {
             if ui
                 .add_enabled(luecke.is_none(), Button::new("Tragangabe übernehmen"))
-                .clicked()
+                .clicked() || (enter && luecke.is_none())
             {
                 auftrag = Some(eingabe.auftrag(vec![key.to_owned()]));
             }

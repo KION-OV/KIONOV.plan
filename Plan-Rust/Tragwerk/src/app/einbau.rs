@@ -89,6 +89,46 @@ impl Arbeitsplatz {
     pub fn zeigen(&mut self, id: &str) -> Result<(), String> {
         self.app.bauteil_zeigen(id)
     }
+    /// Kurzbezeichnungen sind reine Anzeige. Sprünge laufen über den stabilen Schlüssel.
+    pub fn planwaende(&mut self, namen: std::collections::BTreeMap<String, String>) {
+        self.app.platz.vorlauf.waende = namen;
+    }
+
+    pub fn planbefund(&mut self) -> Option<(String, String, Vec<String>)> {
+        self.app.platz.vorlauf.sprung.take()
+    }
+
+    pub fn wandbefund(&mut self, id: &str) -> Option<(String, String, Vec<String>)> {
+        let s = &self.app.stand.system;
+        let p = &self.app.plan;
+        let v = &mut self.app.platz.vorlauf;
+        v.aktualisieren(s, p, &s.stand(p));
+        v.befund(id)
+    }
+
+    pub fn material_zeigen(&mut self, id: &str) -> Result<(), String> {
+        self.zeigen(id)?;
+        if !self.app.stand.system.teile.iter().any(|t| t.id == id) {
+            return Err("Für dieses Bauteil fehlt die Zuordnung zum Tragsystem.".into());
+        }
+        self.app.details = true;
+        self.app.platz.vorlauf.material_fokus = Some(id.to_owned());
+        Ok(())
+    }
+
+    pub fn materialangabe(&self, id: &str) -> Option<String> {
+        let t = self.app.stand.system.teile.iter().find(|t| t.id == id)?;
+        let material = t.material.trim();
+        if material.is_empty() {
+            return Some("Material offen".to_owned());
+        }
+        let beleg = t.vorgaben.iter().find_map(|v| match &v.angabe {
+            crate::vorgabe::Angabe::Material(m) if m.trim() == material => v.quelle.as_deref(),
+            _ => None,
+        });
+        Some(format!("{material} · {}", beleg.unwrap_or("Quelle offen")))
+    }
+
     /// Kennung des ausgewählten Bauteils, wenn es im Plan vorkommt.
     pub fn planwahl(&self) -> Option<&str> {
         self.app.planwahl()

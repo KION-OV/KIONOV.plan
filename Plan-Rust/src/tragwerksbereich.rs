@@ -38,6 +38,7 @@ struct Eingang {
     fassung: Option<Fassung>,
     /// STR-17: Übernommene Angaben aus Vorschlägen des KI-Agenten.
     vorgaben: Vec<tragwerk::Vorgabe>,
+    waende: std::collections::BTreeMap<String, String>,
 }
 struct Lauf {
     post: Receiver<R<Eingang>>,
@@ -62,6 +63,7 @@ pub(crate) struct Bereich {
     meldung: Option<(String, bool)>,
     /// Bauteil, das nach dem Einlesen gezeigt wird.
     ziel: Option<String>,
+    material: bool,
     /// STR-13: Prüfwert der Fassung im Projekt, zu der die Fläche gehört.
     fassung: Option<String>,
     /// STR-13: Prüfwert direkt nach einem Abgleich ohne eigene Eingaben.
@@ -143,6 +145,7 @@ impl Bereich {
                 // STR-17
                 if let Some(p) = &mut self.platz {
                     p.vorgaben(e.vorgaben);
+                    p.planwaende(e.waende);
                 }
             }
             Err(e) => self.meldung = Some((e, true)),
@@ -189,6 +192,13 @@ fn lesen(doc: &Doc, book: &Book, revision: u64, nummer: u64, stop: &AtomicBool) 
             digest: bild.digest,
         },
         fassung: book.tragwerksstand.stand.clone(),
+        waende: crate::tragangaben::bauteile(doc, book).into_iter().filter_map(|t| {
+            if let crate::tragangaben::Ziel::Wand(id) = t.ziel {
+                Some((t.key, format!("W{id}")))
+            } else {
+                None
+            }
+        }).collect(),
         vorgaben: crate::agent::tragwerk::vorgaben(doc, book),
     })
 }
@@ -201,6 +211,8 @@ impl Plan {
         }
         self.tool(Tool::Select);
         self.ng.agenda = false;
+        self.tragwerk.ziel = None;
+        self.tragwerk.material = false;
         self.tragwerk.open = true;
         true
     }
@@ -223,6 +235,34 @@ impl Plan {
             self.tragwerk.ziel = Some(key);
         }
     }
+    pub(crate) fn tragmaterial_zeigen(&mut self, key: &str) {
+        if self.tragwerk_oeffnen() {
+            self.tragwerk.ziel = Some(key.into());
+            self.tragwerk.material = true;
+        }
+    }
+
+    pub(crate) fn tragmaterial(&self, key: &str) -> Option<String> {
+        let p = self.tragwerk.platz.as_ref()?;
+        if self.tragwerk.veraltet(self.revision.current()) || self.tragwerk_anders() {
+            return Some("Stand geändert · neu einlesen".into());
+        }
+        p.materialangabe(key)
+    }
+
+    pub(crate) fn tragbefund_zeigen(&mut self, (key, grund, keys): (String, String, Vec<String>)) -> R<()> {
+        self.tragangabe_zeigen(&key)?;
+        // Die Gruppe braucht das ganze Geschoss, auch wenn die Fokuswand am
+        // äußersten Rand liegt. Der vorige Ausschnitt ist bereits vorgemerkt.
+        self.fit = true;
+        let stand = self.modellrevision();
+        let cae = &mut self.rahmen.cae;
+        cae.rollen = true;
+        cae.daten = Some(true);
+        cae.tragliste.befund(&self.book, stand, grund, keys);
+        Ok(())
+    }
+
     /// „Im Plan zeigen“ für die Auswahl im Tragwerk.
     fn tragwerk_im_plan(&mut self, key: &str) {
         let haus = self.book.house.as_ref();
@@ -238,8 +278,15 @@ impl Plan {
         });
         if let Some((ix, id)) = ziel {
             self.run_entry_action(Action::Focus(ix, id));
-        } else if let Err(e) = self.tragangabe_zeigen(key) {
-            self.note(e, true);
+        } else {
+            let am_objekt = self.rahmen.cae.rollen
+                && self.sel.is_some_and(|id| crate::tragangaben::wand(&self.book, id) == key);
+            let ort = (self.center, self.scale, self.fit);
+            if let Err(e) = self.tragangabe_zeigen(key) {
+                self.note(e, true);
+            } else if am_objekt {
+                (self.center, self.scale, self.fit) = ort;
+            }
         }
     }
     /// Modell im Hintergrund lesen. Ein laufendes Einlesen wird ersetzt.
@@ -351,22 +398,37 @@ impl Plan {
         self.tragwerk_auftrag_ui(c, veraltet); // STR-18
         let b = &mut self.tragwerk;
         let Some(platz) = &mut b.platz else { return };
-        let fehler =
-            b.ziel
-                .take()
-                .and_then(|key| platz.zeigen(&key).err())
-                .map(|e| match veraltet {
-                    true => "Im eingelesenen Stand fehlt dieses Bauteil. Wähle „Neu einlesen“."
-                        .to_owned(),
-                    false => e,
-                });
+        // Bei einem alten Stand wartet der Materialsprung auf das bewusste
+        // Neueinlesen. Die vorhandenen Fachangaben bleiben dabei erhalten.
+        let fehler = if b.material && (veraltet || anders || b.lauf.is_some()) {
+            None
+        } else {
+            let material = std::mem::take(&mut b.material);
+            b.ziel.take().and_then(|key| {
+                if material {
+                    platz.material_zeigen(&key).err()
+                } else {
+                    platz.zeigen(&key).err().map(|e| match veraltet {
+                        true => "Im eingelesenen Stand fehlt dieses Bauteil. Wähle „Neu einlesen“.".to_owned(),
+                        false => e,
+                    })
+                }
+            })
+        };
         platz.zeichnen(c, b.tasten);
         let sprung = platz.plansprung();
+        let befund = platz.planbefund();
         b.projektstand |= platz.projektsprung(); // STR-13
         if let Some(e) = fehler {
             self.note(e, true);
         }
-        if let Some(key) = sprung {
+        if let Some(befund) = befund {
+            if veraltet || anders {
+                self.note("Modellstand geändert. Vor dem Befundsprung neu einlesen.", true);
+            } else if let Err(e) = self.tragbefund_zeigen(befund) {
+                self.note(e, true);
+            }
+        } else if let Some(key) = sprung {
             self.tragwerk_im_plan(&key);
         }
         self.tragwerk_projektstand(c); // STR-13
@@ -533,6 +595,13 @@ impl Plan {
                         stop = ui.button("Abbrechen").clicked();
                     } else if veraltet {
                         lesen = ui.button("Neu einlesen").clicked();
+                        if self.tragwerk.material {
+                            ui.label("Die Materialeingabe öffnet sich danach an der gewählten Wand.");
+                            if ui.small_button("Sprung abbrechen").clicked() {
+                                self.tragwerk.material = false;
+                                self.tragwerk.ziel = None;
+                            }
+                        }
                         ui.label(txt(
                             "Werte und Nachweise gehören zum bisherigen Stand und gelten nicht mehr.",
                         ));
