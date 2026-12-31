@@ -73,9 +73,7 @@ fn ausgewaehlter_raum_mit_erker_und_einbauten() {
         );
         // Drei Zeichnungen auf derselben Seite. Die Küchenschränke
         // verschieben keine Wände. Der Erker bleibt auch im zweiten Stand.
-        if n == 4
-            && (p == [243., 317.] || p == [246., 977.] || p == [194., 603.] || p == [194., 1249.])
-        {
+        if n == 4 {
             let mut r = s.lines.ring.clone();
             let x = r.iter().map(|p| p[0]).reduce(f64::min).unwrap();
             let y = r.iter().map(|p| p[1]).reduce(f64::min).unwrap();
@@ -110,17 +108,30 @@ fn ausgewaehlter_raum_mit_erker_und_einbauten() {
         );
         assert!(plan.book.skizzen[0].assumed && plan.book.skizzen[0].innen);
         println!(
-            "Seite {n} · {p:?} · {ecken} Wände · {anzahl} bestätigte Türen · {:.2} m²",
+            "Seite {n} · {p:?} · {ecken} Wände · bestätigte Türen · {anzahl} · {:.2} m²",
             raeume[0].flaeche
         );
     }
-    assert_eq!(grenzen.len(), 4);
-    for (i, j) in [(0usize, 2usize), (1, 3)] {
-        for &a in &grenzen[i] {
-            assert!(
-                grenzen[j].iter().any(|&b| dist(a, b) < 4.),
-                "Versatz an {a:?}"
-            );
+    assert_eq!(grenzen.len(), 12);
+    // Fünf Paare in der Reihenfolge der Klicks auf Blatt 4. Beide Richtungen
+    // prüfen, damit jede Ecke im anderen Stand ein Gegenstück haben muss.
+    for (i, j) in [(1usize, 7usize), (2, 8), (3, 9), (5, 10), (6, 11)] {
+        assert_eq!(grenzen[i].len(), grenzen[j].len());
+        let mut versatz = 0_f64;
+        for (von, nach) in [(i, j), (j, i)] {
+            for &a in &grenzen[von] {
+                let d = grenzen[nach]
+                    .iter()
+                    .map(|&b| dist(a, b))
+                    .reduce(f64::min)
+                    .unwrap();
+                assert!(
+                    d < 4.,
+                    "Versatz {d:.3} px an {a:?} zwischen {von} und {nach}"
+                );
+                versatz = versatz.max(d);
+            }
         }
+        println!("Blatt 4 · {i} ↔ {j} · größter Versatz {versatz:.3} px");
     }
 }
