@@ -20,11 +20,13 @@ pub(super) struct Wunsch {
     ersetzen: bool,
 }
 impl Wunsch {
-    pub(super) fn rechnen(&self, stop: &std::sync::atomic::AtomicBool) -> R<Sketch> {
-        match self.form {
-            Form::Frei => self
-                .basis
-                .kompakt(&self.liste, self.tuer, self.ersetzen, stop),
+    pub(super) fn rechnen(&self, stop: &std::sync::atomic::AtomicBool) -> R<Vec<Sketch>> {
+        let eine = match self.form {
+            Form::Frei => {
+                return self
+                    .basis
+                    .raumvorschlaege(&self.liste, self.tuer, self.ersetzen, stop)
+            }
             Form::Beide => self
                 .basis
                 .vergleichen(&self.liste, self.tuer, self.ersetzen),
@@ -34,7 +36,8 @@ impl Wunsch {
                 self.tuer,
                 self.ersetzen,
             ),
-        }
+        }?;
+        Ok(vec![eine])
     }
 }
 
@@ -91,7 +94,7 @@ impl Eingabe {
             ui.selectable_value(&mut self.form, Form::Frei, "Frei anordnen");
         });
         if self.form == Form::Frei {
-            ui.small("Vergleicht auch abgewinkelte Raumgruppen. Die Reihenfolge darf sich ändern. Die Außenwände und ihre Öffnungen bleiben an ihrem Platz.");
+            ui.small("Bis zu drei Aufteilungen nach Flächen, Türen, Fensterlage und Raumform. Außenwände und Öffnungen bleiben fixiert. Die Reihenfolge darf sich ändern.");
         }
         let mut mit = self.innentuer.is_some();
         if ui
@@ -143,8 +146,28 @@ struct Zeile {
     soll: f64,
     ist: f64,
     innen: bool,
+    fenster: Vec<(u32, Option<f64>)>,
     verbindung: Verbindung,
 }
+impl Zeile {
+    fn eng(&self) -> Vec<String> {
+        self.fenster
+            .iter()
+            .filter_map(|&(id, t)| {
+                let x = t?;
+                (x < Sketch::NISCHE).then(|| {
+                    format!(
+                        "{} · Vor Fenster {} liegen nur {} m bis zur gegenüberliegenden Wand.",
+                        self.name,
+                        id,
+                        dezimal(x)
+                    )
+                })
+            })
+            .collect()
+    }
+}
+
 pub(super) struct Bilanz {
     raeume: Vec<Zeile>,
     schmal: Vec<(usize, f64)>,
@@ -168,6 +191,7 @@ impl Bilanz {
                 soll: stempel.info.target,
                 ist: r.flaeche,
                 innen: r.innen,
+                fenster: Sketch::fenstertiefen(d, r),
                 verbindung,
             })
             .collect();
@@ -187,6 +211,43 @@ impl Bilanz {
             })
             .collect();
         Self { raeume, schmal }
+    }
+
+    pub(super) fn unterschiede(&self, s: &Sketch) -> (String, Vec<String>) {
+        let zeilen: Vec<_> = self
+            .raeume
+            .iter()
+            .filter(|r| s.labels.iter().any(|(_, name)| name == &r.name))
+            .collect();
+        let info = zeilen
+            .iter()
+            .map(|r| format!("{} {} m²", r.name, dezimal(r.ist)))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let mut hinweise = zeilen.iter().flat_map(|r| r.eng()).collect::<Vec<_>>();
+        let offen = zeilen
+            .iter()
+            .filter(|r| r.fenster.is_empty())
+            .map(|r| r.name.as_str())
+            .collect::<Vec<_>>();
+        if !offen.is_empty() {
+            hinweise.push(format!(
+                "Ohne Fenster an der Raumgrenze · {}",
+                offen.join(", ")
+            ));
+        }
+        for r in zeilen
+            .into_iter()
+            .filter(|r| r.soll > 0. && (r.ist - r.soll).abs() >= 0.005)
+        {
+            hinweise.push(format!(
+                "{} · Ziel {} m², Abweichung {} m²",
+                r.name,
+                dezimal(r.soll),
+                dezimal(r.ist - r.soll)
+            ));
+        }
+        (info, hinweise)
     }
 
     pub(super) fn kopf(&self, ui: &mut Ui, geschoss: &str) {
@@ -256,6 +317,18 @@ impl Bilanz {
                     );
                 }
             });
+        for text in self.raeume.iter().flat_map(Zeile::eng) {
+            ui.colored_label(RED,text).on_hover_text("Freie Tiefe senkrecht zur Fenstermitte. Unter 60 cm weist PLAN auf eine enge Stelle hin. Das ist eine Entwurfshilfe.");
+        }
+        let fensterlos = self
+            .raeume
+            .iter()
+            .filter(|r| r.fenster.is_empty())
+            .map(|r| r.name.as_str())
+            .collect::<Vec<_>>();
+        if !fensterlos.is_empty() {
+            ui.small(format!("Ohne Fenster an der Raumgrenze · {}",fensterlos.join(", "))).on_hover_text("Direkte Zuordnung im Grundriss. Außenbezug, Tageslicht und Lüftung gesondert beurteilen.");
+        }
         if self.raeume.len() > 1 {
             for (art, hinweis) in [
                 (Verbindung::KeineTuer, "Keine Tür an der Raumgrenze"),

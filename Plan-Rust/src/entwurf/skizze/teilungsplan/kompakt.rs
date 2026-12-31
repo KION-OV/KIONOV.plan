@@ -36,6 +36,71 @@ fn prio(name: &str) -> f64 {
     }
 }
 
+/// Die Wunschflächen werden zuerst als solche geprüft. Unter ähnlich guten
+/// Aufteilungen zählen Erschließung, vorhandene Fenster und Proportionen.
+/// Diese Reihung ist eine Entwurfshilfe und keine Belichtungsberechnung.
+struct Variante {
+    skizze: Sketch,
+    flaechenfehler: f64,
+    ordnung: f64,
+    trifft: bool,
+    ziel: Vec<f64>,
+}
+impl Variante {
+    fn besser(&self, alt: &Self) -> bool {
+        if self.trifft != alt.trifft {
+            return self.trifft;
+        }
+        if self.trifft {
+            self.ordnung < alt.ordnung
+        } else {
+            self.flaechenfehler < alt.flaechenfehler - 1e-10
+        }
+    }
+
+    fn verschieden(&self, alt: &Self, v: &Vorlage) -> bool {
+        // Spiegelungen und eine andere Nutzungsverteilung sind echte
+        // Alternativen. Geringe Rundungsunterschiede sind es nicht.
+        self.skizze
+            .labels
+            .iter()
+            .zip(&alt.skizze.labels)
+            .any(|(a, b)| a.1 != b.1 || v.world(a.0).dist(v.world(b.0)) > 0.15)
+    }
+}
+
+fn formwert(r: &crate::raeume::Raum, name: &str, d: &Doc) -> f64 {
+    let name = name.split_whitespace().next().unwrap_or("").to_lowercase();
+    let fenster = Sketch::fenstertiefen(d, r);
+    let nischen = fenster
+        .iter()
+        .filter(|(_, t)| t.is_some_and(|x| x < Sketch::NISCHE))
+        .count();
+    let licht = if !fenster.is_empty() {
+        0.
+    } else {
+        match name.as_str() {
+            "wohnen" | "wohnzimmer" => 0.075,
+            "schlafen" | "kind" | "büro" | "arbeiten" | "atelier" | "gäste" => 0.045,
+            "küche" | "essen" => 0.025,
+            _ => 0.,
+        }
+    };
+    let umfang = r
+        .punkte
+        .iter()
+        .zip(r.punkte.iter().cycle().skip(1))
+        .map(|(&a, &b)| a.dist(b))
+        .sum::<f64>();
+    let form = (umfang.powi(2) / (16. * r.flaeche) - 1.).clamp(0., 6.);
+    let gewicht = if matches!(name.as_str(), "flur" | "diele" | "gang") {
+        0.001
+    } else {
+        0.018
+    };
+    licht + gewicht * form + 0.13 * nischen as f64
+}
+
 struct Suche<'a> {
     basis: &'a Sketch,
     v: &'a Vorlage,
@@ -87,7 +152,7 @@ impl Suche<'_> {
         Ok((waende, x))
     }
 
-    fn bewerten(&self, m: &Muster, ziel: &[f64]) -> R<(f64, Sketch, Vec<f64>)> {
+    fn bewerten(&self, m: &Muster, ziel: &[f64]) -> R<Variante> {
         let (waende, grenze) = self.schnitte(m, ziel)?;
         let mut s = self.basis.clone();
         let k = m.k;
@@ -110,8 +175,10 @@ impl Suche<'_> {
         let n = raeume.len();
         let mut ist = vec![0.; n];
         let mut durchgang = vec![];
+        let mut nutzung = 0.;
         let mut punkte = vec![[0., 0.]; n];
         for (r, &nr) in raeume.iter().zip(&m.folge) {
+            nutzung += formwert(r, &self.wuensche[nr].0, &d);
             punkte[nr] = ort(r);
             ist[nr] = r.flaeche;
             durchgang.push(prio(&self.wuensche[nr].0));
@@ -125,6 +192,7 @@ impl Suche<'_> {
         let summe = ist.iter().sum::<f64>();
         let soll = anteile(&s.soll, summe);
         let mut fehler = 0.;
+        let mut trifft = true;
         let mut naechste = Vec::new();
         for (i, &wert) in ist.iter().enumerate() {
             let wunsch = if s.soll[i] > 0. {
@@ -132,6 +200,9 @@ impl Suche<'_> {
             } else {
                 soll[i] * summe
             };
+            if s.soll[i] > 0. && (wert - wunsch).abs() > 0.005 {
+                trifft = false;
+            }
             fehler +=
                 ((wert - wunsch) / wunsch.max(1.)).powi(2) * if s.soll[i] > 0. { 1. } else { 0.25 };
             naechste.push((ziel[i] + soll[i] - wert / summe).max(0.001));
@@ -141,9 +212,15 @@ impl Suche<'_> {
             *z /= sum;
         }
         if let Some(b) = self.tuer {
-            fehler += tueren::verbinden(&mut s, self.v, &d, &raeume, &durchgang, b)?;
+            nutzung += tueren::verbinden(&mut s, self.v, &d, &raeume, &durchgang, b)?;
         }
-        Ok((fehler, s, naechste))
+        Ok(Variante {
+            skizze: s,
+            flaechenfehler: fehler,
+            ordnung: fehler + nutzung,
+            trifft,
+            ziel: naechste,
+        })
     }
 }
 impl Sketch {
@@ -154,6 +231,19 @@ impl Sketch {
         ersetzen: bool,
         stop: &AtomicBool,
     ) -> R<Self> {
+        self.raumvorschlaege(wuensche, tuer, ersetzen, stop)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| "Keine Raumaufteilung gefunden.".to_owned())
+    }
+
+    pub(in crate::entwurf) fn raumvorschlaege(
+        &self,
+        wuensche: &[(String, Option<f64>)],
+        tuer: Option<f64>,
+        ersetzen: bool,
+        stop: &AtomicBool,
+    ) -> R<Vec<Self>> {
         if stop.load(Ordering::Acquire) {
             return Err("Raumaufteilung abgebrochen.".into());
         }
@@ -185,7 +275,6 @@ impl Sketch {
                 }
             }
         }
-        let mut beste: Option<(f64, Self)> = None;
         let mut vorn = vec![];
         for folge in folgen {
             for k in 0..2 {
@@ -198,34 +287,49 @@ impl Sketch {
                         grenze,
                         folge: folge.clone(),
                     };
-                    if let Ok((fehler, vorschlag, neu)) = suche.bewerten(&m, &ziel) {
-                        if beste.as_ref().is_none_or(|(q, _)| fehler < *q) {
-                            beste = Some((fehler, vorschlag));
-                        }
-                        vorn.push((fehler, m, neu));
+                    if let Ok(vorschlag) = suche.bewerten(&m, &ziel) {
+                        vorn.push((m, vorschlag));
                     }
                 }
             }
         }
-        vorn.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (mut alt, m, mut z) in vorn.into_iter().take(6) {
-            for _ in 0..5 {
+        // Fläche und Wege können sich bei einem T-Anschluss sprunghaft
+        // ändern. Pro Schnittmuster nur den besten berechneten Stand behalten.
+        vorn.sort_by(|a, b| a.1.ordnung.total_cmp(&b.1.ordnung));
+        for (m, best) in vorn.iter_mut().take(12) {
+            for _ in 0..6 {
                 if stop.load(Ordering::Acquire) {
                     return Err("Raumaufteilung abgebrochen.".into());
                 }
-                let Ok((fehler, vorschlag, neu)) = suche.bewerten(&m, &z) else {
+                if best.flaechenfehler < 1e-10 {
+                    break;
+                }
+                let Ok(neu) = suche.bewerten(m, &best.ziel) else {
                     break;
                 };
-                if fehler >= alt - 1e-10 {
+                if !neu.besser(best) {
                     break;
                 }
-                if beste.as_ref().is_none_or(|(q, _)| fehler < *q) {
-                    beste = Some((fehler, vorschlag));
-                }
-                z = neu;
-                alt = fehler;
+                *best = neu;
             }
         }
-        beste.map(|(_,v)|v).ok_or_else(||"Keine zusammenhängende Aufteilung gefunden. Türbreite, Raumzahl und fixierte Öffnungen prüfen.".to_owned())
+        vorn.sort_by(|a, b| {
+            b.1.trifft
+                .cmp(&a.1.trifft)
+                .then(a.1.ordnung.total_cmp(&b.1.ordnung))
+        });
+        let mut auswahl = Vec::<Variante>::new();
+        for (_, vorschlag) in vorn {
+            if auswahl.len() >= 3 {
+                break;
+            }
+            if auswahl.iter().all(|alt| vorschlag.verschieden(alt, &v)) {
+                auswahl.push(vorschlag);
+            }
+        }
+        if auswahl.is_empty() {
+            return Err("Keine zusammenhängende Aufteilung gefunden. Türbreite, Raumzahl und fixierte Öffnungen prüfen.".into());
+        }
+        Ok(auswahl.into_iter().map(|q| q.skizze).collect())
     }
 }

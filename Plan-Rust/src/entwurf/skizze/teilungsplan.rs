@@ -1,6 +1,7 @@
 //! ENT-03 · Innenwände nur innerhalb der fixierten Skizze vorschlagen.
 //! Sollflächen bleiben im Raumbuch stehen, auch wenn sie hier unerreichbar sind.
 use super::*;
+mod fenster;
 mod kompakt;
 
 /// Verbleibende Fläche gleichmäßig verteilen. Die tatsächliche Wandfläche

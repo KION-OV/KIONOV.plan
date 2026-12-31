@@ -1,13 +1,17 @@
 //! Türorte an echten Wandabschnitten zwischen zwei Räumen ermitteln.
 //! Am T-Anschluss bleibt die Tür einschließlich seitlicher Luft frei.
 use super::*;
+mod freiraum;
 use crate::entwurf::{skizze::zugang, varianten::near_edge};
+use freiraum::Feld;
 
 struct Abschnitt {
     wand: usize,
     mitte: f64,
     pixel: f64,
     laenge: f64,
+    seitlich: f64,
+    feld: Feld,
     raeume: [usize; 2],
 }
 
@@ -29,7 +33,13 @@ pub(super) fn verbinden(
             .collect::<Vec<_>>()
     };
     let mut eingang = Vec::new();
+    let mut belegt = Vec::<Feld>::new();
     for t in d.items.iter().filter(|w| w.kind == Kind::Door) {
+        let feld = Feld::bestand(t);
+        if !feld.frei(d, t.host) {
+            return Err("Eine Wand liegt vor der vorhandenen Tür.".into());
+        }
+        belegt.push(feld);
         let seiten = room((t.a + t.b) * 0.5);
         if let [nr] = seiten.as_slice() {
             eingang.push(*nr);
@@ -55,33 +65,44 @@ pub(super) fn verbinden(
             if platz < breite + s.widths[1] + 0.12 {
                 continue;
             }
-            let mitte = 0.5 * (grenzen[1] + grenzen[0]);
-            let p = a + (b - a) * mitte;
-            let x = (b - a) * (breite * 0.5 / laenge);
+            // Zunächst den Mittelpunkt, dann seitliche Lagen bis zur
+            // letzten freien Position testen. Die übrigen Wände können
+            // vor einer Laibung näher als eine Flügelbreite liegen.
+            let halb = (b - a) * (breite * 0.5 / laenge);
             let host = n + j;
-            let randfrei = [p - x, p + x].iter().all(|&q| {
-                s.lines
-                    .edges()
-                    .enumerate()
-                    .filter(|(i, _)| *i != host)
-                    .all(|(i, e)| {
-                        let [a, b] = e.map(|p| v.world(p));
-                        quelle::distance(q, a, b)
-                            >= s.widths[usize::from(i >= n)] * 0.5 + 0.06 - 1e-7
-                    })
-            });
-            if !randfrei {
-                continue;
+            let mitte = (grenzen[1] + grenzen[0]) * 0.5;
+            let platz_frei = (platz - breite - s.widths[1] - 0.12) * 0.5;
+            let schritte = (platz_frei / 0.12).ceil().clamp(1., 16.) as i32;
+            for nr in 0..=2 * schritte {
+                let faktor = if nr % 2 == 0 { nr / 2 } else { -(nr + 1) / 2 };
+                let seitlich = platz_frei * faktor as f64 / schritte as f64;
+                let stelle = mitte + seitlich / laenge;
+                let p = a + (b - a) * stelle;
+                let randfrei = [p - halb, p + halb].into_iter().all(|q| {
+                    d.items
+                        .iter()
+                        .filter(|o| o.kind == Kind::Wall && o.id != host as u32 + 1)
+                        .all(|o| quelle::distance(q, o.a, o.b) >= o.thick * 0.5 + 0.06 - 1e-7)
+                });
+                let feld = Feld::beide(p, halb);
+                if !randfrei
+                    || !feld.frei(d, host as u32 + 1)
+                    || !belegt.iter().all(|&q| feld.getrennt(q))
+                {
+                    continue;
+                }
+                let seiten = room(p);
+                let &[l, r] = seiten.as_slice() else { continue };
+                optionen.push(Abschnitt {
+                    wand: host,
+                    mitte: stelle,
+                    pixel: breite / s.wandmass(paar)?,
+                    laenge: platz,
+                    seitlich: seitlich.abs(),
+                    feld,
+                    raeume: [l, r],
+                });
             }
-            let seiten = room(p);
-            let &[l, r] = seiten.as_slice() else { continue };
-            optionen.push(Abschnitt {
-                wand: host,
-                mitte,
-                pixel: breite / s.wandmass(paar)?,
-                laenge: platz,
-                raeume: [l, r],
-            });
         }
     }
     // Einen Weg vom Zugang aufbauen. Wohnräume sind als Verteiler günstiger
@@ -104,17 +125,22 @@ pub(super) fn verbinden(
             .iter()
             .filter_map(|z| {
                 let [a, b] = z.raeume;
-                if offen[a] == offen[b] {
+                if offen[a] == offen[b] || !belegt.iter().all(|&f| z.feld.getrennt(f)) {
                     return None;
                 }
                 let (alt, neu) = if offen[a] { (a, b) } else { (b, a) };
-                Some((kosten[alt] + 0.001 / z.laenge, z, neu))
+                Some((
+                    kosten[alt] + 0.001 / z.laenge + 0.00005 * z.seitlich,
+                    z,
+                    neu,
+                ))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .ok_or("Keine freie Tür zwischen den Räumen.")?;
         s.lines
             .cuts
             .push((zugang.wand, zugang.mitte, zugang.pixel, false));
+        belegt.push(zugang.feld);
         offen[neuer] = true;
         wert += kostenpunkt;
     }

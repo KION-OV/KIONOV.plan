@@ -5,7 +5,7 @@ use crate::{entwurf::kontrollmass::Wahl, modellkern};
 use std::path::PathBuf;
 
 impl Plan {
-    pub(crate) const SKIZZENBILDER: [&'static str; 18] = [
+    pub(crate) const SKIZZENBILDER: [&'static str; 20] = [
         "Studio-Ausschnitt",
         "Studio-Kontrollmass",
         "Studio-Vorschau",
@@ -24,6 +24,8 @@ impl Plan {
         "Schraege-Fassade",
         "Wohnen-Einrichtung",
         "Wohnen-Flachdach",
+        "Wohnen-Aufteilungen",
+        "Wien-Wandachsen",
     ];
 
     pub(crate) fn skizzenprobe(&mut self, n: usize) -> R<()> {
@@ -35,7 +37,7 @@ impl Plan {
         if n == 0 {
             std::fs::create_dir(&ziel).map_err(|e| e.to_string())?;
         }
-        if matches!(n, 11 | 16 | 17) {
+        if matches!(n, 11 | 16 | 17 | 18 | 19) {
             self.replace(Doc::default(), "Handskizze");
             self.run_entry_action(crate::einstieg::Action::Handskizze);
             assert!(self.concept.open && self.concept.mode == Mode::Sketch);
@@ -62,6 +64,11 @@ impl Plan {
             pad.initialized = true;
         }
         let mut studio = std::mem::take(&mut self.concept);
+        if n == 18 || n == 19 {
+            studio.pad = Pad::default();
+            studio.plot = None;
+            studio.view.piece = None;
+        }
         let pad = &mut studio.pad;
         match n {
             0 => {
@@ -586,6 +593,94 @@ impl Plan {
                 pad.preview = Some(b);
                 studio.plot = Some(grund);
                 pad.spatial = n == 17;
+            }
+            18 => {
+                let (s, grund) = crate::entwurf::skizze::grundstueck_l();
+                pad.teilung.auftrag = "Küche 11 m², Bad 6 m², Wohnen".into();
+                pad.teilung.innentuer = Some(0.90);
+                let liste = raumliste::lesen(&pad.teilung.auftrag)?;
+                let optionen = s.raumvorschlaege(
+                    &liste,
+                    pad.teilung.innentuer,
+                    false,
+                    &std::sync::atomic::AtomicBool::new(false),
+                )?;
+                assert_eq!(optionen.len(), 3);
+                let auswahl = aufteilungen::Vergleich::neu(
+                    self.revision.epoch(),
+                    &pad.teilung,
+                    optionen,
+                    self,
+                    Some(&grund),
+                )?;
+                let neu = auswahl.erste();
+                assert_eq!(neu.lines.ring, s.lines.ring);
+                assert_eq!(&neu.lines.cuts[..3], s.lines.cuts.as_slice());
+                let b = neu.prepare(self, None, Some(&grund))?;
+                let r = crate::raeume::erkennen(&b.doc);
+                let tiefen = r
+                    .iter()
+                    .flat_map(|r| Sketch::fenstertiefen(&b.doc, r))
+                    .collect::<Vec<_>>();
+                assert_eq!(tiefen.len(), 2);
+                assert!(tiefen
+                    .iter()
+                    .all(|(_, d)| d.is_some_and(|x| x >= Sketch::NISCHE)));
+                println!("Feste Fassade · drei Vorschläge · Fenstertiefen {tiefen:?}");
+                pad.initialized = true;
+                pad.state.0 = neu;
+                pad.varianten = Some(auswahl);
+                pad.reset_tool(Tool::Move);
+                studio.plot = Some(grund);
+                assert!(self.doc.items.is_empty());
+            }
+            19 => {
+                // Wien Museum, Inv. 139640, mittleres Zimmer. Die zuvor
+                // angesehenen Eckpunkte sind nur eine visuelle Gegenprobe.
+                let (foto, gross) = Photo::lesen(
+                    &quelle::read(&eingang.join("Wien-139640.jpg"), 20 * 1024 * 1024)?,
+                    true,
+                )?;
+                let ecken =
+                    [[940., 1910.], [1650., 1910.], [1650., 2390.], [940., 2390.]].map(|[x, y]| {
+                        [
+                            x * foto.gray.width() as f64 / 3392.,
+                            y * foto.gray.height() as f64 / 2966.,
+                        ]
+                    });
+                let teil = Pad::ausschnitt(Some(&foto), &ecken, None, gross.as_deref())?;
+                assert_eq!(teil.gray.dimensions(), (733, 495));
+                let px = |[x, y]: XY| [(x - 940.) * 733. / 710., (y - 1910.) * 495. / 480.];
+                let alt = [
+                    [982., 1969.],
+                    [1616., 1987.],
+                    [1590., 2325.],
+                    [1013., 2351.],
+                ]
+                .map(px);
+                let soll = [
+                    [1000., 1982.],
+                    [1603., 1982.],
+                    [1604., 2338.],
+                    [998., 2337.],
+                ]
+                .map(px);
+                let mut spur = linien::strich::blass(&teil.gray, &alt)?;
+                assert_eq!(spur.versetzt.len(), 4);
+                let neu = spur.kontur(&alt)?;
+                let mittel = neu.iter().zip(soll).map(|(&a, b)| dist(a, b)).sum::<f64>() / 4.;
+                assert!(mittel < 6.);
+                spur.aktiv[0] = false;
+                assert_eq!(spur.kontur(&alt)?[0], alt[0]);
+                spur.aktiv[0] = true;
+                pad.initialized = true;
+                pad.state.2 = Some(Arc::new(foto));
+                pad.source(Some(Arc::new(teil)), 0);
+                pad.state.0.lines.ring = alt.to_vec();
+                pad.kontrast = true;
+                pad.spur = Some(spur);
+                println!("Wien · vier einzelne Eckpunkte · mittlerer Abstand {mittel:.2} px");
+                assert!(self.doc.items.is_empty())
             }
             _ => return Err("Unbekannte Skizzenansicht.".into()),
         }

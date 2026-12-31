@@ -13,7 +13,7 @@ pub(super) enum Schritt {
     Aufteilen(raumplan::Wunsch),
 }
 enum Ergebnis {
-    Geteilt(u64, Sketch, Sketch),
+    Geteilt(u64, Sketch, Vec<Sketch>),
     Ecken(linien::strich::Vorschlag),
     Gelesen {
         bild: Option<Arc<Photo>>,
@@ -164,8 +164,9 @@ impl Pad {
                         "Modell oder Skizze geändert. Die Raumaufteilung erneut prüfen.".into(),
                     );
                 }
-                entwurf.prepare(p, None, plot)?;
-                self.state.0 = entwurf;
+                let auswahl = aufteilungen::Vergleich::neu(epoch, &self.teilung, entwurf, p, plot)?;
+                self.state.0 = auswahl.erste();
+                self.varianten = Some(auswahl);
                 self.selected = None;
                 self.reset_tool(Tool::Move);
             }

@@ -10,6 +10,7 @@ mod ausschnitt;
 mod bildarbeit;
 mod einrichtung;
 use bildarbeit::Schritt;
+mod aufteilungen;
 mod bleistift;
 mod masse;
 mod moebelauswahl;
@@ -63,6 +64,7 @@ pub(super) struct Pad {
     arbeit: Option<bildarbeit::Arbeit>,
     initialized: bool,
     teilung: raumplan::Eingabe,
+    varianten: Option<aufteilungen::Vergleich>,
     hilfe: wunsch::Hilfe,
     bilanz: Option<raumplan::Bilanz>,
     blatt: ausschnitt::Ausschnitt,
@@ -299,6 +301,7 @@ impl Pad {
     }
     fn source(&mut self, img: Option<Arc<Photo>>, ix: usize) {
         self.teilung = Default::default();
+        self.varianten = None;
         self.hilfe = Default::default();
         self.spur = None;
         self.bilanz = None;
@@ -684,6 +687,9 @@ impl Pad {
             .inner
             .map(|art| self.state.0.einzelraum_beschriften(art, None))
             .transpose()?;
+        }
+        if self.varianten_zeigen(ui, p, plot.as_ref())? {
+            return Ok(false);
         }
         let sketch = &mut self.state.0;
         ui.checkbox(
