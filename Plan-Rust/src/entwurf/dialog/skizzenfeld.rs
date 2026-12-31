@@ -7,6 +7,8 @@ use super::*;
 use egui::{Color32, Pos2, Rect, Sense};
 use std::sync::Arc;
 mod ausschnitt;
+#[cfg(test)]
+mod bildserie;
 mod bildarbeit;
 mod einrichtung;
 use bildarbeit::Schritt;

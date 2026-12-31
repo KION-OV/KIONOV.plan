@@ -85,6 +85,28 @@ impl Plan {
             studio.plot = None;
             studio.view.piece = None;
         }
+        // Die Aufnahmen teilen nur den Zustand des Entwurfsstudios. Große
+        // Modellkopien eines Falles gehören nicht auf den Stapel aller Fälle.
+        match n {
+            0..=3 => self.bild_studio(n, &mut studio, &ziel)?,
+            4..=5 => self.bild_zimmer(n, &mut studio, &ziel)?,
+            6..=9 => self.bild_siedlung(n, &mut studio, &ziel)?,
+            10..=11 => self.bild_bleistift_und_grundstueck(n, &mut studio, &ziel)?,
+            12..=14 => self.bild_gebaeudeteile(n, &mut studio, &ziel)?,
+            15..=17 => self.bild_ausstattung(n, &mut studio, &ziel)?,
+            18..=20 => self.bild_korrektur(n, &mut studio, &eingang)?,
+            21..=23 => self.bild_diele(n, &mut studio, &ziel)?,
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        // Beim Wiederöffnen hat load_project selbst den Arbeitsplatz gesetzt.
+        if !matches!(n, 3 | 14) {
+            self.concept = studio;
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_studio(&mut self, n: usize, studio: &mut Studio, ziel: &std::path::Path) -> R<()> {
         let pad = &mut studio.pad;
         match n {
             0 => {
@@ -183,6 +205,15 @@ impl Plan {
                 println!("Studio · Rücknahme, Wiederholen und .kplan mit 10 editierbaren Objekten und Kontrollmaß geprüft.");
                 return Ok(());
             }
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_zimmer(&mut self, n: usize, studio: &mut Studio, ziel: &std::path::Path) -> R<()> {
+        let pad = &mut studio.pad;
+        match n {
             4 => {
                 pad.state.0.room = true;
                 pad.erkennen()?;
@@ -242,6 +273,15 @@ impl Plan {
                 pad.preview = Some(b);
                 pad.spatial = true;
             }
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_siedlung(&mut self, n: usize, studio: &mut Studio, ziel: &std::path::Path) -> R<()> {
+        let pad = &mut studio.pad;
+        match n {
             6 => {
                 pad.state.0.room = false;
                 pad.state.0.innen = false;
@@ -349,6 +389,20 @@ impl Plan {
                 pad.preview = Some(b);
                 pad.spatial = true;
             }
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_bleistift_und_grundstueck(
+        &mut self,
+        n: usize,
+        studio: &mut Studio,
+        ziel: &std::path::Path,
+    ) -> R<()> {
+        let pad = &mut studio.pad;
+        match n {
             10 => {
                 let [w, h] = pad.size();
                 let px = |p: XY| [p[0] * w / 2304., p[1] * h / 1921.];
@@ -415,6 +469,20 @@ impl Plan {
                 studio.plot = Some(grund);
                 pad.spatial = false;
             }
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_gebaeudeteile(
+        &mut self,
+        n: usize,
+        studio: &mut Studio,
+        ziel: &std::path::Path,
+    ) -> R<()> {
+        let pad = &mut studio.pad;
+        match n {
             12 => {
                 let g = &pad.state.1.as_ref().unwrap().gray;
                 let grund = linien::detect(g, false).expect_err(
@@ -493,6 +561,15 @@ impl Plan {
                 println!("Getrennte Gebäudeteile · nur den zweiten Teil rückgängig gemacht, wiederholt, gespeichert und geöffnet.");
                 return Ok(());
             }
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_ausstattung(&mut self, n: usize, studio: &mut Studio, ziel: &std::path::Path) -> R<()> {
+        let pad = &mut studio.pad;
+        match n {
             15 => {
                 pad.erkennen()?;
                 let s = &mut pad.state.0;
@@ -610,6 +687,20 @@ impl Plan {
                 studio.plot = Some(grund);
                 pad.spatial = n == 17;
             }
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_korrektur(
+        &mut self,
+        n: usize,
+        studio: &mut Studio,
+        eingang: &std::path::Path,
+    ) -> R<()> {
+        let pad = &mut studio.pad;
+        match n {
             18 => {
                 let (s, grund) = crate::entwurf::skizze::grundstueck_l();
                 pad.teilung.auftrag = "Küche 11 m², Bad 6 m², Wohnen".into();
@@ -750,6 +841,15 @@ impl Plan {
                 assert!(self.doc.items.is_empty());
                 println!("Rechteck · drei Räume und vier Öffnungen · Rücknahme und Wiederherstellung geprüft");
             }
+            _ => return Err("Unbekannte Skizzenansicht.".into()),
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn bild_diele(&mut self, n: usize, studio: &mut Studio, ziel: &std::path::Path) -> R<()> {
+        let pad = &mut studio.pad;
+        match n {
             21..=23 => {
                 let mut s = Sketch {
                     lines: linien::Lines {
@@ -853,7 +953,6 @@ impl Plan {
             }
             _ => return Err("Unbekannte Skizzenansicht.".into()),
         }
-        self.concept = studio;
         Ok(())
     }
 }
