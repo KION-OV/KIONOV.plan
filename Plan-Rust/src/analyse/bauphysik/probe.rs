@@ -1504,6 +1504,50 @@ fn pruefbauteile(p: &mut Plan, ham: bool) -> R<()> {
     p.try_commit_all(p.doc.clone(), book, false)
 }
 
+/// Use the normal PLAN action with the unmodified room loads, openings and
+/// partial walls of the reference house. Only climate input is synthetic.
+#[test]
+fn wohnhaus_raumhohe_innenwaende_und_energiebilanz() -> R<()> {
+    let mut p = crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
+    if p.book.zonen.liste.is_empty() {
+        crate::zonen::Auftrag::VorschlagUebernehmen.ausfuehren(&mut p)?;
+    }
+    let mut d = Daten::laden(&p)?;
+    assert!(d.energie_offen.is_empty(), "{:?}", d.energie_offen);
+    let m = &d.studie.case().model;
+    let mut wand: Vec<_> = m.partitions.iter().map(|f| f.wall).collect();
+    wand.sort_unstable();
+    assert_eq!(wand, [6, 59]);
+    assert!(m.partitions.iter().all(|f| Some(f.from) == f.to));
+    let n = m.zones.len();
+    assert!(n > 1);
+    let projekt = &mut d.studie.project;
+    projekt.site = bp::model::Site::preset("IT");
+    projekt.site.oriented = true;
+    projekt.weather = bp::weather::Weather::example();
+    projekt.weather_site = projekt.weather_key();
+    for i in 0..2 {
+        d.studie.selected = i;
+        d.stand.quelle[i] = "ERA5 Bozen · Prüfzeitraum".into();
+        d.stand.ausgabe[i] = "05.12.2020".into();
+        let c = &mut d.studie.project.cases[i];
+        c.moisture.hours = 24;
+        assert_eq!(c.per_zone.len(), n);
+        let lauf = starten(&d, 2, egui::Context::default())?;
+        let ausgang = lauf.post.recv_timeout(Duration::from_secs(120)).map_err(|e| e.to_string())??;
+        let Ausgang::Rechnung(r) = ausgang else { return Err("Raumbilanz fehlt".into()) };
+        let Output::Energy(q) = &r.result else { return Err("Stundenwerte fehlen".into()) };
+        assert_eq!(q.hours, 24);
+        assert_eq!(q.zones.len(), n);
+        assert!(q.zones.iter().all(|z| z.len() == 24));
+        let sum: f64 = q.zones.iter().flatten().map(|h| h.heat).sum();
+        assert!(sum.is_finite() && sum > 0. && (q.heat - sum).abs() < 1e-6);
+        println!("Wohnhaus V{} · W6/W59 · {n} Räume · 24 h · {sum:.6} kWh Heizen", i + 1);
+        assert!(super::super::auswertung::eintragen(&mut d, r));
+    }
+    Ok(())
+}
+
 fn zonenfall(v: usize, dir: &std::path::Path) -> R<()> {
     use super::super::auswertung as eval;
     let mut p = if v == 2 {

@@ -701,6 +701,15 @@ fn modellbefunde(book: &Book, basis: &Zonenbasis, raeume: &[Raumwert], befunde: 
             befunde.push(Befund { stufe: Stufe::Offen, text, ziel });
         }
     }
+    for &(raum, id) in &basis.teilwaende {
+        let r = &raeume[raum];
+        befunde.push(Befund {
+            stufe: Stufe::Hinweis,
+            text: format!("{} · Wand {id} · Innenwand in {}. Beide Seiten liegen im selben Raum.",
+                          book.level_name(r.ix), r.name),
+            ziel: Some(Ziel::Bauteil { ix: r.ix, id }),
+        });
+    }
     if let Some(f) = &basis.gelaende_fehler {
         befunde.push(Befund { stufe: Stufe::Hinweis, text: format!("Gelände · {f}."), ziel: None });
     }

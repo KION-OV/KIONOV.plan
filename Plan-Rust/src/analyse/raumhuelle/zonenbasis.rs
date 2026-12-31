@@ -1,7 +1,7 @@
 //! ENE-01, KUE-01 · Raumhülle für thermische Zonen.
 //!
-//! Dieselben Flächen wie in Heizlast und Überschlag, dazu drei Angaben, die
-//! nur die Zonen brauchen: der Ort jeder offenen Stelle, der erdberührte Teil
+//! Dieselben Flächen wie in Heizlast und Überschlag. Zusätzlich kennt die
+//! Zonenbasis offene Stellen, Innenwände im Raum, den erdberührten Teil
 //! der Außenwände und offene Treppen zwischen zwei Räumen. Gelände und
 //! Geländehöhe kommen aus denselben Quellen wie bei der Kellerabdichtung.
 use super::super::huelle::{Model, Treppenauge};
@@ -35,6 +35,8 @@ pub(crate) struct Zonenbasis {
     /// Erdberührte Fläche ohne Öffnungen je Raum und Wandschlüssel.
     pub erde: BTreeMap<(usize, String), f64>,
     pub luecken: Vec<Luecke>,
+    /// Raumindex und Wandnummer je Innenwand mit zwei Seiten im selben Raum.
+    pub teilwaende: BTreeSet<(usize, u32)>,
     pub treppen: Vec<Treppenauge>,
     /// ENE-02, ENE-03: Richtung, Neigung und Anschlusslinien.
     pub lage: Lage,
@@ -42,7 +44,10 @@ pub(crate) struct Zonenbasis {
 
 impl Raumhuelle {
     pub(crate) fn fuer_zonen(doc: &Doc, book: &Book) -> Zonenbasis {
-        let m = Model::from_plan(doc, book);
+        // Nur den in genau einem geschlossenen Raum nachgewiesenen Abschnitt
+        // zuordnen. Weitere Befunde an derselben Wand bleiben erhalten.
+        let mut m = Model::from_plan(doc, book);
+        m.teilwaende_zuordnen();
         let huelle = Self::aus(&m, (doc, book), &mut Some(vec![]));
         let raeume = (m.zones.iter())
             .map(|z| {
@@ -73,6 +78,7 @@ impl Raumhuelle {
             gelaende_fehler: None,
             erde: BTreeMap::new(),
             luecken,
+            teilwaende: m.teilwaende.iter().map(|f| (f.from, f.wall)).collect(),
             treppen: m.treppen.clone(),
             lage: Lage::lesen(&m, doc, book),
             huelle,

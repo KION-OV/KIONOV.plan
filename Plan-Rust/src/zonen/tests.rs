@@ -336,10 +336,29 @@ fn fehlender_raum_bleibt_genannt() {
 #[test]
 fn luecke_in_der_huelle_fuehrt_zur_stelle() {
     let mut p = zwei_zonen().unwrap();
-    // Freies Wandende mitten im Wohnraum.
-    zeichnen(&mut p, 2.5, &[((Pt::new(0., 1.2), Pt::new(1.5, 1.2)), 0.1)]).unwrap();
+    let vorher = stand(&p).offen();
+    // Raumhohe Innenwand mit zwei Seiten im selben Raum. Weiterhin anklickbar.
+    let innen = (Pt::new(0., 1.2), Pt::new(1.5, 1.2));
+    zeichnen(&mut p, 2.5, &[(innen, 0.1)]).unwrap();
+    let innen_id = wand(&p, innen).unwrap();
     let s = stand(&p);
-    let b = s.befunde.iter().find(|b| b.text.starts_with("Lücke in der Hülle")).expect("Lücke");
+    let ort = Ziel::Bauteil { ix: 0, id: innen_id };
+    assert_eq!(s.offen(), vorher, "{:?}", s.befunde);
+    assert_eq!(s.befunde.iter().filter(|b| b.ziel == Some(ort)
+        && b.stufe == Stufe::Hinweis && b.text.contains("Innenwand")).count(), 1);
+    p.perspective = true;
+    p.zonen_sprung(ort);
+    assert!(!p.perspective && p.book.index() == ort.geschoss());
+
+    // Ein freier Anschluss außerhalb der Hülle bleibt am betroffenen Bauteil offen.
+    let aussen = (Pt::new(0., 3.8), Pt::new(-1.5, 3.8));
+    zeichnen(&mut p, 2.5, &[(aussen, 0.1)]).unwrap();
+    let aussen_id = wand(&p, aussen).unwrap();
+    let s = stand(&p);
+    let b = s.befunde.iter().find(|b| b.text.starts_with("Lücke in der Hülle")
+        && b.stufe == Stufe::Offen && b.ziel == Some(Ziel::Bauteil { ix: 0, id: aussen_id }))
+        .expect("Offener Wandabschnitt außerhalb des Raums");
+    assert!(s.offen() > vorher && !s.befunde.iter().any(|b| b.ziel == Some(ort) && b.stufe == Stufe::Offen));
     let ziel = b.ziel.expect("Stelle");
     p.perspective = true;
     p.zonen_sprung(ziel);
