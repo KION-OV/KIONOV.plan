@@ -10,7 +10,10 @@ use crate::{
 use egui::{ComboBox, Rect, ScrollArea, Ui};
 use std::thread::JoinHandle;
 include!("../../fach/job.rs");
+mod annual;
 mod review;
+type State = Forms;
+include!("../../fach/jahreswerte.rs");
 mod rooms;
 use crate::store;
 use kh::{Template, issue};
@@ -70,7 +73,9 @@ pub struct Forms {
     costs: economics::View,
     workbook: workbook::View,
     stamp: String,
+    initialized: bool,
     page: usize,
+    navigation: Vec<(usize, Rect)>,
     notice: String,
     inputs: inputs::Editor,
     guide: guide::Guide,
@@ -88,6 +93,10 @@ pub struct Forms {
     products: environment::Products,
 }
 impl Forms {
+    /// Current section and real hit areas for host keyboard navigation and window tests.
+    pub fn navigation(&self) -> (usize, &[(usize, Rect)]) {
+        (self.page, &self.navigation)
+    }
     pub fn pending(&self, s: &Study) -> bool {
         !self.application.pending(s).is_empty()
             || self.guide.working()
@@ -142,6 +151,12 @@ impl Forms {
             });
         }
         let pages = [
+            (0, "Jahresbilanz", "Bilancio annuale"),
+            (1, "Gebäude und Lasten", "Edificio e carichi"),
+            (2, "Nature und DLH", "Nature e DPP"),
+            (3, "Wirtschaftlichkeit", "Analisi economica"),
+            (4, "Monatswerte", "Valori mensili"),
+            (8, "Rechenprotokoll", "Registro di calcolo"),
             (37, "Separate Nachrechnung", "Ricalcolo separato"),
             (35, "Antrag und Beilagen", "Domanda e allegati"),
             (36, "Gesamtkosten", "Costi globali"),
@@ -172,26 +187,80 @@ impl Forms {
             (31, "Erzeugung und Licht", "Produzione e luce"),
             (22, "Mobilität", "Mobilità"),
         ];
-        if !pages.iter().any(|q| q.0 == self.page) {
+        self.navigation.clear();
+        if !self.initialized || !pages.iter().any(|q| q.0 == self.page) {
+            self.initialized = true;
             self.page = 5;
         }
+        let groups: &[(&str, &str, &[usize])] = &[
+            ("Gebäude", "Edificio", &[5, 7, 23, 24, 25, 26, 32]),
+            ("Klima und Nutzung", "Clima e uso", &[17, 18, 15, 16, 22]),
+            (
+                "Anlagentechnik",
+                "Impianti",
+                &[13, 19, 20, 21, 28, 29, 30, 31],
+            ),
+            (
+                "Prüfung und Antrag",
+                "Verifiche e domanda",
+                &[10, 11, 33, 34, 35],
+            ),
+            ("Kosten", "Costi", &[14, 36, 3]),
+            ("Ergebnisse", "Risultati", &[0, 1, 2, 4]),
+            ("Rechenblatt", "Foglio", &[6, 8, 37]),
+        ];
         ui.horizontal_wrapped(|ui| {
-            for (p, de, it) in pages {
-                if ui
-                    .selectable_value(&mut self.page, p, l.t(de, it))
-                    .clicked()
-                {
+            for &(de, it, ids) in groups {
+                let active = ids.contains(&self.page);
+                let control = ui.selectable_label(active, l.t(de, it));
+                if !active {
+                    let rect = control.rect.intersect(ui.clip_rect());
+                    self.navigation.extend(ids.iter().map(|&id| (id, rect)));
+                }
+                if control.clicked() && !active {
+                    self.page = ids[0];
                     self.notice.clear();
                 }
             }
         });
+        let ids = groups.iter().find(|q| q.2.contains(&self.page))?.2;
+        ui.horizontal_wrapped(|ui| {
+            for &p in ids {
+                let Some(&(_, de, it)) = pages.iter().find(|q| q.0 == p) else {
+                    continue;
+                };
+                let control = ui.selectable_value(&mut self.page, p, l.t(de, it));
+                self.navigation
+                    .push((p, control.rect.intersect(ui.clip_rect())));
+                if control.clicked() {
+                    self.notice.clear();
+                    if p == 24
+                        && (!self.neighbours.pending(s).is_empty()
+                            || !self.neighbours.pending_stairs(s).is_empty())
+                    {
+                        self.neighbours.resume(s);
+                    }
+                }
+            }
+        });
+        if self.page == 37 {
+            if ui
+                .button(l.t("Zurück zur Dateiauswahl", "Torna alla scelta del file"))
+                .clicked()
+            {
+                self.workbook.back();
+            }
+            ui.collapsing(l.t("Prüfstatus der Datei", "Controllo del file"), |ui| {
+                self.workbook.panel(ui, l);
+            });
+        }
         let mut next = None;
         let settings = Settings::for_case(&s.project, s.case());
         if !self.notice.is_empty() {
             ui.label(&self.notice);
         }
-        let width = ui.available_width().max(930.);
-        let height = (ui.ctx().screen_rect().height() - 390.).clamp(510., 900.);
+        let width = ui.available_width().max(884.);
+        let height = (ui.clip_rect().bottom() - ui.cursor().top() - 12.).clamp(390., 1200.);
         ScrollArea::horizontal().id_salt("kh-form").show(ui, |ui| {
             let (_, r) = ui.allocate_space(egui::vec2(width, height));
             let focus = match self.page {
@@ -270,6 +339,10 @@ impl Forms {
                         return;
                     };
                     match self.page {
+                        0..=4 | 8 => {
+                            self.results(ui, r, s, &run.result);
+                            None
+                        }
                         35 => {
                             next = self.application.page(ui, r, l, s, run);
                             None
@@ -378,5 +451,68 @@ impl Forms {
             }
         });
         next
+    }
+}
+
+impl Forms {
+    fn results(&mut self, ui: &mut Ui, mut r: Rect, s: &Study, a: &kh::ResultSet) {
+        let l = s.lang;
+        let page = self.page;
+        if monthly_or_log(ui, r, page, l, a) {
+            return;
+        }
+        if page == 0 {
+            summary(
+                ui,
+                &mut r,
+                &[
+                    (
+                        l.t("Heizwärme", "Riscaldamento"),
+                        opt(l, a.num("heat"), 1, "kWh/a"),
+                    ),
+                    (
+                        l.t("Sensible Kühlung", "Raffrescamento"),
+                        opt(l, a.num("cool"), 1, "kWh/a"),
+                    ),
+                    (
+                        l.t("Rechenklasse", "Classe di calcolo"),
+                        rating_summary(l, a),
+                    ),
+                ],
+            );
+        }
+        let rows = kh::Metric::for_page(page)
+            .map(|m| {
+                vec![
+                    m.label(l).to_owned(),
+                    a.errors
+                        .get(m.id)
+                        .cloned()
+                        .unwrap_or_else(|| display(l, a, m.id)),
+                    m.unit.to_owned(),
+                    m.addr(),
+                ]
+            })
+            .collect::<Vec<_>>();
+        let draw = |ui: &mut Ui, r: Rect| {
+            table(
+                ui,
+                r,
+                &format!("kh-137-{page}"),
+                &[
+                    (l.t("Kennwert", "Indicatore"), 0.33),
+                    ("KIONOV", 0.23),
+                    (l.t("Einheit", "Unità"), 0.14),
+                    (l.t("Quelle", "Origine"), 0.30),
+                ],
+                &rows,
+                None,
+            );
+        };
+        if page == 0 {
+            annual::page(ui, r, self, s, a, l, rows.len(), draw);
+        } else {
+            draw(ui, r);
+        }
     }
 }

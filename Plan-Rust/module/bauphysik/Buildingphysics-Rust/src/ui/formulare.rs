@@ -27,6 +27,20 @@ mod glaser {
 #[path="klimahaus/static_view/form.rs"]
 mod view;
 pub use view::Forms;
+mod library_editor;
+
+/// The host owns the wall assignment. This only exports an explicit four-layer
+/// draft to a new local library and never writes to the model.
+pub fn save_wall(ui: &mut egui::Ui, case: &model::Case, lang: model::Lang) {
+    if case.fabric.layers.len() == 4 && case.fabric.strip.is_none() && case.fabric.extra_strips.is_empty() {
+        library_editor::editor(ui, case, lang);
+    } else {
+        ui.small(lang.t(
+            "Wandbibliothek · vier Schichten ohne Parallelpfade erforderlich.",
+            "Libreria pareti · occorrono quattro strati senza percorsi paralleli.",
+        ));
+    }
+}
 
 /// Use the same Glaser diagram in the standalone editor and in native hosts.
 /// Stored results are external input. Reject mismatched node arrays before
