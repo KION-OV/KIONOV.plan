@@ -9,7 +9,7 @@ mod gutachten;
 mod import;
 mod land;
 mod schnitt;
-pub(crate) use fenster::probe;
+pub(crate) use fenster::{fachauftrag, probe};
 mod eingabe;
 mod ergebnis;
 pub(crate) use daten::Stand;

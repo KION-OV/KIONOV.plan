@@ -38,6 +38,9 @@ fn signiere(h: &hygro::Run) -> R<String> {
     )))
 }
 pub(crate) fn feldvergleich() -> R<()> {
+    if std::env::args_os().any(|a| a == "--auftrag") {
+        return fachauftrag::probe();
+    }
     if std::env::args_os().any(|a| a == "--laender") {
         return laender();
     }
@@ -210,8 +213,11 @@ const FORMULARE: [usize; 37] = [
     5, 7, 23, 24, 25, 26, 32, 17, 18, 15, 16, 22, 13, 19, 20, 21, 28, 29, 30, 31, 10, 11, 33, 34,
     35, 38, 39, 14, 36, 3, 0, 1, 2, 4, 6, 8, 37,
 ];
+const AGENT: usize = 100;
 fn titel(i: usize) -> String {
-    if i < TITEL.len() {
+    if i >= AGENT {
+        ["60-Auftrag", "61-Uebernommen", "62-Zurueck"][i - AGENT].into()
+    } else if i < TITEL.len() {
         TITEL[i].into()
     } else {
         format!("{:02}-Formular-{:02}", i + 1, FORMULARE[i - TITEL.len()])
@@ -248,7 +254,9 @@ pub(crate) fn anlegen(c: &Context) {
     println!("{}", dir.display());
     let serie = Serie {
         dir,
-        index: if std::env::args_os().any(|a| a == "--gutachten") {
+        index: if std::env::args_os().any(|a| a == "--auftrag") {
+            AGENT
+        } else if std::env::args_os().any(|a| a == "--gutachten") {
             12
         } else if std::env::args_os().any(|a| a == "--klimahaus") {
             10
@@ -390,7 +398,8 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     c.request_repaint_after(Duration::from_millis(45));
     let mut r = probe.lock().unwrap();
     let i = r.index;
-    if i >= TITEL.len() + FORMULARE.len()
+    if i >= AGENT + 3
+        || (i < AGENT && i >= TITEL.len() + FORMULARE.len())
         || (i == 17 && !std::env::args_os().any(|a| a == "--formulare"))
         || (i == 12 && !std::env::args_os().any(|a| a == "--gutachten"))
         || (i == 10 && !std::env::args_os().any(|a| a == "--klimahaus"))
@@ -410,7 +419,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 d.remove::<egui::Pos2>(id().with(name));
             }
         });
-        if !matches!(i, 1 | 2 | 11 | 14..) {
+        if i == AGENT || !matches!(i, 1 | 2 | 11 | 14..) {
             let g = match i {
                 3 => &crate::referenzbuero::GEBAEUDE,
                 4 => &crate::referenzmehrfamilienhaus::GEBAEUDE,
@@ -432,8 +441,15 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 p.sel = Some(13);
             }
             p.analysis = Default::default();
-            p.open_analysis();
-            p.analysis.tab = 6;
+            if i == AGENT {
+                p.select(Some(13));
+                p.focus_selection = true;
+                p.agent_oeffnen();
+                p.fach_waehlen(Some(&fachauftrag::AUFTRAG));
+            } else {
+                p.open_analysis();
+                p.analysis.tab = 6;
+            }
         }
     }
     r.frames += 1;
@@ -475,7 +491,51 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 crate::fensterprobe::bedienbild::zahl(c, pos, "3.00");
             }
         }
-        if i >= 17 && (r.frames == 4 || i >= 18 && r.frames == 10) {
+        if i >= AGENT {
+            let phase = i - AGENT;
+            if r.frames == 6 {
+                let name = ["Eingabe", "Annehmen", "Zurücknehmen"][phase];
+                let key = Id::new(("Agent", name.to_owned()));
+                if let Some(rect) = c.data(|d| d.get_temp::<egui::Rect>(key)) {
+                    println!("KI-Agent · {name} · {rect:?}");
+                    if phase == 0 {
+                        crate::fensterprobe::bedienbild::zahl(
+                            c,
+                            rect.center(),
+                            "Mach das Fenster hier drei Meter breit",
+                        );
+                    } else {
+                        crate::fensterprobe::bedienbild::zeiger(
+                            c,
+                            rect.center(),
+                            Some(egui::PointerButton::Primary),
+                        );
+                    }
+                } else {
+                    println!("Bedienelement fehlt · {name}");
+                    r.fehler = true;
+                }
+            }
+            if r.frames >= 24 {
+                let d = Daten::laden(p).expect("Referenzgebäude");
+                let (wall, o) = d.studie.case().model.opening(13).expect("F13");
+                let ok = p.fach_aktuell() == (phase == 0)
+                    && (o.width() - if phase == 1 { 3. } else { 2.51 }).abs() < 1e-6;
+                c.data_mut(|d| {
+                    d.insert_temp(
+                        id(),
+                        (
+                            ok,
+                            format!("F13 {:.4} m · W3 {:.4} m²", o.width(), wall.opaque),
+                        ),
+                    )
+                });
+                if !ok {
+                    r.fehler = true;
+                }
+            }
+        }
+        if (17..AGENT).contains(&i) && (r.frames == 4 || i >= 18 && r.frames == 10) {
             let key = id().with(if i == 17 { "Eingaben" } else { "Formular" });
             if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(key)) {
                 println!("{} · Klick {:?}", titel(i), pos);
@@ -513,7 +573,9 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             .data(|d| d.get_temp::<(bool, String)>(id()))
             .unwrap_or_default();
         if r.frames
-            >= (if i == 1 {
+            >= (if i >= AGENT {
+                24
+            } else if i == 1 {
                 25
             } else if i >= 18 {
                 18
@@ -522,6 +584,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             })
             && (ok
                 || r.start.elapsed().as_secs() > limit
+                || i >= AGENT
                 || (!m.is_empty() && !m.starts_with("Vorschau") && i < 14))
         {
             r.fehler |= !ok;
@@ -904,6 +967,7 @@ fn klima_probe() -> R<()> {
     let mut d = Daten::laden(&p)?;
     d.vorlage = Some(path.clone());
     d.pruefung.vorlage = Some((path.clone(), expected));
+    fachauftrag::abgleich(&p, 9)?;
     for i in 0..2 {
         let q = super::super::auswertung::aktuell(&d, i, 9)
             .ok_or_else(|| format!("Variante {i} nach Öffnen nicht aktuell"))?;
@@ -1089,6 +1153,7 @@ fn fachwege() -> R<()> {
         .filter(|v| !matches!(*v, 2 | 7 | 9) && !failed.contains(v))
         .collect::<Vec<_>>()
     {
+        fachauftrag::abgleich(&p, v)?;
         let r = eval::zeilen(&neu, v);
         if r.is_empty()
             || r != eval::zeilen(&d, v)
@@ -1529,6 +1594,7 @@ fn zonenfall(v: usize, dir: &std::path::Path) -> R<()> {
     p.load_project(doc, book, "Kontrolle");
     let mut neu = Daten::laden(&p)?;
     neu.pruefung.solver = super::super::dateien::solver().ok();
+    fachauftrag::abgleich(&p, v)?;
     let r = eval::zeilen(&neu, v);
     if r.is_empty() || r != eval::zeilen(&d, v) {
         return Err("A/B nach Öffnen".into());

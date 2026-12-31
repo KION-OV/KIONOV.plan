@@ -1,7 +1,6 @@
 //! KI-10 · Grenze zu den spezialisierten Modulen. PLAN führt das Modell und
-//! übernimmt geprüfte Rückgaben. Energie, Bauphysik, das Erkennen von
-//! Bauteilen in Scans und Kollisionen bearbeitet das jeweilige Fachmodul. Der
-//! Agent nennt es und den vorhandenen Weg, gesendet und gerechnet wird nichts.
+//! übernimmt geprüfte Rückgaben. Bauphysik ist lokal eingebunden.
+//! Andere Fachaufträge können weiterhin auf den passenden Bereich verweisen.
 //! STR-17: Statikfragen führen in den Bereich „Tragwerk“ im selben Programm.
 use super::Fachauftrag;
 use serde::Deserialize;
@@ -26,8 +25,8 @@ impl Thema {
         match self {
             // STR-17: Das Tragwerk gehört jetzt zum Programm.
             Self::Tragwerk => "Statik und Bemessung bearbeitest du im Bereich „Tragwerk“. Der Fachauftrag „Tragwerksangaben“ bereitet Eingaben dafür vor. Es wurde nichts berechnet und nichts geändert.",
-            Self::Energie => "Den Energiebedarf bearbeitet KIONOV.energy. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und die Rückgabe prüfen. Die thermischen Zonen dafür legst du in PLAN mit dem Fachauftrag „Thermische Zonen“ fest. In PLAN wurde nichts berechnet und nichts geändert.",
-            Self::Bauphysik => "Wärmebrücken, Feuchte und Wärmeverluste bearbeitet KIONOV.buildingphysics auf Grundlage des gespeicherten Plans. Unter „Baustelle → Fachmodule“ ist es noch nicht aufgeführt. Belegte Kennwerte trägst du in PLAN mit dem Fachauftrag „Hüllflächen und Wärmebrücken“ ein. In PLAN wurde nichts berechnet und nichts geändert.",
+            Self::Energie => "In KIONOV.plan rechnet „Raumklima und Energie“ den Stundenverlauf der bestätigten thermischen Zonen. Für die Bedarfsrechnung bitte Wetter, Quellen und Variante prüfen. Externe ENERGY-Aufträge bleiben getrennt.",
+            Self::Bauphysik => "In KIONOV.plan findest du die Berechnungen unter „Analyse → Bauphysik“. Welches Verfahren, welche Variante und gegebenenfalls welchen Raum soll ich verwenden?",
             Self::Scan => "Bauteile in Scans und Fotos erkennt KIONOV.survey. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen und geprüfte Wände und Öffnungen übernehmen. In PLAN wurde nichts geändert.",
             // KOD-05: Das eigene Modell prüft PLAN selbst.
             Self::Kollision => "Kollisionen und Wartungsräume im eigenen Modell zeigt „Koordination → Kollisionen & Wartungsräume“, der gleichnamige Fachauftrag wertet sie aus. Fremde IFC-Modelle prüft KIONOV.coordinate. Unter „Baustelle → Fachmodule“ kannst du dafür einen Auftrag erteilen. In PLAN wurde nichts geändert.",

@@ -323,8 +323,9 @@ fn knopf(ui: &mut Ui, text: &str, haupt: bool, breite: f32) -> Response {
             .stroke(Stroke::new(1f32, if haupt { HAUPT } else { EDGE }))
             .corner_radius(9),
     );
-    #[cfg(test)]
-    ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Agent", text.to_owned())), r.rect));
+    if cfg!(test) || crate::fensterprobe::size().is_some() {
+        ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Agent", text.to_owned())), r.rect));
+    }
     r
 }
 
@@ -408,7 +409,7 @@ impl Plan {
             self.agent_beobachten();
             return;
         }
-        if self.fach_verweisen() {
+        if self.fach_verweisen(c) {
             return;
         }
         if self.rahmen.agent.fach.gewaehlt().is_some() {
@@ -844,8 +845,9 @@ impl Plan {
                 })
                 .font(FontId::proportional(14.)),
         );
-        #[cfg(test)]
-        c.data_mut(|d| d.insert_temp(Id::new(("Agent", "Eingabe".to_owned())), r.rect));
+        if cfg!(test) || crate::fensterprobe::size().is_some() {
+            c.data_mut(|d| d.insert_temp(Id::new(("Agent", "Eingabe".to_owned())), r.rect));
+        }
         if std::mem::take(&mut self.rahmen.agent.fokus) {
             r.request_focus();
         }
@@ -877,7 +879,8 @@ impl Plan {
                     && self.rahmen.agent.fach.gesperrt().is_none();
                 let direkt = !fach && self.direct_hint();
                 // KI-10: Ein eingefügter Auftrag wird ohne Sprachmodell geprüft.
-                let eingefuegt = fach && self.prompt.trim_start().starts_with('{');
+                let eingefuegt = fach && (self.prompt.trim_start().starts_with('{')
+                    || self.rahmen.agent.fach.gewaehlt().is_some_and(|f| f.name == "bauphysik"));
                 let text = if direkt {
                     "Direkt ausführen"
                 } else if eingefuegt {
