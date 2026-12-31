@@ -658,6 +658,7 @@ impl Plan {
             || !self.book.constraints.is_empty()
             || self.book.physics.is_some()
             || self.book.bauphysik.is_some()
+            || self.book.rechenstaende.enthaelt("analyse")
             || !self.book.types.is_empty()
             || !self.book.raumtypen.is_empty() // BIM-35
             || !self.book.rooms.is_empty()
@@ -986,6 +987,7 @@ impl Plan {
         crate::ifc_fach::nachfuehren(&d, &mut book); // IFC-10
         if record {
             crate::raumtypen::abgleich::nachfuehren(&self.book, &d, &mut book); // BIM-35
+            crate::analyse::nachfuehren(&d, &mut book); // RECH-01
         }
         if self.doc == d && self.book == book {
             return;
@@ -1020,6 +1022,7 @@ impl Plan {
         self.after_install();
     }
     fn after_install(&mut self) {
+        self.analyse_abgleichen();
         self.future.clear();
         self.status_dirty.set(None);
         self.impact.hint = None;
@@ -1074,6 +1077,7 @@ impl Plan {
                 }
                 Ok(true) => {}
             }
+            self.analyse_abgleichen();
             if self.talking() { self.end_talk(); self.live = Default::default(); self.live.open=true; }
             let show = self.ng.open;
             let output = self.out.open;

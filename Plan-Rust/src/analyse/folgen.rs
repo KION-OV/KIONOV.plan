@@ -32,6 +32,12 @@ pub(super) struct Trace {
     slabs: String,
 }
 impl Trace {
+    pub(super) fn bauteil(&self, token: &str) -> Option<(usize, &Item)> {
+        self.parts.get(token).map(|p| (p.floor, &p.item))
+    }
+    pub(super) fn kennungen(&self) -> BTreeMap<u32, &str> {
+        self.parts.iter().map(|(k,p)| (p.item.id,k.as_str())).collect()
+    }
     pub fn from_plan(doc: &Doc, b: &Book, m: &Model) -> Self {
         let mut parts = BTreeMap::new();
         let outside: BTreeSet<_> = m

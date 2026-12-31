@@ -67,6 +67,8 @@ pub(crate) fn tragwerksabbild(doc: &Doc, book: &Book) -> Result<tragwerk::Abbild
 fn ohne_tragwerksstand(book: &Book) -> Book {
     let mut b = book.clone();
     b.tragwerksstand = Default::default();
+    b.rechenstaende = Default::default();
+    b.rechenarchiv = Default::default();
     b
 }
 pub fn storage_probe(big: bool) -> Result<()> {

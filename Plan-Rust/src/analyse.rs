@@ -1,5 +1,4 @@
-//! Entwurfsrechnungen. Im Plan bleiben nur Eingaben und Prüfsummen.
-//! Passende Ergebnisse werden beim Öffnen neu berechnet, fremde Zahlen nie übernommen.
+//! Entwurfsrechnungen. Hülle und Anschlüsse nutzen den Rechenstand im Projekt.
 use crate::{
     app::Plan,
     detail::Book,
@@ -14,11 +13,13 @@ mod folgen;
 mod huelle;
 pub(crate) mod raumhuelle; // HEI-01
 mod rechenstand;
+pub(crate) use rechenstand::nachfuehren;
 mod sonne;
 mod stroemung;
 #[cfg(test)]
 mod tests;
 pub use dialog::Editor;
+pub(crate) use dialog::PROTOKOLL;
 
 /// Reine Orientierung für den gespeicherten Arbeitsplatz. Eingaben, Ergebnisse
 /// und nicht übernommene Vorschauen gehören ausschließlich zur Fachstudie.
@@ -313,15 +314,21 @@ fn thermal(m: &Model, s: &Settings) -> Result<Heat, String> {
     let degree_hours=(room-outside)*days*hours;
     let (mut wall,mut door,mut window,mut floor,mut roof)=(0.,0.,0.,0.,0.);
     let (mut linked_wall_h,mut fallback_wall,mut other_h)=(0.,0.,0.);
-    for f in m.faces.iter().filter(|f| f.to.is_none()){
+    let mut waende: Vec<_> = m.faces.iter().filter(|f| f.to.is_none()).collect();
+    waende.sort_by_cached_key(|f| rechenstand::abschnitt(f));
+    for f in waende {
         wall+=f.opaque;
         if let Some(u)=fixed.get(&wall_key(f.wall,true)){linked_wall_h+=f.opaque*u}else{fallback_wall+=f.opaque}
-        for o in &f.openings{
+        let mut oeffnungen: Vec<_> = f.openings.iter().collect();
+        oeffnungen.sort_by_cached_key(|o| hash(&o.token));
+        for o in oeffnungen {
             if o.kind==crate::kern::Kind::Window{window+=o.area;other_h+=o.area*get(window_key(o.id),4)?;}
             else{door+=o.area;other_h+=o.area*get(crate::library::components::door(o.id),5)?;}
         }
     }
-    for f in m.horizontal.iter().filter(|d|d.to.is_none()&&!d.junction){
+    let mut decken: Vec<_> = m.horizontal.iter().filter(|d|d.to.is_none()&&!d.junction).collect();
+    decken.sort_by_cached_key(|d| rechenstand::decke(m,d));
+    for f in decken {
         if f.top{roof+=f.area}else{floor+=f.area}
         other_h+=f.area*get(deck_key(&m.zones[f.from].id,None,f.top),if f.top{7}else{6})?;
     }
@@ -355,11 +362,17 @@ struct Run {
 }
 impl Run {
     fn new(m: &Model, s: &Settings, d: &Doc, b: &Book) -> Self {
+        Self::mit_stand(m,s,d,b,rechenstand::frisch(m,s))
+    }
+    fn mit_stand(m:&Model,s:&Settings,d:&Doc,b:&Book,stand:Result<crate::rechnung::Rechenstand,String>) -> Self {
         Self {
-            heat: thermal(m, s),
+            heat: match &stand {
+                Ok(r) => rechenstand::heat(r).or_else(|_| thermal(m,s)),
+                Err(_) => thermal(m,s),
+            },
             sun: sonne::calculate(m, s, d, b),
             flow: stroemung::calculate(d, b, s),
-            rechenstand: rechenstand::frisch(m, s),
+            rechenstand: stand,
         }
     }
 }

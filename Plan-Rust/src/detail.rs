@@ -472,6 +472,11 @@ pub struct Book {
     pub field: crate::baustelle::Field,
     #[serde(default, skip_serializing_if = "crate::analyse::Settings::is_empty")]
     pub analysis: crate::analyse::Settings,
+    /// RECH-01: Der Verlauf setzt nur die aktiven Laufbezüge zurück.
+    #[serde(default, skip_serializing_if = "crate::rechnung::Ablage::leer")]
+    pub(crate) rechenstaende: crate::rechnung::Ablage,
+    #[serde(default, skip_serializing_if = "crate::rechnung::Ablage::leer")]
+    pub(crate) rechenarchiv: crate::rechnung::Ablage,
     #[serde(default, skip_serializing_if = "crate::buero::Office::is_empty")]
     pub office: crate::buero::Office,
     #[serde(default, skip_serializing_if = "crate::kosten::Costs::is_empty")]

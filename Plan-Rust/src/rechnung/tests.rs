@@ -277,3 +277,109 @@ fn einheiten_bezuege_und_zyklen_werden_geprueft() {
     m.eingaben.get_mut("a").unwrap().wert = f64::NAN;
     assert!(Rechenstand::default().uebernehme(m).is_err());
 }
+
+#[test]
+fn rech01_fachlauf_mit_krafteinheiten_im_projektarchiv() {
+    // Übergabeprobe ohne statisches Rechenverfahren. Die vorbereiteten
+    // Prüfwerte werden lediglich in ihrer vorgegebenen Einheit gelesen.
+    const FELDER: &[(&str, &str)] = &[
+        ("kraft", "kN"),
+        ("moment", "kNm"),
+        ("linie", "kN/m"),
+        ("flaeche", "kN/m²"),
+        ("plattenmoment", "kNm/m"),
+        ("wichte", "kN/m³"),
+    ];
+    let mut p = Box::new(crate::app::Plan::new(&Default::default()));
+    let mut m = Rechenmodell {
+        fachmodell: Some(Herkunft {
+            objekt: p.book.meta.uid.clone(),
+            stand: "Modell A".into(),
+        }),
+        ..Default::default()
+    };
+    for &(k, u) in FELDER {
+        m.eingabe(
+            k,
+            Eingabe::neu(
+                Art::Kennwert,
+                1.,
+                u,
+                "koerper/pruefplatte",
+                "Lokale Probe 1",
+            ),
+        );
+    }
+    m.schritt(
+        "lasten",
+        ("Übernahmeprobe", 1),
+        ("Synthetische Prüfwerte", "1"),
+        FELDER.iter().map(|(k, _)| k.to_string()).collect(),
+        FELDER,
+    );
+    let mut s = Rechenstand::default();
+    s.uebernehme(m.clone()).unwrap();
+    m.eingaben.get_mut("flaeche").unwrap().einheit = "kN/m2".into();
+    assert!(m.pruefe().is_err());
+    s.rechne(&[Verfahren {
+        name: "Übernahmeprobe",
+        version: 1,
+        rechne: |w| {
+            let mut a = Ausgabe::default();
+            for &(k, u) in FELDER {
+                a.wert(k, w.get(k, u)?);
+            }
+            Ok(a)
+        },
+    }])
+    .unwrap();
+    let lauf = s.ergebnisse["lasten"].gueltig().unwrap();
+    let fach = "tragwerk";
+    assert!(p.fachlauf_archivieren(fach, lauf).unwrap());
+    assert!(!p.fachlauf_archivieren(fach, lauf).unwrap());
+    let mut wiederholt = lauf.clone();
+    wiederholt.fachmodell.as_mut().unwrap().stand = "Modell B".into();
+    assert!(!p.fachlauf_archivieren(fach, &wiederholt).unwrap());
+    // Ein separater, ausdrücklich geprüfter Entwurf hat eine Freigabe.
+    // Eine erneute Übergabe unter Index B darf auch dort nichts umetikettieren.
+    let mut probe = p.book.clone();
+    let mut geprueft = s.clone();
+    geprueft
+        .freigeben(
+            "lasten",
+            &Akteur::Person {
+                name: "Prüfperson (fiktiv)".into(),
+            },
+            "2026-12-31",
+            "Lokale Softwareprobe",
+        )
+        .unwrap();
+    geprueft.ins_projekt(&mut probe, fach).unwrap();
+    assert!(!wiederholt.archivieren(&mut probe, fach).unwrap());
+    assert_eq!(Rechenstand::aus_projekt(&probe, fach).unwrap(), geprueft);
+    wiederholt.werte.get_mut("kraft").unwrap().0 += 1.;
+    assert!(p.fachlauf_archivieren(fach, &wiederholt).is_err());
+    let mut fremd = lauf.clone();
+    fremd.fachmodell.as_mut().unwrap().objekt = "anderes-projekt".into();
+    assert!(p.fachlauf_archivieren(fach, &fremd).is_err());
+    let mut defekt = lauf.clone();
+    defekt
+        .eingaben
+        .get_mut("kraft")
+        .unwrap()
+        .herkunft
+        .stand
+        .clear();
+    assert!(p.fachlauf_archivieren(fach, &defekt).is_err());
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("RECH-01-{}.kplan", crate::ausgabe::uid()));
+    p.save_to(&path, "kplan").unwrap();
+    drop(p);
+    let (_, b, _) = crate::modellkern::load(&path).unwrap();
+    let geladen = Rechenstand::aus_projekt(&b, fach).unwrap();
+    assert!(geladen.ergebnisse.is_empty());
+    assert_eq!(geladen.archiv.as_slice(), std::slice::from_ref(lauf));
+    assert!(geladen.archiv[0].freigabe.is_none());
+    std::fs::remove_file(path).unwrap();
+}

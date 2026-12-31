@@ -18,6 +18,8 @@ pub(super) struct Model {
     pub parts:crate::library::components::Bindings,
     #[serde(skip)]
     pub explicit_parts:bool,
+    #[serde(skip)]
+    pub projekt: String,
     pub revision: String,
     pub fingerprint: String,
     #[serde(skip)]
@@ -200,6 +202,7 @@ impl Model {
             book.identity.entries(doc, book),
         ));
         let mut m = Self {
+            projekt: book.meta.uid.clone(),
             revision: book.meta.revision.clone(),
             fingerprint,
             ..Self::default()
