@@ -26,7 +26,9 @@ pub(super) fn solver() -> Result<String, String> {
 }
 pub(super) fn solver_mit_sprache(l: bp::model::Lang) -> Result<String, String> {
     let s = Solver::local();
-    if !s.path.is_file() {
+    // Only the bundled worker can be absent on first use. checked() installs
+    // it atomically, then validates the bytes before its digest is published.
+    if !s.integrated() && !s.path.is_file() {
         return Err(l.t("Solver fehlt", "Solutore mancante").into());
     }
     s.checked().map_err(|e| e.to_string())?;

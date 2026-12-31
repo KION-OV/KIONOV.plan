@@ -1289,7 +1289,7 @@ fn fachwege() -> R<()> {
             .find(|line| bp::engine::thermal::junction_mesh::estimate(c, line).is_some())
             .map(fingerprint);
     }
-    d.pruefung.solver = super::super::dateien::solver().ok();
+    d.pruefung.solver = Some(super::super::dateien::solver()?);
     for i in 0..2 {
         d.studie.selected = i;
         for v in (0..14).filter(|v| !matches!(*v, 2 | 7 | 9)) {
@@ -1359,23 +1359,29 @@ fn fachwege() -> R<()> {
     let (doc, book, _) = crate::modellkern::load(&file)?;
     p.load_project(doc, book, "Varianten");
     let mut neu = Daten::laden(&p)?;
-    neu.pruefung.solver = super::super::dateien::solver().ok();
+    neu.pruefung.solver = Some(super::super::dateien::solver()?);
     for v in (0..14)
         .filter(|v| !matches!(*v, 2 | 7 | 9) && !failed.contains(v))
         .collect::<Vec<_>>()
     {
         fachauftrag::abgleich(&p, v)?;
+        let vorher = eval::zeilen(&d, v);
         let r = eval::zeilen(&neu, v);
         if r.is_empty()
-            || r != eval::zeilen(&d, v)
+            || r != vorher
             || !r.iter().any(|q| q[4] == "0,0000" || q[4] == "0")
         {
             println!(
-                "Abgleich · {} · {} Zeilen · {:?}",
+                "Abgleich · {} · vorher {} und nach Öffnen {} Zeilen",
                 NAMEN[v],
-                r.len(),
-                r.first()
+                vorher.len(),
+                r.len()
             );
+            if let Some(i) = (0..r.len().max(vorher.len())).find(|&i| vorher.get(i) != r.get(i)) {
+                println!("Zeile {} · {:?} → {:?}", i + 1, vorher.get(i), r.get(i));
+            } else {
+                println!("Keine auswertbare Nullabweichung");
+            }
             failed.push(v);
         } else {
             println!("{} · {} Zeilen identisch", NAMEN[v], r.len());
