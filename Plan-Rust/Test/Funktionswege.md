@@ -1,6 +1,6 @@
 # Bedien- und Rechenwege in PLAN
 
-Ausgangsstand der [Roadmap](../Roadmap.md) war f2905c4b mit 313 Paketzeilen. 81 waren erledigt, 187 in Prüfung, ENT-01 aktiv und 44 geplant. Die folgende Auswahl verfolgt die priorisierten Wege im Code. Die Status bleiben unverändert.
+Ausgangsstand der [Roadmap](../Roadmap.md) war f2905c4b mit 313 Paketzeilen. 81 waren erledigt, 187 in Prüfung, ENT-01 aktiv und 44 geplant. Die folgende Auswahl verfolgt die priorisierten Wege im Code. Die Zahlen beziehen sich auf den Ausgangsstand. Den aktuellen Status zeigt die [Roadmap](../Roadmap.html).
 
 | Reihenfolge | Ausgangslücke und Umsetzung | Abnahme und Grenzen |
 | --- | --- | --- |

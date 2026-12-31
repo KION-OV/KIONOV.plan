@@ -64,7 +64,13 @@ Unter **Koordination → Kollisionen & Wartungsräume** einen Befund auswählen,
 
 **Lokal bestanden** sind vier isolierte Rust-Prüfungen mit PLAN-Geometrie und synthetischen Modelldaten, darunter der Viergeschossfall und zwei bestehende Öffnungsfälle. Die Modellanbindung war im isolierten Lauf vereinfacht. Die Ergebnisse vom 29. Dezember gelten nur für den damaligen Stand.
 
-**Offen** bleiben der integrierte Lauf einschließlich Referenzhotel, Ausnahmen, Rücknahme, Speichern und Wiederöffnen, die Sichtprüfung am Programmeinstieg, große Netze und die Fachabnahme. Der Vorplatz hat nur eine Grundfläche. Ohne Höhenangabe entsteht dort kein zusätzliches Schutzvolumen. Ohne Dachfläche gilt die Höhe ab Dachplatte vorläufig. Separate mehrschichtige Decken und Rauchrohre sind keine eigenen Prüfkörper.
+### Vergleich in PLAN am 31. Dezember 2026
+
+Die gemeinsame Anwendung hat die Fälle für die geneigte Rampe, die Schachtgrube, das Zugende, die Plattenöffnungen und das Referenzhotel erneut gerechnet. Beim Schacht ergeben sich 50 mm statt der vorgegebenen 100 mm. Der Test `schachtbezug_abstand_wartung_und_ruecknahme` prüft die gespeicherte Ausnahme im Datenformat des Fachbereichs, einen um 1 cm veränderten Stand und die Rücknahme. Das Referenzhotel ist außerdem als vollständige Projektdatei in zwei Varianten gespeichert und neu geöffnet worden. Am Ort X = 16,000 m, Y = 4,900 m und Z = 1,200 m über Projekt-Null schneidet die Elektroleitung die Kabine von SC-01. Bei X = 13,000 m entfällt die Überschneidung. Die Berichte stimmen nach dem Öffnen, der Rücknahme und dem Wiederholen jeweils Zeichen für Zeichen überein. In beiden Varianten bleiben drei Angaben offen. Es fehlen die freie Höhe am Vorplatz, der Mindestabstand der Elektroleitung zu Bauteilen und die Wartungsbereiche. Die umgelegte Leitung ist damit nur auf Überschneidungen geprüft.
+
+**Beispiel für einen Vorplatz.** Am Halt sind für diese Probe 2,20 m freie Höhe festgelegt. Eine 100 mm hohe Leitung mit Achse 2,249 m über dem Fußboden ragt mit ihrer Unterkante um 1 mm hinein. Bei 2,250 m berührt sie die Begrenzung nur. Bei 2,260 m bleibt sie auch dann frei, wenn am Schacht selbst ein Mindestabstand von 100 mm gilt. An einem Geschoss ohne Halt entsteht kein Vorplatz. Die Maße sind synthetische Eingaben. Quelle und Ausgabestand sind je Aufzug erforderlich. Siehe [Eingabe und Prüfung](../KOD-05/Kollisionen.md).
+
+**Offen** bleiben der Zeitbedarf bei großen Netzen und die Fachabnahme mit realen Vorgaben. Ohne Höhenangabe entsteht über dem Vorplatz kein zusätzliches Schutzvolumen. Ohne Dachfläche gilt die Höhe ab Dachplatte vorläufig. Separate mehrschichtige Decken und Rauchrohre sind keine eigenen Prüfkörper.
 
 ## Grenzen
 

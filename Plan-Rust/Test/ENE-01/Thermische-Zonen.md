@@ -1,6 +1,6 @@
 # ENE-01 und KUE-01 · Thermische Zonen
 
-**Stand 29. Dezember 2026: Die Tests sind im gemeinsamen Lauf des Blocks bestanden. Die Prüfbilder der Fenster sind noch nicht aufgenommen.**
+**Stand 31. Dezember 2026 · Gemeinsame Prüfung mit dem umgebauten Wohnhaus und zwei Räumen.**
 
 PLAN fasst Räume zu thermischen Zonen zusammen. Es gibt genau ein Zonenmodell für Energie, Heizung und Kühlung. Was die Kühlung betrifft, steht zusätzlich in [KUE-01](../KUE-01/Zonen-fuer-die-Kuehlung.md).
 
@@ -12,6 +12,7 @@ PLAN fasst Räume zu thermischen Zonen zusammen. Es gibt genau ein Zonenmodell f
 - **Ändern:** Zonen anlegen, umbenennen, auflösen und Räume ankreuzen. Jeder Raum gehört höchstens zu einer Zone. Jede Änderung ist ein Schritt mit Strg+Z.
 - **Farben:** Grundriss und 3D zeigen die Zonen, solange das Fenster offen ist, auf Wunsch auch danach. Jeder Raum im Grundriss trägt zusätzlich die Kennung seiner Zone. Unbeheizte Zonen sind grau.
 - **Offene Punkte:** Lücken in der Hülle, Räume ohne Zone und fehlende Räume stehen mit „Zeigen“ in einer Liste. Der Knopf führt zur Wand oder zum Raum.
+- **Wand im Raum.** Bei einer geraden, raumhohen Innenwand können beide Seiten zu demselben Raum gehören. Ein geometrisch bestätigter Abschnitt erscheint unter **Hinweise**. Mit **Zeigen** führt der Eintrag zur Wand. Ein freies Wandende außerhalb der Hülle oder ein ungeklärter weiterer Abschnitt derselben Wand bleibt offen.
 - **KI-Agent:** Der Fachauftrag „Thermische Zonen“ sendet dieselben Aufträge wie das Fenster und zeigt vorher die Änderungen.
 
 ## Woher die Angaben kommen
@@ -82,7 +83,7 @@ Die Auswertung läuft mit einem eigenen Rechendienst (LIVE-01) im Hintergrund un
 
 „Übergabe kopieren“ legt die Zonen als JSON in die Zwischenablage, Schema `kionov.plan-zonen/1`. Enthalten sind Zonen, Räume, Grenzen, Luftwege, offene Punkte, eine Prüfsumme und der Rechenstand mit Eingaben, Quellen und Zwischenwerten. Jeder Wert nennt seine Quelle. Fehlendes ist `null` und nie 0. Ein nicht übernommener Vorschlag trägt `bestaetigt: false`.
 
-| Übergabe | ENERGY | BUILDINGPHYSICS |
+| Übergabe | Energie | Bauphysik |
 |---|---|---|
 | Raum mit Fläche, Höhe, Zone | Raum | Zone der Studie, dort je Raum |
 | Heizsollwert, Kühlsollwert | `soll`, `kuehlen` | `heat`, `cool` |
@@ -92,11 +93,17 @@ Die Auswertung läuft mit einem eigenen Rechendienst (LIVE-01) im Hintergrund un
 | Grenze an Nachbarzone | Kennung des Raums dahinter | Nachbarraum |
 | Innere Last in W | Gewinne, dort als Verlauf | `watt_per_m2` nach Division durch die Raumfläche |
 
-Die Tabelle beschreibt den Stand beider Module. Ein Einlesen dieser Übergabe gibt es dort noch nicht.
+Die Spalte **Energie** beschreibt die fachliche Zuordnung für den Bereich in PLAN. **Bauphysik** verwendet den aktuellen Zonenstand im geöffneten Projekt. Ein zusätzlicher Export in die Zwischenablage ist dafür entbehrlich. Die Zuordnung vergleicht Schema, Projekt, Modellstand, Prüfsumme, Einheiten, Raumkennung, Geschoss, Bodenfläche und Luftvolumen. Über einer Treppenöffnung bleiben Raumluft und nutzbare Bodenfläche getrennte Größen.
+
+Vor **Raumklima und Energie** zuerst die Raumzuordnung kontrollieren und den Vorschlag übernehmen. Quelle, Ausgabestand, Wetterdaten, Standort und Orientierung prüfen. Bei offenen Hüllstellen, nicht mehr vorhandenen Räumen oder abweichender Zuordnung die Ursache in PLAN beheben. Ein erneuertes Prüfsiegel allein kann keine veränderte Geometrie bestätigen. Das kopierte JSON ist ein separater Auszug. PLAN liest für diesen internen Ablauf keine fremde Datei aus der Zwischenablage ein.
+
+Im umgebauten Wohnhaus zeigen W6 und W59 die Zuordnung zu einem Raum. Die Raumstunden für beide Varianten und den Gegenfall mit echtem offenem Wandende beschreibt die [gemeinsame Prüfung](../Bauphysik/Arbeitsplatz.md).
+
+Bei modellierten Schächten bleiben lichte Öffnung, Boden nach Schachtabzug und Bezugsfläche des Raumprofils getrennt. Über **Bauphysik → Schacht · Nachbarraum** ist die passende Ebene erreichbar. Die [Kontrolle der 15 Öffnungen](../Bauphysik/Arbeitsplatz.md) umfasst die Außenflächen, beide Seiten jeder Decke und die zusätzlichen Schachtwände. Ein freier Luftraum oder eine unpassende Schachtkontur bleibt ungeklärt.
 
 ## Grenzen
 
-- Kein Energiebedarf, keine Kühllast, kein Nachweis. Gerechnet werden nur Summen.
+- Das Zonenfenster zeigt die Summen. Energiebedarf und zeitabhängige Lasten werden im gewählten Fachverfahren berechnet. Die Zonenliste allein erbringt keinen Nachweis.
 - Eine unbeheizte Zone bekommt keine Temperatur. Ihr Puffer gehört in den Energiekern.
 - Offene Treppen zwischen zwei Zonen stehen als Hinweis da. Dort liegt kein Bauteil, und einen Luftaustausch setzt PLAN nicht an.
 - Eine Wand teilt sich am Gelände nur für den geschlossenen Teil. Kellerfenster zählen immer zur Außenluft.
@@ -112,6 +119,6 @@ Die Tabelle beschreibt den Stand beider Module. Ein Einlesen dieser Übergabe gi
 | Handrechnung | gerechnet am 29. Dezember 2026, vor dem Programm |
 | Programm und Tests übersetzen | siehe Commit des Pakets |
 | [Prüffälle](../../src/zonen/tests.rs), [Bedientest](../../src/zonen/bedientest.rs) | bestanden |
-| Prüfbilder „Zonen-…“ in der Fensterprobe | vorbereitet, nicht aufgenommen |
+| Prüfbilder der Zonen | Neun Ansichten im Windows-Lauf mit 2 560 × 1 440 Pixeln und 100 % Skalierung. Die [Aufrufe](../Bauphysik/Arbeitsplatz.md) stehen bei der gemeinsamen Prüfung. |
 | Fachliche Gegenprobe durch eine zweite Person | offen |
 | Rechenzeit an großen Gebäuden | nicht gemessen |

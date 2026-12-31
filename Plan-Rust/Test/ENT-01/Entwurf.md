@@ -15,7 +15,7 @@ Die Kontrolldatei verwendet zwei Satzarten in lokalen Metern.
 
 Der größte Lagefehler und die größte absolute Höhenabweichung müssen jeweils innerhalb der eingestellten Toleranz liegen. 20 mm sind ein Beispielwert. Bei einer Überschreitung ist die Modellübernahme gesperrt. Es erfolgt keine Koordinatentransformation. Die Herkunft und Unabhängigkeit der Referenzmessungen muss das Planungsteam prüfen. Für eigene Aufnahmen ist der Mittelwert der Messhöhen lediglich ein erster Vorschlag für die EG-Höhe. Im Beispiel beträgt die Höhe 640 m.
 
-Mit **Lokal entwerfen** das Raumprogramm auswerten. Alternativ eine kontrastreiche rechteckige Handskizze laden, den Umriss lokal erkennen, die Außenkontur fixieren und die Räume lokal einteilen. In der Vorschau **Gelände an den Gebäudeecken** öffnen. Eine negative Differenz bedeutet, dass das Gelände dort höher als der fertige Fußboden liegt. Höhen und Versatz lassen sich ändern. Unter **Wandstärken** die Außen- und Innenwände der ausgewählten Variante einstellen.
+Mit **Lokal entwerfen** das Raumprogramm auswerten. Alternativ unter **Handskizze → Varianten und KI-Agent** eine kontrastreiche rechteckige Handskizze laden, den Umriss lokal erkennen, die Außenkontur fixieren und die Räume lokal einteilen. In der Vorschau **Gelände an den Gebäudeecken** öffnen. Eine negative Differenz bedeutet, dass das Gelände dort höher als der fertige Fußboden liegt. Höhen und Versatz lassen sich ändern. Unter **Wandstärken** die Außen- und Innenwände der ausgewählten Variante einstellen.
 
 **Ins Modell übernehmen** überträgt das Grundstück mit den originalen Geländepunkten, das Erdgeschoss und die Bodenplatte gemeinsam in die 3D-Ansicht. Strg+Z nimmt die Übernahme zurück. Die Kontrolldatei und eingestellte Toleranz gehören zum Importdialog und werden nicht als Gutachten im Modell abgelegt. Die Arbeitsweise ersetzt weder die Planung der Gründung noch die Berechnung des Aushubs.
 
@@ -55,7 +55,7 @@ Nach der Übernahme sind die einzelnen Wandstücke im CAD editierbar. Der Bogen 
 
 ## Freitext mit dem lokalen Agenten auswerten
 
-Unter **Handskizze → Bild wählen** die [synthetische H1-Skizze](H1-Skizze.png) laden. Als Achsbreite 12 m eingeben. Nach **Umriss lokal erkennen** die Außenkontur fixieren. Einen Wunsch eingeben oder den Text aus dem Diktat übernehmen. Zum Beispiel „Ich möchte im Süden einen Wohnbereich mit dreißig Quadratmetern. Gleich daneben die Küche mit 13 Quadratmetern. Wir brauchen zwei Schlafzimmer zu je 14 Quadratmetern und ein Bad mit 7 Quadratmetern. Der Eingang soll im Westen sein.“
+Unter **Handskizze → Varianten und KI-Agent → Bild wählen** die [synthetische H1-Skizze](H1-Skizze.png) laden. Als Achsbreite 12 m eingeben. Nach **Umriss lokal erkennen** die Außenkontur fixieren. Einen Wunsch eingeben oder den Text aus dem Diktat übernehmen. Zum Beispiel „Ich möchte im Süden einen Wohnbereich mit dreißig Quadratmetern. Gleich daneben die Küche mit 13 Quadratmetern. Wir brauchen zwei Schlafzimmer zu je 14 Quadratmetern und ein Bad mit 7 Quadratmetern. Der Eingang soll im Westen sein.“
 
 **Lokale KI · Raumprogramm erstellen** sendet ausschließlich den eingegebenen Text mit den Formatregeln an den lokalen Modelldienst. Auf dem Testrechner arbeitet Qwen mit llama.cpp. Bei einem eigenen lokalen Dienst dessen Datenschutzkonfiguration prüfen. Die KI schlägt Räume, Flächen, Seiten und Nachbarschaften vor. Rust prüft die erlaubten Angaben und bereitet daraus den bearbeitbaren Auftrag vor. Fehlende Wünsche ergänzen und falsche Werte direkt korrigieren. **Auftrag ersetzen** übernimmt diesen Text. **Vorschlag verwerfen** lässt die bisherige Eingabe stehen. **Räume lokal einteilen** berechnet anschließend die Grundrissvarianten. Ohne Sprachmodell kann man das Raumprogramm direkt eingeben.
 
@@ -90,6 +90,12 @@ Für eine rechteckige Hülle mit 6–50 m Achsbreite und 6–40 m Achstiefe prü
 
 ## Skizze und Bestandsplan
 
+Die [Handskizze für ein einzelnes Zimmer oder ein ganzes Haus](../ENT-03/Skizzen.md) ist direkt unter **Datei → Handskizze** erreichbar. In diesem Arbeitsbereich lassen sich ein Blatt entzerren, Wände und Öffnungen korrigieren, Maße abgleichen und Räume auch in einem abgewinkelten Grundriss aufteilen. Die Vorschau zeigt die tatsächlichen Innenflächen. Beim Übernehmen bleiben die Bauteile im Projekt einzeln bearbeitbar. Die Bildvorlage lässt sich im Projektbaum ausblenden.
+
+### Varianten aus einem Raumprogramm
+
+Der folgende Weg beschreibt **Handskizze → Varianten und KI-Agent** und den Modus **Bestandsplan** des Entwurfsstudios. Für die Beispiele mit H1 diesen Weg wählen.
+
 Ein eng zugeschnittenes, gerade ausgerichtetes JPEG oder PNG auswählen. Die tatsächliche Breite zwischen den äußersten Wandachsen als Kontrollmaß angeben. Das Bild wird auf dem Gerät auf höchstens 1440 Pixel Kantenlänge verkleinert und als Graustufenbild neu kodiert.
 
 Im Modus **Handskizze** kann die lokale Erkennung eine rechteckige Hülle aus dunklen Linien vorbereiten. **Außenkontur fixieren** wählen, die Räume beschreiben und **Räume lokal einteilen** oder einen KI-Auftrag prüfen. Die lokale Einteilung ist für eine leere rechteckige Hülle gedacht.
@@ -102,13 +108,13 @@ Unter **KI und Konto** bei ChatGPT anmelden, das für den Entwurf vorgesehene Mo
 
 Bei Textaufträgen wird kein Bild versendet. Im Bildmodus wird die gesamte angezeigte Graustufenfassung übertragen. Persönliche Angaben und Planköpfe vorher entfernen. Bei geladenem Grundstück enthält die Anfrage die lokale Kontur und den Versatz. Die Antwort muss als prüfbare Geometrie vorliegen. Eine fixierte Kontur wird bei Änderung abgelehnt. Die Geometrie wird erst nach gesonderter Übernahme zum Projekt.
 
-## Grenzen dieser Entwicklungsstufe
+## Grenzen der Varianten aus dem Raumprogramm
 
 - Eine eingeschossige Variante mit Bodenplatte, Wänden, Öffnungen und Raumnamen. Innenwände 12 cm, außen 30 cm. Die Dicken, Höhen und Öffnungsmaße sind vorläufige Annahmen. Dach, Treppe und Fachplanung bleiben separate Schritte.
 - Eine geschlossene Parzelle ohne Innenringe mit höchstens 64 Eckpunkten. Für Katasterdaten Koordinatenpaare in ebenen Metern mit X Ost und Y Nord verwenden. Im geografischen Import gelten GeoJSON mit Länge und Breite in WGS84 oder ein einzelner geschlossener Overpass-Weg mit eingebetteter Geometrie. Die lokale Näherung ersetzt keine Vermessung. Die originäre Georeferenz wird nicht gespeichert. Das Gelände wird auf Höhe null angelegt.
 - OSM dient zur Orientierung. Für OSM-Daten gelten die [Hinweise zu © OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright). Es gibt keinen automatischen Kartenabruf.
 - Skizzen, Fotos und Aufgaben bleiben in dieser Stufe temporäre Eingaben. Im Projekt werden die übernommenen Bauteile, die Raumeinträge und gegebenenfalls das lokale Gelände gespeichert.
-- Entzerrung, PDF, Maßketten, Belegverknüpfung am einzelnen Bauteil sowie Foto- und Videoabgleich folgen in ENT-04 und ENT-05. Für eine reale Planung ist eine fachliche Prüfung erforderlich.
+- Für Entzerrung und Maßketten den direkten Weg über **Datei → Handskizze** nutzen. Die Aufnahme realer Räume per Foto, Video oder Laserscan erfolgt in KIONOV.survey. Für eine reale Planung ist eine fachliche Prüfung erforderlich.
 
 ## Fenster über Gelände
 

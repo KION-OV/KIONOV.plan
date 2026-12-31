@@ -1,5 +1,20 @@
 # Bauphysik in PLAN · Technische Prüfung am 31. Dezember 2026
 
+> **Gemeinsamer Stand nach der Integration**
+> Die [erneute Rechnung im gemeinsamen PLAN-Arbeitsplatz](Arbeitsplatz.md) bezieht den Luftraum über der Treppenöffnung ein. Im Erdgeschoss des Referenzwohnhauses hat R 04 bei 34,3734 m² nutzbarer Bodenfläche **104,3799 m³ Luft**. Die beiden Innenwände W6 und W59 enden jeweils im selben Raum. Die 15 kontrollierten Schachtöffnungen sind von beiden Geschossen aus zugeordnet. Damit rechnet PLAN die vier Referenzgebäude jeweils für 24 Stunden in beiden Varianten. Ein ungeklärtes freies Wandende sperrt die betroffene Berechnung weiterhin.
+
+## KlimaHaus-Rückimport auf später verschoben
+
+**Entscheidung vom 31. Dezember 2026.** Der Rückimport von XLSX- und XLSM-Projektdateien aus ProCasaClima ist experimentell. Er gehört derzeit weder zu den Kernentwicklungszielen von KIONOV.plan noch zu den Voraussetzungen für die Abnahme der Bauphysik. Die Weiterentwicklung und die Rückimportprüfungen sind bis zu einer erneuten Priorisierung ausgesetzt. Die Berechnungen am Gebäudemodell und die fachliche Gegenprüfung bleiben davon unberührt.
+
+Für die spätere Bearbeitung sind drei historische Beispielfälle mit zugehörigem Original, Export und unveränderter Rückgabe aus ProCasaClima 1.3.7 identifiziert. Der erneute Prüflauf wurde vor der Ausführung gestoppt. Der separat aufzurufende [Prüffall](../../src/analyse/bauphysik/rueckimport/tests.rs) ist vorbereitet. Die vorgeschlagene Erweiterung des Dialogs wurde nicht übernommen.
+
+Bei erneuter Priorisierung zuerst Kostenfelder, bebaute Fläche in J40 und PV-Prüfung in G45 nachvollziehen. Danach Original und Rückgabe mit Zelladresse, Einheit und Ergebnis gegenüberstellen. Leere und fehlerhafte Felder getrennt behandeln. Die Prüfung in Deutsch und Italienisch sowie der Nachweis, dass das Modell unverändert bleibt, stehen aus.
+
+## Stand im Bauphysikzweig
+
+Die folgenden Angaben dokumentieren den früheren Arbeitsstand vor der Integration. Die damalige Suche nach passenden Dateien und die gemeldeten offenen Zonengrenzen sind inzwischen überholt.
+
 **Analyse → Bauphysik** im offenen Modell. PLAN `ec80b688` bis `e1024985`, Fachkern `9137ae7`, 829 Dateien abgeglichen. R04 enthält hier 93,8394 m³ Luft. Nach Einbezug der Treppenöffnung neu rechnen.
 
 | Synthetischer Fall | Ergebnis |
