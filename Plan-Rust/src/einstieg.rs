@@ -2381,7 +2381,7 @@ mod tests {
             let modifiers = events
                 .iter()
                 .find_map(|e| {
-                    if let Event::Key { modifiers, .. } = e {
+                    if let Event::Key { modifiers, .. } | Event::PointerButton { modifiers, .. } = e {
                         Some(*modifiers)
                     } else {
                         None
@@ -3003,6 +3003,99 @@ mod tests {
             assert_eq!(d.plan.doc,neu);
         }
         assert_eq!((d.plan.center,d.plan.scale),ort);
+    }
+    #[test]
+    fn cae_fenstergruppe_mit_ausnahme_bei_fehleingabe() {
+        let mut d = Desk::new(vec2(2560., 1440.));
+        let haus = &crate::referenzwohnhaus::GEBAEUDE;
+        d.plan.show_reference(haus, crate::referenzgebaeude::bauen(haus).unwrap());
+        d.plan.perspective = false;
+        d.plan.entry.open = false;
+        d.plan.rahmen.cae.daten = Some(true);
+        assert!(d.plan.objekt_zeigen(d.plan.book.level(9), Some(9), true));
+        let vor = d.plan.doc.clone();
+        let anzahl = d.plan.back.len();
+        let pos = d.label("F10");
+        d.draw(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            d.draw(vec![Event::PointerButton {
+                pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::SHIFT,
+            }]);
+        }
+        assert!(d.plan.group.direkt(9) && d.plan.group.direkt(10));
+        for titel in ["Fenster · 2","Brüstung","m, cm, mm"] {
+            let ort = d.label(titel);
+            d.click(ort);
+        }
+        d.text("-1 cm");
+        d.key(Key::Enter,false);
+        assert_eq!(d.plan.doc,vor);
+        assert_eq!(d.plan.back.len(),anzahl);
+        let feld = d.label("-1 cm");
+        d.click(feld);
+        d.key(Key::A,true);
+        d.text("81,5 cm");
+        d.key(Key::Enter,false);
+        let ok = d.label("Gruppe übernehmen");
+        assert_eq!(d.plan.doc,vor);
+        d.click(ok);
+        assert_eq!(d.plan.back.len(),anzahl+1);
+        for id in [9,10] {assert!((find(&d.plan.doc,id).unwrap().sill-0.815).abs()<1e-8);}
+        let nach=d.plan.doc.clone();
+        d.key(Key::Z,true);
+        assert_eq!(d.plan.doc,vor);
+        d.key(Key::Y,true);
+        assert_eq!(d.plan.doc,nach);
+    }
+    #[test]
+    fn cae_hotelprofil_mit_quelle_und_rueckweg() {
+        let mut d=Box::new(Desk::new(vec2(2560.,1440.)));
+        let hotel=&crate::referenzhotel::GEBAEUDE;
+        d.plan.show_reference(hotel,crate::referenzgebaeude::bauen(hotel).unwrap());
+        d.plan.entry.open=false;
+        d.plan.perspective=false;
+        d.plan.hotelprofil_probe();
+        d.size=vec2(1280.,800.);
+        d.plan.fit=true;
+        for _ in 0..5 {d.draw(vec![]);}
+        let klein=d.plan.scale;
+        d.size=vec2(2560.,1440.);
+        for _ in 0..5 {d.draw(vec![]);}
+        assert!(d.plan.scale>klein,"Automatischer Ausschnitt bei größerem Fenster");
+        d.plan.scale*=1.15;
+        let manuell=(d.plan.center,d.plan.scale);
+        d.size=vec2(2260.,1360.);
+        d.draw(vec![]);
+        assert_eq!((d.plan.center,d.plan.scale),manuell);
+        d.size=vec2(2560.,1440.);
+        d.plan.fit=true;
+        let key=d.plan.book.rooms.linked_labels().find(|(_,_,i)|i.name.contains("Restaurant")).unwrap().1.to_owned();
+        let vorher=d.plan.back.len();
+        let zeigen=d.label("Im Plan zeigen");
+        let ort=(d.plan.center,d.plan.scale);
+        d.click(zeigen);
+        let zurueck=d.label("Zurück zum Ausgangsort");
+        d.click(zurueck);
+        assert_eq!((d.plan.center,d.plan.scale),ort);
+        for (feld,inhalt) in [("Wert","17,5 W"),("Quelle","Bedienprobe"),("Quellenstand","Index A")]{
+            let pos=d.label(feld);
+            d.click(pos);
+            d.text(inhalt);
+        }
+        let pruefen=d.label("Profil prüfen");
+        d.click(pruefen);
+        let uebernehmen=d.label("Raumprofil übernehmen");
+        assert_eq!(d.plan.back.len(),vorher);
+        assert!(d.plan.book.zonen.lasten.is_empty());
+        d.click(uebernehmen);
+        assert_eq!(d.plan.back.len(),vorher+1);
+        assert_eq!(d.plan.book.zonen.lasten.len(),13);
+        assert!(!d.plan.book.zonen.lasten.contains_key(&key));
+        let nach=d.plan.book.zonen.clone();
+        d.key(Key::Z,true);
+        assert!(d.plan.book.zonen.lasten.is_empty());
+        d.key(Key::Y,true);
+        assert_eq!(d.plan.book.zonen,nach);
     }
     #[test]
     fn shortcut_search_and_keyboard_selection() {

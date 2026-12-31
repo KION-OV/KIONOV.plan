@@ -27,7 +27,7 @@ pub(crate) mod auftrag;
 mod herkunft;
 // UX-05 · Wandtypen für das Beispiel.
 mod grundtypen;
-mod vergleich;
+pub(crate) mod vergleich;
 pub(crate) mod zeichnen;
 mod zuweisen; // BIM-20
 mod raumbezug; // BIM-35

@@ -454,3 +454,21 @@ fn bereich_passt_in_alle_fenster_und_esc_schliesst() {
         }
     }
 }
+
+#[test]
+fn cae_preisabdeckung_ist_keine_ersparnis() {
+    let stand_mit_luecke = |offen: f64, netto: f64| {
+        let mut s = stand(netto, &[]).unwrap();
+        s.werte.push(Kennwert {
+            name: crate::mitrechnung::kosten::OFFENER_ANTEIL.into(), wert: offen, einheit: "%".into(),
+        });
+        nur_kosten([1, 1], [1, 1], Ok(s))
+    };
+    let a = stand_mit_luecke(5., 1000.);
+    let b = stand_mit_luecke(10., 900.);
+    let v = Vergleich::neu(&a, &b);
+    let k = v.fach(Fach::Kosten);
+    assert_eq!(k.grund, Some(Grund::Preisbasis));
+    assert_eq!(k.werte[0].nachher, Some(900.));
+    assert_eq!(k.werte[0].delta, None);
+}

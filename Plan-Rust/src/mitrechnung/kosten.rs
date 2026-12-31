@@ -35,6 +35,9 @@ use std::{
     sync::Mutex,
 };
 
+pub(super) const OFFENER_ANTEIL:&str="Bauteile ohne vollständigen Preis";
+pub(super) const PHASEN_OFFEN:&str="Bauphase ungeklärt";
+
 /// Woher der Preis eines Bauteils kommt.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Herkunft {
@@ -661,7 +664,7 @@ pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
         }
     }
     if let Some(v) = g.offener_anteil() {
-        s.werte.push(wert("Bauteile ohne vollständigen Preis", v, "%"));
+        s.werte.push(wert(OFFENER_ANTEIL, v, "%"));
     }
     s.guete = if !bepreist {
         // Ohne Betrag stünde sonst der offene Anteil in der Leiste.
@@ -705,6 +708,7 @@ pub(crate) fn stand(g: &Gebaeudekosten) -> Stand {
         s.offen.push("Die Bruttogrundfläche steht erst fest, wenn die Außenwände in jedem Geschoss einen Raum umschließen.".into());
     }
     if g.ungeklaert > 0 {
+        if bepreist { s.werte.push(wert(PHASEN_OFFEN, g.ungeklaert as f64, "Bauteile")); }
         s.meldungen.push(Meldung {
             stufe: Stufe::Warnung,
             text: format!("Bei {} Bauteilen ist offen, ob sie schon stehen oder neu gebaut werden.", g.ungeklaert),

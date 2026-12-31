@@ -651,6 +651,7 @@ impl Plan {
                     .show(c, |ui| self.preparation_row(ui));
             }
         }
+        let mut zonen_gezeigt=false;
         if self.fachraum() {
             CentralPanel::default().frame(Frame::new().fill(PAPER)).show(c, |_| {});
         } else if self.tragwerk.open {
@@ -682,6 +683,10 @@ impl Plan {
             }
             self.kennzahlenzeilen(c); // LIVE-01
             self.auswertung(c);
+            if self.zonen.fenster && self.zonen.andocken(c) {
+                self.zonen_fenster(c,true);
+                zonen_gezeigt=true;
+            }
             CentralPanel::default()
                 .frame(Frame::new().fill(PAPER))
                 .show(c, |ui| {
@@ -883,7 +888,7 @@ impl Plan {
             self.teilgeschoss_fenster(c);
             self.brandschutz_fenster(c); // BRA-01
             self.einheiten_fenster(c); // BIM-34
-            self.zonen_fenster(c); // ENE-01, KUE-01
+            if !zonen_gezeigt { self.zonen_fenster(c,false); } // ENE-01, KUE-01
             self.listen_fenster(c); // PLN-08
             self.leistungen_fenster(c); // PLN-09
             self.fortschreibung_fenster(c); // PLN-10

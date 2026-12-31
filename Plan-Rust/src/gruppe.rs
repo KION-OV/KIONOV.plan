@@ -8,6 +8,8 @@ use crate::{
 use eframe::egui::*;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod mass;
+
 type Ids = BTreeSet<u32>;
 const EPS: f64 = 1e-8;
 
@@ -15,6 +17,7 @@ const EPS: f64 = 1e-8;
 pub struct Group {
     pub(crate) suggestion: Option<(bool, Pt, String)>,
     picked: Ids,
+    masse: Box<mass::Editor>,
     press: Option<Pt>,
     frame: Option<Marquee>,
     step: Option<Step>,
@@ -210,6 +213,7 @@ impl Plan {
         if !self.group_active() {
             return;
         }
+        self.group.masse=Default::default();
         self.group.step = Some(Step {
             copy,
             delta,
@@ -462,6 +466,7 @@ impl Plan {
             return false;
         }
         if pressed(Key::Escape) && (self.group_active() || self.group.frame.is_some()) {
+            if self.group.masse.offen(){self.group.masse=Default::default();return true;}
             self.cancel_group();
             return true;
         }
@@ -654,7 +659,7 @@ impl Plan {
             crate::flaeche::tag(p, r, at(f.b) + vec2(12., 10.), &text, col);
             return;
         }
-        let Some(s) = self.group.step else { return };
+        let Some(s) = self.group.step else { self.massvorschau(p,at);return };
         let col = if invalid { RED } else { TEAL };
         let ids = expanded(&self.doc, &self.group.picked);
         let mut base = None;
@@ -800,6 +805,7 @@ impl Plan {
             .collect::<Vec<_>>()
             .join("   ·   ");
         ui.label(txt(summary));
+        if self.group.step.is_none() && self.gruppenmasse(ui){return}
         let step = self.group.step;
         ui.horizontal(|ui| {
             if button(ui, half, "Kopieren", step.is_some_and(|s| s.copy))
@@ -931,9 +937,9 @@ impl Plan {
         ui.collapsing("Bauteile der Auswahl", |ui| {
             let mut drop = None;
             for i in self.doc.items.iter().filter(|i| ids.contains(&i.id)) {
-                let linked = i.kind.is_opening() && ids.contains(&i.host);
+                let linked = !self.group.picked.contains(&i.id);
                 let label = if linked {
-                    format!("{} {}   ·   Wand {}", name(i.kind), i.id, i.host)
+                    format!("{} {}   ·   folgt W{}", name(i.kind), i.id, i.host)
                 } else {
                     format!("{} {}", name(i.kind), i.id)
                 };

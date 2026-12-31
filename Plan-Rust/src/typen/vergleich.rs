@@ -84,7 +84,7 @@ impl<'a> Node<'a> {
         }
     }
 }
-pub(super) fn level(d: &Doc, b: &Book, ix: usize, changed: &BTreeSet<u32>) -> Result<(), String> {
+pub(crate) fn level(d: &Doc, b: &Book, ix: usize, changed: &BTreeSet<u32>) -> Result<(), String> {
     if changed.is_empty() || !d.items.iter().any(|i| changed.contains(&i.id)) {
         return Ok(());
     }

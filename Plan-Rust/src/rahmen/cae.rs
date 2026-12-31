@@ -28,6 +28,8 @@ pub(crate) struct Arbeitsplatz {
     raumstand: Option<[u64; 2]>,
     wandraeume: std::collections::HashMap<u32, String>,
     letzte_zeile: Option<u32>,
+    gruppenentwurf: bool,
+    preis: Option<([u64; 2], super::preisbasis::Basis)>,
     letzter_ast: Option<u32>,
     zurueck: Option<(usize, Option<String>, Pt, f32)>,
 }
@@ -37,6 +39,8 @@ pub(super) struct Merkstand {
     geschoss: String,
     key: String,
     objekt: Item,
+    #[serde(skip)]
+    preis: Option<std::sync::Arc<super::preisbasis::Basis>>,
     #[serde(skip, default = "frueher")]
     revision: [u64; 2],
 }
@@ -49,12 +53,25 @@ impl Arbeitsplatz {
     pub(crate) fn vergleich_aktiv(&self) -> bool {
         self.vergleich.is_some()
     }
+    pub(crate) fn preis_merken(
+        &mut self,
+        doc: &crate::kern::Doc,
+        book: &crate::detail::Book,
+        id: u32,
+    ) {
+        if let Some(v) = &mut self.vergleich {
+            v.preis = super::preisbasis::lesen(doc, book, &[id].into_iter().collect())
+                .map(std::sync::Arc::new);
+        }
+    }
     pub(crate) fn merken(&mut self, book: &crate::detail::Book, item: &Item, revision: [u64; 2]) {
         self.nur_liste = false;
+        self.preis = None;
         self.vergleich = Some(Merkstand {
             geschoss: book.level_name(book.index()),
             key: book.identity.key(&format!("item/{}", item.id)),
             objekt: item.clone(),
+            preis: None,
             revision,
         });
     }
@@ -450,7 +467,9 @@ impl Plan {
                                 });
                         }
                         for (t, liste) in gruppen {
-                            let gewaehlt = liste.iter().any(|i| Some(i.id) == self.sel);
+                            let gewaehlt = liste
+                                .iter()
+                                .any(|i| Some(i.id) == self.sel || self.group.direkt(i.id));
                             CollapsingHeader::new(format!("{t}  ·  {}", liste.len()))
                                 .id_salt((ix, t))
                                 .default_open(gewaehlt || (ix == aktiv && t == "Fenster"))
@@ -461,7 +480,7 @@ impl Plan {
                                 })
                                 .show(ui, |ui| {
                                     for i in liste {
-                                        let an = Some(i.id) == self.sel;
+                                        let an = Some(i.id) == self.sel || self.group.direkt(i.id);
                                         let titel = if i.kind.is_opening() {
                                             format!("{}   ·   W{}", code(i), i.host)
                                         } else {
@@ -494,7 +513,15 @@ impl Plan {
                 }
             }
         } else if let Some((g, id)) = wahl {
-            self.objekt_zeigen(g, id, true);
+            if let Some(id) = id {
+                self.tabellenwahl(
+                    g,
+                    id,
+                    ui.input(|s| s.modifiers.command || s.modifiers.shift),
+                );
+            } else {
+                self.objekt_zeigen(g, None, true);
+            }
         }
     }
 
@@ -841,6 +868,7 @@ impl Plan {
             {
                 if let Some(i) = aktuell {
                     self.rahmen.cae.merken(&self.book, i, revision);
+                    self.rahmen.cae.preis_merken(&self.doc, &self.book, i.id);
                 }
             }
             if schmal
@@ -862,7 +890,7 @@ impl Plan {
                 self.rahmen.cae.rollen = true;
             }
             if ui.available_width() > 300. {
-                ui.label(txt("Planmodell · Rohmaße"));
+                ui.label(txt("Strg oder Umschalt + Klick · Mehrfachauswahl"));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
@@ -927,6 +955,25 @@ impl Plan {
             }
             self.rahmen.cae.raumstand = Some(revision);
         }
+        if let Some(v) = &self.rahmen.cae.vergleich {
+            if v.preis.is_some()
+                && self.sel == Some(v.objekt.id)
+                && v.revision != revision
+                && self
+                    .rahmen
+                    .cae
+                    .preis
+                    .as_ref()
+                    .is_none_or(|(rev, _)| *rev != revision)
+            {
+                self.rahmen.cae.preis = super::preisbasis::lesen(
+                    &self.doc,
+                    &self.book,
+                    &[v.objekt.id].into_iter().collect(),
+                )
+                .map(|b| (revision, b));
+            }
+        }
         let mut zeilen = Vec::new();
         let mut ziel = None;
         for g in 0..self.book.house.as_ref().map_or(1, |h| h.levels.len()) {
@@ -946,8 +993,31 @@ impl Plan {
                 }
             }
         }
-        let sprung = self.rahmen.cae.letzte_zeile != self.sel;
-        self.rahmen.cae.letzte_zeile = self.sel;
+        let mut entwurf = false;
+        if ziel.is_none() && self.group_active() {
+            if let Some(ziele) = self.group.vorschau_ziele(revision) {
+                entwurf = true;
+                // Die Vorschau bleibt zusammen, auch wenn sie in der normalen
+                // Geschossreihenfolge zwischen den Bezugswänden verteilt ist.
+                zeilen.sort_by_key(|(_, i)| {
+                    if ziele.contains(&i.id) {
+                        0
+                    } else if self.group.direkt(i.id) {
+                        1
+                    } else if i.kind.is_opening() && self.group.direkt(i.host) {
+                        2
+                    } else {
+                        3
+                    }
+                });
+            }
+            ziel = zeilen.iter().position(|(_, i)| self.group.direkt(i.id));
+        }
+        let fokus = ziel.map(|j| zeilen[j].1.id);
+        let sprung =
+            self.rahmen.cae.letzte_zeile != fokus || self.rahmen.cae.gruppenentwurf != entwurf;
+        self.rahmen.cae.gruppenentwurf = entwurf;
+        self.rahmen.cae.letzte_zeile = fokus;
         let mut wahl = None;
         if self.rahmen.cae.separat && !ui.ctx().wants_keyboard_input() {
             let schritt = ui.input_mut(|i| {
@@ -966,6 +1036,7 @@ impl Plan {
                 }
             }
         }
+        let mut mehrfach = false;
         let mut tabelle = |ui: &mut Ui| {
             ui.spacing_mut().item_spacing.y = 0.;
             if zeilen.is_empty() {
@@ -988,11 +1059,14 @@ impl Plan {
                     }
                     scroll.show_rows(ui, 24., zeilen.len(), |ui, bereich| {
                         for j in bereich {
-                            let (g, i) = zeilen[j];
+                            let (g, original) = zeilen[j];
+                            let v=self.group.vorschau(original.id,revision);
+                            let (i,buch)=v.unwrap_or((original,&self.book));
+                            let direkt=self.group.direkt(i.id);
                             let l = i.a.dist(i.b);
                             let o = i.kind.is_opening();
-                            let typ=self.book.types.label(i.id).map(|s|s.to_string())
-                                .or_else(||self.book.oeffnungen.zu(i.id).map(|a|a.vorlage.clone())).unwrap_or_else(||"–".into());
+                            let typ=buch.types.label(i.id).map(|s|s.to_string())
+                                .or_else(||buch.oeffnungen.zu(i.id).map(|a|a.vorlage.clone())).unwrap_or_else(||"–".into());
                             let alt=self.rahmen.cae.vergleich.as_ref().filter(|v|v.objekt.kind==i.kind);
                             let delta=alt.map(|v|zahl(l-v.objekt.a.dist(v.objekt.b))).unwrap_or_else(||"–".into());
                             let werte = [
@@ -1004,6 +1078,9 @@ impl Plan {
                                 self.rahmen.cae.wandraeume.get(&i.id).cloned().unwrap_or_else(||"–".into()),
                                 if o{"Rohbauöffnung".into()}else{"Wandachse".into()},typ,delta,
                                 match alt{
+                                    _ if v.is_some()=>"Vorschau",
+                                    _ if direkt=>"Gewählt",
+                                    _ if o && self.group.direkt(i.host)=>"Folgt Wand",
                                     Some(v) if v.objekt.id!=i.id=>"Anderes Objekt",
                                     Some(v) if v.revision!=revision=>"Neuer Modellstand",
                                     Some(_)=>"Gemerkt",
@@ -1012,11 +1089,12 @@ impl Plan {
                                 }.into(),
                             ];
                             let zellen: [_; 14] = std::array::from_fn(|n| (werte[n].as_str(), kopf[n].1));
-                            let a = zeile(ui, &zellen, Some(i.id) == self.sel, false);
+                            let a = zeile(ui, &zellen, direkt || Some(i.id) == self.sel, false);
                             if a.on_hover_ui(|ui| {
                                 ui.label(&werte[2]);ui.label(&werte[9]);ui.label(&werte[11]);
                                 ui.label(txt(self.book.identity.key(&format!("item/{}", i.id))));
                             }).clicked() {
+                                mehrfach=ui.input(|s|s.modifiers.command||s.modifiers.shift);
                                 wahl = Some((g, i.id));
                             }
                         }
@@ -1081,6 +1159,18 @@ impl Plan {
                                 mass("Dicke [m]", alt.thick, neu.thick);
                             }
                         });
+                    if alt.id == neu.id && revision != stand.revision {
+                        if let Some((a, (_, b))) = stand
+                            .preis
+                            .as_deref()
+                            .zip(self.rahmen.cae.preis.as_ref())
+                            .filter(|(_, (r, _))| *r == revision)
+                        {
+                            super::preisbasis::zeigen(ui, a, b);
+                        } else {
+                            ui.label(txt("Frühere Preisbasis fehlt. Keine Kostendifferenz."));
+                        }
+                    }
                 } else {
                     ui.label(txt(format!("{} zum Vergleich auswählen.", name(alt.kind))));
                 }
@@ -1105,7 +1195,7 @@ impl Plan {
             tabelle(ui);
         }
         if let Some((g, id)) = wahl {
-            self.objekt_zeigen(g, Some(id), true);
+            self.tabellenwahl(g, id, mehrfach);
         }
     }
 }

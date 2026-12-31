@@ -162,7 +162,7 @@ impl Plan {
                 ui.checkbox(&mut p.getauscht,"Grundriss und zweite Ansicht tauschen");
                 ui.checkbox(&mut p.gespiegelt,"Zusatzansichten links");
                 ui.separator();
-                for hilfe in ["Strg+Alt+1 bis 4    Fachbereich","Strg+Alt+T    Tabelle","Strg+Alt+D    Detail","Strg+Alt+Enter    Tabelle, Räume oder Diagramme auslagern","Strg+Alt+Umschalt+Enter    Detail auslagern","Strg+Enter    Aktives Zweitfenster andocken","Strg+Alt+Pos1    Alle Fenster zurückholen","Alt+←    Zur vorherigen Auswahl"]{ui.label(txt(hilfe));}
+                for hilfe in ["Strg+Alt+1 bis 4    Fachbereich","Strg+Alt+T    Tabelle","Strg+Alt+D    Detail","Strg+Alt+Enter    Tabelle, Räume oder Diagramme auslagern","Strg+Alt+Umschalt+Enter    Detail auslagern","Strg+Enter    Aktives Zweitfenster andocken","Strg+Alt+Pos1    Alle Fenster zurückholen","Alt+←    Zur vorherigen Auswahl","Strg / Umschalt + Klick    Auswahl in der Tabelle ändern","Enter    Gruppenmaß oder Raumprofil prüfen","Esc    Gruppenmaß verwerfen","Strg+Z / Strg+Y    Rückgängig / Wiederholen"]{ui.label(txt(hilfe));}
             });
             if ui.button("Fenster zurückholen").on_hover_text("Strg+Alt+Pos1").clicked(){
                 self.fenster_zurueck();ui.close_menu();

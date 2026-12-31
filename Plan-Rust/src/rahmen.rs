@@ -12,6 +12,7 @@ mod browser;
 pub(crate) mod arbeitsraum;
 pub(crate) mod monitor;
 mod cae;
+pub(crate) mod preisbasis;
 pub(crate) use cae::zeilensprung;
 mod anschluss;
 mod infoleiste;

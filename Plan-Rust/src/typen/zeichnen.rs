@@ -77,6 +77,7 @@ impl TypeBook {
         self.eintraege(kind).into_iter().find(|e| e.id == id)
     }
     /// Typ, dem ein Bauteil folgt.
+    pub(crate) fn lokale_masse(&self,id:u32)->u8{self.links.get(&id).map_or(0,|l|l.local)}
     pub(crate) fn quelle(&self, item: u32) -> Option<u32> {
         self.links.get(&item).map(|l| l.source)
     }
@@ -131,6 +132,24 @@ pub(crate) fn binden(book: &mut Book, item: &Item, source: u32) -> Result<(), St
 }
 
 impl Plan {
+    /// Dieselbe Typprüfung für die ausdrücklich gewählten Bauteile im Geschoss.
+    /// Die vorhandenen Zuordnungen außerhalb der Auswahl bleiben im Typentwurf.
+    pub(crate) fn gruppentyp(&self,kind:Kind,ids:&BTreeSet<u32>,ziel:u32)->Result<(Doc,Book),String>{
+        if self.book.types.eintrag(ziel).is_none_or(|t|t.kind!=kind){return Err("Typ passt nicht zur Auswahl.".into())}
+        let mut edit=Edit::start(&self.doc,&self.book,kind,Some(ziel),ids.first().copied());
+        let mut offen=ids.clone();
+        for row in &mut edit.rows{
+            if row.ix==self.book.index() && offen.remove(&row.item.id){
+                row.selected=true;
+                row.local=0;
+            }
+        }
+        if !offen.is_empty(){return Err("Auswahl und Geschoss prüfen.".into())}
+        let v=edit.trial(&self.doc,&self.book)?;
+        // Die gemeinsame Geschossprüfung führt Möbel und Anschlüsse einmal nach.
+        Ok((v.doc,v.book))
+    }
+
     /// Wechselt den Typ eines Bauteils über die Typvorschau. `None` löst die
     /// Zuordnung und behält die Maße. Ein einziger Schritt im Verlauf.
     pub(crate) fn typ_wechseln(&mut self, id: u32, ziel: Option<u32>) -> Result<(), String> {

@@ -160,6 +160,7 @@ impl Wertvergleich {
 /// Warum es zu einem Fach keine Differenz gibt.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Grund {
+    Preisbasis,
     /// Welche Seite noch rechnet: vorher, nachher.
     Ausstehend([bool; 2]),
     Veraltet([bool; 2]),
@@ -228,6 +229,15 @@ impl Fachvergleich {
             } else {
                 v.grund = Some(Grund::Luecke([s.offen.clone(), t.offen.clone()]));
             }
+            // Ein anderer Anteil bepreister Bauteile verändert die Basis der
+            // Gebäudesumme. Die beiden Beträge bleiben lesbar, ohne Mehrpreis.
+            if fach==Fach::Kosten && v.grund.is_none() {
+                let anteil=|stand:&Stand|stand.werte.iter().find(|k|k.name==crate::mitrechnung::kosten::OFFENER_ANTEIL && k.einheit=="%").map(|k|k.wert);
+                let phasen=|stand:&Stand|stand.werte.iter().any(|k|k.name==crate::mitrechnung::kosten::PHASEN_OFFEN && k.wert>0.);
+                if anteil(s)!=anteil(t) || phasen(s) || phasen(t) || s.annahmen!=t.annahmen || s.guete!=t.guete{
+                    v.grund=Some(Grund::Preisbasis);
+                }
+            }
             v.ueberschlag = [s, t].iter().any(|s| s.guete == Guete::Ueberschlag);
             v.grundlage_verschieden = s.guete != t.guete && v.grund.is_none();
             let fehlt = |m: &Meldung, l: &[Meldung]| !l.iter().any(|n| n.text == m.text && n.ort == m.ort);
@@ -282,6 +292,7 @@ impl Fachvergleich {
             n.join(" und ")
         };
         Some(match self.grund.as_ref()? {
+            Grund::Preisbasis => "Kein vergleichbarer Gesamtbetrag. Preisabdeckung, Annahmen und offene Bauphasen prüfen.".into(),
             Grund::Ausstehend(b) => format!("Wird noch gerechnet: {}", wer(b)),
             Grund::Veraltet(b) => format!("Veraltet, gehört zu einem anderen Modellstand: {}", wer(b)),
             Grund::Fehler(f) => {

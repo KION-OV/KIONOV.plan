@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 13] = [
+pub(super) const NAMEN: [&str; 15] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -17,6 +17,8 @@ pub(super) const NAMEN: [&str; 13] = [
     "Wohnhaus-F13-Bauphysik",
     "Wohnhaus-F13-Rueckkehr",
     "Wohnhaus-Sturz-Bauphysik",
+    "Wohnhaus-Gruppe",
+    "Hotel-Profil",
 ];
 
 /// Für eine einzelne Sichtprüfung gezielt nur die benannte Aufnahme schreiben.
@@ -130,6 +132,16 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
             let ids: Vec<_> = a.raeume.iter().map(|&j| s.raeume[j].key.as_str()).collect();
             p.bauphysik_am_anschluss(a, &ids).expect("Sturz aus der Gebäudehülle");
             p.gebaeudehuelle.fenster = false;
+        }
+        13 => {
+            referenzbild::screen(p, 4);
+            p.rahmen.cae.daten = Some(true);
+            p.gruppenprobe(&[9, 10, 12, 3], "81,5 cm")
+                .expect("Brüstung im Wohnhaus");
+        }
+        14 => {
+            hotelbild::screen(p, 3);
+            p.hotelprofil_probe();
         }
         _ => return,
     }

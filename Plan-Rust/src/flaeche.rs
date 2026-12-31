@@ -752,7 +752,11 @@ impl Plan {
             // ändert nichts.
             let eingepasst = self.section.panes.fitted == Some((self.center, self.scale));
             let leiste = self.workspace.fit_hoehe - r.height() > 40.;
-            if (leiste || self.section.panes.enabled && old.size() != r.size())
+            // Ein automatischer Ausschnitt folgt auch einer Vergrößerung und
+            // dem Zonendock. Nach manuellem Zoomen oder Verschieben stimmt
+            // die Kamera nicht mehr mit „fitted“ überein und bleibt erhalten.
+            let groesse = window != size || self.zonen.fenster || self.section.panes.enabled;
+            if (leiste || groesse && old.size() != r.size())
                 && eingepasst
                 && self.drag.is_none() && self.anchor.is_none()
             {

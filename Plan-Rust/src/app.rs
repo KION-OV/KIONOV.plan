@@ -113,6 +113,18 @@ pub struct ModelView {
     pub(crate) single: bool,
     pub renderer: crate::raum::Viewport,
 }
+/// Ergebnis der regulären Geschossprüfung, vor dem einzigen Eintrag im Verlauf.
+pub(crate) struct Zeichenstand {
+    pub doc:Doc,
+    pub book:crate::detail::Book,
+    pub summary:String,
+    pub change:crate::moebel::Reflow,
+    pub issues:Vec<String>,
+    layers:String,
+    manual:bool,
+    floor:usize,
+}
+
 pub struct Plan {
     pub(crate) status_dirty: std::cell::Cell<Option<bool>>,
     pub(crate) workspace: crate::arbeitsplatz::Workspace,
@@ -726,9 +738,16 @@ impl Plan {
         self.commit_floor_drawing(d, book, self.book.index(), None).map(|_| ())
     }
     pub(crate) fn commit_floor_drawing(
-        &mut self, mut d: Doc, mut book: crate::detail::Book, floor: usize,
+        &mut self, d: Doc, book: crate::detail::Book, floor: usize,
         checked_wall: Option<(u32, bool)>,
     ) -> Result<String, String> {
+        let v=self.zeichnung_pruefen(d,book,floor,checked_wall)?;
+        Ok(self.zeichnung_uebernehmen(v))
+    }
+    pub(crate) fn zeichnung_pruefen(
+        &self, mut d: Doc, mut book: crate::detail::Book, floor: usize,
+        checked_wall: Option<(u32, bool)>,
+    ) -> Result<Zeichenstand, String> {
         // Der Agent hat den Flächenvergleich für genau diesen Geschossstand erstellt.
         let expected = checked_wall.map(|(id, _)| (id, book.plan(&d, id).clone()));
         crate::bindungen::follow(&self.doc, &self.book, &mut d, &mut book)?;
@@ -743,7 +762,7 @@ impl Plan {
         let (old, base) = (&self.doc, &self.book);
         let joints = || crate::platte::boden::versatz::report(old, base, &d, &book, floor, checked_wall);
         let arrange = || crate::moebel::follow(old, base, &d, &book, floor);
-        let (mut change, mut layers) = if checked_wall.is_some() && !book.volumes.furniture.is_empty() {
+        let (mut change, layers) = if checked_wall.is_some() && !book.volumes.furniture.is_empty() {
             std::thread::scope(|scope| -> Result<_, String> {
                 let job = std::thread::Builder::new().name("Wand- und Bodenanschluss".into())
                     .spawn_scoped(scope, joints);
@@ -766,8 +785,6 @@ impl Plan {
         let mut summary = if checked_wall.is_some() { change.describe() } else { String::new() };
         summary.push_str(&layers);
         let manual = checked_wall.is_none() && !layers.is_empty();
-        let wiring = manual.then(|| self.book.network.clone());
-        let empty = change.is_empty();
         change.apply(&mut book, false)?;
         summary.push_str(&change.follow_fridges(&d,&mut book,floor)?);
         // Erst nach dem Nachführen der Leitungen ist der gemeinsame Endstand prüfbar.
@@ -776,6 +793,12 @@ impl Plan {
         if checked_wall.is_some() && !issues.is_empty(){
             return Err(format!("Anschlüsse prüfen · Keine Änderung. {}",issues.join(" · ")));
         }
+        Ok(Zeichenstand{doc:d,book:ready,summary,change,issues,layers,manual,floor})
+    }
+    pub(crate) fn zeichnung_uebernehmen(&mut self,v:Zeichenstand)->String{
+        let Zeichenstand{doc:d,book:ready,summary,change,issues,mut layers,manual,floor}=v;
+        let wiring = manual.then(|| self.book.network.clone());
+        let empty = change.is_empty();
         self.install_ready(d,ready,true);
         self.follow_threshold(floor);
         self.show_reflow(change);
@@ -792,7 +815,7 @@ impl Plan {
         if !issues.is_empty(){
             self.note(format!("Anschlüsse prüfen · {}",issues.join(" · ")),true);
         }
-        Ok(summary)
+        summary
     }
     /// Nur die Titelzeile der großen 3D-Ansicht ist zwischengespeichert.
     /// Speichern, Schließen und Wiederherstellung prüfen immer das ganze Modell.
