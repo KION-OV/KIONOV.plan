@@ -10,8 +10,21 @@ pub(super) struct Products {
     error: String,
     filter: String,
 }
+fn title(x: &Slot, l: Lang) -> String {
+    if x.name.is_empty() {
+        return x.label(l);
+    }
+    format!(
+        "{} · {}",
+        x.product,
+        crate::ui::pages::split_layer(&x.name, l)
+    )
+}
 impl Products {
     pub(super) fn select(&mut self, entry: &Slot, s: &Settings, run: &Run) {
+        self.select_plan(entry, s, &run.plan);
+    }
+    fn select_plan(&mut self, entry: &Slot, s: &Settings, plan: &kh::Plan) {
         self.focus = Some(entry.key.clone());
         self.values = Default::default();
         self.source = s
@@ -25,7 +38,7 @@ impl Products {
             .chain(entry.moisture())
             .enumerate()
         {
-            if let Some(n) = run.plan.fields.get(&key).and_then(Input::number) {
+            if let Some(n) = plan.fields.get(&key).and_then(Input::number) {
                 self.values[i] = n.to_string().replace('.', ",");
             }
         }
@@ -66,14 +79,23 @@ impl Products {
     pub(super) fn page(
         &mut self,
         ui: &mut Ui,
+        r: Rect,
+        l: Lang,
+        s: Settings,
+        run: &Run,
+    ) -> Option<Settings> {
+        self.page_plan(ui, r, l, s, &run.plan)
+    }
+    pub(super) fn page_plan(
+        &mut self,
+        ui: &mut Ui,
         mut r: Rect,
         l: Lang,
         mut s: Settings,
-        run: &Run,
+        plan: &kh::Plan,
     ) -> Option<Settings> {
         let mut seen = BTreeSet::new();
-        let unique = run
-            .plan
+        let unique = plan
             .products
             .iter()
             .filter(|x| seen.insert(&x.key))
@@ -98,8 +120,8 @@ impl Products {
                     ) {
                         self.focus = None;
                     }
-                    heading(ui, &entry.label(l));
-                    let hits=run.plan.products.iter().filter(|v|v.key==entry.key).count();
+                    heading(ui, &title(entry,l));
+                    let hits=plan.products.iter().filter(|v|v.key==entry.key).count();
                     if hits>1{
                         note(ui,&format!("{} {hits}. {}",l.t("Zuordnungen für dieses Produkt","Assegnazioni di questo prodotto"),
                             l.t("Übernehmen oder Entfernen ändert alle zugehörigen Tabellenzeilen.","Applicare o eliminare modifica tutte le righe associate.")),true);
@@ -131,8 +153,8 @@ impl Products {
                             .width(ui.available_width() - 12.)
                             .show_ui(ui, |ui| {
                                 for x in copies {
-                                    if ui.selectable_label(false, x.label(l)).clicked() {
-                                        self.select(x, &s, run);
+                                    if ui.selectable_label(false, title(x,l)).clicked() {
+                                        self.select_plan(x, &s, plan);
                                         self.focus = Some(entry.key.clone());
                                     }
                                 }
@@ -196,7 +218,7 @@ impl Products {
                     ) {
                         match self.parse(entry, l) {
                             Ok(d) => {
-                                for slot in run.plan.products.iter().filter(|p| p.key == entry.key)
+                                for slot in plan.products.iter().filter(|p| p.key == entry.key)
                                 {
                                     slot.clear(&mut s);
                                 }
@@ -207,7 +229,7 @@ impl Products {
                             Err(e) => self.error = e.to_string(),
                         }
                     }
-                    if (s.environment.contains_key(&entry.key) || entry.filled(&run.plan.fields))
+                    if (s.environment.contains_key(&entry.key) || entry.filled(&plan.fields))
                         && row(
                             ui,
                             "kh-eco-reset",
@@ -215,7 +237,7 @@ impl Products {
                             l.t("Zuordnung entfernen", "Elimina associazione"),
                         )
                     {
-                        for slot in run.plan.products.iter().filter(|p| p.key == entry.key) {
+                        for slot in plan.products.iter().filter(|p| p.key == entry.key) {
                             slot.clear(&mut s);
                         }
                         next = Some(s.clone());
@@ -223,7 +245,7 @@ impl Products {
                     }
                 });
         } else {
-            let complete = unique.iter().filter(|v| v.filled(&run.plan.fields)).count();
+            let complete = unique.iter().filter(|v| v.filled(&plan.fields)).count();
             let with_source = unique
                 .iter()
                 .filter(|v| s.environment.contains_key(&v.key))
@@ -269,16 +291,16 @@ impl Products {
             let query = self.filter.trim().to_lowercase();
             let items = unique
                 .into_iter()
-                .filter(|v| v.label(l).to_lowercase().contains(&query))
+                .filter(|v| title(v, l).to_lowercase().contains(&query))
                 .collect::<Vec<_>>();
             let rows = items
                 .iter()
                 .map(|x| {
-                    let status = if !kh::environment::required(x, &run.plan.fields) {
+                    let status = if !kh::environment::required(x, &plan.fields) {
                         l.t("Innen", "Interno")
                     } else if s.environment.contains_key(&x.key) {
                         l.t("Mit Quelle", "Con fonte")
-                    } else if x.filled(&run.plan.fields) {
+                    } else if x.filled(&plan.fields) {
                         l.t("Feldwerte", "Campi")
                     } else {
                         l.t("Offen", "Da inserire")
@@ -288,7 +310,7 @@ impl Products {
                         if x.name.is_empty() {
                             x.part.title(l).into()
                         } else {
-                            x.name.clone()
+                            crate::ui::pages::split_layer(&x.name, l).to_owned()
                         },
                         x.part.unit().into(),
                         status.into(),
@@ -308,7 +330,7 @@ impl Products {
                 &rows,
                 None,
             ) {
-                self.select(items[i], &s, run);
+                self.select_plan(items[i], &s, plan);
             }
         }
         next

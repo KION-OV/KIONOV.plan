@@ -67,6 +67,10 @@ impl Guide {
     pub(super) fn changed(&self) -> bool {
         !self.pending.is_empty() || self.water.len() > 0 || self.parcel.changed()
     }
+    pub(super) fn water_section(&mut self, form: usize) {
+        self.groups.insert(services::WATER, form);
+        self.current = None;
+    }
     pub(super) fn cost_section(&mut self, form: usize, row: u32) {
         self.groups.insert(services::BUDGET, form);
         if row > 0 {
@@ -91,7 +95,7 @@ impl Guide {
         let manual = self.pending.keys().any(|k| kh::parcel::linked(k));
         self.parcel.apply(&mut settings, manual)?;
         for (addr, field) in &self.pending {
-            if let Some(row)=quantities::cost_row(&field.item) {
+            if let Some(row) = quantities::cost_row(&field.item) {
                 if matches!(field.edit, Edit::Link(_)) {
                     settings.model_amounts.insert(row);
                     settings.fields.remove(addr);
@@ -570,9 +574,16 @@ impl Guide {
                 {
                     ground::overview(ui, l, run, selected, self.changed());
                 }
-                if page == services::BUDGET && index == 1
+                if page == services::BUDGET
+                    && index == 1
                     && let Some(change) = quantities::show(
-                        ui, l, selected, &form.items, from, &settings, &self.pending,
+                        ui,
+                        l,
+                        selected,
+                        &form.items,
+                        from,
+                        &settings,
+                        &self.pending,
                     )
                 {
                     changes.push(change);

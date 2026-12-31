@@ -92,8 +92,65 @@ pub struct Forms {
     materials: materials::View,
     claims: products::Editor,
     products: environment::Products,
+    inventory: Option<Result<Box<kh::Plan>, String>>,
+    inventory_job: Option<(String, Job<Box<kh::Plan>>)>,
 }
 impl Forms {
+    /// Open the original product and water editors, preserving pending edits.
+    pub fn nature_section(&mut self, water: Option<usize>) {
+        self.initialized = true;
+        self.page = if let Some(form) = water.filter(|n| *n < 5) {
+            self.guide.water_section(form);
+            services::WATER
+        } else {
+            11
+        };
+    }
+    /// Product factors are inputs. Rebuild the assignment plan after an edit
+    /// without requiring an annual calculation for every individual product.
+    fn inventory(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        s: &Study,
+        t: Arc<Template>,
+        settings: Settings,
+    ) -> Option<Settings> {
+        let l = s.lang;
+        if let Some((stamp, job)) = self.inventory_job.take() {
+            let mut slot = Some(job);
+            match poll(ui, &mut slot) {
+                Some(out) if self.stamp == stamp => self.inventory = Some(out),
+                Some(_) => {}
+                None => self.inventory_job = Some((stamp, slot.take().unwrap())),
+            }
+        }
+        match &self.inventory {
+            Some(Ok(plan)) => return self.products.page_plan(ui, r, l, settings, plan),
+            Some(Err(message)) => {
+                ui.put(r, egui::Label::new(message));
+                return None;
+            }
+            None => {}
+        }
+        if self.inventory_job.is_none() {
+            let p = s.project.clone();
+            let i = s.selected;
+            match work(move || kh::plan(&t, &p, &p.cases[i], &settings).map(Box::new)) {
+                Ok(job) => self.inventory_job = Some((self.stamp.clone(), job)),
+                Err(e) => self.inventory = Some(Err(e)),
+            }
+            ui.ctx().request_repaint();
+        }
+        ui.put(
+            r,
+            egui::Label::new(l.t(
+                "Produktzuordnung wird geprüft …",
+                "Verifica delle assegnazioni in corso …",
+            )),
+        );
+        None
+    }
     /// Current section and real hit areas for host keyboard navigation and window tests.
     pub fn navigation(&self) -> (usize, &[(usize, Rect)]) {
         (self.page, &self.navigation)
@@ -171,6 +228,7 @@ impl Forms {
             self.inputs.invalidate();
             self.guide.bind(s, stamp);
             self.products = Default::default();
+            self.inventory = None;
             self.rules.current(s).synchronize(stamp);
             self.stamp = stamp.to_owned();
         }
@@ -311,6 +369,10 @@ impl Forms {
                 }
                 page if services::guided(page) => {
                     next = self.guide.show(ui, r, l, t, run, page, s);
+                    None
+                }
+                11 if run.is_none() => {
+                    next = self.inventory(ui, r, s, t, settings.clone());
                     None
                 }
                 37 => {
