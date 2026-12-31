@@ -83,7 +83,7 @@ fn gerade([a, b]: [P; 2], tinte: &[P], radius: f64) -> Option<(Pt, Pt)> {
     Some((Pt::new(a[0], a[1]) + n * ((sy - m * sx) / menge), u + n * m))
 }
 
-fn schnitt((a, u): (Pt, Pt), (b, v): (Pt, Pt)) -> Option<P> {
+pub(super) fn schnitt((a, u): (Pt, Pt), (b, v): (Pt, Pt)) -> Option<P> {
     let kreuz = |s: Pt, t: Pt| s.x * t.y - s.y * t.x;
     let nenner = kreuz(u, v);
     if nenner.abs() < 0.35 {

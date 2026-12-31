@@ -343,6 +343,12 @@ pub(super) fn waehlen(img: &GrayImage, p: P, einzel: bool) -> Result<Lines, Stri
             }
             raumzug::einzelkontur(&maske,w as usize,h as usize,Some(start)).map(Ok)
         })
+        .or_else(|| {
+            // Der Grundriss kann nur einen kleinen Teil der Seite belegen.
+            // Diese Suche gilt ausschließlich für die manuelle Raumauswahl.
+            if !einzel {return None;}
+            raumzug::angeklickt(&maske, w as usize, h as usize, start).map(Ok)
+        })
         .ok_or("Hier ist kein geschlossener Raum erkennbar. Freie Bodenfläche anklicken, den Ausschnitt verkleinern oder Ecken setzen.")?
 }
 

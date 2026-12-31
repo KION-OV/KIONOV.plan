@@ -5,6 +5,7 @@ use super::*;
 use crate::entwurf::skizze::zugang;
 use sha2::{Digest, Sha256};
 use std::path::Path;
+mod croydon;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]

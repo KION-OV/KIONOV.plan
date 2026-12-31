@@ -4,6 +4,10 @@
 //! für freie Grundrisse zuständig.
 use super::{Lines, P};
 mod fluegel;
+mod auswahl;
+pub(super) fn angeklickt(maske:&[bool],w:usize,h:usize,start:u32)->Option<Lines>{
+    auswahl::lesen(maske,w,h,start)
+}
 pub(super) mod kontur;
 pub(super) fn einzelkontur(maske:&[bool],w:usize,h:usize,wahl:Option<u32>)->Option<Lines>{
     kontur::lesen(maske,w,h,wahl)
