@@ -1,19 +1,26 @@
 # UX-03 · Modell und Auswertung in PLAN
 
-30. Dezember 2026 · Windows x64 · 0.9.9 · lokale Entwicklung auf Basis von `f2905c4b`
+31. Dezember 2026 · Windows x64 · 0.9.9 · lokale Entwicklung ab `f2905c4b`
 
-Unter **Bereiche** lassen sich die vier Fachbereiche anheften, Leisten und Teilung merken, die Standardanordnung laden und abgetrennte Fenster zurückholen. **Alt+Links** führt zur letzten Objektauswahl zurück. **Strg+Alt+T** schaltet die Tabelle um. Im Tabellenfenster wählen **↑ / ↓** das Bauteil. **Strg+Enter** dockt die Tabelle an.
+## Bedienung
 
-## Referenzen
+**Bereiche → Anordnung und Tastatur** steuert die Seiten der angedockten Flächen und die Reihenfolge der geteilten Ansichten. Trennleisten ändern die Größe. **Anordnung merken** sichert den eigenen Ausgangspunkt. **Standardanordnung** lässt diesen erhalten. Beim regulären Beenden speichert PLAN die letzte Anordnung getrennt im lokalen Profil. Modellort, Objekt und Vergleich gelten für das zugehörige Projekt, Haus und die Revision. Beim Stabvergleich muss auch der Prüfwert der Rechnung passen.
 
-- **Wohnhaus F13** zeigt D02 mit Wandaufbau, Rahmentiefe aus dem Fenstertyp und offenen Angaben. Die Hüllansicht markiert den 2,510 m langen Sturz an W3. Der ψ-Wert bleibt offen. Die Räume in der Modelltabelle beziehen sich auf die gesamte Bezugswand.
-- **Umbau W42** wechselt ins zweite OG und öffnet die Tragrollenliste. **Hotel E.19** markiert das Restaurant in Grundriss und Raumliste. Bei wenig Platz sind Eigenschaften umschaltbar und Listen scrollbar.
-- **Büro** vergleicht den Transmissionsverlust für das ganze Gebäude mit den vorhandenen synthetischen Prüfeingaben. Die lokalen Bezugsflächen folgen der Zone. **T-01** vergleicht die beiden Seiten des Lastsprungs bei 3,00 m. Ohne seitliche Halterung bleiben Kurven und Stationen ausgeblendet. Der Überschlag ist kein Nachweis.
+| Tasten | Wirkung |
+| --- | --- |
+| Strg+Alt+1 bis 4 | Tragwerk, Werkplanung, Bauphysik oder Energie |
+| Strg+Alt+T / Strg+Alt+D | Tabelle / Detail umschalten |
+| Strg+Alt+Enter | Tabelle, Raumliste oder Diagramme auslagern oder andocken |
+| Strg+Alt+Umschalt+Enter | Detail auslagern oder andocken |
+| Strg+Enter / Strg+Alt+Pos1 | Aktives Zweitfenster andocken / alle zurückholen |
+| ↑ und ↓ im Tabellenfenster / Alt+Links im Plan | Objekt wählen / zur vorigen Auswahl zurück |
 
-## Prüfung und Grenzen
+## Prüfung
 
-`cargo build -p kionov-plan --locked --offline` und neun native Läufe von `kionov-plan.exe --cae-probe --cae-fenster --fensterprobe=2560-100` mit wechselnder Größe bestanden. Acht PNG je Größe liegen unter `target/CAE/0.9.9`. Geprüft wurden 720, 1024, 1280, 1440, 2560 und 3440 Punkte bei 100 % sowie 3840 × 2160 bei 125, 150 und 200 %. Alle 27 Messungen an F13 ergaben drei getrennte Maßtexte, auch bei 60 % des Ausgangszooms.
+Vier gezielte Tests bestanden am Stand `466d6ccb`. Die unveränderte Prüfung `analysis_tabs_fit_two_desktops` kontrolliert Analyse und Fußleiste bei 1024 × 620 und 1440 × 900. Der Bedienablauf prüft Auswahl, Vergleich, Esc, fehlerhafte Breite, Übernahme von 0,80 m, Rücknahme, Wiederholung, Fachwechsel und Rückkehr. Ein neuer egui-Kontext und ein neu geladenes Arbeitsplatzprofil prüfen die gespeicherten Ansichten. Layoutfälle decken einen fehlenden linken Bildschirm und 125 sowie 200 Prozent Skalierung ab.
 
-Die Probe speist Tastaturereignisse im nativen Tabellenfenster ein und kontrolliert Auswahl, Andocken, Rückholen außerhalb des Sichtbereichs und Wiederherstellung aus einer lokalen Layoutdatei. Ab 1440 Punkten prüft sie nach maximierter 3D-Ansicht wieder Auswahl, Kameramitte und Maßstab. Detail, Raumliste und Diagramme wurden getrennt geöffnet und zurückgeholt. Die zehn Eingabe- und Rücknahmetests stammen vom früheren Stand `de7d60cb`.
+Der native WQHD-Lauf mit `--cae-probe --cae-fenster --fensterprobe=2560-100` prüft die Auswahl im ausgelagerten Fenster, Andocken, Rückholen und Kamerarückkehr nach Maximierung. Die Aufnahmen liegen unter `target/CAE/0.9.9/2560-100`. F13 grenzt im Referenzwohnhaus an R 04, W3 an R 04 und R 05. Die Hüllprobe verwendet ein eigenes Modell. Die Spalte Stand bleibt neben dem Vergleich sichtbar. Alle drei F13-Messungen ergaben getrennte Maßtexte.
 
-Nur ein Bildschirm war verfügbar. Physischer Monitorwechsel, Abziehen eines Monitors, vollständige Regression und unabhängige Fachabnahme bleiben offen. Die neue Bauphysik-Engine und ihre Formulare werden separat integriert.
+Nach der Achsen- und Bildlaufkorrektur wurde gezielt `--cae-probe --cae-nur=Buero-Traeger --fensterprobe=2560-100` ausgeführt. T-01 zeigt beide Seiten des Lastsprungs bei 3,00 m, einschließlich erneuter Zuordnung aus JSON. Der Überschlag ersetzt keinen Nachweis.
+
+Ein physischer Monitorwechsel und das Abziehen im Betrieb bleiben ungeprüft. Die neun früheren Größenläufe gehören zu `319e0692`. Eine vollständige Regression und die unabhängige Fachabnahme stehen aus.

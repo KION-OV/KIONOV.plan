@@ -422,10 +422,10 @@ fn verlauf(ui: &mut Ui, v: &Verlauf, lager: &[f64], fall: usize, g: &Groesse, al
         if y==0. {ui.label(txt("An allen Stationen null"));}
         else{ui.label(txt(format!("Extremwert {} {einheit} bei {} m", zahl(y, 2), zahl(x, 2))));}
     });
-    let hoehe=((ui.ctx().screen_rect().height()-590.)/4.).clamp(80.,210.);
+    let hoehe=((ui.ctx().screen_rect().height()-590.)/4.).clamp(96.,210.);
     let (feld, antwort) = ui.allocate_exact_size(vec2(ui.available_width(), hoehe), Sense::click_and_drag());
     let p = ui.painter_at(feld);
-    let innen=Rect::from_min_max(feld.min+vec2(65.,10.),feld.max-vec2(25.,22.));
+    let innen=Rect::from_min_max(feld.min+vec2(65.,10.),feld.max-vec2(25.,28.));
     if !innen.is_positive(){return}
     lastorte::achsen(&p,innen,lang,y,unten,lasten);
     let farbe = if alt { SUB } else { BLAU };

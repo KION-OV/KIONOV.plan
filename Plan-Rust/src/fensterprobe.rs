@@ -305,14 +305,18 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
     } else { dir };
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
     startzustand(p);
-    if cae {cae::screen(p,0,width);}
+    let index=if cae {cae::einzelbild().unwrap_or(0)}else{0};
+    if cae {
+        if index==1 {cae::screen(p,0,width);}
+        cae::vorbereiten(p,c,index,width);
+    }
     c.data_mut(|d| {
         d.insert_temp(
             id(),
             Arc::new(Mutex::new(Run {
                 cae,
                 dir,
-                index: 0,
+                index,
                 start: Instant::now(),
                 frames: 0,
                 awaiting: false,
@@ -593,7 +597,9 @@ impl Plan {
         names.push(ERSTSTART);
         if r.cae {
             names = cae::NAMEN.to_vec();
-            if std::env::args_os().any(|a| a == "--cae-kurz") {
+            if let Some(ix)=cae::einzelbild(){
+                names.truncate(ix+1);
+            }else if std::env::args_os().any(|a| a == "--cae-kurz") {
                 names.truncate(2);
             }
         }
@@ -754,12 +760,7 @@ impl Plan {
             }
             if r.cae {
                 r.awaiting=false;
-                cae::screen(self,r.index,spec.width);
-                if r.index==5{assert!(self.stabmodell.sprung_vergleichen(c,3.),"Lastsprung an T-01");}
-                if std::env::args_os().any(|a|a=="--cae-fenster"){
-                    self.analysis.liste_frei=r.index==3;
-                    self.stabmodell.separat=r.index==5;
-                }
+                cae::vorbereiten(self,c,r.index,spec.width);
                 r.start=Instant::now();
                 return true;
             }
