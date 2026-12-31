@@ -1,7 +1,7 @@
 //! Ansicht einer Öffnung in der Wandebene. Die vier Linien stammen direkt
 //! aus dem Anschlussverzeichnis der Variante. Ein auf mehrere Räume verteiltes
 //! Fenster hat darin nur einen Umfang. Eine Laibung gehört ggf. nur einem Raum.
-use super::{Case, Kind, Line};
+use super::{Case, Kind, Lang, Line};
 use crate::app::{EDGE, INK, PAPER, SOFT, SUB, TEAL, WHITE};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui};
 
@@ -109,14 +109,14 @@ impl Umriss {
         })
     }
 
-    fn zeile(&self, n: usize) -> &'static str {
+    fn zeile(&self, sp: Lang, n: usize) -> &'static str {
         match (n, self.tuer) {
-            (0, true) => "Türsturz",
-            (0, false) => "Fenstersturz",
-            (1, _) => "Laibung rechts",
-            (2, true) => "Schwelle",
-            (2, false) => "Fensterbank",
-            _ => "Laibung links",
+            (0, true) => sp.t("Türsturz", "Architrave della porta"),
+            (0, false) => sp.t("Fenstersturz", "Architrave della finestra"),
+            (1, _) => sp.t("Laibung rechts", "Spalletta destra"),
+            (2, true) => sp.t("Schwelle", "Soglia"),
+            (2, false) => sp.t("Fensterbank", "Davanzale"),
+            _ => sp.t("Laibung links", "Spalletta sinistra"),
         }
     }
 
@@ -166,7 +166,7 @@ fn mass(m: f64) -> String {
 }
 
 impl Umriss {
-    fn bild(&self, ui: &mut Ui, index: usize) -> Option<usize> {
+    fn bild(&self, sp: Lang, ui: &mut Ui, index: usize) -> Option<usize> {
         let w = ui.available_width().clamp(198., 840.);
         let (r, antwort) =
             ui.allocate_exact_size(vec2(w, (w * 0.57).clamp(230., 328.)), Sense::click());
@@ -233,7 +233,7 @@ impl Umriss {
         p.text(
             pos2(f.center().x, unten + 9.),
             Align2::CENTER_TOP,
-            "Fußboden · ±0,000 m",
+            sp.t("Fußboden · ±0,000 m", "Pavimento · ±0,000 m"),
             FontId::proportional(12.),
             SUB,
         );
@@ -271,35 +271,54 @@ impl Umriss {
         None
     }
 
-    fn zeilen(&self, ui: &mut Ui, l: &[Line], index: usize) -> Option<usize> {
+    fn zeilen(&self, sp: Lang, ui: &mut Ui, l: &[Line], index: usize) -> Option<usize> {
         let mut wahl = None;
-        ui.strong("Kanten der Öffnung");
+        ui.strong(sp.t("Kanten der Öffnung", "Bordi dell’apertura"));
         let summe: f64 = self.kanten.iter().map(|&i| l[i].metres).sum();
-        ui.label(format!("Umfang {} · Maße in m", mass(summe)));
+        ui.label(fachtext!(
+            sp,
+            "Umfang {} · Maße in m",
+            "Perimetro {} · misure in m",
+            mass(summe)
+        ));
         ui.add_space(4.);
         for (i, &j) in self.kanten.iter().enumerate() {
-            let zeile = format!("{}   ·   {}", self.zeile(i), mass(l[j].metres));
+            let zeile = format!("{}   ·   {}", self.zeile(sp, i), mass(l[j].metres));
             let antwort = ui
                 .selectable_label(j == index, zeile)
-                .on_hover_text(format!("Linie {} · {}", j + 1, l[j].label()));
+                .on_hover_text(fachtext!(
+                    sp,
+                    "Linie {} · {}",
+                    "Linea {} · {}",
+                    j + 1,
+                    l[j].label()
+                ));
             if antwort.clicked() {
                 wahl = Some(j);
             }
         }
         ui.separator();
         let titel = if self.tuer {
-            "Schwellenhöhe"
+            sp.t("Schwellenhöhe", "Altezza della soglia")
         } else {
-            "Brüstung"
+            sp.t("Brüstung", "Parapetto")
         };
         ui.label(format!("{titel}   {}", mass(self.unten)));
-        ui.label(format!("Oberkante   {}", mass(self.unten + self.hoehe)));
-        ui.small("Kante in der Zeichnung oder in der Liste auswählen.");
+        ui.label(fachtext!(
+            sp,
+            "Oberkante   {}",
+            "Bordo superiore   {}",
+            mass(self.unten + self.hoehe)
+        ));
+        ui.small(sp.t(
+            "Kante in der Zeichnung oder in der Liste auswählen.",
+            "Selezionare il bordo nel disegno o nell’elenco.",
+        ));
         wahl
     }
 }
 
-pub(super) fn zeigen(ui: &mut Ui, c: &Case, l: &[Line], k: usize) -> Option<usize> {
+pub(super) fn zeigen(sp: Lang, ui: &mut Ui, c: &Case, l: &[Line], k: usize) -> Option<usize> {
     let s = Umriss::neu(c, l, k)?;
     let w = ui.available_width();
     if w < 220. || !w.is_finite() {
@@ -317,17 +336,17 @@ pub(super) fn zeigen(ui: &mut Ui, c: &Case, l: &[Line], k: usize) -> Option<usiz
                         .allocate_ui_with_layout(
                             vec2(breit, 0.),
                             egui::Layout::top_down(egui::Align::Min),
-                            |ui| s.bild(ui, k),
+                            |ui| s.bild(sp, ui, k),
                         )
                         .inner;
                     ui.add_space(8.);
-                    let b = ui.vertical(|ui| s.zeilen(ui, l, k)).inner;
+                    let b = ui.vertical(|ui| s.zeilen(sp, ui, l, k)).inner;
                     a.or(b)
                 })
                 .inner
             } else {
-                let a = s.bild(ui, k);
-                let b = s.zeilen(ui, l, k);
+                let a = s.bild(sp, ui, k);
+                let b = s.zeilen(sp, ui, l, k);
                 a.or(b)
             }
         })

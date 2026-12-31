@@ -77,7 +77,7 @@ pub(super) fn modell(
                 );
                 if ui
                     .add_enabled(!offen, egui::SelectableLabel::new(s.opening == Some(o.id), titel))
-                    .on_disabled_hover_text("Die geänderte Breite zuerst prüfen oder zurücksetzen.")
+                    .on_disabled_hover_text(sp.t("Die geänderte Breite zuerst prüfen oder zurücksetzen.", "Prima verificare o ripristinare la larghezza modificata."))
                     .on_hover_text(&o.token)
                     .clicked()
                 {
@@ -838,7 +838,7 @@ fn anschluesse(sp: bp::model::Lang, ui: &mut Ui, c: &mut Case, linie: &mut usize
             }
         });
     if c.bridges.active {
-        anschluss::kennwert(ui, c, &inv, *linie, plan, links);
+        anschluss::kennwert(sp, ui, c, &inv, *linie, plan, links);
     } else {
         ui.checkbox(
             &mut c.fabric.edge_auto,
@@ -1669,7 +1669,7 @@ pub(super) fn formular(
         }
         10 => super::schnitt::formular(sp, ui, c, &mut d.stand.fem[i], fehler),
         11 => {
-            if let Some((raum, objekt)) = anschluss::waehlen(ui, c, z, &mut d.stand.linie[i], linie,
+            if let Some((raum, objekt)) = anschluss::waehlen(sp, ui, c, z, &mut d.stand.linie[i], linie,
                 &mut auswahl.grenze_2d, &d.planwerte, &mut d.stand.plan_psi[i]) {
                 s.zone = raum;
                 s.opening = objekt;

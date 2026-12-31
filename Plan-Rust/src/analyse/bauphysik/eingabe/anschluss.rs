@@ -27,6 +27,7 @@ fn benennung(l: &Line) -> String {
 }
 
 pub(super) fn kennwert(
+    sp: Lang,
     ui: &mut Ui,
     c: &mut Case,
     inv: &Inventory,
@@ -46,35 +47,50 @@ pub(super) fn kennwert(
         .map(|(l, _)| l.metres)
         .sum();
     let umfang = if anzahl == 1 {
-        "1 Linie".to_owned()
+        sp.t("1 Linie", "1 linea").to_owned()
     } else {
-        format!("{anzahl} Linien")
+        fachtext!(sp, "{anzahl} Linien", "{anzahl} linee")
     };
-    ui.label(format!(
+    ui.label(fachtext!(
+        sp,
         "{} · Geschoss {} · {umfang} · {laenge:.3} m insgesamt",
+        "{} · piano {} · {umfang} · {laenge:.3} m in totale",
         l.label(),
         l.floor
     ));
     if let Some(typ) = links.get(key) {
         if let Some(r) = c.bridges.values.get(key) {
-            ui.label(format!(
+            ui.label(fachtext!(
+                sp,
                 "Aus PLAN · {:.4} W/(mK) · {:.4} W/K",
+                "Da PLAN · {:.4} W/(mK) · {:.4} W/K",
                 r.psi,
                 r.psi * laenge
             ));
             ui.small(&r.source);
         }
-        ui.small(format!(
-            "Verknüpft mit {typ}. Änderungen der Quelle gelten beim nächsten Laden."
+        ui.small(fachtext!(
+            sp,
+            "Verknüpft mit {typ}. Änderungen der Quelle gelten beim nächsten Laden.",
+            "Collegato a {typ}. Le modifiche alla fonte saranno applicate alla prossima apertura."
         ));
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Als eigenen Wert bearbeiten").clicked() {
+            if ui
+                .button(sp.t(
+                    "Als eigenen Wert bearbeiten",
+                    "Modifica come valore autonomo",
+                ))
+                .clicked()
+            {
                 links.remove(key);
                 if let Some(r) = c.bridges.values.get_mut(key) {
                     r.source.clear();
                 }
             }
-            if ui.button("Zuordnung entfernen").clicked() {
+            if ui
+                .button(sp.t("Zuordnung entfernen", "Rimuovi associazione"))
+                .clicked()
+            {
                 c.bridges.values.remove(key);
                 links.remove(key);
             }
@@ -83,31 +99,44 @@ pub(super) fn kennwert(
     }
     if let Some(r) = c.bridges.values.get_mut(key) {
         feld(ui, "ψ [W/(mK)]", &mut r.psi, 0.001);
-        ui.label("Quelle und Maßbezug");
+        ui.label(sp.t("Quelle und Maßbezug", "Fonte e riferimento dimensionale"));
         ui.text_edit_singleline(&mut r.source);
         if r.source.trim().is_empty() {
             ui.colored_label(
                 crate::app::RED,
-                "Bitte die Quelle und den Maßbezug ergänzen.",
+                sp.t(
+                    "Bitte die Quelle und den Maßbezug ergänzen.",
+                    "Indicare la fonte e il riferimento dimensionale.",
+                ),
             );
         } else {
-            ui.label(format!("Leitwert für den Typ   {:.4} W/K", laenge * r.psi));
+            ui.label(fachtext!(
+                sp,
+                "Leitwert für den Typ   {:.4} W/K",
+                "Conduttanza del tipo   {:.4} W/K",
+                laenge * r.psi
+            ));
         }
-        if ui.button("Zuordnung entfernen").clicked() {
+        if ui
+            .button(sp.t("Zuordnung entfernen", "Rimuovi associazione"))
+            .clicked()
+        {
             c.bridges.values.remove(key);
         }
     } else {
         if !plan.text.is_empty() {
             match plan.angebot(inv, key) {
                 Ok((typ, regel)) => {
-                    ui.label(format!(
+                    ui.label(fachtext!(
+                        sp,
                         "In PLAN belegt · {:.4} W/(mK) · {:.4} W/K",
+                        "Documentato in PLAN · {:.4} W/(mK) · {:.4} W/K",
                         regel.psi,
                         laenge * regel.psi
                     ));
                     ui.small(&regel.source);
-                    if ui.button("Mit dem PLAN-Kennwert verknüpfen")
-                        .on_hover_text("Gilt für alle genannten Linien in dieser Variante. Beim Öffnen wird die Quelle erneut geprüft.")
+                    if ui.button(sp.t("Mit dem PLAN-Kennwert verknüpfen", "Collega al valore di PLAN"))
+                        .on_hover_text(sp.t("Gilt für alle genannten Linien in dieser Variante. Beim Öffnen wird die Quelle erneut geprüft.", "Vale per tutte le linee elencate nella variante. Alla riapertura la fonte sarà verificata di nuovo."))
                         .clicked()
                     {
                         c.bridges.values.insert(key.clone(), regel.clone());
@@ -119,7 +148,11 @@ pub(super) fn kennwert(
                 }
             }
         }
-        if !links.contains_key(key) && ui.button("ψ für diesen Typ eingeben").clicked() {
+        if !links.contains_key(key)
+            && ui
+                .button(sp.t("ψ für diesen Typ eingeben", "Inserisci ψ per questo tipo"))
+                .clicked()
+        {
             c.bridges.values.insert(key.clone(), Rule::default());
         }
     }
@@ -146,16 +179,17 @@ fn raumbezug(c: &Case, l: &Line, z: usize) -> Option<(usize, Option<u32>)> {
     Some((raum, objekt))
 }
 
-pub(in crate::analyse::bauphysik) fn hinweis(l: &Line) -> Option<&'static str> {
+pub(in crate::analyse::bauphysik) fn hinweis(sp: Lang, l: &Line) -> Option<&'static str> {
     match l.kind {
         Kind::Corner | Kind::Reentrant | Kind::Partition | Kind::Slab | Kind::Roof => None,
         Kind::Head | Kind::Jamb | Kind::Sill | Kind::DoorHead | Kind::DoorJamb | Kind::Threshold =>
-            Some("Für den automatischen 2D-Schnitt fehlen die Einbaudetails der Öffnung. Einen belegten ψ-Wert zuordnen oder unter „Temperaturfeld · FEM“ den Schnitt selbst eingeben."),
-        _ => Some("Für diese Anschlussart gibt es keinen automatischen 2D-Schnitt. Einen belegten ψ-Wert zuordnen oder einen eigenen FEM-Schnitt eingeben."),
+            Some(sp.t("Für den automatischen 2D-Schnitt fehlen die Einbaudetails der Öffnung. Einen belegten ψ-Wert zuordnen oder unter „Temperaturfeld · FEM“ den Schnitt selbst eingeben.", "Mancano i dettagli di posa per la sezione 2D automatica. Associare un valore ψ documentato o inserire la sezione in «Campo termico · FEM».")),
+        _ => Some(sp.t("Für diese Anschlussart gibt es keinen automatischen 2D-Schnitt. Einen belegten ψ-Wert zuordnen oder einen eigenen FEM-Schnitt eingeben.", "Per questo tipo di nodo la sezione 2D automatica non è disponibile. Associare un valore ψ documentato o definire la sezione FEM.")),
     }
 }
 
 pub(super) fn waehlen(
+    sp: Lang,
     ui: &mut Ui,
     c: &mut Case,
     z: usize,
@@ -176,14 +210,17 @@ pub(super) fn waehlen(
         }
     });
     let mut ziel = None;
-    *grenze = Some("Zuerst eine Anschlusslinie auswählen.");
+    *grenze = Some(sp.t(
+        "Zuerst eine Anschlusslinie auswählen.",
+        "Selezionare prima una linea di giunzione.",
+    ));
     if let Some(k) = treffer {
         *linie = k;
         let l = &liste[k];
-        *grenze = hinweis(l);
+        *grenze = hinweis(sp, l);
         ui.strong(format!(
             "{} · {} · {}",
-            l.kind.name(false),
+            l.kind.name(sp == Lang::It),
             benennung(l),
             messwert(l)
         ))
@@ -196,7 +233,10 @@ pub(super) fn waehlen(
                 .collect::<Vec<_>>()
                 .join(" · ");
             ui.label(namen);
-            if ui.button("Raum auswählen").clicked() {
+            if ui
+                .button(sp.t("Raum auswählen", "Seleziona locale"))
+                .clicked()
+            {
                 ziel = raumbezug(c, l, z);
             }
         });
@@ -208,42 +248,59 @@ pub(super) fn waehlen(
             )
             .replace('.', ","),
         )
-        .on_hover_text("Koordinaten in PLAN · X rechts, Y unten, Z oben");
-        if let Some(j) = oeffnungsbild::zeigen(ui, c, liste, k) {
+        .on_hover_text(sp.t(
+            "Koordinaten in PLAN · X rechts, Y unten, Z oben",
+            "Coordinate in PLAN · X a destra, Y verso il basso, Z verso l’alto",
+        ));
+        if let Some(j) = oeffnungsbild::zeigen(sp, ui, c, liste, k) {
             let wahl = &liste[j];
             *sel = Some(bp::store::fingerprint(wahl));
             *linie = j;
-            *grenze = hinweis(wahl);
+            *grenze = hinweis(sp, wahl);
             ziel = raumbezug(c, wahl, z);
             ui.ctx().request_repaint();
         }
         if let Some(t) = *grenze {
             ui.label(t);
         } else {
-            ui.label("Der 2D-Schnitt verwendet die zugeordneten Schichten. Die Rechnung ändert keine Kennwerte der Hülle.");
+            ui.label(sp.t("Der 2D-Schnitt verwendet die zugeordneten Schichten. Die Rechnung ändert keine Kennwerte der Hülle.", "La sezione 2D usa gli strati assegnati. Il calcolo lascia invariati i parametri dell’involucro."));
         }
         if !plan.text.is_empty() {
             ui.small(&plan.text);
         }
         ui.checkbox(
             &mut c.bridges.active,
-            "Einzelwerte je Anschlusstyp in dieser Variante verwenden",
+            sp.t(
+                "Einzelwerte je Anschlusstyp in dieser Variante verwenden",
+                "Usa valori distinti per tipo di nodo in questa variante",
+            ),
         );
         if c.bridges.active {
-            kennwert(ui, c, &inv, k, plan, links);
+            kennwert(sp, ui, c, &inv, k, plan, links);
         } else {
-            ui.small("Aktuell gilt der pauschale Ansatz. Die Umstellung auf Einzelwerte betrifft alle Anschlüsse dieser Variante.");
+            ui.small(sp.t("Aktuell gilt der pauschale Ansatz. Die Umstellung auf Einzelwerte betrifft alle Anschlüsse dieser Variante.", "È attivo il metodo forfettario. Il passaggio ai valori distinti riguarda tutti i nodi di questa variante."));
         }
     } else if sel.is_some() {
         ui.colored_label(
             crate::app::RED,
-            "Die gespeicherte Linie ist nicht mehr im Modell. Bitte erneut wählen.",
+            sp.t(
+                "Die gespeicherte Linie ist nicht mehr im Modell. Bitte erneut wählen.",
+                "La linea salvata non è più presente nel modello. Selezionarla di nuovo.",
+            ),
         );
     } else {
-        ui.label("Eine Anschlusslinie im Modell auswählen.");
+        ui.label(sp.t(
+            "Eine Anschlusslinie im Modell auswählen.",
+            "Selezionare una linea di giunzione nel modello.",
+        ));
     }
     ui.separator();
-    ui.strong(format!("Anschlusslinien ({})", liste.len()));
+    ui.strong(fachtext!(
+        sp,
+        "Anschlusslinien ({})",
+        "Linee di giunzione ({})",
+        liste.len()
+    ));
     let mut scroll = ScrollArea::vertical()
         .id_salt("detail_liste")
         .max_height(202.);
@@ -262,7 +319,7 @@ pub(super) fn waehlen(
             let t = format!(
                 "{} · {} · {} · {}",
                 k + 1,
-                l.kind.name(false),
+                l.kind.name(sp == Lang::It),
                 benennung(l),
                 messwert(l)
             );
@@ -273,7 +330,7 @@ pub(super) fn waehlen(
             {
                 *sel = Some(bp::store::fingerprint(l));
                 *linie = k;
-                *grenze = hinweis(l);
+                *grenze = hinweis(sp, l);
                 ziel = raumbezug(c, l, z);
             }
         }

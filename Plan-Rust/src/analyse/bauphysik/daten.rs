@@ -1478,7 +1478,7 @@ mod tests {
         u.pruefsumme = crate::rechnung::pruefsumme(&u.inhalt);
         let variante = d.studie.selected;
         let mut projekt = d.studie.project;
-        let fehler = zonen_anwenden(&mut projekt, &u).unwrap_err();
+        let fehler = zonen_anwenden(bp::model::Lang::De, &mut projekt, &u).unwrap_err();
         assert!(fehler.contains("Luftvolumen"), "{fehler}");
         let energie = Method::Energy.stamp(&projekt, variante, 0);
         let schall = Method::Sound.stamp(&projekt, variante, raum);

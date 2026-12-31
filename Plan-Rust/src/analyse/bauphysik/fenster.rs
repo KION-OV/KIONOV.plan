@@ -332,7 +332,7 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
                         let inventar=c.junctions();
                         let l=inventar.graph.lines.iter().find(|l|Some(bp::store::fingerprint(l))==linie)
                             .ok_or(sp.t("Anschluss auswählen","Selezionare un nodo"))?;
-                        if let Some(grund) = eingabe::schnittgrenze(l) { return Err(grund.into()); }
+                        if let Some(grund) = eingabe::schnittgrenze(sp, l) { return Err(grund.into()); }
                         let wert=bp::engine::thermal::junction_mesh::estimate(c,l)
                             .ok_or(sp.t("Für diesen Anschluss fehlen passende Schichten oder ein unterstütztes Schnittmodell.","Mancano gli strati adatti o un modello di sezione compatibile per questo nodo."))?;
                         Ausgang::Zusatz(serde_json::json!({"linie":l,"ergebnis":wert}))
@@ -581,7 +581,7 @@ impl Arbeitsplatz {
             .show(ui, |ui| match self.seite {
                 0 => vorschau = eingabe::modell(ui, d, &mut self.breite, self.entwurf.is_some()),
                 1 if self.verfahren == 11 && breite_offen(d, self.breite) => {
-                    ui.label("Vor der Auswahl einer Linie die Fensterbreite prüfen oder zurücksetzen.");
+                    ui.label(sp.t("Vor der Auswahl einer Linie die Fensterbreite prüfen oder zurücksetzen.", "Prima di selezionare una linea, verificare o ripristinare la larghezza della finestra."));
                 }
                 1 => eingabe::formular(
                     ui,

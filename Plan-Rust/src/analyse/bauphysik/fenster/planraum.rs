@@ -78,7 +78,7 @@ fn sturz_und_laibung_bleiben_getrennt() -> R<()> {
         (l.a, l.b, l.metres),
         (b.a, b.b, b.metres)
     ));
-    assert!(eingabe::schnittgrenze(b).is_some());
+    assert!(eingabe::schnittgrenze(Lang::De, b).is_some());
     Ok(())
 }
 
@@ -118,19 +118,34 @@ impl Arbeitsplatz {
             || m.fingerprint != plan.fingerprint
             || !l.zones.contains(&seite)
         {
-            return Err("Der Anschluss gehört zu einem anderen Modellstand.".into());
+            return Err(s
+                .lang
+                .t(
+                    "Der Anschluss gehört zu einem anderen Modellstand.",
+                    "Il nodo appartiene a un’altra versione del modello.",
+                )
+                .into());
         }
-        let raum = &plan.zones.get(seite).ok_or("Raum fehlt im Plan.")?.id;
-        let z = m
+        let raum = &plan
             .zones
-            .iter()
-            .position(|q| &q.id == raum)
-            .ok_or("Raum fehlt in der Bauphysik.")?;
+            .get(seite)
+            .ok_or(
+                s.lang
+                    .t("Raum fehlt im Plan.", "Locale assente nella pianta."),
+            )?
+            .id;
+        let z = m.zones.iter().position(|q| &q.id == raum).ok_or(s.lang.t(
+            "Raum fehlt in der Bauphysik.",
+            "Locale assente nel modello di fisica tecnica.",
+        ))?;
         // Beide Bibliotheken verwenden dasselbe Austauschformat. Die Indizes
         // von Räumen und Anschlusslinien sind nur in ihrem Modell gültig.
         let art: bp::library::joints::Kind =
             serde_json::from_value(serde_json::to_value(l.kind).map_err(|e| e.to_string())?)
-                .map_err(|_| "Unbekannte Anschlussart.")?;
+                .map_err(|_| {
+                    s.lang
+                        .t("Unbekannte Anschlussart.", "Tipo di nodo sconosciuto.")
+                })?;
         let inv = c.junctions();
         let mut treffer = inv.graph.lines.iter().enumerate().filter(|(_, b)| {
             b.kind == art
@@ -147,11 +162,11 @@ impl Arbeitsplatz {
                 && super::super::gleiche_strecke((l.a, l.b, l.metres), super::super::planstrecke(b))
         });
         let (linie, b) = treffer.next().ok_or(
-            "Keine deckungsgleiche Linie in der Bauphysik. Bauteile und Raumaufteilung prüfen.",
+            s.lang.t("Keine deckungsgleiche Linie in der Bauphysik. Bauteile und Raumaufteilung prüfen.", "Nessuna linea coincidente nel modello di fisica tecnica. Verificare gli elementi e la suddivisione dei locali."),
         )?;
         if treffer.next().is_some() {
             return Err(
-                "Die Linie ist im Fachmodell mehrfach vorhanden. Bitte die Zuordnung prüfen."
+                s.lang.t("Die Linie ist im Fachmodell mehrfach vorhanden. Bitte die Zuordnung prüfen.", "La linea compare più volte nel modello di fisica tecnica. Verificarne l’associazione.")
                     .into(),
             );
         }
@@ -160,13 +175,24 @@ impl Arbeitsplatz {
             .iter()
             .find(|k| k.starts_with("F-") || k.starts_with("T-"))
         {
-            let id: u32 = k[2..].parse().map_err(|_| "Ungültige Öffnungsnummer.")?;
+            let id: u32 = k[2..].parse().map_err(|_| {
+                s.lang.t(
+                    "Ungültige Öffnungsnummer.",
+                    "Numero di apertura non valido.",
+                )
+            })?;
             let token = p.book.identity.part("item", id);
             if !m
                 .openings()
                 .any(|(f, o)| f.from == z && o.id == id && o.token == token)
             {
-                return Err("Die Öffnung ist dieser Raumseite nicht mehr zugeordnet.".into());
+                return Err(s
+                    .lang
+                    .t(
+                        "Die Öffnung ist dieser Raumseite nicht mehr zugeordnet.",
+                        "L’apertura non è più associata a questo lato del locale.",
+                    )
+                    .into());
             }
             Some(id)
         } else {
@@ -245,9 +271,14 @@ impl Arbeitsplatz {
                     self.linie = k;
                     d.stand.linie[i] = Some(id);
                 } else {
-                    self.meldung =
-                        "Die gespeicherte Anschlusslinie ist nicht mehr dem Raum zugeordnet."
-                            .into();
+                    self.meldung = d
+                        .studie
+                        .lang
+                        .t(
+                            "Die gespeicherte Anschlusslinie ist nicht mehr dem Raum zugeordnet.",
+                            "La linea di giunzione salvata non è più associata al locale.",
+                        )
+                        .into();
                     self.seite = 1;
                     d.stand.linie[i] = None;
                 }
@@ -296,7 +327,14 @@ impl Arbeitsplatz {
         if !m.openings().any(|(f, o)| {
             f.wall == wand && o.id == id && o.token == token && m.zones[f.from].id == raum
         }) {
-            return Err("Diese Öffnung ist im Fachmodell nicht mehr zugeordnet.".into());
+            return Err(d
+                .studie
+                .lang
+                .t(
+                    "Diese Öffnung ist im Fachmodell nicht mehr zugeordnet.",
+                    "L’apertura non è più associata nel modello di fisica tecnica.",
+                )
+                .into());
         }
         self.waehlen(raum)?;
         self.daten.as_mut().unwrap().studie.opening = Some(id);
@@ -310,22 +348,35 @@ impl Arbeitsplatz {
     }
 
     pub(in crate::analyse) fn sperre(&self) -> Option<&'static str> {
+        let sp = self.daten.as_ref().map_or(Lang::De, |d| d.studie.lang);
         if self.lauf.is_some() {
-            Some("Vor dem Wechsel die laufende Berechnung abschließen oder abbrechen.")
+            Some(sp.t(
+                "Vor dem Wechsel die laufende Berechnung abschließen oder abbrechen.",
+                "Prima di cambiare, completare o interrompere il calcolo in corso.",
+            ))
         } else if self.ausgabe.is_some() {
-            Some("Bitte warten, bis die Ausgabe geschrieben und geprüft ist.")
+            Some(sp.t(
+                "Bitte warten, bis die Ausgabe geschrieben und geprüft ist.",
+                "Attendere che i risultati siano stati scritti e verificati.",
+            ))
         } else if self
             .daten
             .as_ref()
             .is_some_and(|d| self.auswahl.land.offen(&d.studie))
         {
-            Some("Offene KlimaHaus-Eingaben im Fachformular übernehmen oder verwerfen.")
+            Some(sp.t(
+                "Offene KlimaHaus-Eingaben im Fachformular übernehmen oder verwerfen.",
+                "Applicare o scartare i dati CasaClima in sospeso nel modulo.",
+            ))
         } else if self
             .daten
             .as_ref()
             .is_some_and(|d| breite_offen(d, self.breite))
         {
-            Some("Die geänderte Fensterbreite zuerst prüfen oder zurücksetzen.")
+            Some(sp.t(
+                "Die geänderte Fensterbreite zuerst prüfen oder zurücksetzen.",
+                "Prima verificare o ripristinare la larghezza modificata della finestra.",
+            ))
         } else {
             None
         }
@@ -347,7 +398,7 @@ impl Arbeitsplatz {
             .zones
             .iter()
             .position(|z| z.id == id)
-            .ok_or("Der gewählte Raum fehlt im Fachmodell. Bitte die Raumzuordnung prüfen.")?;
+            .ok_or(s.lang.t("Der gewählte Raum fehlt im Fachmodell. Bitte die Raumzuordnung prüfen.", "Il locale scelto non è presente nel modello di fisica tecnica. Verificarne l’associazione."))?;
         if s.zone == i {
             return Ok(());
         }
@@ -370,13 +421,16 @@ impl Arbeitsplatz {
         let mut ziel = None;
         ui.horizontal_wrapped(|ui| {
             ui.strong(&s.project.name);
-            ui.label(format!(
+            ui.label(fachtext!(
+                s.lang,
                 "{} · Index {} · Eingabe {} · Datei {}",
+                "{} · Indice {} · Dati {} · File {}",
                 s.project.sheet,
                 s.case().model.revision,
                 d.revision,
                 d.datei
-                    .map_or("ungespeichert".to_owned(), |v| v.to_string())
+                    .map_or(s.lang.t("ungespeichert", "non salvato").to_owned(), |v| v
+                        .to_string())
             ));
             ui.add_enabled_ui(sperre.is_none(), |ui| {
                 for i in 0..2 {
