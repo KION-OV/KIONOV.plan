@@ -17,6 +17,8 @@ pub(super) const KELLERWAND: &str = "Kellerwand";
 
 #[derive(Deserialize)]
 struct Schnitt {
+    #[serde(default)]
+    form: Vec<Pt>,
     lo: Pt,
     hi: Pt,
 }
@@ -159,10 +161,16 @@ impl Koerper {
             .cuts
             .iter()
             .map(|c| {
+                if !c.form.is_empty() {
+                    return c.form.iter().map(|q| q.mal(f)).collect();
+                }
                 let (a, b) = (c.lo.mal(f), c.hi.mal(f));
                 vec![a, Pt { x: b.x, y: a.y }, b, Pt { x: a.x, y: b.y }]
             })
             .collect();
+        for loch in &schnitte {
+            crate::polygon::pruefe_ring_xy(&hoch(loch, |_| 0.))?;
+        }
         match self.kind.as_str() {
             "slab" => Ok(vec![self.platte(r, &ring, &schnitte, z, dicke)]),
             "roof" => self.dach(r, &ring, &schnitte, z, dicke),

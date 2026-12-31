@@ -6,6 +6,7 @@ use crate::{
     netzpruefung::lokal::{Bereich, Kreis},
     system::plus,
 };
+mod abgleich;
 mod feld;
 mod marken;
 mod messung;
@@ -19,6 +20,10 @@ mod tests;
 pub(crate) struct Auftrag {
     /// Anzahl Netzpaare einschließlich des zunächst gewählten Paares.
     pub schritte: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub knickfall: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub einheitlich: bool,
     /// Algorithmische Parameter für die Markierung, keine Fachgrenzwerte.
     pub anteil_prozent: f64,
     pub bereiche: usize,
@@ -33,6 +38,8 @@ impl Default for Auftrag {
     fn default() -> Self {
         Self {
             schritte: 3,
+            knickfall: None,
+            einheitlich: false,
             anteil_prozent: 60.,
             bereiche: 12,
             radius_m: None,
@@ -146,7 +153,10 @@ pub(crate) struct Folge {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Schritt {
+    abgleich: crate::lauf::Netzabgleich,
     number: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stabilitaet: Option<R<crate::lauf::Stabilitaet>>,
     from: String,
     to: String,
     reason: String,
@@ -366,21 +376,52 @@ impl Folge {
                     .map(|p| Spitze {
                         teil: p.member.clone(),
                         fall: p.case.clone(),
-                        groesse: p.component,
-                        einheit: p.unit,
+                        groesse: p.component.into(),
+                        einheit: p.unit.into(),
+                        merkmale: p.features.iter().cloned().collect(),
                         vorher: p.point.reference,
                         nachher: p.point.refined,
                         grenze: p.point.limit,
                         ort_m: p.point.xyz_m,
                         hinweis: if p.uncertain {
-                            Some("Feldwert rechnerisch unentschieden.")
+                            Some("Feldwert rechnerisch unentschieden.".into())
                         } else {
-                            p.warning
+                            p.warning.map(String::from)
                         },
                     })
                     .collect();
+                let mut felder = vec![];
+                for f in s.fields.by_member.iter().chain(&s.fields.controlling) {
+                    for v in f.components.iter().filter(|v| v.over + v.unresolved > 0) {
+                        felder.push(crate::lauf::Feldabweichung {
+                            teil: f.member.clone(),
+                            fall: f.case.clone(),
+                            groesse: v.component.into(),
+                            einheit: v.unit.into(),
+                            ueberschritten: v.over,
+                            rms: v.rms,
+                            unentschieden: v.unresolved,
+                            ort_m: v.worst.xyz_m,
+                            vorher: v.worst.reference,
+                            nachher: v.worst.refined,
+                            grenze: v.worst.limit,
+                        });
+                    }
+                }
                 Netzstufe {
+                    kleinster_winkel_grad: s.size.quality.min_angle_deg,
+                    formzahl_max: s.size.quality.max_aspect,
+                    kanten_m: [s.size.quality.min_edge_m, s.size.quality.max_edge_m],
+                    gemeinsam: 0,
+                    mac: vec![],
+                    abgleich: s.abgleich.clone(),
+                    zonen: s.fields.zonen.clone(),
+                    felder,
+                    alle_felder: s.fields.stored_all,
+                    durchgehend_feiner: !s.coverage.is_empty()
+                        && s.coverage.values().all(ziel::Deckung::voll),
                     stand: s.to.clone(),
+                    stabilitaet: s.stabilitaet.clone(),
                     grund: s.reason.clone(),
                     knoten: s.size.nodes,
                     elemente: s.size.shells + s.size.bars,
@@ -461,8 +502,15 @@ impl Folge {
         if loads.len() != self.cases.len() {
             return Err("Die Netzfolge enthält unvollständige Lastfälle.".into());
         }
+        let abgleich = abgleich::vergleichen(vor, neu, feld, grenzen)?;
         let mut schritt = Schritt {
+            abgleich,
             number: self.steps.len() + 1,
+            stabilitaet: self
+                .request
+                .knickfall
+                .as_ref()
+                .map(|name| crate::knicklast::plan_faktor(name, neu.m, neu.l, stop)),
             from: last.map_or_else(|| self.run.clone(), |x| x.to.clone()),
             reason: last.map_or_else(
                 || "Erstes Kontrollnetz aus bestätigter Eingabe".into(),

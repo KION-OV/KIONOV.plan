@@ -152,7 +152,7 @@ pub(crate) fn bauteile(doc: &Doc, book: &Book) -> Vec<Bauteil> {
         let frei = match k.kind {
             Koerperart::Slab => true,
             Koerperart::Roof => !daecher(book).iter().any(|d| d.flaechen.contains(&k.id)),
-            Koerperart::Basement => false,
+            Koerperart::Basement => true,
         };
         if frei {
             neu(

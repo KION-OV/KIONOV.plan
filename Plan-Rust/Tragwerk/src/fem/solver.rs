@@ -3,6 +3,7 @@
 //! Gebäudeläufen wird der tatsächliche Kopplungsgraph faktorisiert.
 mod compliance;
 mod duenn;
+mod profil;
 use super::{
     abzug,
     element::{self, Matrix},
@@ -467,6 +468,13 @@ fn assemblieren(
             f,
         });
     }
+    // Beim Eigenproblem wird auch der verschobene Operator im Profil
+    // geprüft. Die Gleichungen bleiben identisch, nur die Reihenfolge ändert sich.
+    let ids = if profil && ids.len() > 1000 {
+        profil::ordnen(m, &reduziert, ids, stop)?
+    } else {
+        ids
+    };
     let mut index = vec![AUS; k];
     for (i, nr) in ids.iter().enumerate() {
         index[*nr] = i;

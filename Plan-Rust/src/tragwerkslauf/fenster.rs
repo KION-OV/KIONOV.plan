@@ -1,5 +1,5 @@
 //! Fenster „Tragwerk · Probelauf“ mit Annahmen und Ergebnis.
-use super::{falltitel, rechnen, Annahmen, Bauteilwert, Ergebnis, Land, R};
+use super::{falltitel, mit_revision, Annahmen, Bauteilwert, Ergebnis, Land, R};
 use crate::app::{bold, txt, Plan, GUT, RED, SUB, WARNUNG};
 use crate::ausbau::ansicht::komma;
 use eframe::egui::*;
@@ -10,7 +10,15 @@ use std::sync::{
 };
 
 pub(super) const HINWEIS: &str = "Probelauf. Keine Bemessung und keine Freigabe.";
+mod bilanz;
 pub(super) mod pruefwerte;
+type Stand = [u8; 32];
+struct Abbild {
+    revision: [u64; 2],
+    modell: Arc<super::Gebaeude>,
+    stand: Stand,
+    quellen: std::collections::BTreeMap<String, String>,
+}
 const ZEILE: f32 = 28.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,12 +26,13 @@ pub(super) enum Reiter {
     #[default]
     Annahmen,
     Ergebnis,
+    Bilanz,
     Pruefwerte,
 }
 struct Lauf {
     post: Receiver<R<Ergebnis>>,
     stop: Arc<AtomicBool>,
-    revision: [u64; 2],
+    revision: Stand,
 }
 impl Drop for Lauf {
     fn drop(&mut self) {
@@ -34,15 +43,25 @@ impl Drop for Lauf {
 #[derive(Default)]
 pub(crate) struct Fenster {
     pub offen: bool,
+    cache: std::cell::RefCell<Option<Abbild>>,
+    pub(crate) auswahl: String,
+    winkel: f32,
+    netz_zeigen: bool,
+    ueberhoehung: f64,
+    geometrie: Option<(crate::baukoerper::Body, crate::baukoerper::Body)>,
     pub(super) annahmen: Annahmen,
     pub(super) reiter: Reiter,
     pub(super) fall: usize,
     lauf: Option<Lauf>,
-    ergebnis: Option<([u64; 2], Arc<Ergebnis>)>,
+    ergebnis: Option<(Stand, Arc<Ergebnis>)>,
     pub(super) fehler: Option<String>,
 }
 enum Tat {
     Ablegen,
+    Laden,
+    Geometrie,
+    Probe(bool),
+    Sichern,
     Entfernen,
     Rechnen,
     Abbrechen,
@@ -54,7 +73,7 @@ impl Fenster {
         self.lauf.is_some()
     }
     /// Ergebnis zum heutigen Modell und zu den heutigen Annahmen.
-    pub(super) fn gueltig(&self, revision: [u64; 2]) -> Option<&Arc<Ergebnis>> {
+    pub(super) fn gueltig(&self, revision: Stand) -> Option<&Arc<Ergebnis>> {
         self.ergebnis
             .as_ref()
             .filter(|(r, e)| *r == revision && e.annahmen == self.annahmen)
@@ -79,25 +98,148 @@ impl Fenster {
                 self.reiter = Reiter::Ergebnis;
                 self.fehler = None;
             }
-            Err(e) => self.fehler = Some(e),
+            Err(e) => {
+                if let Some(b) = self.cache.borrow().as_ref() {
+                    if let Some(t) = b
+                        .modell
+                        .teile
+                        .iter()
+                        .filter(|t| e.contains(&t.token))
+                        .max_by_key(|t| t.token.len())
+                    {
+                        self.auswahl = t.token.clone();
+                    }
+                }
+                self.ergebnis = None;
+                self.fehler = Some(e);
+                self.reiter = Reiter::Bilanz;
+            }
         }
     }
 }
 
 impl Plan {
-    pub(super) fn tragwerkslauf_revision(&self) -> [u64; 2] {
-        [self.revision.epoch(), self.revision.current()]
+    pub(super) fn tragbild(&self) -> R<(Arc<super::Gebaeude>, Stand)> {
+        use sha2::{Digest, Sha256};
+        let revision = [self.revision.epoch(), self.revision.current()];
+        let mut cache = self.tragwerkslauf.cache.borrow_mut();
+        if let Some(b) = cache.as_ref().filter(|b| b.revision == revision) {
+            return Ok((b.modell.clone(), b.stand));
+        }
+        let modell = Arc::new(super::modell::lesen(
+            &self.doc,
+            &self.book,
+            &Annahmen::default(),
+            &AtomicBool::new(false),
+        )?);
+        let quellen = super::beleg::quellen(&modell, &self.book, &self.doc);
+        let stand = Sha256::digest(serde_json::to_vec(&quellen).map_err(|e| e.to_string())?).into();
+        *cache = Some(Abbild {
+            revision,
+            modell: modell.clone(),
+            stand,
+            quellen,
+        });
+        Ok((modell, stand))
+    }
+    pub(super) fn tragwerkslauf_revision(&self) -> Stand {
+        self.tragbild().map_or([0; 32], |(_, s)| s)
+    }
+    pub(super) fn traglauf_ablegen(&mut self, mit_ergebnis: bool) -> R<()> {
+        let mut a = self.tragwerkslauf.annahmen.clone();
+        if mit_ergebnis {
+            let mut e = self
+                .tragwerkslauf
+                .gueltig(self.tragwerkslauf_revision())
+                .ok_or("Ergebnis veraltet. Neu rechnen.")?
+                .as_ref()
+                .clone();
+            // Der äußere Eingabesatz liegt bereits im Projekt.
+            e.annahmen = Default::default();
+            a.ergebnis = Some(Arc::new(e));
+        }
+        let mut b = self.book.clone();
+        b.tragannahmen = Some(a);
+        self.try_commit_all(self.doc.clone(), b, false)?;
+        Ok(())
+    }
+    pub(super) fn traglauf_laden(&mut self) -> R<()> {
+        let mut a = self
+            .book
+            .tragannahmen
+            .clone()
+            .ok_or("Keine gespeicherten Angaben.")?;
+        let ergebnis = a.ergebnis.take();
+        self.tragwerkslauf.ergebnis = None;
+        self.tragwerkslauf.annahmen = a.clone();
+        if let Some(mut e) = ergebnis {
+            let (_, stand) = self.tragbild()?;
+            let p = super::modell::lesen(&self.doc, &self.book, &a, &AtomicBool::new(false))?;
+            e.pruefen(&p, &a, &super::beleg::quellen(&p, &self.book, &self.doc))?;
+            if e.annahmen != a {
+                Arc::make_mut(&mut e).annahmen = a;
+            }
+            self.tragwerkslauf.fall = 0;
+            self.tragwerkslauf.ergebnis = Some((stand, e));
+            self.tragwerkslauf.reiter = Reiter::Ergebnis;
+        }
+        Ok(())
+    }
+    fn traggeometrie(&mut self) -> R<()> {
+        let (alt, neu) = self
+            .tragwerkslauf
+            .geometrie
+            .as_ref()
+            .ok_or("Entwurf fehlt.")?;
+        let mut b = self.book.clone();
+        let k = b
+            .volumes
+            .bodies
+            .iter_mut()
+            .find(|k| *k == alt)
+            .ok_or("Baukörper geändert. Entwurf erneut öffnen.")?;
+        *k = neu.clone();
+        b.volumes.validate()?;
+        b.volumes.validate_levels(&b)?;
+        self.try_commit_all(self.doc.clone(), b, false)?;
+        self.section.cache = None;
+        self.view.renderer.invalidate();
+        self.tragwerkslauf.geometrie = None;
+        Ok(())
     }
     pub(crate) fn tragwerkslauf_oeffnen(&mut self) {
+        if !self.tragwerkslauf.gerechnet()
+            && !self.tragwerkslauf.laeuft()
+            && self.tragwerkslauf.annahmen == Annahmen::default()
+            && self.book.tragannahmen.is_some()
+        {
+            self.tragwerkslauf.fehler = self.traglauf_laden().err();
+        }
         self.tragwerkslauf.offen = true;
     }
     /// Annahmen übernehmen und im Hintergrund rechnen.
-    pub(crate) fn tragwerkslauf_starten(&mut self, a: Annahmen, c: Option<Context>) -> R<()> {
+    pub(crate) fn tragwerkslauf_starten(
+        &mut self,
+        auftrag: impl Into<super::Start>,
+        c: Option<Context>,
+    ) -> R<()> {
+        let a = match auftrag.into() {
+            super::Start::Manuell(a) => a,
+            super::Start::Pruefmodell => super::modell::probe(self.tragbild()?.0.as_ref(), false),
+        };
+        let nummer = self.revision.current();
         let luecken = a.luecken();
         if !luecken.is_empty() {
             return Err(format!("Es fehlen noch: {}.", luecken.join(", ")));
         }
-        let revision = self.tragwerkslauf_revision();
+        let (p, revision) = self.tragbild()?;
+        if let Some((id, grund)) = bilanz::offen(&p, &self.book, &a) {
+            self.tragwerkslauf.auswahl = id;
+            self.tragwerkslauf.reiter = Reiter::Bilanz;
+            return Err(format!("Rechnung gesperrt · {grund}"));
+        }
+        let mut a = a;
+        a.ergebnis = None;
         let (doc, book) = (self.doc.clone(), self.book.clone());
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, post) = channel();
@@ -106,7 +248,7 @@ impl Plan {
         std::thread::Builder::new()
             .name("tragwerkslauf".into())
             .spawn(move || {
-                let _ = tx.send(rechnen(&doc, &book, &eingabe, &halt));
+                let _ = tx.send(mit_revision(&doc, &book, &eingabe, &halt, Some(nummer)));
                 if let Some(c) = c {
                     c.request_repaint();
                 }
@@ -124,7 +266,12 @@ impl Plan {
     }
     /// Wartet auf das Ergebnis. Nur für Prüfungen ohne laufende Oberfläche.
     pub(crate) fn tragwerkslauf_abwarten(&mut self) -> R<()> {
-        let bis = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        let bis = std::time::Instant::now()
+            + std::time::Duration::from_secs(if self.tragwerkslauf.annahmen.folge.is_some() {
+                3600
+            } else {
+                120
+            });
         while self.tragwerkslauf.laeuft() {
             self.tragwerkslauf.abholen();
             if std::time::Instant::now() > bis {
@@ -140,12 +287,18 @@ impl Plan {
         if !self.tragwerkslauf.offen || crate::bereich::offen(c) {
             return;
         }
-        let revision = self.tragwerkslauf_revision();
+        let bild = self.tragbild();
+        let revision = bild.as_ref().map_or([0; 32], |v| v.1);
         let feld = crate::bereich::feld(c);
         let breite = (feld.width() - 56.).clamp(300., 560.);
         let titel = match self.tragwerkslauf.reiter {
-            Reiter::Annahmen | Reiter::Pruefwerte => Default::default(),
+            Reiter::Annahmen | Reiter::Pruefwerte | Reiter::Bilanz => Default::default(),
             Reiter::Ergebnis => self.tragwerkslauf_titel(),
+        };
+        let vorgaben = if self.tragwerkslauf.reiter == Reiter::Bilanz {
+            crate::agent::tragwerk::vorgaben(&self.doc, &self.book)
+        } else {
+            Vec::new()
         };
         let mut offen = true;
         let mut tat = None;
@@ -163,23 +316,53 @@ impl Plan {
                 ui.label(txt(HINWEIS).color(WARNUNG));
                 ui.horizontal_wrapped(|ui| {
                     ui.selectable_value(&mut f.reiter, Reiter::Annahmen, "Annahmen");
+                    ui.selectable_value(&mut f.reiter, Reiter::Bilanz, "Bilanz und 3D");
                     ui.selectable_value(&mut f.reiter, Reiter::Ergebnis, "Ergebnis");
-                    ui.selectable_value(&mut f.reiter, Reiter::Pruefwerte, "Stabilität und Netzfolge");
+                    ui.selectable_value(
+                        &mut f.reiter,
+                        Reiter::Pruefwerte,
+                        "Stabilität und Netzfolge",
+                    );
                 });
                 ui.separator();
                 let hoehe = (feld.height() - 190.).max(120.);
                 match f.reiter {
-                    Reiter::Annahmen => tat = annahmen(ui, f, hoehe, self.book.tragannahmen.as_ref()),
+                    Reiter::Bilanz => match &bild {
+                        Ok((p, _)) => {
+                            tat = bilanz::zeigen(ui, f, p, &self.book, revision, hoehe, &vorgaben)
+                        }
+                        Err(e) => {
+                            ui.colored_label(RED, e);
+                        }
+                    },
+                    Reiter::Annahmen => {
+                        tat = annahmen(ui, f, hoehe, self.book.tragannahmen.as_ref())
+                    }
                     Reiter::Ergebnis => tat = ergebnis(ui, f, revision, &titel, hoehe),
-                    Reiter::Pruefwerte => pruefwerte::zeigen(ui, f, revision, hoehe),
+                    Reiter::Pruefwerte => {
+                        if let Some(id) = pruefwerte::zeigen(ui, f, revision, hoehe) {
+                            f.reiter = Reiter::Bilanz;
+                            tat = Some(Tat::Zeigen(id));
+                        }
+                    }
                 }
             });
         self.tragwerkslauf.offen = offen;
         match tat {
-            Some(aktion @ (Tat::Ablegen | Tat::Entfernen)) => {
+            Some(Tat::Probe(alt)) => match bild {
+                Ok((p, _)) => {
+                    self.tragwerkslauf.annahmen = super::modell::probe(&p, alt);
+                    self.tragwerkslauf.fehler = None;
+                }
+                Err(e) => self.tragwerkslauf.fehler = Some(e),
+            },
+            Some(Tat::Geometrie) => self.tragwerkslauf.fehler = self.traggeometrie().err(),
+            Some(Tat::Laden) => self.tragwerkslauf.fehler = self.traglauf_laden().err(),
+            Some(Tat::Sichern) => self.tragwerkslauf.fehler = self.traglauf_ablegen(true).err(),
+            Some(Tat::Ablegen) => self.tragwerkslauf.fehler = self.traglauf_ablegen(false).err(),
+            Some(Tat::Entfernen) => {
                 let mut b = self.book.clone();
-                b.tragannahmen = matches!(aktion, Tat::Ablegen)
-                    .then(|| self.tragwerkslauf.annahmen.clone());
+                b.tragannahmen = None;
                 self.tragwerkslauf.fehler = self.try_commit_all(self.doc.clone(), b, false).err();
             }
             Some(Tat::Rechnen) => {
@@ -193,9 +376,15 @@ impl Plan {
                 self.tragwerkslauf.fehler = Some("Die Rechnung ist abgebrochen.".into());
             }
             Some(Tat::Zeigen(key)) => {
-                if let Err(e) = self.tragangabe_zeigen(&key) {
+                let objekt = bild
+                    .as_ref()
+                    .ok()
+                    .and_then(|(p, _)| p.index(&key).map(|i| p.teile[i].kennung().to_owned()))
+                    .unwrap_or_else(|| key.clone());
+                if let Err(e) = self.tragangabe_zeigen(&objekt) {
                     self.note(e, true);
                 }
+                self.tragwerkslauf.auswahl = key;
             }
             None => {}
         }
@@ -242,7 +431,12 @@ fn text(ui: &mut Ui, name: &str, v: &mut String) {
     ui.end_row();
 }
 
-fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annahmen>) -> Option<Tat> {
+fn annahmen(
+    ui: &mut Ui,
+    f: &mut Fenster,
+    hoehe: f32,
+    gespeichert: Option<&Annahmen>,
+) -> Option<Tat> {
     let mut tat = None;
     let luecken = f.annahmen.luecken();
     let laeuft = f.laeuft();
@@ -256,11 +450,14 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annah
                 "PLAN liefert Geometrie und belegte Tragangaben. Diese Werte trägt eine Person ein.",
             ));
             if ui
-                .button("Prüfannahmen einsetzen")
+                .add_enabled(!laeuft,Button::new("Prüfannahmen einsetzen"))
                 .on_hover_text("Synthetische Werte aus dem Softwarevergleich mit KIONOV.struct")
                 .clicked()
             {
-                f.annahmen = Annahmen::pruefwerte();
+                tat=Some(Tat::Probe(false));
+            }
+            if ui.add_enabled(!laeuft,Button::new("Historischer STRUCT-Vergleich")).on_hover_text("Schließt freie Baukörper ausdrücklich ohne Last und Steifigkeit aus.").clicked(){
+                tat=Some(Tat::Probe(true));
             }
             ui.add_enabled_ui(!laeuft, |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -268,16 +465,16 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annah
                     if ui.add_enabled(anders && luecken.is_empty(), Button::new("Im Projekt ablegen")).clicked() {
                         tat = Some(Tat::Ablegen);
                     }
-                    if let Some(werte) = gespeichert {
+                    if gespeichert.is_some() {
                         if ui.add_enabled(anders, Button::new("Aus Projekt laden")).clicked() {
-                            f.annahmen = werte.clone();
+                            tat=Some(Tat::Laden);
                         }
                         if ui.button("Ablage entfernen").clicked() {
                             tat = Some(Tat::Entfernen);
                         }
                     }
                 });
-                ui.small("Nur Eingaben werden abgelegt. Vor jeder Rechnung erneut prüfen und bestätigen.");
+                ui.small("Hier nur Eingaben ablegen. Unter Ergebnis lässt sich der gesamte Lauf speichern.");
             });
             let a = &mut f.annahmen;
             ui.add_enabled_ui(!laeuft, |ui| {
@@ -302,7 +499,7 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annah
                 Grid::new("tl.lasten").num_columns(3).show(ui, |ui| {
                     zahl(ui, "Bodenaufbau", "kN/m²", &mut a.aufbau, 0.1);
                     zahl(ui, "Nutzlast", "kN/m²", &mut a.nutzlast, 0.1);
-                    zahl(ui, "Dachauflast", "kN/m²", &mut a.dach, 0.1);
+                    zahl(ui, "Auflast der Dachplatte", "kN/m²", &mut a.dach, 0.1);
                     zahl(ui, "Treppe, ständig", "kN/m²", &mut a.treppe_g, 0.1);
                     zahl(ui, "Treppe, Nutzung", "kN/m²", &mut a.treppe_q, 0.1);
                     zahl(ui, "Fenster und Türen", "kN/m²", &mut a.oeffnung, 0.1);
@@ -337,8 +534,19 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annah
                     ui.add(DragValue::new(&mut a.teilung).range(1..=4).speed(0.05));
                     ui.end_row();
                 });
+                let mut aktiv=a.zielweite.is_some();
+                if ui.checkbox(&mut aktiv,"Ausgangsnetz mit Zielweite aufbauen").on_hover_text("Unterteilt lange Ränder und gemeinsame Anschlüsse vor der Netzteilung. Die Zielweite ist kein Grenzwert für einzelne Kanten.").changed() {
+                    a.zielweite=aktiv.then_some(3.);
+                }
+                if let Some(h)=&mut a.zielweite {
+                    ui.horizontal(|ui|{
+                        ui.label("Zielweite in m");
+                        ui.add(DragValue::new(h).range(0.001..=500.).speed(0.05));
+                    });
+                }
                 ui.checkbox(&mut a.kontrollnetz, "Zweites Netz mit halber Kantenlänge rechnen");
-                pruefwerte::netz(ui,a);
+                ui.checkbox(&mut a.innenrotation,"Dreiecksschalen mit inneren Rotationen").on_hover_text("Alternativer Elementansatz für isotrope Schalen. Gesamte Netzfolge damit neu rechnen.");
+                pruefwerte::netz(ui, a);
                 if let Some(fall) = &a.knickfall {
                     ui.label(format!("Elastische Stabilität · {}", falltitel(fall)));
                     if ui.button("Bezugsfall entfernen").clicked() {
@@ -381,7 +589,7 @@ fn annahmen(ui: &mut Ui, f: &mut Fenster, hoehe: f32, gespeichert: Option<&Annah
 fn ergebnis(
     ui: &mut Ui,
     f: &mut Fenster,
-    revision: [u64; 2],
+    revision: Stand,
     titel: &std::collections::HashMap<String, String>,
     hoehe: f32,
 ) -> Option<Tat> {
@@ -393,10 +601,51 @@ fn ergebnis(
                 ui.label(txt("Rechnung läuft"));
             });
         } else if f.gerechnet() {
-            ui.label(
-                txt("Veraltet. Modell oder Annahmen haben sich seit der Rechnung geändert.")
-                    .color(WARNUNG),
-            );
+            let grund = f
+                .ergebnis
+                .as_ref()
+                .and_then(|(_, e)| {
+                    if let Some(id) = e
+                        .annahmen
+                        .flaechen
+                        .keys()
+                        .chain(f.annahmen.flaechen.keys())
+                        .find(|k| e.annahmen.flaechen.get(*k) != f.annahmen.flaechen.get(*k))
+                    {
+                        return Some(format!("Veraltet. {id} · Flächenansatz geändert."));
+                    }
+                    if let Some(id) = e
+                        .annahmen
+                        .staebe
+                        .keys()
+                        .chain(f.annahmen.staebe.keys())
+                        .find(|k| e.annahmen.staebe.get(*k) != f.annahmen.staebe.get(*k))
+                    {
+                        return Some(format!("Veraltet. {id} · Stabansatz geändert."));
+                    }
+                    let cache = f.cache.borrow();
+                    let q = &cache.as_ref()?.quellen;
+                    e.protokoll
+                        .eingaben
+                        .iter()
+                        .find(|(k, v)| {
+                            !k.contains('#')
+                                && k.as_str() != "tragwerk/annahmen"
+                                && q.get(*k) != Some(&v.herkunft.stand)
+                        })
+                        .map(|(id, _)| {
+                            format!("Veraltet. {id} · Modellangaben geändert oder entfernt.")
+                        })
+                        .or_else(|| {
+                            q.keys()
+                                .find(|id| !e.protokoll.eingaben.contains_key(*id))
+                                .map(|id| format!("Veraltet. {id} · Bauteil hinzugefügt."))
+                        })
+                })
+                .unwrap_or_else(|| {
+                    "Veraltet. Modell oder Annahmen haben sich seit der Rechnung geändert.".into()
+                });
+            ui.label(txt(grund).color(WARNUNG));
             if ui.button("Neu rechnen").clicked() {
                 tat = Some(Tat::Rechnen);
             }
@@ -408,6 +657,12 @@ fn ergebnis(
         }
         return tat;
     };
+    if ui.button("Lauf im Projekt speichern").clicked() {
+        tat = Some(Tat::Sichern)
+    }
+    if let Some(fehler) = &f.fehler {
+        ui.colored_label(RED, fehler);
+    }
     let fall = &e.faelle[f.fall.min(e.faelle.len() - 1)];
     ComboBox::from_id_salt("tl.fall")
         .selected_text(falltitel(&fall.name))
@@ -418,8 +673,14 @@ fn ergebnis(
             }
         });
     if let Some(k) = &e.konvergenz {
-        ui.colored_label(if k.erreicht {GUT} else {WARNUNG},
-            if k.erreicht {"Netzfolge · Rechenziele erreicht"} else {"Netzfolge · Konvergenz offen"});
+        ui.colored_label(
+            if k.erreicht { GUT } else { WARNUNG },
+            if k.erreicht {
+                "Netzfolge · Rechenziele erreicht"
+            } else {
+                "Netzfolge · Konvergenz offen"
+            },
+        );
     }
     if let Some(v) = &fall.vergleich {
         ui.collapsing(format!("Kontrollnetz · {} Knoten · {} Schalen", v.knoten, v.schalen), |ui| {
@@ -443,23 +704,73 @@ fn ergebnis(
     if let Some(r) = &fall.stabilitaet {
         match r {
             Ok(s) => {
-                ui.label(format!("Elastisch · αcr {:.4} · Rest {:.2e}", s.faktor, s.rest))
-                    .on_hover_text(format!("{}\n{}\n{}",s.verfahren, s.grenzen, s.hinweise.join("\n")));
+                ui.label(format!(
+                    "Elastisch · αcr {:.4} · Rest {:.2e}",
+                    s.faktor, s.rest
+                ))
+                .on_hover_text(format!(
+                    "{}\n{}\n{}",
+                    s.verfahren,
+                    s.grenzen,
+                    s.hinweise.join("\n")
+                ));
                 ui.small("αcr gilt für das ideale System. Keine Traglast.");
                 if let Some(v) = &fall.imperfektion {
                     match v {
-                        Ok(w) => { ui.label(format!("Mit Imperfektion · A {:.4} mm · B {:.4} mm",w.gesamt_mm[0],w.gesamt_mm[1])); }
-                        Err(t) => { ui.colored_label(WARNUNG,t); }
+                        Ok(w) => {
+                            ui.label(format!(
+                                "Mit Imperfektion · A {:.4} mm · B {:.4} mm",
+                                w.gesamt_mm[0], w.gesamt_mm[1]
+                            ));
+                        }
+                        Err(t) => {
+                            ui.colored_label(WARNUNG, t);
+                        }
                     }
                 }
             }
-            Err(grund) => { ui.label(txt(format!("Stabilität offen · {grund}")).color(WARNUNG)); }
+            Err(grund) => {
+                ui.label(txt(format!("Stabilität offen · {grund}")).color(WARNUNG));
+            }
         }
     } else if ui.button("Lastfall für Stabilität wählen").clicked() {
-        f.annahmen.knickfall=Some(fall.name.clone());
-        f.reiter=Reiter::Annahmen;
+        f.annahmen.knickfall = Some(fall.name.clone());
+        f.reiter = Reiter::Annahmen;
         return None;
     }
+    ui.collapsing("Stabkräfte, Anschlüsse und Auflager", |ui| {
+        ScrollArea::vertical()
+            .id_salt("tl.kraefte")
+            .max_height(155.)
+            .show(ui, |ui| {
+                ui.small("Stab lokal · N, Qy, Qz in kN · T, My, Mz in kNm");
+                for (id, paare) in &fall.staebe {
+                    if ui.link(titel.get(id).unwrap_or(id)).clicked() {
+                        tat = Some(Tat::Zeigen(id.clone()))
+                    }
+                    for paar in paare {
+                        for v in paar {
+                            ui.label(format!("{:.3?} m · {:.3?}", v.ort, v.wert));
+                        }
+                    }
+                }
+                ui.small("Versatzarme · Kräfte und Momente am Ende und am Bezug in kN und kNm");
+                for (id, ziel, a, b, x, y) in &fall.verbindungen {
+                    ui.label(format!(
+                        "{id} bei {a:.3?} m · {x:.3?} → {ziel} bei {b:.3?} m · {y:.3?}"
+                    ));
+                }
+                ui.small("Globale Summen um den Ursprung · Fx, Fy, Fz in kN · Mx, My, Mz in kNm");
+                ui.label(format!(
+                    "Lasten {:.6?} · Auflager {:.6?}",
+                    fall.resultierende[0], fall.resultierende[1]
+                ));
+                ui.small("Auflager global · Fx, Fy, Fz in kN · Mx, My, Mz in kNm");
+                for (ort, wert) in &fall.auflager {
+                    ui.label(format!("{ort:.3?} m · {wert:.3?}"));
+                }
+            });
+    });
     let ausgeglichen = (fall.last + fall.reaktion).abs() <= 1e-3 * fall.last.abs().max(1.);
     ui.label(
         txt(format!(
@@ -475,7 +786,11 @@ fn ergebnis(
         .color(if ausgeglichen { GUT } else { RED }),
     );
     let mut zeilen: Vec<(&String, &Bauteilwert)> = fall.werte.iter().collect();
-    zeilen.sort_by(|a, b| b.1.weg_mm.total_cmp(&a.1.weg_mm));
+    zeilen.sort_by(|a, b| {
+        (*b.0 == f.auswahl)
+            .cmp(&(*a.0 == f.auswahl))
+            .then_with(|| b.1.weg_mm.total_cmp(&a.1.weg_mm))
+    });
     let breite = ui.available_width() - 14.;
     let spalten = [breite - 200., 100., 100.];
     let zeile = |ui: &mut Ui, t: [RichText; 3], klick: bool| {
@@ -513,8 +828,21 @@ fn ergebnis(
         .auto_shrink([false, true])
         .show_rows(ui, ZEILE, zeilen.len(), |ui, sichtbar| {
             for (key, w) in &zeilen[sichtbar] {
-                let name = titel.get(*key).cloned().unwrap_or_else(|| (*key).clone());
-                let t = [name, komma(w.weg_mm, 2), komma(w.moment_knm_m, 1)].map(txt);
+                let name = e
+                    .bilanz
+                    .get(*key)
+                    .map(|b| b.titel.clone())
+                    .or_else(|| titel.get(*key).cloned())
+                    .unwrap_or_else(|| (*key).clone());
+                let moment = if fall.staebe.contains_key(*key) {
+                    "Stab".into()
+                } else {
+                    komma(w.moment_knm_m, 1)
+                };
+                let mut t = [name, komma(w.weg_mm, 2), moment].map(txt);
+                if **key == f.auswahl {
+                    t = t.map(|x| x.strong().color(crate::app::TEAL));
+                }
                 if zeile(ui, t, true) {
                     tat = Some(Tat::Zeigen((*key).clone()));
                 }

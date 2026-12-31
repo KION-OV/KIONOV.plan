@@ -196,6 +196,7 @@ impl Plan {
             Ziel::Wand(_) | Ziel::Ort => {}
         }
         self.workspace.plan_rect = None;
+        self.tragwerkslauf.auswahl=key.to_owned();
         self.center = t.ort;
         self.scale = self.scale.clamp(45., 170.);
         self.fit = false;

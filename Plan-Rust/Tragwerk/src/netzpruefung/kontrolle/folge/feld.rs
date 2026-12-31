@@ -53,6 +53,7 @@ pub(super) struct Satz {
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Ergebnis {
+    pub zonen: [BTreeMap<String, [usize; 3]>; 3],
     pub exceeded: usize,
     pub uncertain: usize,
     pub comparisons: usize,
@@ -371,6 +372,7 @@ pub(super) fn auswerten(
     if fund.is_empty() {
         return Ok((z, fund));
     }
+    let zonen = abgleich::zonen(s, b.m);
     let mut teile = BTreeMap::<&str, usize>::new();
     let teil =
         a.m.schalen
@@ -446,6 +448,7 @@ pub(super) fn auswerten(
             let w = &mut daten[teil[c.i]].components;
             for h in 0..if alt.is_some() { K } else { 11 } {
                 let abs = grenzen.limit(0., 0., einheit(h));
+                let (vor, offen) = (w[h].over, w[h].unresolved);
                 w[h].buchen(
                     c,
                     x[h],
@@ -457,6 +460,11 @@ pub(super) fn auswerten(
                     k,
                     h,
                 )?;
+                let gruppe = &mut z.zonen[zonen[c.j]];
+                let anzahl = gruppe.entry(NAMEN[h].into()).or_default();
+                anzahl[0] += 1;
+                anzahl[1] += w[h].over - vor;
+                anzahl[2] += w[h].unresolved - offen;
             }
         }
         for mut d in daten {

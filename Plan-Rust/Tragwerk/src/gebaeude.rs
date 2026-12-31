@@ -110,7 +110,7 @@ impl Default for Ansatz {
     }
 }
 impl Ansatz {
-    fn pruefen(&self, t: &Bauteil) -> R<()> {
+    pub(crate) fn pruefen(&self, t: &Bauteil) -> R<()> {
         if !self.art.passt(t) {
             return Err("Die Zuordnung passt nicht zum PLAN-Bauteil.".into());
         }
@@ -353,7 +353,7 @@ fn treppe(t: &Bauteil, a: &Ansatz, unten: &str, oben: &str, z0: f64, z1: f64) ->
     }
     Ok(lasten)
 }
-fn netto(k: &Körper) -> R<f64> {
+pub(crate) fn netto(k: &Körper) -> R<f64> {
     use crate::{
         fem::norm,
         system::{kreuz, minus, plus},

@@ -360,7 +360,7 @@ impl Bericht {
         let werte = f.rows.iter().filter_map(|(&name, z)| {
             let (a, b) = (z.reference.as_ref()?, z.refined.as_ref()?);
             Some(crate::lauf::Netzwert {
-                name, einheit: z.unit, grob: a.value, fein: b.value,
+                name:name.into(), einheit: z.unit.into(), grob: a.value, fein: b.value,
                 ort_grob: a.xyz_m, ort_fein: b.xyz_m,
                 teil_grob: a.id.clone(), teil_fein: b.id.clone(),
                 differenz_am_selben_ort: z.largest_change.as_ref().map(|d| d.delta),

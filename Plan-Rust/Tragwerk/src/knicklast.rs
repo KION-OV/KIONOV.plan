@@ -368,10 +368,24 @@ pub(crate) fn plan_faktor(fall: &str, m: &Netz, l: &Lauf, stop: &AtomicBool)
             (ort,form.stabweg(m,*element,*t))
         }
     };
+    let formen = r.positiv.iter().map(|v| {
+        let (ort_m, teile) = match &v.spitze {
+            Spitze::Knoten(k) => (m.punkte[*k], m.beteiligte(*k).into_iter().map(str::to_owned).collect()),
+            Spitze::Stab { element, t } => {
+                let (a,b,_,_,id) = &m.staebe[*element];
+                let p = std::array::from_fn(|j|m.punkte[*a][j]+*t*(m.punkte[*b][j]-m.punkte[*a][j]));
+                (p, vec![id.clone()])
+            }
+        };
+        crate::lauf::Eigenform {
+            faktor: v.faktor, rest: v.rest, ort_m, teile, arbeit: v.arbeit, u: v.u.clone(),
+        }
+    }).collect();
     Ok(crate::lauf::Stabilitaet {
+        formen,knoten:m.punkte.clone(),
         ort_m, richtung,
         faktor, rest: form.rest, hinweise: r.hinweise,
-        grenzen: GRENZEN, verfahren: r.verfahren,
+        grenzen: GRENZEN.into(), verfahren: r.verfahren.into(),
     })
 }
 

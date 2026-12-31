@@ -354,7 +354,7 @@ impl Auftrag {
                     "Alle gewählten Räume an der Grenze von vier örtlichen Halbierungen.".into(),
                 );
             }
-        } else if v.fields.exceeded + v.fields.uncertain > 0 {
+        } else if !self.einheitlich && v.fields.exceeded + v.fields.uncertain > 0 {
             let mut bereiche = self.finden(s, vor.m, marks, self.anteil_prozent / 100.)?;
             while !bereiche.is_empty() {
                 abbrechen(stop)?;
@@ -412,15 +412,44 @@ impl Auftrag {
         // sind kein Beleg für das gesamte Gebäude. Daher auch für reine
         // Stabtragwerke oder isoliert auffällige Lager die unabhängige
         // gleichmäßige Verfeinerung versuchen.
-        let w = einheitlich(s, vor.m, self)
-            .and_then(|u| self.bauen(u, p, vor, stop))
-            .map_err(|e| {
-                if let Some(h) = v.marked.trials.last() {
-                    format!("Örtliche Verfeinerung offen · {h} Gleichmäßige Folge · {e}")
-                } else {
-                    e
+        let versuch = einheitlich(s, vor.m, self).and_then(|u| self.bauen(u, p, vor, stop));
+        // Bei einer zu feinen Halbierung können neue, verschiedene Knoten
+        // in die unveränderte Abstandskontrolle fallen. Niemals verschmelzen.
+        // Für die globale Folge die größte zulässige Zwischenteilung suchen.
+        if self.einheitlich && !self.anschlussraeume && s.teilung <= 12 {
+            if let Err(grund) = &versuch {
+                abbrechen(stop)?;
+                v.marked
+                    .trials
+                    .push(format!("Teilung {} · {grund}", 2 * s.teilung));
+                for n in (s.teilung + 1..2 * s.teilung).rev() {
+                    let mut zwischen = s.clone();
+                    zwischen.teilung = n;
+                    match self.bauen(zwischen, p, vor, stop) {
+                        Ok(w) => {
+                            v.next = format!(
+                                "Gesamtes Raster von Teilung {} auf {n} verfeinert. Verworfen · {}",
+                                s.teilung,
+                                v.marked.trials.join(" · ")
+                            );
+                            return Ok(w);
+                        }
+                        Err(e) => {
+                            abbrechen(stop)?;
+                            v.marked.trials.push(format!("Teilung {n} · {e}"));
+                        }
+                    }
                 }
-            })?;
+                return Err(v.marked.trials.join(" · "));
+            }
+        }
+        let w = versuch.map_err(|e| {
+            if let Some(h) = v.marked.trials.last() {
+                format!("Örtliche Verfeinerung offen · {h} Gleichmäßige Folge · {e}")
+            } else {
+                e
+            }
+        })?;
         v.next = "Gesamtes Raster halbieren und den Einfluss auf alle Geschosse prüfen".into();
         Ok(w)
     }

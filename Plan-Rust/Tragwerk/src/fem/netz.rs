@@ -113,9 +113,8 @@ impl Netz {
             self.profildrehung.get(id).copied().unwrap_or_default(),
         )
     }
-    pub fn bezug(&self, i: usize) -> String {
-        let ids: BTreeSet<_> = self
-            .staebe
+    pub(crate) fn beteiligte(&self, i: usize) -> BTreeSet<&str> {
+        self.staebe
             .iter()
             .filter(|(a, b, ..)| *a == i || *b == i)
             .map(|t| t.4.as_str())
@@ -131,7 +130,10 @@ impl Netz {
                     .filter(|a| a.bezug == i || a.ende == i)
                     .map(|a| a.id.as_str()),
             )
-            .collect();
+            .collect()
+    }
+    pub fn bezug(&self, i: usize) -> String {
+        let ids = self.beteiligte(i);
         format!(
             "K{i} bei {:.5?} m · {}",
             self.punkte[i],

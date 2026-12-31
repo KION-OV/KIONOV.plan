@@ -24,11 +24,15 @@ pub(super) fn netz(ui: &mut Ui, a: &mut Annahmen) {
     }
     option(
         ui,
-        "Netz lokal weiter verfeinern und Konvergenz prüfen",
+        "Netz weiter verfeinern und Konvergenz prüfen",
         &mut a.folge,
     );
     let Some(q) = &mut a.folge else { return };
     ui.small("Zulässige Änderung je Vergleich = absoluter Wert + relativer Anteil am größeren Betrag. Zwei vollständig geprüfte Netzpaare in Folge erforderlich.");
+    ui.checkbox(
+        &mut q.einheitlich,
+        "Alle Netzstufen im ganzen Gebäude verfeinern",
+    );
     Grid::new("tl.folge").num_columns(2).show(ui, |ui| {
         let g = &mut q.grenzen;
         wert(ui, "Relativ in %", &mut g.relativ_prozent, 0.1);
@@ -80,7 +84,47 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
     for hinweis in e.nicht_enthalten.iter().chain(&e.ungeklaert) {
         let _ = writeln!(text, "{hinweis}");
     }
+    let _ = writeln!(
+        text,
+        "{} · {} · {} · {}\nQuelle {} · Stand {:?}",
+        e.protokoll.methode.name,
+        e.protokoll.regel.regelwerk,
+        e.protokoll.regel.stand,
+        e.protokoll.eingabe_hash,
+        e.annahmen.quelle,
+        e.protokoll.fachmodell
+    );
+    for (id, b) in &e.bilanz {
+        let _=writeln!(text,"{id} · {} · {:?} · {} · {:.3} m² · {:.3} m · Ziel {} · Anschlüsse {:.4?} m · Kräfte und Momente um den Ursprung {:.4?} kN, kNm",b.titel,b.funktion,b.quelle,b.flaeche,b.dicke,b.ziel,b.knoten,b.lasten);
+    }
     for fall in &e.faelle {
+        let _ = writeln!(
+            text,
+            "{} · Last {:.6} kN · Auflager {:.6} kN",
+            fall.name, fall.last, fall.reaktion
+        );
+        if let Some(v) = &fall.vergleich {
+            for w in &v.werte {
+                if w.teil_grob != w.teil_fein || w.ort_grob != w.ort_fein {
+                    let _=writeln!(text,"{} · Maximum verlagert von {} {:.4?} nach {} {:.4?} m. Größte Änderung am selben Ort {} {}",w.name,w.teil_grob,w.ort_grob,w.teil_fein,w.ort_fein,w.differenz_am_selben_ort.map_or("offen".into(),|x|format!("{x:.6}")),w.einheit);
+                }
+            }
+        }
+        for (teil, abgleich) in &fall.schub {
+            match abgleich {
+                Err(t) => {
+                    let _ = writeln!(text, "{} · {teil} · Schubkontrolle offen · {t}", fall.name);
+                }
+                Ok(v) => {
+                    let ziel = match v.ueber_ziel {
+                        Some(true) => "über Ziel",
+                        Some(false) => "im Ziel",
+                        None => "ohne Rechenziel",
+                    };
+                    let _=writeln!(text,"{} · {teil} · Schubkontrolle Q / Q* · {ziel} · größte Differenz bei {:.4?} m · {:.4?} / {:.4?} kN/m · RMS der Differenz {:.5} kN/m · Rest {:.2e} kN",fall.name,v.ort_m,v.roh,v.ausgeglichen,v.rms_delta_kn_m,v.rest_kn);
+                }
+            }
+        }
         let Some(s) = &fall.stabilitaet else { continue };
         let _ = writeln!(text, "Bezugsfall {} · ideales System", fall.name);
         let s = match s {
@@ -95,6 +139,17 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
             "αcr {:.7} · Rest {:.2e}\n{}\n{}\nOrt {:.5?} m · Richtung {:.6?}",
             s.faktor, s.rest, s.verfahren, s.grenzen, s.ort_m, s.richtung
         );
+        for (i, m) in s.formen.iter().enumerate() {
+            let _ = writeln!(
+                text,
+                "Form {} · α {:.6} · {} · {:.4?} m · Arbeitsanteile Stäbe, Schalen, Arme {:.4?}",
+                i + 1,
+                m.faktor,
+                m.teile.join(", "),
+                m.ort_m,
+                m.arbeit
+            );
+        }
         for t in &s.hinweise {
             let _ = writeln!(text, "{t}");
         }
@@ -131,29 +186,116 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
             },
             k.ende
         );
+        let mut alt = e
+            .faelle
+            .iter()
+            .find_map(|f| f.stabilitaet.as_ref()?.as_ref().ok().map(|s| s.faktor));
         for (j, v) in k.stufen.iter().enumerate() {
+            if let Some(r) = &v.stabilitaet {
+                match r {
+                    Ok(s) => {
+                        let delta = alt.map_or("Vorwert offen".into(), |x| {
+                            format!("Δ {:+.4} %", 100. * (s.faktor / x - 1.))
+                        });
+                        let _=writeln!(text,"{} Knoten · αcr {:.7} · {delta} · Rest {:.2e} · Maximum {:.4?} m · Modenzuordnung offen",v.knoten,s.faktor,s.rest,s.ort_m);
+                        let _=writeln!(text,"MAC der globalen Translationen an {} gemeinsamen Knoten · Zeilen vorher, Spalten nachher · {:.4?}",v.gemeinsam,v.mac);
+                        for (i, m) in s.formen.iter().enumerate() {
+                            let _=writeln!(text,"Form {} · α {:.6} · {} · {:.4?} m · Arbeitsanteile Stäbe, Schalen, Arme {:.4?}",i+1,m.faktor,m.teile.join(", "),m.ort_m,m.arbeit);
+                        }
+                        alt = Some(s.faktor);
+                    }
+                    Err(t) => {
+                        alt = None;
+                        let _ = writeln!(text, "αcr offen · {t}");
+                    }
+                }
+            }
             let _ = writeln!(text,"\nNetzpaar {} · {} · {} Knoten · {} Elemente\n{}\nÜberschreitungen {}/{} · im Feld {}/{} · unentschieden {} · in Folge erfüllt {}",j+1,v.stand,v.knoten,v.elemente,v.grund,v.ueberschritten,v.pruefungen,v.feldueberschreitungen,v.feldpruefungen,v.unentschieden,v.in_folge);
+            let _ = writeln!(
+                text,
+                "Durchgehend verfeinert · {}. Auffällige Felder {}.",
+                if v.durchgehend_feiner { "ja" } else { "nein" },
+                v.felder.len()
+            );
+            let _=writeln!(text,"Gleicher Messort auf demselben Bauteil. Schalenkräfte und Momente in übereinstimmenden lokalen Achsen, Wege in globalen Achsen. Dreiecke mit punktueller Einleitung oder starrem Verbinder zuerst erfasst, dann Rand und Naht.");
+            let _ = writeln!(
+                text,
+                "Kanten von {:.4} bis {:.4} m · kleinster Winkel {:.2}° · größte Formzahl {:.2}",
+                v.kanten_m[0], v.kanten_m[1], v.kleinster_winkel_grad, v.formzahl_max
+            );
+            let a = &v.abgleich;
+            let _=writeln!(text,"Wege X, Y, Z je [geprüft, über Ziel] · identische Knoten {:?} · neue Schalenknoten gegenüber interpoliertem Vorwert {:?}.",a.gemeinsam_xyz,a.neu_xyz);
+            let _=writeln!(text,"Lagerknoten {:?} · vertikale Federsteifigkeit {:.4?} kN/m · Nahtknoten {:?} · {} unveränderte Arme. Max. Änderung Fx, Fy, Fz, Mx, My, Mz in kN bzw. kNm · Lasten {:?} · Reaktionen {:?} · Rest {:?}",a.lager,a.bettung_kn_m,a.nahtpunkte,a.arme,a.last_delta,a.lager_delta,a.rest);
+            let laenge = a
+                .naehte_m
+                .iter()
+                .fold([0.; 2], |[x, y], (_, _, l)| [x + l[0], y + l[1]]);
+            let _ = writeln!(
+                text,
+                "{} Paarungen mit gemeinsamer Kante · summierte Nahtlänge je Bauteilpaar {:.5?} m",
+                a.naehte_m.len(),
+                laenge
+            );
+            for (i, j, l) in &a.naehte_m {
+                if (l[1] - l[0]).abs() > 1e-8 {
+                    let _ = writeln!(text, "{i} · {j} · Kopplung prüfen · {:.9?} m", l);
+                }
+            }
+            for (art, zone) in [
+                "Einleitung oder Punktlager",
+                "Naht oder Rand",
+                "Übriges Feld",
+            ]
+            .iter()
+            .zip(&v.zonen)
+            {
+                let anzahl = zone.values().map(|n| n[0]).sum::<usize>();
+                let ueber = zone.values().map(|n| n[1]).sum::<usize>();
+                let offen = zone.values().map(|n| n[2]).sum::<usize>();
+                let _ = writeln!(
+                    text,
+                    "{art} · {ueber} von {anzahl} über Ziel, {offen} unentschieden"
+                );
+            }
+            if !v.alle_felder {
+                let _ = writeln!(text, "Nur der maßgebende Fall ist einzeln gespeichert.");
+            }
             for t in &v.offene {
                 let _ = writeln!(text, "{t}");
             }
             for p in &v.spitzen {
-                let _ = writeln!(text,"{} · {} · {} bei {:.4?} m · {:.6e} → {:.6e} {} · Grenze der Änderung {:.6e} {} {}",p.teil,p.fall,p.groesse,p.ort_m,p.vorher,p.nachher,p.einheit,p.grenze,p.einheit,p.hinweis.unwrap_or(""));
+                let _ = writeln!(
+                    text,
+                    "Feldvergleich am selben Ort · {}",
+                    p.merkmale.join(", ")
+                );
+                let _ = writeln!(text,"{} · {} · {} bei {:.4?} m · {:.6e} → {:.6e} {} · Grenze der Änderung {:.6e} {} {}",p.teil,p.fall,p.groesse,p.ort_m,p.vorher,p.nachher,p.einheit,p.grenze,p.einheit,p.hinweis.as_deref().unwrap_or(""));
             }
         }
     }
     text
 }
 
-pub(super) fn zeigen(ui: &mut Ui, f: &Fenster, revision: [u64; 2], hoehe: f32) {
+pub(super) fn zeigen(
+    ui: &mut Ui,
+    f: &Fenster,
+    revision: super::Stand,
+    hoehe: f32,
+) -> Option<String> {
     let Some(e) = f.gueltig(revision) else {
         ui.label("Mit den aktuellen Annahmen neu rechnen.");
-        return;
+        return None;
     };
-    if e.annahmen.knickfall.is_none() && e.konvergenz.is_none() {
+    if e.annahmen.knickfall.is_none()
+        && e.konvergenz.is_none()
+        && e.bilanz.is_empty()
+        && e.faelle.iter().all(|v| v.schub.is_empty())
+    {
         ui.label("Im Ergebnis den Bezugsfall wählen oder in den Annahmen die Netzfolge einschalten. Danach neu rechnen.");
-        return;
+        return None;
     }
     let text = bericht(e);
+    let mut auswahl = None;
     if ui.button("Bericht und Eingaben kopieren").clicked() {
         if let Ok(eingaben) = serde_json::to_string_pretty(&e.annahmen) {
             ui.ctx().copy_text(format!("{text}\n{eingaben}"));
@@ -163,6 +305,18 @@ pub(super) fn zeigen(ui: &mut Ui, f: &Fenster, revision: [u64; 2], hoehe: f32) {
         .id_salt("tl.bericht")
         .max_height(hoehe)
         .show(ui, |ui| {
+            if let Some(k)=&e.konvergenz{
+                for (i,v) in k.stufen.iter().enumerate(){
+                    ui.collapsing(format!("Netzpaar {} · örtliche Abweichungen für {}",i+1,e.faelle[f.fall].name),|ui|{
+                        for x in v.felder.iter().filter(|x|x.fall==e.faelle[f.fall].name){
+                            if ui.selectable_label(f.auswahl==x.teil,format!("{} · {} · {} Überschreitungen, {} unentschieden · {:.4?} m · {:.5} → {:.5} {} · Grenze {:.5}",x.teil,x.groesse,x.ueberschritten,x.unentschieden,x.ort_m,x.vorher,x.nachher,x.einheit,x.grenze)).on_hover_text("Bauteil im Modell und in der Bilanz anzeigen").clicked(){
+                                auswahl=Some(x.teil.clone());
+                            }
+                        }
+                    });
+                }
+            }
             ui.label(text);
         });
+    auswahl
 }

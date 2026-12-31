@@ -38,10 +38,15 @@ pub(crate) fn referenzhaus() -> (Doc, Book) {
     })
     .unwrap()
 }
+fn vergleich() -> Annahmen {
+    let (doc, book) = referenzhaus();
+    let p = modell::lesen(&doc, &book, &Annahmen::default(), &AtomicBool::new(false)).unwrap();
+    modell::probe(&p, true)
+}
 #[test]
 fn kontrollnetz_am_referenzhaus() {
     let (d, b) = referenzhaus();
-    let mut a = Annahmen::pruefwerte();
+    let mut a = vergleich();
     a.kontrollnetz = true;
     a.knickfall = Some("G".into());
     a.imperfektion = Some(Box::new(lauf::Imperfektion {
@@ -69,7 +74,8 @@ fn kontrollnetz_am_referenzhaus() {
     let mut version = p.book.clone();
     version.tragannahmen = Some(a.clone());
     p.try_commit_all(p.doc.clone(), version, false).unwrap();
-    let (_, neu) = crate::detail::decode(crate::detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
+    let (_, neu) =
+        crate::detail::decode(crate::detail::encode(&p.doc, &p.book).as_bytes()).unwrap();
     assert_eq!(neu.tragannahmen.as_ref(), Some(&a));
     p.history(false);
     assert!(p.book.tragannahmen.is_none());
@@ -80,9 +86,15 @@ fn kontrollnetz_am_referenzhaus() {
     let weg = v.werte.iter().find(|w| w.name == "|u|").unwrap();
     assert!((weg.grob - 4.30446068665).abs() < 1e-7);
     assert!((weg.fein - 4.87145078036).abs() < 1e-7);
-    assert!(v.werte.iter().all(|w| w.grob.is_finite() && w.fein.is_finite()));
+    assert!(v
+        .werte
+        .iter()
+        .all(|w| w.grob.is_finite() && w.fein.is_finite()));
     assert_ne!(v.stand, e.stand);
-    assert!(e.faelle.iter().all(|f| f.stabilitaet.is_some() == (f.name == "G")));
+    assert!(e
+        .faelle
+        .iter()
+        .all(|f| f.stabilitaet.is_some() == (f.name == "G")));
     // Regression aus dem separaten Lauf der STRUCT-Eingabe, keine fachliche Freigabe.
     let s = g.stabilitaet.as_ref().unwrap().as_ref().unwrap();
     assert!((s.faktor - 111.87368076).abs() < 1e-4 && s.rest < 1e-7);
@@ -131,9 +143,8 @@ fn tragende_wand(p: &Plan, e: &Ergebnis) -> (u32, String) {
 #[test]
 fn eingabe_entspricht_struct() {
     let (doc, book) = referenzhaus();
-    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
-    let p = Gebaeude::lesen(&bild, &AtomicBool::new(false)).unwrap();
-    let t = ableiten(&p, &Annahmen::pruefwerte(), &book.tragangaben).unwrap();
+    let p = modell::lesen(&doc, &book, &Annahmen::default(), &AtomicBool::new(false)).unwrap();
+    let t = ableiten(&p, &vergleich(), &book.tragangaben).unwrap();
     let mut ist = serde_json::to_value(&t.system).unwrap();
     let mut soll = serde_json::from_str::<Value>(STRUCT).unwrap()["system"].take();
     // STR-14 · Vier freie Teile kennt der Vergleichslauf nicht. Sie dürfen
@@ -181,9 +192,8 @@ fn eingabe_entspricht_struct() {
 fn lage_und_hoehe_haben_denselben_ursprung() {
     use crate::baukoerper::gruendung::Base;
     let (doc, book) = referenzhaus();
-    let bild = crate::modellkern::tragwerksabbild(&doc, &book).unwrap();
-    let p = Gebaeude::lesen(&bild, &AtomicBool::new(false)).unwrap();
-    let t = ableiten(&p, &Annahmen::pruefwerte(), &book.tragangaben).unwrap();
+    let p = modell::lesen(&doc, &book, &Annahmen::default(), &AtomicBool::new(false)).unwrap();
+    let t = ableiten(&p, &vergleich(), &book.tragangaben).unwrap();
     let v = serde_json::to_value(&t.system).unwrap();
     let teil = |key: &str| -> &Value {
         let mut teile = v["teile"].as_array().unwrap().iter();
@@ -227,13 +237,7 @@ fn lage_und_hoehe_haben_denselben_ursprung() {
 #[test]
 fn werte_am_bauteil_stimmen_mit_struct_ueberein() {
     let (doc, book) = referenzhaus();
-    let e = rechnen(
-        &doc,
-        &book,
-        &Annahmen::pruefwerte(),
-        &AtomicBool::new(false),
-    )
-    .unwrap();
+    let e = rechnen(&doc, &book, &vergleich(), &AtomicBool::new(false)).unwrap();
     let mut namen = e.nicht_enthalten.clone();
     namen.sort();
     assert_eq!(
@@ -285,7 +289,7 @@ fn ohne_vollstaendige_annahmen_keine_rechnung() {
     assert!(lauf_in(&p, &leer).unwrap_err().contains("E-Modul"));
     assert!(p.tragwerkslauf_starten(leer, None).is_err());
     assert!(!p.tragwerkslauf.laeuft());
-    let mut a = Annahmen::pruefwerte();
+    let mut a = vergleich();
     assert!(a.luecken().is_empty());
     a.bettung = f64::NAN;
     assert_eq!(a.luecken(), ["Bettung"]);
@@ -295,7 +299,7 @@ fn ohne_vollstaendige_annahmen_keine_rechnung() {
 fn belegte_tragangabe_geht_vor_wanddicke() {
     let c = Context::default();
     let mut p = plan(&c);
-    let a = Annahmen::pruefwerte();
+    let a = vergleich();
     let vorher = lauf_in(&p, &a).unwrap();
     // Eine dünne, bisher als Last geführte Wand wird belegt tragend.
     let key = p
@@ -319,8 +323,7 @@ fn aenderung_macht_das_ergebnis_veraltet() {
     let c = Context::default();
     let mut p = plan(&c);
     let vorher = serde_json::to_value(&p.book).unwrap();
-    p.tragwerkslauf_starten(Annahmen::pruefwerte(), None)
-        .unwrap();
+    p.tragwerkslauf_starten(vergleich(), None).unwrap();
     p.tragwerkslauf_abwarten().unwrap();
     // Der Lauf selbst verändert das Projekt nicht.
     assert_eq!(serde_json::to_value(&p.book).unwrap(), vorher);
@@ -354,8 +357,7 @@ fn aenderung_waehrend_der_rechnung() {
         .unwrap()
         .id;
     let key = tragangaben::wand(&p.book, wand);
-    p.tragwerkslauf_starten(Annahmen::pruefwerte(), None)
-        .unwrap();
+    p.tragwerkslauf_starten(vergleich(), None).unwrap();
     angeben(&mut p, &key, true);
     p.tragwerkslauf_abwarten().unwrap();
     assert!(p.tragwerkslauf.gerechnet());
@@ -365,10 +367,10 @@ fn aenderung_waehrend_der_rechnung() {
         .is_none());
 }
 
-/// STR-11 übergibt auch freie Platten, Dachflächen und Kellerkästen. Der
-/// Probelauf rechnet ohne sie und nennt jedes davon genau einmal.
+/// STR-11 übergibt auch freie Platten, Dachflächen und Kellerkästen.
+/// Der Import ist vollständig. Ohne Rollen bleibt die Rechnung gesperrt.
 #[test]
-fn freie_baukoerper_stehen_als_nicht_enthalten() {
+fn freie_baukoerper_brauchen_einen_ansatz() {
     use crate::baukoerper::{Body, Kind as Koerper};
     let (doc, mut book) = referenzhaus();
     let ring = book.volumes.bodies[0].ring.clone();
@@ -381,19 +383,19 @@ fn freie_baukoerper_stehen_als_nicht_enthalten() {
     // Zwei Platten und zwei Dachflächen des Hauses, dazu der Kellerkasten.
     assert!(p.teile.iter().filter(|t| t.frei()).count() > 4);
     assert_eq!(p.teile.iter().filter(|t| !t.frei()).count(), 125);
-    let mut offen = abgleich(&doc, &book, &p).unwrap();
-    offen.sort();
-    assert_eq!(offen.len(), 4, "{offen:?}");
-    for name in ["Bodenplatte Anbau", "Flachdach Anbau", "Kellerkasten Probe"] {
-        assert!(offen.iter().any(|t| t == name), "{name} · {offen:?}");
-    }
+    assert!(abgleich(&doc, &book, &p).unwrap().is_empty());
+    let e = rechnen(&doc, &book, &vergleich(), &stop).unwrap_err();
+    assert!(
+        e.contains("Kellerkasten Probe") && e.contains("Tragfunktion"),
+        "{e}"
+    );
 }
 
 /// BIM-23: Die ständige Last steigt genau um die Eigenlast der Begrünung.
 #[test]
 fn gruendach_kommt_zur_dachauflast() {
     let (doc, mut book) = referenzhaus();
-    let mut a = Annahmen::pruefwerte();
+    let mut a = vergleich();
     let lauf = |book: &Book, a: &Annahmen| rechnen(&doc, book, a, &AtomicBool::new(false)).unwrap();
     let g = |e: &Ergebnis| -e.faelle.iter().find(|f| f.name == "G").unwrap().last;
     let ohne = lauf(&book, &a);
@@ -409,13 +411,15 @@ fn gruendach_kommt_zur_dachauflast() {
     a.dach_mit_gruen = true;
     let schon = lauf(&book, &a);
     assert!((g(&schon) - g(&ohne)).abs() < 1e-6 && schon.begruenung.is_empty());
-    // Eine offene Last steht unter „Nicht enthalten“.
+    // Eine offene Last sperrt den vollständigen Lauf.
     a.dach_mit_gruen = false;
     let fit = book.volumes.fit.as_mut().unwrap();
     fit.gruendaecher[0].felder[0].angaben.angaben.remove("nass");
-    let offen = lauf(&book, &a);
-    assert!((g(&offen) - g(&ohne)).abs() < 1e-6);
-    assert!(offen.nicht_enthalten.contains(&"Begrünung auf Dach 1, Eigenlast offen".to_owned()), "{:?}", offen.nicht_enthalten);
+    let offen = rechnen(&doc, &book, &a, &AtomicBool::new(false)).unwrap_err();
+    assert!(
+        offen.contains("Begrünung auf Dach 1, Eigenlast offen"),
+        "{offen}"
+    );
 }
 
 /// Fehlt dem Kern ein tragendes Bauteil, gibt es kein Ergebnis ohne dieses.
@@ -431,7 +435,7 @@ fn stuetzen_werden_nicht_uebergangen() {
     }
     .ausfuehren(&mut p)
     .unwrap();
-    let e = lauf_in(&p, &Annahmen::pruefwerte()).unwrap_err();
+    let e = lauf_in(&p, &vergleich()).unwrap_err();
     assert!(e.contains("Stütze"), "{e}");
 }
 
@@ -447,12 +451,12 @@ fn belegt_tragende_freie_platte_wird_nicht_uebergangen() {
         .unwrap();
     let key = format!("koerper/{}", platte.id);
     angeben(&mut p, &key, false);
-    let e = lauf_in(&p, &Annahmen::pruefwerte()).unwrap();
+    let e = lauf_in(&p, &vergleich()).unwrap();
     assert!(e.nicht_enthalten.contains(&"Flachdach Anbau".to_owned()));
     angeben(&mut p, &key, true);
-    let e = lauf_in(&p, &Annahmen::pruefwerte()).unwrap_err();
+    let e = lauf_in(&p, &vergleich()).unwrap_err();
     assert!(
-        e.contains("Flachdach Anbau") && e.contains("tragend belegt"),
+        e.contains("Flachdach Anbau") && e.contains("Tragangabe"),
         "{e}"
     );
 }
@@ -468,9 +472,8 @@ fn kellerkasten_wird_als_fehlend_genannt() {
     k.kind = crate::baukoerper::Kind::Basement;
     k.label = "Keller Probe".into();
     book.volumes.bodies.push(k);
-    let offen = abgleich(&doc, &book, &p).unwrap();
-    assert_eq!(offen.len(), 4, "{offen:?}");
-    assert!(offen.contains(&"Keller Probe".to_owned()));
+    let offen = abgleich(&doc, &book, &p).unwrap_err();
+    assert!(offen.contains("Keller Probe"), "{offen}");
 }
 
 struct Tisch {
@@ -532,7 +535,21 @@ impl Tisch {
             };
             self.bild(vec![Event::PointerMoved(pos), rad], Modifiers::NONE);
         }
-        false
+        self.sieht(teil)
+    }
+    fn inspektor(&mut self, teil: &str) -> bool {
+        self.sieht(teil)
+            || [
+                "Rechenwert",
+                "Tragfunktion",
+                "Folgen",
+                "Preisbasis",
+                "Wanddicke",
+                "Höhe",
+                "Länge",
+            ]
+            .iter()
+            .any(|anker| self.rollen(anker, teil))
     }
     fn klick(&mut self, text: &str) {
         let pos = self
@@ -591,7 +608,7 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
     t.klick("Annahmen bestätigen und rechnen");
     assert!(!t.p.tragwerkslauf.laeuft() && !t.p.tragwerkslauf.gerechnet());
 
-    t.klick("Prüfannahmen einsetzen");
+    t.klick("Historischer STRUCT-Vergleich");
     assert!(!t.sieht("Es fehlen noch"));
     t.klick("Annahmen bestätigen und rechnen");
     t.p.tragwerkslauf_abwarten().unwrap();
@@ -600,18 +617,34 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
         assert!(t.sieht(text), "{text}");
     }
 
+    t.klick("Bilanz und 3D");
+    assert!(t.sieht("Gerechnetes FEM-Netz"));
+    t.klick("Gerechnetes FEM-Netz mit Lagern und Verbindern");
+    assert!(t.sieht("Verformung"));
+    t.klick("Bodenplatte Anbau · Ausschluss");
+    assert_eq!(
+        t.p.tragwerkslauf.auswahl,
+        format!("koerper/{}", t.p.book.volumes.bodies[0].id)
+    );
+    t.klick("Ergebnis");
     let revision = t.p.tragwerkslauf_revision();
     let e = t.p.tragwerkslauf.gueltig(revision).unwrap().clone();
     let (id, key) = tragende_wand(&t.p, &e);
     t.p.tragangabe_zeigen(&key).unwrap();
     t.p.tragwerkslauf.offen = false;
     assert_eq!(t.p.sel, Some(id));
-    assert!(t.sieht("Rechenwert"));
+    // Im Inspektor stehen die Werte unterhalb der Bauteilparameter.
+    assert!(t.inspektor("Rechenwert"), "{:?}", t.texte());
     let weg = crate::ausbau::ansicht::komma(e.faelle[0].werte[&key].weg_mm, 2);
     assert!(t.rollen("Rechenwert", &format!("Weg {weg} mm")));
 
     angeben(&mut t.p, &key, true);
-    assert!(t.rollen("Rechenwert", "Veraltet"));
+    assert!(t
+        .p
+        .tragwerkslauf
+        .gueltig(t.p.tragwerkslauf_revision())
+        .is_none());
+    assert!(t.inspektor("Rechenwert · Veraltet"), "{:?}", t.texte());
     assert!(!t.sieht(&format!("Weg {weg} mm")));
     t.p.tragwerkslauf_oeffnen();
     assert!(t.sieht("Neu rechnen"));
@@ -622,8 +655,7 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
 fn geschosswechsel_laesst_das_ergebnis_gueltig() {
     let c = Context::default();
     let mut p = plan(&c);
-    p.tragwerkslauf_starten(Annahmen::pruefwerte(), None)
-        .unwrap();
+    p.tragwerkslauf_starten(vergleich(), None).unwrap();
     p.tragwerkslauf_abwarten().unwrap();
     let anderes = usize::from(p.book.index() == 0);
     assert!(p.switch_floor(anderes));
@@ -631,4 +663,574 @@ fn geschosswechsel_laesst_das_ergebnis_gueltig() {
         .tragwerkslauf
         .gueltig(p.tragwerkslauf_revision())
         .is_some());
+}
+
+/// Unveränderte Feldziele aus STR-03. Auswertung des vollständigen Modells
+/// getrennt von der eingefrorenen STRUCT-Regression.
+#[test]
+fn gesamtmodell_und_ablage() -> R<()> {
+    use lauf::flaechen::Funktion;
+    let c = Context::default();
+    let mut p = plan(&c);
+    let (modell, _) = p.tragbild()?;
+    let mut a = modell::probe(&modell, false);
+    let id = format!("koerper/{}", p.book.volumes.bodies[0].id);
+    assert_eq!(a.flaechen.len(), 4);
+    assert!(a.flaechen.values().all(|d| d.funktion == Funktion::Schale));
+    let leer = lauf_in(&p, &Annahmen::basiswerte()).unwrap_err();
+    // Einzeln bestätigte Vorbelegung, kein zweiter Rechenweg.
+    let mut entwurf = plan(&c);
+    crate::agent::tragwerk::tests::annehmen(
+        &mut entwurf,
+        &id,
+        "material",
+        serde_json::json!("C30/37"),
+    );
+    let v = crate::agent::tragwerk::vorgaben(&entwurf.doc, &entwurf.book)
+        .pop()
+        .unwrap();
+    let t = &modell.teile[modell.index(&id).unwrap()];
+    let vor = Annahmen::basiswerte().vorbelegen(t, &v).unwrap();
+    assert_eq!(vor.flaechen[&id].material, "C30/37");
+    assert!(vor.flaechen[&id].quelle.contains("KI-Agent") && vor.vorbelegen(t, &v).is_none());
+    assert!(lauf_in(&entwurf, &vor).is_err());
+    assert!(Annahmen::basiswerte()
+        .vorbelegen(t, &tragwerk::Vorgabe { gilt: false, ..v })
+        .is_none());
+    assert!(leer.contains(&id), "{leer}");
+    assert!(p
+        .tragwerkslauf_starten(Annahmen::basiswerte(), None)
+        .unwrap_err()
+        .contains(&id));
+    assert!(!p.tragwerkslauf.laeuft());
+    assert_eq!(p.tragwerkslauf.auswahl, id);
+    let dach = a
+        .flaechen
+        .keys()
+        .find(|k| k.contains("/first-"))
+        .unwrap()
+        .clone();
+    let mut last = a.clone();
+    let d = last.flaechen.get_mut(&dach).unwrap();
+    d.funktion = Funktion::Last;
+    d.arme.clear();
+    d.einleitung = if dach.ends_with("plus") {
+        [3., 5.]
+    } else {
+        [9., 5.]
+    };
+    let nur_last = lauf_in(&p, &last)?;
+    assert!(!nur_last.faelle[0].werte.contains_key(&dach));
+    a.kontrollnetz = true;
+    a.knickfall = Some("G".into());
+    a.folge = Some(Box::new(lauf::Netzauftrag {
+        paare: 3,
+        einheitlich: true,
+        begruendung: "Vollständiges Referenzhaus mit Anbau und Satteldach".into(),
+        grenzen: lauf::Grenzen {
+            relativ_prozent: 1.,
+            kraft_kn: 0.01,
+            moment_knm: 0.01,
+            weg_mm: 0.001,
+            kraft_kn_m: 0.01,
+            moment_knm_m: 0.01,
+            quelle: "Synthetische Prüfziele STR-03".into(),
+        },
+        ..Default::default()
+    }));
+    p.tragwerkslauf_starten(a, None)?;
+    p.tragwerkslauf_abwarten()?;
+    let e = p
+        .tragwerkslauf
+        .gueltig(p.tragwerkslauf_revision())
+        .ok_or("Ergebnis ungültig")?
+        .clone();
+    assert_eq!(e.faelle.len(), 12);
+    assert!(e.ecklager.is_empty());
+    assert_eq!(e.bilanz.len(), 4);
+    e.protokoll.pruefe()?;
+    assert_eq!(
+        e.protokoll.eingaben[&dach].herkunft.objekt,
+        modell.teile[modell.index(&dach).unwrap()].kennung()
+    );
+    let fach = beleg::fachwerte(&e.faelle, &e.bilanz);
+    assert!((fach[&format!("G/{id}/last/Fz")].0 + 192.).abs() < 1e-7);
+    assert_eq!(fach[&format!("G/{id}/last/Fz")].1, "kN");
+    for f in &e.faelle {
+        assert!((f.last + f.reaktion).abs() < 1e-6);
+        for id in e.bilanz.keys() {
+            assert!(f.werte.contains_key(id), "{id}");
+        }
+        let andere = nur_last.faelle.iter().find(|v| v.name == f.name).unwrap();
+        assert!((f.last - andere.last).abs() < 1e-6, "{}", f.name);
+    }
+    // Grundriss mit einspringender Ecke, reale Fläche aus der Neigung.
+    let gewicht_dach: f64 = e
+        .bilanz
+        .iter()
+        .filter(|(k, _)| k.contains("/first-"))
+        .map(|(_, b)| -b.lasten["G"][2])
+        .sum();
+    let soll = (12.6 * 8.6 - 4. * 2.) / 27_f64.to_radians().cos() * 0.24 * 25.;
+    assert!((gewicht_dach - soll).abs() < 1e-6);
+    let b = &e.bilanz[&id];
+    assert!((b.lasten["G"][2] + 192.).abs() < 1e-7 && (b.lasten["Q"][2] + 48.).abs() < 1e-7);
+    let g = &e.faelle.iter().find(|f| f.name == "G").unwrap();
+    let alpha = g
+        .stabilitaet
+        .as_ref()
+        .unwrap()
+        .as_ref()
+        .map_err(Clone::clone)?
+        .faktor;
+    println!(
+        "Gesamtmodell {} Knoten, {} Elemente, G {:.8} kN, αcr {:.8}, Rest {:.2e}",
+        e.knoten, e.elemente, g.last, alpha, e.restfehler
+    );
+    let max = g
+        .wege_mm
+        .iter()
+        .map(|u| u.iter().map(|x| x * x).sum::<f64>().sqrt())
+        .fold(0., f64::max);
+    assert!((max - g.werte.values().map(|w| w.weg_mm).fold(0., f64::max)).abs() < 1e-9);
+    let k = e.konvergenz.as_ref().unwrap();
+    let formen = |s: &lauf::Stabilitaet| {
+        s.formen
+            .iter()
+            .map(|v| (v.faktor, v.teile.clone(), v.ort_m, v.arbeit))
+            .collect::<Vec<_>>()
+    };
+    println!(
+        "{} · Basisformen {:?}",
+        k.ende,
+        formen(g.stabilitaet.as_ref().unwrap().as_ref().unwrap())
+    );
+    let mut n = e.knoten;
+    for v in &k.stufen {
+        println!(
+            "Netzschritt {} · Formzahl {:.2} · Winkel {:.3}° · Kanten {:.5?} m",
+            v.grund, v.formzahl_max, v.kleinster_winkel_grad, v.kanten_m
+        );
+        println!(
+            "{} Knoten, Feld {}/{}, offen {}, αcr {:?}, erste Spitze {:?}",
+            v.knoten,
+            v.feldueberschreitungen,
+            v.feldpruefungen,
+            v.unentschieden,
+            v.stabilitaet.as_ref().map(|r| r.as_ref().map(|s| s.faktor)),
+            v.spitzen.first()
+        );
+        let a = &v.abgleich;
+        println!("Abgleich · Lager {:?} · Bettung {:?} · Arme {} · Nahtpunkte {:?} · Lasten {:?} · Reaktionen {:?} · Rest {:?} · Wege gemeinsam {:?} · neu {:?} · {} gemeinsame Orte · MAC {:?} · Zonen {:?}",a.lager,a.bettung_kn_m,a.arme,a.nahtpunkte,a.last_delta,a.lager_delta,a.rest,a.gemeinsam_xyz,a.neu_xyz,v.gemeinsam,v.mac,v.zonen);
+        let n_max = v
+            .abgleich
+            .naehte_m
+            .iter()
+            .map(|v| (v.2[1] - v.2[0]).abs())
+            .fold(0., f64::max);
+        println!(
+            "{} Bauteilpaare · maximale Änderung der gemeinsamen Länge {n_max:.3e} m",
+            v.abgleich.naehte_m.len()
+        );
+        assert!(!v.abgleich.naehte_m.is_empty() && n_max < 1e-8);
+        if let Some(Ok(s)) = &v.stabilitaet {
+            println!("Formen {:?}", formen(s));
+        }
+        assert_eq!(
+            v.zonen
+                .iter()
+                .flat_map(|z| z.values())
+                .map(|x| x[0])
+                .sum::<usize>(),
+            v.feldpruefungen
+        );
+        assert_eq!(
+            v.zonen
+                .iter()
+                .flat_map(|z| z.values())
+                .map(|x| x[1])
+                .sum::<usize>(),
+            v.feldueberschreitungen
+        );
+        assert!(v.abgleich.last_delta.iter().all(|v| v.abs() < 1e-5));
+        assert!(v.abgleich.lager_delta.iter().all(|v| v.abs() < 1e-5));
+        assert!((v.abgleich.bettung_kn_m[0] - v.abgleich.bettung_kn_m[1]).abs() < 1e-5);
+        assert!(v.knoten > n && v.durchgehend_feiner, "{:?}", v.offene);
+        n = v.knoten;
+        assert!(v.gemeinsam > 0 && !v.mac.is_empty());
+        for j in 0..3 {
+            assert_eq!(v.abgleich.gemeinsam_xyz[j][0], v.gemeinsam * e.faelle.len());
+            assert!(v.abgleich.neu_xyz[j][0] > 0);
+        }
+        assert!(
+            v.stabilitaet
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .map_err(Clone::clone)?
+                .rest
+                < 1e-7
+        );
+    }
+    assert_eq!(k.stufen.len(), 3, "{}", k.ende);
+    assert_eq!(
+        k.erreicht,
+        k.stufen.iter().rev().take(2).all(|v| v.in_folge > 0
+            && v.feldpruefungen > 0
+            && v.feldueberschreitungen == 0
+            && v.unentschieden == 0
+            && v.offene.is_empty()
+            && v.ueberschritten == 0)
+    );
+    p.traglauf_ablegen(true)?;
+    let datei = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!(
+            "STR-14-{}-{}.kplan",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+    crate::modellkern::save(&datei, &p.doc, &p.book, None).unwrap();
+    let (doc, book, _) = crate::modellkern::load(&datei).unwrap();
+    std::fs::remove_file(datei).unwrap();
+    p.load_project(doc, book, "STR-14 Wiederöffnung");
+    p.traglauf_laden()?;
+    assert_eq!(
+        &**p.tragwerkslauf.gueltig(p.tragwerkslauf_revision()).unwrap(),
+        &*e
+    );
+    let mut neu = p.book.clone();
+    neu.volumes.bodies[0].label = "Unveränderte Bodenplatte".into();
+    p.try_commit_all(p.doc.clone(), neu, false)?;
+    assert!(p
+        .tragwerkslauf
+        .gueltig(p.tragwerkslauf_revision())
+        .is_some());
+    let mut neu = p.book.clone();
+    let roof = neu
+        .volumes
+        .bodies
+        .iter_mut()
+        .find(|v| v.kind == crate::baukoerper::Kind::Roof)
+        .unwrap();
+    let key = roof.id.clone();
+    roof.pitch += 1.;
+    p.try_commit_all(p.doc.clone(), neu, false)?;
+    assert!(p
+        .tragwerkslauf
+        .gueltig(p.tragwerkslauf_revision())
+        .is_none());
+    let grund = p.traglauf_laden().unwrap_err();
+    assert!(grund.contains(&key), "{grund}");
+    p.history(false);
+    p.traglauf_laden()?;
+    // Gleiches Haus und gleiche Ziele. Netzqualität und Formulierung
+    // nacheinander ändern, damit die Effekte unterscheidbar bleiben.
+    for innen in [false, true] {
+        let mut alternativ = e.annahmen.clone();
+        alternativ.knickfall = None;
+        alternativ.zielweite = Some(3.);
+        alternativ.innenrotation = innen;
+        alternativ.folge.as_mut().unwrap().paare = 2;
+        let variante = lauf_in(&p, &alternativ)?;
+        assert!(variante.faelle.iter().all(|f| f.schub.is_empty() != innen));
+        let reihe = variante.konvergenz.as_ref().unwrap();
+        println!("Zielweite 3 m · innere Rotationen {innen} · {}", reihe.ende);
+        for v in &reihe.stufen {
+            println!("{} Knoten · Formzahl {:.2} · Winkel {:.3}° · Kanten {:.5?} m · {}/{} über Ziel · offen {} · Wege gemeinsam {:?} · neu {:?} · Zonen {:?}",v.knoten,v.formzahl_max,v.kleinster_winkel_grad,v.kanten_m,v.feldueberschreitungen,v.feldpruefungen,v.unentschieden,v.abgleich.gemeinsam_xyz,v.abgleich.neu_xyz,v.zonen);
+            assert!(v.durchgehend_feiner && v.feldpruefungen > 0);
+        }
+        assert_eq!(reihe.stufen.len(), 2, "{}", reihe.ende);
+        assert!(
+            (variante.faelle.iter().find(|f| f.name == "G").unwrap().last - g.last).abs() < 1e-6
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn unterzug_und_stuetzen_im_gesamtmodell() -> R<()> {
+    use crate::{
+        gebaeude::{Floor, House, Plate},
+        kern::Pt,
+        stuetze::{Auftrag as Setzen, Kante},
+    };
+    use lauf::stab::{Eingabe, Ende};
+    let c = Context::default();
+    let mut p = Box::new(Plan::new(&c));
+    let ring = vec![
+        Pt::new(0., 0.),
+        Pt::new(6., 0.),
+        Pt::new(6., 4.),
+        Pt::new(0., 4.),
+    ];
+    let h = House {
+        datum: Default::default(),
+        stairs: vec![],
+        stair_log: vec![],
+        active: 0,
+        levels: vec![Floor {
+            clear: 3.,
+            plate: Plate::from_outline(ring.clone(), false),
+            plan: Default::default(),
+        }],
+        roof: Plate::from_outline(ring.clone(), true),
+    };
+    p.load_project(
+        Doc { items: vec![] },
+        Book {
+            house: Some(h),
+            ..Default::default()
+        },
+        "Vier Stützen",
+    );
+    Setzen::Stuetzen {
+        ebene: 0,
+        typ: "S-STB30".into(),
+        punkte: ring,
+        drehung: 0.,
+    }
+    .ausfuehren(&mut p)?;
+    for id in 1..=4 {
+        Setzen::Hoehe {
+            stuetze: id,
+            unten: Kante::GESCHOSS,
+            oben: Kante {
+                versatz: -0.25,
+                ..Kante::DECKE
+            },
+        }
+        .ausfuehren(&mut p)?;
+    }
+    for y in [0., 4.] {
+        Setzen::Traeger {
+            ebene: 0,
+            typ: "T-STB30-50".into(),
+            a: Pt::new(0., y),
+            b: Pt::new(6., y),
+            unter_decke: 0.,
+        }
+        .ausfuehren(&mut p)?;
+    }
+    let (m, _) = p.tragbild()?;
+    let grund = m.geschosse[0].platte.clone();
+    let dach = m
+        .teile
+        .iter()
+        .find(|t| t.art == "Dach")
+        .unwrap()
+        .token
+        .clone();
+    let material = Eingabe {
+        quelle: "Synthetischer Rahmen mit Dachplatte".into(),
+        material: "C30/37".into(),
+        e_gpa: 33.,
+        nu: 0.2,
+        wichte: 25.,
+        ..Default::default()
+    };
+    let mut a = Annahmen::basiswerte();
+    for t in &m.teile {
+        if t.art == "Stütze" {
+            let traeger = m
+                .teile
+                .iter()
+                .find(|v| v.art == "Träger" && v.a.y == t.a.y)
+                .unwrap();
+            a.staebe.insert(
+                t.token.clone(),
+                Eingabe {
+                    enden: [
+                        Ende::Arm(grund.clone()),
+                        Ende::Knoten(traeger.token.clone()),
+                    ],
+                    ..material.clone()
+                },
+            );
+        } else if t.art == "Träger" {
+            a.staebe.insert(
+                t.token.clone(),
+                Eingabe {
+                    enden: [Ende::Arm(dach.clone()), Ende::Arm(dach.clone())],
+                    verbund: vec![(0.5, dach.clone())],
+                    ..material.clone()
+                },
+            );
+        }
+    }
+    // Derselbe Rahmen auf dem groben und dem verfeinerten Netz.
+    for teilung in [1, 4] {
+        a.teilung = teilung;
+        a.kontrollnetz = true;
+        let e = lauf_in(&p, &a)?;
+        // Nur die Dachauflast um 6,5 kN/m² erhöhen. In der Differenz bleibt
+        // ausschließlich die Last der Dachplatte, auch ohne Trägereigenlast.
+        let mut zusatz = a.clone();
+        zusatz.dach += 6.5;
+        zusatz.kontrollnetz = false;
+        let doppelt = lauf_in(&p, &zusatz)?;
+        let g2 = doppelt.faelle.iter().find(|f| f.name == "G").unwrap();
+        let g = e.faelle.iter().find(|f| f.name == "G").unwrap();
+        let n = |ende: usize| {
+            g.staebe
+                .iter()
+                .filter(|(k, _)| k.starts_with("stuetze/"))
+                .map(|(_, v)| -v[if ende == 0 { 0 } else { v.len() - 1 }][ende].wert[0])
+                .sum::<f64>()
+        };
+        // Dach 24 × (0,20 × 25 + 1,5), zwei Unterzüge 12 × 0,30 × 0,50 × 25.
+        // Vier Stützen 4 × 2,75 × 0,09 × 25. Boden 24 × (0,22 × 25 + 2).
+        println!(
+            "Vier Stützen · Kopf {} Fuß {} Summe {} kN",
+            n(1),
+            n(0),
+            g.reaktion
+        );
+        assert!((n(1) - 201.).abs() < 1e-6 && (n(0) - 225.75).abs() < 1e-6);
+        assert!((g.reaktion - 405.75).abs() < 1e-6);
+        assert_eq!(g.staebe.len(), 6);
+        let fach = beleg::fachwerte(&e.faelle, &e.bilanz);
+        assert!(fach.iter().any(|(id, (v, u))| id.starts_with("G/")
+            && id.ends_with("/Qz")
+            && u == "kN"
+            && v.abs() > 1e-6));
+        assert!(fach.iter().any(|(id, (v, u))| id.starts_with("G/")
+            && id.ends_with("/My")
+            && u == "kNm"
+            && v.abs() > 1e-6));
+        // Die Träger laufen in +X, lokal z zeigt nach oben. Am mittleren
+        // Knoten greift nur der Verbinder an, keine weitere Stütze.
+        let mut mitte = 0;
+        for (id, ziel, ort, _, ende, bezug) in &g.verbindungen {
+            if ziel != &dach || (ort[0] - 3.).abs() > 1e-8 {
+                continue;
+            }
+            let stab = &g.staebe[id];
+            let links = stab
+                .iter()
+                .find(|paar| paar[1].ort == *ort)
+                .ok_or("Linkes Schnittufer fehlt")?;
+            let rechts = stab
+                .iter()
+                .find(|paar| paar[0].ort == *ort)
+                .ok_or("Rechtes Schnittufer fehlt")?;
+            let sprung = links[1].wert[2] - rechts[0].wert[2];
+            println!("{id} · Verbinder {ort:?} m · Fz {:.8} kN, Q links {:.8}, rechts {:.8}, Sprung {:.8} kN",ende[2],links[1].wert[2],rechts[0].wert[2],sprung);
+            assert!(ende[2].abs() > 1e-6 && (ende[2] + bezug[2]).abs() < 1e-7);
+            let (_, _, _, _, ende2, bezug2) = g2
+                .verbindungen
+                .iter()
+                .find(|v| &v.0 == id && &v.1 == ziel && &v.2 == ort)
+                .ok_or("Verbinder in Lastvariante fehlt")?;
+            let platte = ende2[2] - ende[2];
+            let l2 = g2.staebe[id]
+                .iter()
+                .find(|paar| paar[1].ort == *ort)
+                .unwrap()[1]
+                .wert[2];
+            let r2 = g2.staebe[id]
+                .iter()
+                .find(|paar| paar[0].ort == *ort)
+                .unwrap()[0]
+                .wert[2];
+            let lokal = l2 - r2 - sprung;
+            println!("Teilung {teilung} · {id} · nur Platte {platte:.8} kN, Q-Sprung aus Platte {lokal:.8} kN, Knotenrest {:.3e} kN",lokal-platte);
+            assert!(platte.abs() > 1e-6 && (lokal - platte).abs() < 1e-6);
+            assert!((platte + bezug2[2] - bezug[2]).abs() < 1e-7);
+            if teilung == 4 {
+                assert!(platte < -1e-6, "Lastabgabe im Feld prüfen");
+            }
+            assert!((sprung - ende[2]).abs() < 1e-6);
+            for paar in stab {
+                let laenge = paar[1].ort[0] - paar[0].ort[0];
+                assert!((paar[1].wert[2] - paar[0].wert[2] - 3.75 * laenge).abs() < 1e-6);
+            }
+            mitte += 1;
+        }
+        assert_eq!(mitte, 2);
+        let summe: f64 = g
+            .verbindungen
+            .iter()
+            .filter(|v| v.1 == dach)
+            .map(|v| v.4[2])
+            .sum();
+        assert!((summe + 156.).abs() < 1e-6);
+        for f in &e.faelle {
+            assert!((f.last + f.reaktion).abs() < 1e-6);
+            assert!(f.vergleich.as_ref().is_some_and(|v| v.knoten > e.knoten));
+        }
+
+        let nur_platte: f64 = g2
+            .verbindungen
+            .iter()
+            .filter(|v| v.1 == dach)
+            .map(|v| v.4[2])
+            .sum::<f64>()
+            - summe;
+        assert!((nur_platte + 156.).abs() < 1e-6 && (g2.reaktion - g.reaktion - 156.).abs() < 1e-6);
+    }
+
+    // Im Referenzhaus liegt die idealisierte Achse des zusätzlichen Unterzugs
+    // auf der Plattenmitte. Der Stab schneidet das Feld und endet an dessen Rand.
+    let mut haus = plan(&c);
+    let rein = lauf_in(&haus, &modell::probe(&haus.tragbild()?.0, false))?;
+    let ix = haus.book.index();
+    Setzen::Traeger {
+        ebene: ix,
+        typ: "T-STB30-50".into(),
+        a: Pt::new(0., 5.),
+        b: Pt::new(6., 5.),
+        unter_decke: 0.,
+    }
+    .ausfuehren(&mut haus)?;
+    let (p, _) = haus.tragbild()?;
+    let mut a = modell::probe(&p, false);
+    let t = p.teile.iter().find(|t| t.art == "Träger").unwrap();
+    let z = p.geschosse[ix].oben;
+    let ziel = p
+        .teile
+        .iter()
+        .find(|t| {
+            matches!(t.art.as_str(), "Decke" | "Dach")
+                && t.fach
+                    .kontur
+                    .first()
+                    .is_some_and(|q| (q[2] - z).abs() < 1e-7)
+        })
+        .unwrap()
+        .token
+        .clone();
+    a.staebe.insert(
+        t.token.clone(),
+        Eingabe {
+            versatz: [0., 0., z - t.fach.linie.unwrap()[0][2]],
+            enden: [Ende::Knoten(ziel.clone()), Ende::Knoten(ziel)],
+            gelenke: [true, false],
+            q: [0., 0., -2.],
+            ..material
+        },
+    );
+    a.kontrollnetz = true;
+    let r = lauf_in(&haus, &a)?;
+    let f = r.faelle.iter().find(|v| v.name == "Q").unwrap();
+    let v = &f.staebe[&t.token];
+    let vorher = rein.faelle.iter().find(|f| f.name == "Q").unwrap();
+    assert!((f.last - vorher.last + 12.).abs() < 1e-6);
+    let vorher = rein.faelle.iter().find(|f| f.name == "G").unwrap();
+    assert!(
+        (r.faelle.iter().find(|f| f.name == "G").unwrap().last - vorher.last + 22.5).abs() < 1e-6
+    );
+    println!(
+        "Mischmodell · {} Knoten, {} Stabelemente, Q {} kN, Rest {:.2e}",
+        r.knoten,
+        v.len(),
+        f.last,
+        r.restfehler
+    );
+    assert!(!v.is_empty() && v[0][0].wert[4].abs() < 1e-6 && v[0][0].wert[5].abs() < 1e-6);
+    assert!(f.vergleich.as_ref().unwrap().knoten > r.knoten);
+    Ok(())
 }

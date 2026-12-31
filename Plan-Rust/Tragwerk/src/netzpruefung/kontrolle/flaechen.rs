@@ -152,7 +152,7 @@ impl Schubfeld {
     }
 }
 pub(super) struct Messpunkt {
-    p: Punkt,
+    pub(super) p: Punkt,
     pub alt: (usize, [f64; 3]),
     pub neu: (usize, [f64; 3]),
 }

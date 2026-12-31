@@ -23,7 +23,7 @@ impl Land {
             Self::At => "AT",
         }
     }
-    fn basis(self) -> &'static str {
+    pub(super) fn basis(self) -> &'static str {
         match self {
             Self::De => "DIN EN 1990:2010-12 + DIN EN 1990/NA:2010-12 + A1:2024-05",
             Self::At => "ÖNORM EN 1990:2013-03-15 + ÖNORM B 1990-1:2013-01-01",
@@ -31,10 +31,29 @@ impl Land {
     }
 }
 
+// Projektkopien und Rücknahme teilen das unveränderliche Ergebnis.
+// Auf der Platte bleibt es ein normales Feld der vorhandenen Tragangaben.
+mod ablage {
+    use super::super::Ergebnis;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::sync::Arc;
+    pub fn serialize<S: Serializer>(e: &Option<Arc<Ergebnis>>, s: S) -> Result<S::Ok, S::Error> {
+        e.as_deref().serialize(s)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Arc<Ergebnis>>, D::Error> {
+        Option::<Ergebnis>::deserialize(d).map(|v| v.map(Arc::new))
+    }
+}
 /// Alle Eingaben, die nicht aus dem Modell stammen. Null heißt „fehlt“.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Annahmen {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub flaechen: BTreeMap<String, tragwerk::lauf::flaechen::Eingabe>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub staebe: BTreeMap<String, tragwerk::lauf::stab::Eingabe>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "ablage")]
+    pub ergebnis: Option<std::sync::Arc<super::Ergebnis>>,
     pub quelle: String,
     pub pruefer: String,
     pub material: String,
@@ -62,7 +81,11 @@ pub(crate) struct Annahmen {
     pub land: Land,
     pub region: String,
     pub teilung: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zielweite: Option<f64>,
     pub kontrollnetz: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub innenrotation: bool,
     pub knickfall: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folge: Option<Box<tragwerk::lauf::Netzauftrag>>,
@@ -71,8 +94,12 @@ pub(crate) struct Annahmen {
 }
 impl Annahmen {
     /// Werte aus dem Softwarevergleich von KIONOV.struct. Keine Vorgabe.
-    pub fn pruefwerte() -> Self {
+    pub(crate) fn pruefwerte() -> super::Start {
+        super::Start::Pruefmodell
+    }
+    pub(super) fn basiswerte() -> Self {
         Self {
+            flaechen:Default::default(),staebe:Default::default(),ergebnis:None,
             quelle: "Synthetische Prüfannahme zum Softwarevergleich. Kein Vorgabewert für die Bemessung.".into(),
             pruefer: "Softwarevergleich · keine Freigabe".into(),
             material: "C30/37".into(),
@@ -92,7 +119,8 @@ impl Annahmen {
             land: Land::De,
             region: "Bayern".into(),
             teilung: 1,
-            kontrollnetz: false,
+            zielweite: None,
+            kontrollnetz: false,innenrotation:false,
             knickfall: None,
             folge: None,
             imperfektion: None,
@@ -128,6 +156,9 @@ impl Annahmen {
             if !(wert.is_finite() && wert > 0.) {
                 aus.push(name);
             }
+        }
+        if self.zielweite.is_some_and(|h| !(0.001..=500.).contains(&h)) {
+            aus.push("Zielweite von 0,001 bis 500 m");
         }
         if self.teilung == 0 {
             aus.push("Netzteilung");
@@ -192,19 +223,26 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
         setzung_mm: None,
     });
     let ring = grund.kontur.clone();
-    let ecklager = freie_ecken(p, &s);
     s.lager = fuehrung(&ring)?;
+    tragwerk::lauf::flaechen::koppeln(&mut s, p, &a.flaechen)?;
+    let ecklager = freie_ecken(p, &s, a);
     s.lager.extend(ecklager.iter().map(|&ort| Lager {
         ort,
         fix: [false, false, true, false, false, false],
         ..Default::default()
     }));
+    tragwerk::lauf::stab::koppeln(&mut s, p, &a.staebe)?;
     s.teilung = a.teilung;
+    s.zielweite = a.zielweite;
+    tragwerk::lauf::innere_rotationen(&mut s, a.innenrotation);
     if a.kontrollnetz {
         tragwerk::lauf::kontrollnetz(&mut s)?;
     }
     if let Some(q) = &a.folge {
         q.anwenden(&mut s)?;
+        if let Some(f) = &a.knickfall {
+            tragwerk::lauf::knickvergleich(&mut s, f)?;
+        }
     }
     s.annahmen = format!(
         "{} Monolithische Anschlüsse, Flächenbettung unter der untersten Platte, waagrechte Führung an zwei Ecken. Treppen ohne Steifigkeit. Volle Belegung aller Geschosse zugleich.",
@@ -293,20 +331,38 @@ fn zuordnen(
             x.beleg = "Zeichenhilfe oder leichte Ausstattung, in der Auflast der Fläche enthalten."
                 .into();
         }
-        // STR-14 · Freie Platten, Dachflächen und Kellerwände bleiben ohne
-        // Ansatz. Das Ergebnis nennt sie unter „Nicht enthalten“.
         _ if t.frei() => {
-            let belegt_tragend = angabe
-                .or_else(|| belegt.zu(t.kennung()).map(|v| v.tragend))
-                .unwrap_or(false);
-            if belegt_tragend {
-                return Err(format!(
-                    "{} · Als tragend belegt. Freie Dächer, Platten und Kellerwände rechnet der Probelauf noch nicht.",
+            let beleg = angabe.or_else(|| belegt.zu(t.kennung()).map(|v| v.tragend));
+            let d = a.flaechen.get(&t.token).ok_or_else(|| {
+                format!(
+                    "{} · {} · {}In der Bilanz die Tragfunktion festlegen.",
+                    t.token,
+                    t.titel(),
+                    if beleg == Some(true) {
+                        "Als tragend belegt. "
+                    } else {
+                        ""
+                    }
+                )
+            })?;
+            return d
+                .ansatz(t, beleg)
+                .map_err(|e| format!("{} · {} · {e}", t.token, t.titel()));
+        }
+        "Stütze" | "Träger" | "Dachstab" => {
+            let d = a.staebe.get(&t.token).ok_or_else(|| {
+                format!(
+                    "{} · {} · In der Bilanz Stabanschlüsse und Material festlegen.",
+                    t.token,
                     t.titel()
-                ));
+                )
+            })?;
+            if angabe == Some(false) {
+                return Err(format!("{} · Als nicht tragend belegt.", t.token));
             }
-            x.art = Art::Ohne;
-            x.beleg = "Freier Baukörper. Last und Steifigkeit fehlen im Probelauf.".into();
+            return d
+                .ansatz(t)
+                .map_err(|e| format!("{} · {} · {e}", t.token, t.titel()));
         }
         _ => {
             return Err(format!(
@@ -341,7 +397,7 @@ fn fuehrung(ring: &[Punkt]) -> R<Vec<Lager>> {
 /// Fußpunkte tragender Wände, unter denen weder die Platte ihres Geschosses
 /// noch eine tragende Wand liegt, etwa an einem aufgeständerten Anbau. Eine
 /// auskragende Platte bekommt dagegen kein Lager.
-fn freie_ecken(p: &Plan, s: &System) -> Vec<Punkt> {
+fn freie_ecken(p: &Plan, s: &System, a: &Annahmen) -> Vec<Punkt> {
     let teil = |id: &str| s.teile.iter().find(|t| t.id == id);
     let waende: Vec<(&Bauteil, &[Punkt])> = p
         .teile
@@ -363,7 +419,17 @@ fn freie_ecken(p: &Plan, s: &System) -> Vec<Punkt> {
             let doppelt = aus
                 .iter()
                 .any(|o| o.iter().zip(e).all(|(x, y)| (x - y).abs() < 1e-6));
-            if !auf_wand && !doppelt && !im_ring(&platte.kontur, e) {
+            let auf_platte = a.flaechen.iter().any(|(id, d)| {
+                d.funktion == tragwerk::lauf::flaechen::Funktion::Schale
+                    && teil(id).is_some_and(|k| {
+                        k.kontur
+                            .iter()
+                            .all(|q| (q[2] + d.versatz_z - fuss).abs() < 1e-6)
+                            && im_ring(&k.kontur, e)
+                            && !k.aussparungen.iter().any(|r| im_ring(r, e))
+                    })
+            });
+            if !auf_platte && !auf_wand && !doppelt && !im_ring(&platte.kontur, e) {
                 aus.push(e);
             }
         }
@@ -381,7 +447,7 @@ fn abstand(a: [f64; 2], b: [f64; 2], p: Punkt) -> f64 {
     (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
 }
 /// Innen oder auf dem Rand.
-fn im_ring(ring: &[Punkt], p: Punkt) -> bool {
+pub(super) fn im_ring(ring: &[Punkt], p: Punkt) -> bool {
     let mut innen = false;
     for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
         if abstand([a[0], a[1]], [b[0], b[1]], p) < 1e-6 {
@@ -430,5 +496,65 @@ fn einwirkungen(a: &Annahmen) -> Einwirkungen {
             ),
         ]),
         ..Default::default()
+    }
+}
+
+/// STR-17 · Nur eine von der Person bereits übernommene, noch gültige
+/// Vorgabe anbieten. Das Ergebnis ist ein Entwurf für dieselbe Eingabemaske.
+impl Annahmen {
+    pub(super) fn vorbelegen(&self, t: &Bauteil, v: &tragwerk::Vorgabe) -> Option<Self> {
+        use tragwerk::{
+            lauf::flaechen::{Eingabe, Funktion},
+            Angabe,
+        };
+        if !v.gilt || (v.bauteil != t.token && v.bauteil != t.kennung()) {
+            return None;
+        }
+        let mut neu = self.clone();
+        let quelle = if t.frei() {
+            let d = neu
+                .flaechen
+                .entry(t.token.clone())
+                .or_insert_with(|| Eingabe {
+                    richtung: [0., 0., -1.],
+                    ..Default::default()
+                });
+            if d.funktion == Funktion::Ausschluss {
+                return None;
+            }
+            match &v.angabe {
+                Angabe::Tragfunktion(true) if d.funktion == Funktion::Offen => {
+                    d.funktion = Funktion::Schale
+                }
+                Angabe::Material(m) if d.material.is_empty() => d.material = m.clone(),
+                Angabe::Auflast(g) if t.hoehe == 0. && d.g == 0. && *g > 0. && g.is_finite() => {
+                    d.g = *g
+                }
+                _ => return None,
+            }
+            &mut d.quelle
+        } else if matches!(t.art.as_str(), "Stütze" | "Träger" | "Dachstab") {
+            let d = neu.staebe.entry(t.token.clone()).or_default();
+            match &v.angabe {
+                Angabe::Material(m) if d.material.is_empty() => d.material = m.clone(),
+                Angabe::Gelenkig(g) if d.quelle.is_empty() && d.gelenke == [false; 2] => {
+                    d.gelenke = [*g; 2]
+                }
+                _ => return None,
+            }
+            &mut d.quelle
+        } else {
+            return None;
+        };
+        if !quelle.is_empty() {
+            quelle.push_str(" · ");
+        }
+        quelle.push_str(&format!(
+            "KI-Agent · {} · {} · {}",
+            v.bauteil,
+            v.quelle.as_deref().unwrap_or("Annahme ohne Quelle"),
+            v.begruendung
+        ));
+        Some(neu)
     }
 }

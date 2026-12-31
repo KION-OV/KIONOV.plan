@@ -10,6 +10,9 @@ pub struct Netzauftrag {
     pub grenzen: Grenzen,
     pub begruendung: String,
     pub paare: usize,
+    /// Die lokale Markierung bleibt für bestehende Aufträge unverändert.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub einheitlich: bool,
     pub elementgrenze: usize,
     pub anteil_prozent: f64,
     pub bereiche: usize,
@@ -21,6 +24,7 @@ impl Default for Netzauftrag {
             grenzen: Grenzen::default(),
             begruendung: String::new(),
             paare: q.schritte,
+            einheitlich: false,
             elementgrenze: q.max_elemente,
             anteil_prozent: q.anteil_prozent,
             bereiche: q.bereiche,
@@ -34,6 +38,7 @@ impl Netzauftrag {
         }
         let auftrag = folge::Auftrag {
             schritte: self.paare,
+            einheitlich: self.einheitlich,
             max_elemente: self.elementgrenze,
             anteil_prozent: self.anteil_prozent,
             bereiche: self.bereiche,
@@ -60,7 +65,7 @@ impl Netzauftrag {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Netzstufe {
     pub stand: String,
     pub grund: String,
@@ -74,20 +79,65 @@ pub struct Netzstufe {
     pub offene: Vec<String>,
     pub in_folge: usize,
     pub spitzen: Vec<Spitze>,
+    pub durchgehend_feiner: bool,
+    pub kleinster_winkel_grad: f64,
+    pub formzahl_max: f64,
+    pub kanten_m: [f64; 2],
+    pub abgleich: Netzabgleich,
+    /// Je Einleitung, Rand und Feld. Innerhalb der Gruppe je Komponente
+    /// die Zahl aller, überschrittenen und unentschiedenen Prüfungen.
+    pub zonen: [std::collections::BTreeMap<String, [usize; 3]>; 3],
+    /// MAC der globalen Translationen an unveränderten Koordinaten.
+    pub gemeinsam: usize,
+    pub mac: Vec<Vec<Option<f64>>>,
+    pub felder: Vec<Feldabweichung>,
+    pub alle_felder: bool,
+    pub stabilitaet: Option<R<Stabilitaet>>,
 }
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Netzabgleich {
+    /// Je globaler Achse [Anzahl, Überschreitungen]. Knoten werden pro
+    /// Lastfall genau einmal gezählt, auch an einer gemeinsamen Kante.
+    pub gemeinsam_xyz: [[usize; 2]; 3],
+    pub neu_xyz: [[usize; 2]; 3],
+    pub lager: [usize; 2],
+    pub bettung_kn_m: [f64; 2],
+    pub arme: usize,
+    pub nahtpunkte: [usize; 2],
+    /// Je Bauteilpaar die Länge der tatsächlich gemeinsamen FE-Kanten.
+    pub naehte_m: Vec<(String, String, [f64; 2])>,
+    pub last_delta: [f64; 6],
+    pub lager_delta: [f64; 6],
+    pub rest: [f64; 2],
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Feldabweichung {
+    pub teil: String,
+    pub fall: String,
+    pub groesse: String,
+    pub einheit: String,
+    pub ueberschritten: usize,
+    pub rms: [f64; 3],
+    pub unentschieden: usize,
+    pub ort_m: Punkt,
+    pub vorher: f64,
+    pub nachher: f64,
+    pub grenze: f64,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spitze {
     pub teil: String,
     pub fall: String,
-    pub groesse: &'static str,
-    pub einheit: &'static str,
+    pub groesse: String,
+    pub einheit: String,
     pub vorher: f64,
     pub nachher: f64,
     pub grenze: f64,
     pub ort_m: Punkt,
-    pub hinweis: Option<&'static str>,
+    pub hinweis: Option<String>,
+    pub merkmale: Vec<String>,
 }
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Konvergenz {
     pub stufen: Vec<Netzstufe>,
     pub erreicht: bool,
@@ -138,7 +188,7 @@ impl Imperfektion {
         Ok(())
     }
 }
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Vergleich {
     pub anteil: f64,
     pub vergroesserung: f64,
@@ -172,5 +222,74 @@ impl Stabilitaet {
             gesamt_mm,
             versatz_mm,
         })
+    }
+}
+
+/// Auf dem jeweils tatsächlich gelösten Netz, getrennt vom Feldkriterium.
+pub fn knickvergleich(s: &mut System, fall: &str) -> R<()> {
+    let a = s
+        .netzfolge
+        .as_mut()
+        .ok_or("Netzfolge für den Eigenwertvergleich fehlt.")?;
+    a.knickfall = Some(fall.to_owned());
+    Ok(())
+}
+
+impl Konvergenz {
+    /// Vergleiche jede alte positive Eigenform mit jeder neuen. Die
+    /// Knotenreihenfolge und das Vorzeichen der Eigenvektoren sind beliebig.
+    /// Ohne gemeinsame Translationen gibt es keine Modenzuordnung.
+    pub fn moden_abgleichen(&mut self, basis: Option<&Stabilitaet>) {
+        let key = |p: &Punkt| p.map(|x| (x * 1e9).round() as i64);
+        let mut vor = basis;
+        for schritt in &mut self.stufen {
+            let neu = schritt.stabilitaet.as_ref().and_then(|r| r.as_ref().ok());
+            if let (Some(a), Some(b)) = (vor, neu) {
+                let index: std::collections::BTreeMap<_, _> = b
+                    .knoten
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| (key(p), i))
+                    .collect();
+                let paare = a
+                    .knoten
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, p)| Some((i, *index.get(&key(p))?)))
+                    .collect::<Vec<_>>();
+                schritt.gemeinsam = paare.len();
+                schritt.mac = a
+                    .formen
+                    .iter()
+                    .map(|v| {
+                        b.formen
+                            .iter()
+                            .map(|w| {
+                                let (mut aa, mut ab, mut bb) = (0., 0., 0.);
+                                for &(i, j) in &paare {
+                                    for (x, y) in v.u[i].into_iter().zip(w.u[j]) {
+                                        aa += x * x;
+                                        ab += x * y;
+                                        bb += y * y;
+                                    }
+                                }
+                                (aa > 0. && bb > 0.).then(|| (ab * ab / (aa * bb)).clamp(0., 1.))
+                            })
+                            .collect()
+                    })
+                    .collect();
+            }
+            vor = neu;
+        }
+        // Im Projekt bleiben die MAC-Matrix, Orte und Arbeitsanteile.
+        // Keine Kopie aller Knoten der Zwischennetze im Projektkopf.
+        for stufe in &mut self.stufen {
+            if let Some(Ok(s)) = &mut stufe.stabilitaet {
+                s.knoten = Vec::new();
+                for f in &mut s.formen {
+                    f.u = Vec::new();
+                }
+            }
+        }
     }
 }
