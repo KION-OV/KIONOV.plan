@@ -71,7 +71,12 @@ pub(crate) struct Editor {
     pub(super) suche: String,
     notiz: String,
     fehler: bool,
+    /// Meldung für die Prüfliste mit dem Projektstand, zu dem sie gehört.
+    hinweis: Option<(Projektstand, Option<String>)>,
 }
+
+/// Bearbeitungsfolge, Revision und festgehaltener Stromlaufplan.
+type Projektstand = (u64, u64, Option<Planstand>);
 
 impl Editor {
     pub fn pending(&self) -> bool {
@@ -148,6 +153,15 @@ impl Editor {
             let neu = klemmen(&self.entwurf);
             if neu != klemmen(&alt) {
                 self.felder.klemmen = neu.as_ref().map(Klemmenfeld::aus).unwrap_or_default();
+            }
+        }
+        if let Auswahl::Verteiler(id) = &self.auswahl {
+            let netz = |e: &Elektro| e.verteiler.get(id).map(|v| v.netz.clone());
+            if let Some(neu) = netz(&self.entwurf) {
+                let enden = |n: &Netz| (n.abgang.clone(), n.eingang.clone());
+                if netz(&alt).is_none_or(|alt| enden(&alt) != enden(&neu)) {
+                    self.felder.netz.klemmen_nachfuehren(&neu);
+                }
             }
         }
         // Begonnene Eingaben zur gleichen Auswahl bleiben stehen.
@@ -233,6 +247,44 @@ impl Plan {
         b.elektro = neu;
         self.try_commit_all(self.doc.clone(), b, false)?;
         Ok(text)
+    }
+    /// Meldung zum veralteten Stromlaufplan. Gerechnet wird nur nach einer
+    /// Änderung am Projekt.
+    pub(crate) fn stromlauf_hinweis(&mut self) -> Option<String> {
+        let fest = self.book.elektro.planstand.clone();
+        let stand = (self.revision.epoch(), self.revision.current(), fest);
+        match &self.elektro.hinweis {
+            Some((s, text)) if *s == stand => text.clone(),
+            _ => {
+                let text = stromlauf_hinweis(&self.doc, &self.book);
+                self.elektro.hinweis = Some((stand, text.clone()));
+                text
+            }
+        }
+    }
+    /// Von der Prüfliste zum Stromlaufplan.
+    pub(crate) fn stromlaufplan_oeffnen(&mut self) {
+        self.out.open = false;
+        self.open_elektro();
+        self.elektro.ansicht = Ansicht::Stromlauf;
+    }
+    /// Zeile in der Prüfliste, solange der festgehaltene Plan überholt ist.
+    pub(crate) fn stromlauf_melden(&mut self, ui: &mut Ui) {
+        let Some(text) = self.stromlauf_hinweis() else {
+            return;
+        };
+        ui.add_space(6.);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(bold(text, 14.).color(RED));
+            let bereit = self.export_ready();
+            if ui
+                .add_enabled(bereit.is_ok(), Button::new("Stromlaufplan öffnen"))
+                .on_disabled_hover_text("Zuerst den Planstand rechts übernehmen oder verwerfen.")
+                .clicked()
+            {
+                self.stromlaufplan_oeffnen();
+            }
+        });
     }
     fn close_elektro(&mut self) {
         let stand = std::mem::take(&mut self.elektro.stand);

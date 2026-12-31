@@ -180,7 +180,7 @@ impl Plan {
             4 => (
                 "Pruefung".into(),
                 "txt",
-                prueflauf::report(&prueflauf::issues(&self.doc, &self.book, m), m).into_bytes(),
+                prueflauf::protokoll(&self.doc, &self.book, m).into_bytes(),
             ),
             5 => (
                 "Modell".into(),
@@ -777,6 +777,7 @@ impl Plan {
         ui.label(txt(
             "Es gelten die Projektziele rechts. Die Prüfung deckt keine Bauvorschriften ab.",
         ));
+        self.stromlauf_melden(ui); // ELT-09
         ui.add_space(9.);
         if list.is_empty() {
             ui.label(bold(

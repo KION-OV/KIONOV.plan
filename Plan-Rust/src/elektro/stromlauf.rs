@@ -12,7 +12,13 @@
 //! `-FB1`         Fehlerstrom-Schutzgerät 1
 //! `-XD1:4`       Klemme 4 der Leiste 1
 //! `-WD03`        Leitung von Stromkreis E-03, `-WD1002` Zuleitung zu Verteiler 2
+//! `-PG1001`      Zähler in der Zuleitung zu Verteiler 1
+//! `-FA1`         Überspannungsschutz an den Sammelschienen
+//!
+//! Die Kennbuchstaben entsprechen IEC 81346-2. Geprüft ist das an öffentlichen
+//! Auszügen, siehe `Test/ELT-09/Stromlaufplan.md`.
 use super::klemmen::aussenleiter;
+use super::netz::{Netzform, Schaltung, Ueberspannungsschutz};
 use super::rechnung::{aktualisiere, kreis_schritt, Bilanz};
 use super::*;
 use crate::rechnung::{pruefsumme, Rechenstand};
@@ -123,6 +129,35 @@ pub(super) struct Abgang {
     pub ohne_leistung: usize,
 }
 
+/// Wie ein Ende der Zuleitung angeschlossen ist.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub(super) enum Anschlussstelle {
+    /// Unmittelbar am Gerät oder an der Schiene.
+    Geraet,
+    Klemmen(Vec<Klemme>),
+    Offen,
+    /// Am Netzanschluss. Diese Klemmen führt das Modell nicht.
+    Netz,
+}
+impl Anschlussstelle {
+    pub fn klemmen(&self) -> &[Klemme] {
+        match self {
+            Self::Klemmen(k) => k,
+            _ => &[],
+        }
+    }
+}
+/// Leitung zwischen Netzanschluss oder vorgelagertem Verteiler und Verteiler.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub(super) struct Kabel {
+    pub typ: Wert,
+    pub querschnitt: Wert,
+    /// `None`, solange die Netzform offen ist.
+    pub leiter: Option<Vec<Leiter>>,
+    pub abgang: Anschlussstelle,
+    pub eingang: Anschlussstelle,
+}
+
 /// Abgang zu einem nachgeordneten Verteiler.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub(super) struct Zuleitung {
@@ -130,6 +165,19 @@ pub(super) struct Zuleitung {
     pub name: String,
     pub schutz: Geraet,
     pub leitung: String,
+    pub kabel: Kabel,
+}
+
+/// Überspannungsschutz an den Sammelschienen eines Verteilers.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub(super) enum Ableiter {
+    Geraet(Wert, Option<Schaltung>),
+    /// Belegte Begründung, warum er entfällt.
+    Ohne(Wert),
+    /// Am Netzanschluss verlangt der Plan eine Angabe.
+    Offen,
+    /// Nachgeordneter Verteiler ohne Angabe.
+    Keiner,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -150,10 +198,58 @@ pub(super) struct Feld {
     pub einspeisung: Geraet,
     pub zuleitung: String,
     pub spannung: Wert,
+    pub netzform: Option<Netzform>,
+    pub netzquelle: String,
+    /// Kennzeichen und Bezeichnung. `None` nur in nachgeordneten Verteilern.
+    pub zaehler: Option<(String, Wert)>,
+    pub ableiter: Ableiter,
+    pub kabel: Kabel,
     pub gruppen: Vec<Schutzgruppe>,
     pub zuleitungen: Vec<Zuleitung>,
     /// Zuerst nach Fehlerstrom-Schutzgerät, danach nach Nummer.
     pub abgaenge: Vec<Abgang>,
+}
+
+/// Wozu eine Klemme im Verteiler gehört.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Pfad {
+    Kreis(u16),
+    /// Eigene Zuleitung.
+    Eingang,
+    /// Abgang zu diesem Verteiler.
+    Abgang(u32),
+}
+impl Pfad {
+    fn titel(self) -> String {
+        match self {
+            Self::Kreis(nr) => kreisname(nr),
+            Self::Eingang => "Zuleitung".into(),
+            Self::Abgang(id) => format!("Abgang {}", ortskennzeichen(id)),
+        }
+    }
+}
+impl Feld {
+    /// Alle Klemmen in diesem Verteiler, auch die der Zuleitungen.
+    pub fn klemmen(&self) -> impl Iterator<Item = (Pfad, &Klemme)> {
+        let eingang = self.kabel.eingang.klemmen().iter();
+        let kreise = self.abgaenge.iter();
+        let kreise = kreise.flat_map(|a| a.klemmen.iter().map(|k| (Pfad::Kreis(a.nr), k)));
+        let abgaenge = self.zuleitungen.iter().flat_map(|z| {
+            let klemmen = z.kabel.abgang.klemmen().iter();
+            klemmen.map(|k| (Pfad::Abgang(z.id), k))
+        });
+        eingang
+            .map(|k| (Pfad::Eingang, k))
+            .chain(kreise)
+            .chain(abgaenge)
+    }
+    pub fn ableiterkennzeichen(&self) -> String {
+        format!("{}-FA1", self.kennzeichen)
+    }
+    /// Der Verteiler hängt unmittelbar am Netzanschluss.
+    pub fn am_netz(&self) -> bool {
+        self.kabel.abgang == Anschlussstelle::Netz
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -364,6 +460,32 @@ impl Leser<'_> {
             format!("{ort}-WD{nr}"),
         )
     }
+    fn kabel(&self, id: u32) -> Kabel {
+        let v = &self.e.verteiler[&id];
+        let leiter = self.e.zuleiter(id);
+        let stelle = |ende: Ende| match v.netz.ende(ende) {
+            _ if ende == Ende::Abgang && v.einspeisung.is_none() => Anschlussstelle::Netz,
+            None => Anschlussstelle::Offen,
+            Some(Anschluss::Geraet) => Anschlussstelle::Geraet,
+            Some(Anschluss::Klemmen(k)) => {
+                let mut alle: BTreeSet<Leiter> = leiter.iter().flatten().copied().collect();
+                alle.extend(k.nummern.keys());
+                let ort = |l: &Leiter| k.nummern.get(l).map(|&n| (k.leiste, n));
+                let klemmen = alle.into_iter().map(|leiter| Klemme {
+                    leiter,
+                    ort: ort(&leiter),
+                });
+                Anschlussstelle::Klemmen(klemmen.collect())
+            }
+        };
+        Kabel {
+            typ: Wert::angabe(v.netz.zuleitung.typ.as_ref()),
+            querschnitt: Wert::zahl(v.netz.zuleitung.querschnitt.as_ref(), "mm²"),
+            abgang: stelle(Ende::Abgang),
+            eingang: stelle(Ende::Eingang),
+            leiter,
+        }
+    }
     fn feld(&self, id: u32) -> Feld {
         let v = &self.e.verteiler[&id];
         let kennzeichen = ortskennzeichen(id);
@@ -394,9 +516,30 @@ impl Leser<'_> {
                     name: x.name.trim().into(),
                     schutz,
                     leitung,
+                    kabel: self.kabel(u),
                 }
             })
             .collect();
+        let am_netz = v.einspeisung.is_none();
+        let zaehler = (am_netz || v.netz.zaehler.is_some()).then(|| {
+            let ort = v.einspeisung.map_or_else(|| "+NA".into(), ortskennzeichen);
+            let kennzeichen = format!("{ort}-PG{}", zuleitungsnummer(id));
+            (kennzeichen, Wert::angabe(v.netz.zaehler.as_ref()))
+        });
+        let ableiter = match &v.netz.ueberspannung {
+            Some(Ueberspannungsschutz::Geraet { angabe, schaltung }) => {
+                Ableiter::Geraet(Wert::angabe(Some(angabe)), *schaltung)
+            }
+            Some(Ueberspannungsschutz::Ohne { angabe }) => {
+                Ableiter::Ohne(Wert::angabe(Some(angabe)))
+            }
+            None if am_netz => Ableiter::Offen,
+            None => Ableiter::Keiner,
+        };
+        let (netzform, netzquelle) = self
+            .e
+            .netzform(id)
+            .map_or_else(Default::default, |(n, q)| (Some(n), q));
         let vor = v.einspeisung.map(|x| (x, &self.e.verteiler[&x]));
         Feld {
             id,
@@ -418,6 +561,11 @@ impl Leser<'_> {
                     .map(|b| b.0),
                 "V",
             ),
+            netzform,
+            netzquelle,
+            zaehler,
+            ableiter,
+            kabel: self.kabel(id),
             gruppen,
             zuleitungen,
             abgaenge,
@@ -535,22 +683,21 @@ fn feld_pruefen(out: &mut Vec<Planbefund>, e: &Elektro, m: &Modellstand, f: &Fel
         let namen: Vec<&str> = liste.iter().filter(|w| w.1.offen()).map(|w| w.0).collect();
         (!namen.is_empty()).then(|| format!("offen: {}", namen.join(", ")))
     };
-    if let Some(t) = fehlt(&[
+    let zaehler = f.zaehler.as_ref().map(|z| ("Zähler", &z.1));
+    let mut angaben = vec![
         ("Schutzorgan der Zuleitung", &f.einspeisung.typ),
         ("Nennstrom der Zuleitung", &f.einspeisung.strom),
         ("Leiterspannung", &f.spannung),
-    ]) {
+        ("Leitungstyp der Zuleitung", &f.kabel.typ),
+        ("Querschnitt der Zuleitung", &f.kabel.querschnitt),
+    ];
+    angaben.extend(zaehler);
+    if let Some(t) = fehlt(&angaben) {
         melde(Offen, None, vec![], t);
     }
-    melde(
-        Offen,
-        None,
-        vec![],
-        format!(
-            "Leitung und Klemmen der Zuleitung {} sind nicht im Modell",
-            f.zuleitung
-        ),
-    );
+    for (art, text) in netz_pruefen(e, f) {
+        melde(art, None, vec![], text);
+    }
     for g in &f.gruppen {
         let name = g.geraet.kurz();
         let eigene: Vec<Option<f64>> = g
@@ -601,23 +748,26 @@ fn feld_pruefen(out: &mut Vec<Planbefund>, e: &Elektro, m: &Modellstand, f: &Fel
             );
         }
     }
-    let mut belegt: BTreeMap<(u16, u16), Vec<(u16, Leiter)>> = BTreeMap::new();
-    for a in &f.abgaenge {
-        for k in &a.klemmen {
-            if let Some(ort) = k.ort {
-                belegt.entry(ort).or_default().push((a.nr, k.leiter));
-            }
+    let mut belegt: BTreeMap<(u16, u16), Vec<(Pfad, Leiter)>> = BTreeMap::new();
+    for (pfad, k) in f.klemmen() {
+        if let Some(ort) = k.ort {
+            belegt.entry(ort).or_default().push((pfad, k.leiter));
         }
     }
     for ((leiste, nr), wer) in belegt.iter().filter(|(_, w)| w.len() > 1) {
         let namen: Vec<String> = wer
             .iter()
-            .map(|(k, l)| format!("{} {}", kreisname(*k), l.titel()))
+            .map(|(p, l)| format!("{} {}", p.titel(), l.titel()))
             .collect();
         melde(
             Widerspruch,
             None,
-            wer.iter().map(|w| w.0).collect(),
+            wer.iter()
+                .filter_map(|w| match w.0 {
+                    Pfad::Kreis(nr) => Some(nr),
+                    _ => None,
+                })
+                .collect(),
             format!(
                 "Klemme XD{leiste}:{nr} mehrfach belegt: {}",
                 namen.join(", ")
@@ -629,6 +779,107 @@ fn feld_pruefen(out: &mut Vec<Planbefund>, e: &Elektro, m: &Modellstand, f: &Fel
             melde(art, Some(a.nr), vec![], text);
         }
     }
+}
+
+/// Netzform, Überspannungsschutz und Enden der Zuleitung.
+fn netz_pruefen(e: &Elektro, f: &Feld) -> Vec<(Art, String)> {
+    use Art::{Offen, Widerspruch};
+    let mut out = Vec::new();
+    let vor = e.verteiler[&f.id].einspeisung;
+    let davor = vor.and_then(|v| Some((v, e.netzform(v)?.0)));
+    match (f.netzform, davor) {
+        (None, Some((v, Netzform::TnC))) => out.push((
+            Offen,
+            format!(
+                "Netzform offen. {} führt einen PEN, die Stelle der Aufteilung festlegen",
+                ortskennzeichen(v)
+            ),
+        )),
+        (None, _) => out.push((Offen, "Netzform offen".into())),
+        (Some(n), Some((v, davor))) if !n.passt_hinter(davor) => out.push((
+            Widerspruch,
+            format!(
+                "Netzform {} passt nicht hinter {} mit {}{}",
+                n.titel(),
+                ortskennzeichen(v),
+                davor.titel(),
+                if matches!(n, Netzform::TnC | Netzform::TnCS)
+                    && matches!(davor, Netzform::TnCS | Netzform::TnS)
+                {
+                    ". N und PE sind dort schon getrennt"
+                } else {
+                    ""
+                }
+            ),
+        )),
+        _ => {}
+    }
+    if f.netzform == Some(Netzform::TnC) {
+        for g in &f.gruppen {
+            out.push((
+                Widerspruch,
+                format!(
+                    "{} im TN-C-System. Vor dem Fehlerstrom-Schutzgerät muss der PEN aufgeteilt sein",
+                    g.geraet.kurz()
+                ),
+            ));
+        }
+    }
+    let hat_n = |k: &[Klemme]| k.iter().any(|k| k.leiter == Leiter::N);
+    if f.netzform == Some(Netzform::It)
+        && f.abgaenge.iter().any(|a| hat_n(&a.klemmen))
+        && !hat_n(f.kabel.eingang.klemmen())
+    {
+        let text = "IT-System: Stromkreise brauchen N, die Zuleitung führt ihn nicht nachweislich";
+        out.push((Offen, text.into()));
+    }
+    match (&f.ableiter, f.netzform) {
+        (Ableiter::Offen, _) => out.push((Offen, "Überspannungsschutz offen".into())),
+        (Ableiter::Geraet(_, None), _) => {
+            out.push((Offen, "Schaltung des Überspannungsschutzes offen".into()));
+        }
+        (Ableiter::Geraet(_, Some(s)), Some(n)) if s.passt_zu(n) == Some(false) => out.push((
+            Widerspruch,
+            format!(
+                "Überspannungsschutz in Schaltung {} passt nicht zu {}",
+                s.titel(),
+                n.titel()
+            ),
+        )),
+        _ => {}
+    }
+    for (ende, stelle) in [
+        (Ende::Abgang, &f.kabel.abgang),
+        (Ende::Eingang, &f.kabel.eingang),
+    ] {
+        let ende = format!("{} der Zuleitung", ende.titel());
+        match stelle {
+            Anschlussstelle::Offen => out.push((Offen, format!("{ende}: Anschluss offen"))),
+            Anschlussstelle::Klemmen(k) => {
+                let titel = |passt: &dyn Fn(&Klemme) -> bool| -> String {
+                    let liste = k.iter().filter(|k| passt(k)).map(|k| k.leiter.titel());
+                    liste.collect::<Vec<_>>().join(", ")
+                };
+                let ohne = titel(&|k| k.ort.is_none());
+                if !ohne.is_empty() {
+                    out.push((Offen, format!("{ende}: Klemme offen für {ohne}")));
+                }
+                let (Some(leiter), Some(n)) = (&f.kabel.leiter, f.netzform) else {
+                    continue;
+                };
+                // Im IT-System darf N mitgeführt sein.
+                let fremd = titel(&|k| {
+                    !leiter.contains(&k.leiter) && !(n == Netzform::It && k.leiter == Leiter::N)
+                });
+                if !fremd.is_empty() {
+                    let text = format!("{ende}: Klemme für {fremd} passt nicht zu {}", n.titel());
+                    out.push((Widerspruch, text));
+                }
+            }
+            Anschlussstelle::Geraet | Anschlussstelle::Netz => {}
+        }
+    }
+    out
 }
 
 fn abgang_pruefen(e: &Elektro, m: &Modellstand, a: &Abgang) -> Vec<(Art, String)> {

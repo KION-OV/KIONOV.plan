@@ -497,7 +497,7 @@ fn gruppe(ui: &mut Ui, i: usize, titel: &str, inhalt: impl FnOnce(&mut Ui)) {
 
 /// Aufklappbare Angabe mit Quelle. `Some(true)` setzt sie, `Some(false)`
 /// nimmt sie zurück.
-fn klappfeld(
+pub(super) fn klappfeld(
     ui: &mut Ui,
     titel: &str,
     gesetzt: Option<String>,
@@ -505,28 +505,49 @@ fn klappfeld(
     f: &mut Angabefeld,
     gueltig: impl Fn(&str) -> bool,
 ) -> Option<bool> {
+    klappfeld_mit(ui, (titel, titel, true), gesetzt, hinweis, f, |ui, f| {
+        ui.add(
+            TextEdit::singleline(&mut f.text)
+                .char_limit(96)
+                .desired_width(292.)
+                .hint_text(platzhalter),
+        );
+        gueltig(&f.text)
+    })
+}
+/// Wie [`klappfeld`], mit eigener Eingabe über Quelle und Stand. `inhalt`
+/// liefert, ob die Eingabe vollständig ist. `noetig` kennzeichnet eine
+/// fehlende Angabe als offen.
+pub(super) fn klappfeld_mit(
+    ui: &mut Ui,
+    (titel, kennung, noetig): (&str, &str, bool),
+    gesetzt: Option<String>,
+    hinweis: &str,
+    f: &mut Angabefeld,
+    inhalt: impl FnOnce(&mut Ui, &mut Angabefeld) -> bool,
+) -> Option<bool> {
     let kopf = match &gesetzt {
         Some(t) if t.chars().count() > 24 => {
             format!("{titel} · {} …", t.chars().take(22).collect::<String>())
         }
         Some(t) => format!("{titel} · {t}"),
-        None => format!("{titel} · offen"),
+        None if noetig => format!("{titel} · offen"),
+        None => format!("{titel} · keine Angabe"),
     };
-    let farbe = if gesetzt.is_some() { INK } else { WARNUNG };
+    let farbe = if gesetzt.is_some() || !noetig {
+        INK
+    } else {
+        WARNUNG
+    };
     let mut out = None;
     CollapsingHeader::new(txt(kopf).color(farbe))
-        .id_salt(("elektro.angabe", titel))
+        .id_salt(("elektro.angabe", kennung))
         .show(ui, |ui| {
             ui.label(txt(hinweis));
-            ui.add(
-                TextEdit::singleline(&mut f.text)
-                    .char_limit(96)
-                    .desired_width(292.)
-                    .hint_text(platzhalter),
-            );
+            let vollstaendig = inhalt(ui, f);
             quellenfelder(ui, &mut f.quelle, &mut f.stand);
             ui.horizontal(|ui| {
-                let bereit = gueltig(&f.text) && text_ok(&f.quelle, 120) && text_ok(&f.stand, 40);
+                let bereit = vollstaendig && text_ok(&f.quelle, 120) && text_ok(&f.stand, 40);
                 if ui
                     .add_enabled(bereit, Button::new("Ansetzen"))
                     .on_disabled_hover_text("Angabe, Quelle und Stand eintragen.")

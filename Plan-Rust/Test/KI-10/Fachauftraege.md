@@ -26,6 +26,7 @@ Alle Fachaufträge stehen in einem [gemeinsamen Verzeichnis](../../src/agent/fac
 | [Solaranlage](../../src/solar/fachauftrag.rs) | Module nach Datenblatt, Modulfelder belegen, ändern oder entfernen ([BIM-22](../BIM-22/Solaranlage.md)) | Strg+Z |
 | [Balkone](../../src/balkon/fachauftrag.rs) | Balkone, Loggien und Terrassen anlegen, auch mehrere in einem Schritt, ändern oder entfernen, Lasten mit Quelle ([BIM-32](../BIM-32/Balkone.md)) | Strg+Z |
 | [Stromlaufplan](../../src/elektro/fachauftrag.rs) | Verteilerwechsel, Schutzgeräte mit Quelle, Klemmen, Planstand | Strg+Z |
+| [Einspeisung der Verteiler](../../src/elektro/fachauftrag.rs) | Netzform, Zähler, Überspannungsschutz und Zuleitung mit Quelle, Klemmen beider Enden | Strg+Z |
 | [Gelände](../../src/gelaende/erdarbeit/hanghaus/formen/fachauftrag.rs) | Punkte, Bruchkanten, Höhenlinien, Aussparungen und Bearbeitungsgrenze, dazu Höhen und Profile als Auskunft ([LAND-02](../LAND-02/Gelaendemodell.md)) | Strg+Z |
 | [Regelprofile](../../src/regelwerk/fachauftrag.rs) | Projektbezug, Katalog, Auswahl, Regelstand einfrieren | Strg+Z |
 | [Blender-Rückgabe](../../src/blender/fachauftrag.rs) | geprüfte Teile übernehmen, Varianten verwalten | Strg+Z |

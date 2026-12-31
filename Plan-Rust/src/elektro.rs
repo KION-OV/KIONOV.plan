@@ -40,6 +40,10 @@ mod leitung;
 mod leitungsansicht;
 mod nachweis;
 mod nachweisansicht;
+mod netz;
+mod netzansicht;
+#[cfg(test)]
+mod netztests;
 mod organ;
 mod rechnung;
 mod schmal;
@@ -63,13 +67,16 @@ mod wegtests;
 
 pub(crate) use ansicht::Editor;
 pub(crate) use bestand::{Modellstand, Ziel};
-pub(crate) use fachauftrag::FACHAUFTRAG;
+pub(crate) use fachauftrag::{EINSPEISUNGSAUFTRAG, FACHAUFTRAG};
 pub(crate) use kennwert::{Bemessung, Kennwert};
 pub(crate) use klemmen::{Klemmen, Leiter};
 pub(crate) use leitung::{Angabe, Leitung};
+pub(crate) use netz::{
+    Anschluss, Ende, Netz, Netzangabe, Netzform, Schaltung, Ueberspannungsschutz,
+};
 pub(crate) use organ::{Selektivitaet, Stelle};
 pub(crate) use stromlauf::Planstand;
-pub(crate) use stromlaufblatt::stromlauf_dateien;
+pub(crate) use stromlaufblatt::{stromlauf_dateien, stromlauf_hinweis};
 pub(crate) use verzeichnis::verzeichnis;
 pub(crate) use vorgang::Vorgang;
 pub(crate) use wege::{Leitungsnetz, Netzpunkt, Strecke};
@@ -160,6 +167,22 @@ pub(crate) struct Verteiler {
     /// ELT-09: Fehlerstrom-Schutzgeräte für mehrere Stromkreise, nach Nummer.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fehlerstromschutz: BTreeMap<u16, Angabe>,
+    /// ELT-09: Netzform, Zähler, Überspannungsschutz und Zuleitung.
+    #[serde(default, skip_serializing_if = "Netz::is_empty")]
+    pub netz: Netz,
+}
+impl Verteiler {
+    fn neu(name: String, netzpunkt: Option<u32>) -> Self {
+        Self {
+            name,
+            netzpunkt,
+            einspeisung: None,
+            gleichzeitigkeit: None,
+            bemessung: Bemessung::default(),
+            fehlerstromschutz: BTreeMap::new(),
+            netz: Netz::default(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -245,6 +268,7 @@ impl Elektro {
             anteil_ok(&v.gleichzeitigkeit, &v.name)?;
             v.bemessung.pruefe(&v.name, true)?;
             klemmen::geraete_pruefen(v)?;
+            v.netz.pruefe(&v.name, v.einspeisung.is_none())?;
             let mut weg = BTreeSet::from([id]);
             let mut at = v.einspeisung;
             while let Some(vor) = at {
@@ -274,6 +298,11 @@ impl Elektro {
                 ));
             }
             k.klemmen.pruefe(&format!("Stromkreis {nr}"))?;
+            if k.klemmen.nummern.contains_key(&Leiter::Pen) {
+                return Err(format!(
+                    "Stromkreis {nr} · Einen PEN gibt es nur in Zuleitungen. N und PE getrennt klemmen."
+                ));
+            }
             anteil_ok(&k.gleichzeitigkeit, &format!("Stromkreis {nr}"))?;
             k.leitung.pruefe(&format!("Stromkreis {nr}"))?;
             k.bemessung.pruefe(&format!("Stromkreis {nr}"), false)?;

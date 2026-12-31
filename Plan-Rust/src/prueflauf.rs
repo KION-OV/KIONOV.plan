@@ -153,6 +153,16 @@ pub fn report(list: &[Issue], meta: &Meta) -> String {
     lines.join("\r\n")
 }
 
+/// Protokoll der Prüfliste, dazu der Stand des Stromlaufplans, wenn er
+/// überholt ist (ELT-09).
+pub fn protokoll(doc: &Doc, book: &Book, meta: &Meta) -> String {
+    let mut text = report(&issues(doc, book, meta), meta);
+    if let Some(h) = crate::elektro::stromlauf_hinweis(doc, book) {
+        text.push_str(&format!("\r\nElektroplanung\r\n{}\r\n", one_line(&h)));
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

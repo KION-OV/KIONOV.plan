@@ -158,6 +158,43 @@ pub(crate) enum Vorgang {
         #[serde(default)]
         nummern: BTreeMap<Leiter, u16>,
     },
+    /// Netzform an der Einspeisung. Ohne Angabe folgt sie aus dem
+    /// vorgelagerten Verteiler oder bleibt offen.
+    NetzformSetzen {
+        verteiler: u32,
+        #[serde(default)]
+        netzform: Option<Netzangabe>,
+    },
+    ZaehlerSetzen {
+        verteiler: u32,
+        #[serde(default)]
+        angabe: Option<Angabe>,
+    },
+    /// Gerät an den Sammelschienen oder belegte Begründung ohne Gerät.
+    UeberspannungsschutzSetzen {
+        verteiler: u32,
+        #[serde(default)]
+        schutz: Option<Ueberspannungsschutz>,
+    },
+    /// Leitungstyp, Querschnitt und Verlegeart der Zuleitung, zusammen ersetzt.
+    ZuleitungSetzen {
+        verteiler: u32,
+        #[serde(default)]
+        leitung: Leitung,
+    },
+    /// Nächste freie Klemmen für alle Leiter der Zuleitung an einem Ende.
+    ZuleitungKlemmen {
+        verteiler: u32,
+        ende: Ende,
+        leiste: u16,
+    },
+    /// Anschluss eines Endes von Hand, an Klemmen oder unmittelbar am Gerät.
+    ZuleitungAnschliessen {
+        verteiler: u32,
+        ende: Ende,
+        #[serde(default)]
+        anschluss: Option<Anschluss>,
+    },
     /// Prüfsummen des heutigen Stromlaufplans merken. Jede spätere Abweichung
     /// kennzeichnet ihn als veraltet. Keine Freigabe.
     PlanFesthalten {},
@@ -203,20 +240,16 @@ impl Vorgang {
                     return Err(format!("Zentrale {n} fehlt im Leitungsnetz."));
                 }
                 let bisher = alt.verteiler.get(verteiler);
-                neu.verteiler.insert(
-                    *verteiler,
-                    Verteiler {
-                        name: name.trim().into(),
-                        netzpunkt: *netzpunkt,
-                        einspeisung: *einspeisung,
-                        gleichzeitigkeit: bisher.and_then(|v| v.gleichzeitigkeit.clone()),
-                        bemessung: bisher.map(|v| v.bemessung.clone()).unwrap_or_default(),
-                        fehlerstromschutz: bisher
-                            .map(|v| v.fehlerstromschutz.clone())
-                            .unwrap_or_default(),
-                    },
-                );
-                format!("Verteiler {}", name.trim())
+                let v = neu
+                    .verteiler
+                    .entry(*verteiler)
+                    .or_insert_with(|| Verteiler::neu(String::new(), None));
+                v.name = name.trim().into();
+                v.netzpunkt = *netzpunkt;
+                v.einspeisung = *einspeisung;
+                let vorher = bisher.map_or(*einspeisung, |v| v.einspeisung);
+                let folge = neu.einspeisung_nachfuehren(*verteiler, vorher)?;
+                format!("Verteiler {}{folge}", name.trim())
             }
             Self::VerteilerEntfernen { verteiler } => {
                 if alt.kreise.values().any(|k| k.verteiler == *verteiler)
@@ -529,6 +562,66 @@ impl Vorgang {
                 leiste,
                 nummern,
             } => neu.klemmen_setzen(*kreis, *leiste, nummern)?,
+            Self::NetzformSetzen {
+                verteiler,
+                netzform,
+            } => {
+                let (netz, wo) = neu.netz_mut(*verteiler)?;
+                netz.netzform = netzform.clone();
+                let text = netzform.as_ref().map_or_else(
+                    || "ohne eigene Angabe".to_string(),
+                    |n| {
+                        let (quelle, stand) = (n.quelle.trim(), n.stand.trim());
+                        format!("{} aus {quelle} · {stand}", n.form.titel())
+                    },
+                );
+                format!("{wo} · Netzform {text}")
+            }
+            Self::ZaehlerSetzen { verteiler, angabe } => {
+                let (netz, wo) = neu.netz_mut(*verteiler)?;
+                netz.zaehler = angabe.clone();
+                format!("{wo} · Zähler {}", benannt(angabe))
+            }
+            Self::UeberspannungsschutzSetzen { verteiler, schutz } => {
+                let (netz, wo) = neu.netz_mut(*verteiler)?;
+                netz.ueberspannung = schutz.clone();
+                let text = match schutz {
+                    None => "offen".into(),
+                    Some(Ueberspannungsschutz::Ohne { angabe }) => {
+                        format!("entfällt, {} aus {}", angabe.text.trim(), angabe.herkunft())
+                    }
+                    Some(Ueberspannungsschutz::Geraet { angabe, schaltung }) => format!(
+                        "{} aus {}, Schaltung {}",
+                        angabe.text.trim(),
+                        angabe.herkunft(),
+                        schaltung.map_or("offen", Schaltung::titel)
+                    ),
+                };
+                format!("{wo} · Überspannungsschutz {text}")
+            }
+            Self::ZuleitungSetzen { verteiler, leitung } => {
+                let (netz, wo) = neu.netz_mut(*verteiler)?;
+                netz.zuleitung = leitung.clone();
+                let flaeche = leitung.querschnitt.as_ref();
+                format!(
+                    "{wo} · Zuleitung Typ {}, Querschnitt {}",
+                    benannt(&leitung.typ),
+                    flaeche.map_or_else(
+                        || "offen".to_string(),
+                        |b| format!("{} aus {}", mit_einheit(b.wert, "mm²"), b.text())
+                    )
+                )
+            }
+            Self::ZuleitungKlemmen {
+                verteiler,
+                ende,
+                leiste,
+            } => neu.zuleitung_klemmen(*verteiler, *ende, *leiste)?,
+            Self::ZuleitungAnschliessen {
+                verteiler,
+                ende,
+                anschluss,
+            } => neu.zuleitung_anschliessen(*verteiler, *ende, anschluss)?,
             Self::PlanFesthalten {} => {
                 let plan = stromlauf::Stromlaufplan::neu(alt, m)?;
                 if let Some(b) = plan.widersprueche().next() {
@@ -715,17 +808,7 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
         } else {
             format!("Verteiler {id}")
         };
-        e.verteiler.insert(
-            id,
-            Verteiler {
-                name,
-                netzpunkt: Some(punkt),
-                einspeisung: None,
-                gleichzeitigkeit: None,
-                bemessung: Bemessung::default(),
-                fehlerstromschutz: BTreeMap::new(),
-            },
-        );
+        e.verteiler.insert(id, Verteiler::neu(name, Some(punkt)));
     }
     let mut neu = 0;
     let mut frei = 0;
@@ -754,17 +837,8 @@ fn aus_modell(e: &mut Elektro, m: &Modellstand) -> String {
             let verteiler = match am_weg {
                 Some(id) => id,
                 None if e.verteiler.is_empty() => {
-                    e.verteiler.insert(
-                        1,
-                        Verteiler {
-                            name: "Verteiler 1".into(),
-                            netzpunkt: None,
-                            einspeisung: None,
-                            gleichzeitigkeit: None,
-                            bemessung: Bemessung::default(),
-                            fehlerstromschutz: BTreeMap::new(),
-                        },
-                    );
+                    e.verteiler
+                        .insert(1, Verteiler::neu("Verteiler 1".into(), None));
                     1
                 }
                 None if e.verteiler.len() == 1 => *e.verteiler.keys().next().unwrap(),

@@ -1,6 +1,7 @@
 //! Bausteine der Eigenschaften: Textpuffer, Quellen, Gleichzeitigkeit und
 //! die Ergebnisse eines Rechenschritts.
 use super::ansicht::Auswahl;
+use super::netzansicht::Netzfelder;
 use super::rechnung::Bilanz;
 use super::stromlaufansicht::Klemmenfeld;
 use super::tabellen::watt;
@@ -32,6 +33,7 @@ pub(super) struct Felder {
     /// ELT-09: Klemmen und ein neues Fehlerstrom-Schutzgerät.
     pub klemmen: Klemmenfeld,
     pub geraet: Angabefeld,
+    pub netz: Netzfelder,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Angabefeld {
@@ -47,12 +49,21 @@ impl Angabefeld {
             stand: b.stand.clone(),
         }
     }
-    fn aus(a: Option<&Angabe>) -> Self {
+    pub fn aus(a: Option<&Angabe>) -> Self {
         a.map_or_else(Self::default, |a| Self {
             text: a.text.clone(),
             quelle: a.quelle.clone(),
             stand: a.stand.clone(),
         })
+    }
+    /// Leitungstyp, Querschnitt und Verlegeart.
+    pub fn leitung(l: &Leitung) -> [Self; 3] {
+        let querschnitt = l.querschnitt.as_ref().map(Self::aus_beleg);
+        [
+            Self::aus(l.typ.as_ref()),
+            querschnitt.unwrap_or_default(),
+            Self::aus(l.verlegeart.as_ref()),
+        ]
     }
 }
 impl Felder {
@@ -79,23 +90,14 @@ impl Felder {
             Auswahl::Verteiler(id) => e.verteiler.get(id).and_then(|v| {
                 f.name = v.name.clone();
                 f.bemessung(&v.bemessung);
+                f.netz = Netzfelder::aus(&v.netz);
                 v.gleichzeitigkeit.as_ref()
             }),
             Auswahl::Kreis(nr) => e.kreise.get(nr).and_then(|k| {
                 f.name = k.name.clone();
                 f.bemessung(&k.bemessung);
                 f.klemmen = Klemmenfeld::aus(&k.klemmen);
-                let l = &k.leitung;
-                let querschnitt = l.querschnitt.as_ref().map(|b| Angabefeld {
-                    text: b.wert.to_string().replace('.', ","),
-                    quelle: b.quelle.clone(),
-                    stand: b.stand.clone(),
-                });
-                f.leitung = [
-                    Angabefeld::aus(l.typ.as_ref()),
-                    querschnitt.unwrap_or_default(),
-                    Angabefeld::aus(l.verlegeart.as_ref()),
-                ];
+                f.leitung = Angabefeld::leitung(&k.leitung);
                 k.gleichzeitigkeit.as_ref()
             }),
             Auswahl::Verbraucher(key) => {
