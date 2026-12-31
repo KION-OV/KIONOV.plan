@@ -1,17 +1,17 @@
-//! RECH-01 · Hülle und Anschlüsse als erste Verbraucher des Rechenstands.
+//! RECH-01 · Gemeinsamer Projektstand für die Entwurfsrechnungen.
 //!
 //! Das Rechenmodell zerlegt die bisherige Transmissionsrechnung `thermal` in
 //! Rechenschritte mit eigenen Eingaben. Beide Wege summieren nach stabilen
 //! Bauteilschlüsseln. Eine geänderte Dämmstärke
 //! betrifft nur ihre Variante, eine geänderte Raumtemperatur nur Gradstunden
-//! und Energie, ein geändertes Fenster nur Transmission und Öffnungsanschlüsse.
+//! und Energie, ein geändertes Fenster auch das Besonnungsraster.
 use super::*;
 use crate::rechnung::{
     Art, Ausgabe, Eingabe, Herkunft, Rechenmodell, Rechenstand, Verfahren, Werte, Zustand,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-const REGEL: (&str, &str) = ("KIONOV.plan Entwurfsrechnung ohne Nachweis", SCHEMA);
+pub(super) const REGEL: (&str, &str) = ("KIONOV.plan Entwurfsrechnung ohne Nachweis", SCHEMA);
 const TRANSMISSION: (&str, u32) = ("Hüllflächen und Leitwerte", 2);
 const VARIANTE: (&str, u32) = ("Außenwand mit Dämmvariante", 1);
 const GRADSTUNDEN: (&str, u32) = ("Gradstunden im Zeitfenster", 1);
@@ -20,6 +20,11 @@ const ANSCHLUSS: (&str, u32) = ("Anschlusslängen", 2);
 const ANSCHLUSS_SUMME: (&str, u32) = ("Summe der Anschlusslängen", 1);
 
 pub(super) const VERFAHREN: &[Verfahren] = &[
+    sonne::VERFAHREN[0],
+    sonne::VERFAHREN[1],
+    sonne::VERFAHREN[2],
+    stroemung::VERFAHREN,
+    stroemung::VERFAHREN_B,
     // V1 aus früheren Studien verwendet nummerierte Eingaben. Die
     // Summenfunktionen können auch diese archivierten Schlüssel lesen.
     Verfahren {
@@ -84,30 +89,77 @@ pub(super) fn planmodell(d: &Doc, b: &Book) -> Model {
     m
 }
 
-/// Beim Bearbeiten und Öffnen nur die Eingaben vergleichen, nie rechnen.
-pub(super) fn abgleichen(stand: &mut Rechenstand, m: &Model, s: &Settings) -> Result<(), String> {
-    if stand.modell.schritte.is_empty() {
-        return Ok(());
+/// Bei einer unvollständigen Gruppe nur die tatsächlich belegten
+/// Parameter eintragen. Das jeweilige Verfahren benennt fehlende Werte.
+pub(super) fn parameter(
+    r: &mut Rechenmodell,
+    keys: &mut Vec<String>,
+    s: &Settings,
+    gruppe: usize,
+    index: usize,
+    key: &str,
+) {
+    let g = &s.groups[gruppe];
+    if g.source.trim().is_empty() || g.version.trim().is_empty() || s.check(gruppe, false).is_err()
+    {
+        return;
     }
-    match modell(m, s) {
-        Ok(neu) => {
-            stand.uebernehme(neu)?;
-        }
-        Err(grund) => {
-            // Die unabhängige Nutzung bleibt auch bei einer offenen Hülle prüfbar.
-            let mut neu = stand.modell.clone();
-            neu.eingaben
-                .retain(|k, _| !k.starts_with("nutzung/") && !k.starts_with("klima/"));
-            nutzung(&mut neu, s);
-            stand.uebernehme(neu)?;
-            for (k, e) in &mut stand.ergebnisse {
-                if k != "gradstunden" && e.lauf.is_some() {
-                    e.zustand = Zustand::Veraltet {
-                        ursachen: vec![grund.clone()],
-                    };
-                }
-            }
-        }
+    if let Some(v) = g.values.get(index).and_then(|v| v.number) {
+        let quelle = format!("{} · {}", g.source.trim(), g.version.trim());
+        r.eingabe(
+            key,
+            Eingabe::neu(Art::Randbedingung, v, DATA[gruppe].1[index].1, key, &quelle),
+        );
+        keys.push(key.into());
+    }
+}
+
+pub(super) fn lauf<'a>(r: &'a Rechenstand, key: &str) -> Result<&'a crate::rechnung::Lauf, String> {
+    match r.zustand(key) {
+        Some(Zustand::Fehler { meldung }) => Err(meldung.clone()),
+        _ => r
+            .ergebnisse
+            .get(key)
+            .and_then(|e| e.gueltig())
+            .ok_or_else(|| format!("{key} · Bitte neu berechnen.")),
+    }
+}
+
+fn projekt(m: &Model, s: &Settings, d: &Doc, b: &Book) -> Rechenmodell {
+    // Fehlende oder fehlerhafte Hüllgrundlagen dürfen weder ein altes
+    // Hüllergebnis aktiv halten noch ein bestätigtes Netz sperren.
+    let mut r = modell(m, s).unwrap_or_else(|_| {
+        let mut r = grundlage(m);
+        nutzung(&mut r, s);
+        r
+    });
+    sonne::ergaenzen(&mut r, m, s, d, b);
+    stroemung::ergaenzen(&mut r, s, d, b);
+    r
+}
+
+pub(super) fn berechnen(
+    stand: &mut Rechenstand,
+    m: &Model,
+    s: &Settings,
+    d: &Doc,
+    b: &Book,
+) -> Result<(), String> {
+    stand.uebernehme(projekt(m, s, d, b))?;
+    stand.rechne_im_projekt(VERFAHREN)?;
+    Ok(())
+}
+
+/// Beim Bearbeiten und Öffnen nur die Eingaben vergleichen, nie rechnen.
+pub(super) fn abgleichen(
+    stand: &mut Rechenstand,
+    m: &Model,
+    s: &Settings,
+    d: &Doc,
+    b: &Book,
+) -> Result<(), String> {
+    if !stand.modell.schritte.is_empty() {
+        stand.uebernehme(projekt(m, s, d, b))?;
     }
     Ok(())
 }
@@ -121,8 +173,18 @@ pub(crate) fn nachfuehren(d: &Doc, b: &mut Book) {
         return;
     };
     let m = planmodell(d, b);
-    if abgleichen(&mut stand, &m, &b.analysis).is_ok() {
+    if abgleichen(&mut stand, &m, &b.analysis, d, b).is_ok() {
         let _ = stand.auswahl_sichern(b, FACH);
+    }
+}
+
+fn grundlage(m: &Model) -> Rechenmodell {
+    Rechenmodell {
+        fachmodell: Some(Herkunft {
+            objekt: m.projekt.clone(),
+            stand: format!("{} · {}", m.revision.trim(), m.fingerprint),
+        }),
+        ..Default::default()
     }
 }
 
@@ -132,13 +194,7 @@ pub(super) fn modell(m: &Model, s: &Settings) -> Result<Rechenmodell, String> {
         return Err("Zuerst die offenen Stellen im Zonenmodell prüfen.".into());
     }
     let fixed = m.assigned_u()?;
-    let mut r = Rechenmodell {
-        fachmodell: Some(Herkunft {
-            objekt: m.projekt.clone(),
-            stand: format!("{} · {}", m.revision.trim(), m.fingerprint),
-        }),
-        ..Default::default()
-    };
+    let mut r = grundlage(m);
     // Dokumentierte Werte nur mit Quelle und Version, wie in `thermal`.
     let quelle = |k: usize| {
         let g = &s.groups[k];
@@ -605,7 +661,8 @@ fn anschluss_summe(w: &Werte) -> Result<Ausgabe, String> {
 
 /// Rechenstand auf den aktuellen Modellstand fortschreiben und nur die
 /// veralteten Schritte rechnen. Liefert die ungültig gewordenen Schritte.
-pub(super) fn fortschreiben(
+#[cfg(test)]
+fn fortschreiben(
     stand: &mut Rechenstand,
     m: &Model,
     s: &Settings,
@@ -614,7 +671,8 @@ pub(super) fn fortschreiben(
     stand.rechne_im_projekt(VERFAHREN)?;
     Ok(betroffen)
 }
-pub(super) fn frisch(m: &Model, s: &Settings) -> Result<Rechenstand, String> {
+#[cfg(test)]
+fn frisch(m: &Model, s: &Settings) -> Result<Rechenstand, String> {
     let mut stand = Rechenstand::default();
     fortschreiben(&mut stand, m, s)?;
     Ok(stand)

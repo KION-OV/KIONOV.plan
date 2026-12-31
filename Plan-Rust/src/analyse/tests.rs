@@ -279,7 +279,8 @@ fn hydraulic_reference_and_excluded_results() {
     let d = crate::beispiel::haus();
     let mut b = Book::default();
     b.network = crate::netze::analyse::example(&b);
-    let f = stroemung::calculate(&d, &b, &Settings::example()).unwrap();
+    let run = Run::new(&rechenstand::planmodell(&d,&b), &Settings::example(), &d, &b);
+    let f = run.flow.unwrap();
     for rows in f.values() {
         let rows = rows.as_ref().unwrap();
         assert_eq!(rows.len(), 3);

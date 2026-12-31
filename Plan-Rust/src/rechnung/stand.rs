@@ -295,6 +295,7 @@ impl Rechenstand {
                         stand: lauf.id.clone(),
                     },
                     material: None,
+                    dreiecke_m: Vec::new(),
                 },
             );
         }

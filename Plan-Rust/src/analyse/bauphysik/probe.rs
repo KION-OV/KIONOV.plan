@@ -418,6 +418,41 @@ pub(super) fn stand(
         c.data_mut(|d| d.insert_temp(id(), (ok, meldung.to_owned())));
     }
 }
+// --fensterprobe=1440 --bauphysikprobe --rechenstand
+// Ausschließlich die synthetische Kopie im frischen Ordner der Fensterprobe.
+fn rechenprobe(p: &mut Plan, dir: &std::path::Path) -> Result<(), String> {
+    p.sample_house();
+    p.sample_analysis();
+    p.entry.open = false;
+    p.section.open = false;
+    p.perspective = false;
+    p.analysis = Default::default();
+    p.open_analysis();
+    let mut editor = std::mem::take(&mut p.analysis);
+    editor.calculate()?;
+    editor.apply(p)?;
+    let path = dir.join("Haus.kplan");
+    p.save_to(&path, "kplan")?;
+    p.request_empty();
+    if p.files.project_path().is_some() || !p.book.rechenstaende.leer() {
+        return Err("Prüfkopie nicht geschlossen.".into());
+    }
+    p.request_path(path.clone());
+    if p.files.project_path() != Some(path.as_path()) {
+        return Err("Prüfkopie nicht geöffnet.".into());
+    }
+    let stand = crate::rechnung::Rechenstand::aus_projekt(&p.book, crate::analyse::rechenstand::FACH)?;
+    for key in ["transmission", "sonnenstand", "besonnung"] {
+        crate::analyse::rechenstand::lauf(&stand, key)?;
+    }
+    if !stand.ergebnisse.iter().any(|(k, e)| k.starts_with("druck/") && e.gueltig().is_some()) {
+        return Err("Prüfnetz ohne Druckverlust.".into());
+    }
+    p.notice = None;
+    p.open_analysis();
+    Ok(())
+}
+
 pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     let Some(probe) = c.data(|d| d.get_temp::<Probe>(id())) else {
         return false;
@@ -425,6 +460,10 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     c.request_repaint_after(Duration::from_millis(45));
     let mut r = probe.lock().unwrap();
     let i = r.index;
+    let rech = std::env::args_os().any(|a| a == "--rechenstand");
+    if rech && i > 0 {
+        std::process::exit(if r.fehler { 2 } else { 0 });
+    }
     let it = i >= AGENT && std::env::args_os().any(|a| a == "--italiano");
     let sommer = i >= AGENT && std::env::args_os().any(|a| a == "--sommer");
     let kurve = zeitraum::aktiv();
@@ -449,7 +488,9 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 d.remove::<egui::Pos2>(id().with(name));
             }
         });
-        if i == AGENT || !matches!(i, 1 | 2 | 11 | 14..) {
+        if rech {
+            rechenprobe(p, &r.dir).expect("RECH-01");
+        } else if i == AGENT || !matches!(i, 1 | 2 | 11 | 14..) {
             let g = match i {
                 3 => &crate::referenzbuero::GEBAEUDE,
                 4 => &crate::referenzmehrfamilienhaus::GEBAEUDE,
@@ -503,7 +544,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 }
             })
         }) {
-            let path = r.dir.join(format!("{}.png", titel(i)));
+            let path = r.dir.join(if rech { "Rechenstand.png".into() } else { format!("{}.png", titel(i)) });
             let mut out = png::Encoder::new(
                 std::io::BufWriter::new(std::fs::File::create(path).unwrap()),
                 img.width() as u32,
@@ -526,6 +567,14 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             r.start = Instant::now();
         }
     } else {
+        if rech && r.frames == 6 {
+            let pos = c.data(|d| d.get_temp::<egui::Pos2>(Id::new("analyse.rechenstand"))).expect("Rechenstand");
+            crate::fensterprobe::bedienbild::zeiger(c, pos, Some(egui::PointerButton::Primary));
+        }
+        if rech && r.frames >= 13 {
+            let ok = p.analysis.open && p.analysis.tab == crate::analyse::PROTOKOLL;
+            c.data_mut(|d| d.insert_temp(id(), (ok, "Analyse · Rechenstand".to_owned())));
+        }
         if kurve && i > 0 && r.frames == 6 && !zeitraum::wechsel(c,i) {
             r.fehler = true;
         }

@@ -37,7 +37,7 @@ pub(crate) const EINHEITEN: &[&str] = &[
     "d", "min", "°", "kWh", "kg/m³", "mm²/s", "%", "Pa",
     "kN", "kNm", "kN/m", "kN/m²", "kNm/m", "kN/m³", // Tragwerk
     // Elektro, Lüftung, Trinkwasser und Regenwasser
-    "W", "VA", "V", "A", "m³/h", "1/h", "m/s", "l/s", "l/(s·ha)", "Pa/m",
+    "W", "VA", "V", "A", "m³/h", "1/h", "m/s", "l/h", "l/s", "l/(s·ha)", "Pa/m",
     "mm²", // ELT-05
     "Ω·mm²/m", "mΩ/m", "1/K", // ELT-06
     "mΩ", "A·√s/mm²", "A²s", "s", // ELT-07
@@ -95,6 +95,10 @@ pub(crate) struct Eingabe {
     pub herkunft: Herkunft,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<Material>,
+    /// Für Strahltests ist die damalige Fläche selbst erforderlich. Der
+    /// skalare Wert gibt ihre Dreieckszahl an, die Koordinaten sind in m.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dreiecke_m: Vec<[[f64; 3]; 3]>,
 }
 impl Eingabe {
     pub fn neu(art: Art, wert: f64, einheit: &str, objekt: &str, stand: &str) -> Self {
@@ -107,6 +111,7 @@ impl Eingabe {
                 stand: stand.into(),
             },
             material: None,
+            dreiecke_m: Vec::new(),
         }
     }
     pub fn mit_material(mut self, kennung: &str, version: &str) -> Self {
@@ -117,6 +122,13 @@ impl Eingabe {
         self
     }
     fn pruefe(&self, key: &str) -> R<()> {
+        if !self.dreiecke_m.is_empty()
+            && (self.art != Art::Geometrie || self.einheit != "1"
+                || self.wert != self.dreiecke_m.len() as f64
+                || self.dreiecke_m.iter().flatten().flatten().any(|v| !v.is_finite()))
+        {
+            return Err(format!("{key} · Dreiecksgeometrie in m prüfen."));
+        }
         if !self.wert.is_finite() {
             return Err(format!("{key} · Wert ist keine endliche Zahl."));
         }
