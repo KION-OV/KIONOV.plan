@@ -2,6 +2,7 @@
 //! Fachauftrags und die Freigabe vor dem Senden.
 use super::*;
 use crate::agent::fachauftraege::VERZEICHNIS;
+use bp::model::Lang;
 
 impl Plan {
     /// Karte mit Anlass, Betroffenem, Änderungen, Unsicherheiten und
@@ -13,24 +14,28 @@ impl Plan {
         f: &Fachkarte,
         wahl: &mut Option<Wahl>,
     ) {
+        let l = if f.italienisch { Lang::It } else { Lang::De };
         let offen = k.zustand == Zustand::Offen && self.rahmen.agent.fach.offen.is_some();
         let aktuell = offen && self.fach_aktuell();
         let letzte = self.fach_ruecknehmbar().filter(|l| l.karte == *k);
         let rechnet = offen && self.rahmen.agent.fach.rechnung.is_some();
         let (status, farbe) = if rechnet {
-            ("Rechnung läuft", TEAL)
+            (l.t("Rechnung läuft", "Calcolo in corso"), TEAL)
         } else if f.auskunft {
-            ("Auskunft", SUB)
+            (l.t("Auskunft", "Informazione"), SUB)
         } else if offen && !aktuell {
-            ("veraltet", RED)
+            (l.t("veraltet", "non aggiornato"), RED)
         } else if offen {
-            ("noch nicht übernommen", WARNUNG)
+            (
+                l.t("noch nicht übernommen", "in attesa di conferma"),
+                WARNUNG,
+            )
         } else if k.zustand != Zustand::Angenommen {
-            ("abgelehnt", SUB)
+            (l.t("abgelehnt", "rifiutato"), SUB)
         } else if f.zurueck && letzte.is_none() {
-            ("zurückgenommen", SUB)
+            (l.t("zurückgenommen", "annullato"), SUB)
         } else {
-            ("angenommen", GUT)
+            (l.t("angenommen", "accettato"), GUT)
         };
         Frame::new()
             .fill(WHITE)
@@ -49,22 +54,32 @@ impl Plan {
                     Some(o) if aktuell => o.gewaehlt.as_slice(),
                     _ => &[],
                 };
-                inhalt(ui, k, f, auswahl, wahl);
+                inhalt(l, ui, k, f, auswahl, wahl);
                 ui.add_space(2.);
                 if rechnet {
-                    if knopf(ui, "Rechnung abbrechen", false, 180.).clicked() {
+                    if knopf(
+                        ui,
+                        l.t("Rechnung abbrechen", "Interrompi calcolo"),
+                        false,
+                        180.,
+                    )
+                    .clicked()
+                    {
                         *wahl = Some(Wahl::Fach(Fachwahl::Verwerfen));
                     }
                 } else if offen {
-                    entscheidung(ui, aktuell, wahl);
-                } else if let Some(l) = letzte {
-                    let hinweis = match l.fach.ruecknahme {
-                        Ruecknahme::Verlauf => "Nimmt diesen Schritt zurück, wie Strg+Z.",
+                    entscheidung(l, ui, aktuell, wahl);
+                } else if let Some(last) = letzte {
+                    let hinweis = match last.fach.ruecknahme {
+                        Ruecknahme::Verlauf => l.t(
+                            "Nimmt diesen Schritt zurück, wie Strg+Z.",
+                            "Annulla questo passaggio come Ctrl+Z.",
+                        ),
                         Ruecknahme::Eigen(_) => {
                             "Nimmt den Schritt im Fachbereich zurück. Strg+Z gilt hier nicht."
                         }
                     };
-                    if knopf(ui, "Zurücknehmen", false, 130.)
+                    if knopf(ui, l.t("Zurücknehmen", "Annulla"), false, 130.)
                         .on_hover_text(hinweis)
                         .clicked()
                     {
@@ -133,21 +148,28 @@ impl Plan {
     }
 }
 
-fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte, auswahl: &[bool], wahl: &mut Option<Wahl>) {
+fn inhalt(
+    l: Lang,
+    ui: &mut Ui,
+    k: &Karte,
+    f: &Fachkarte,
+    auswahl: &[bool],
+    wahl: &mut Option<Wahl>,
+) {
     let kopf = |ui: &mut Ui, t: &str| ui.label(bold(t, 12.).color(SUB));
-    kopf(ui, "Anlass");
+    kopf(ui, l.t("Anlass", "Motivo"));
     ui.label(RichText::new(&f.anlass).size(12.5).color(INK));
     if !f.betroffen.is_empty() {
-        kopf(ui, "Betroffen");
+        kopf(ui, l.t("Betroffen", "Oggetti interessati"));
         ui.label(RichText::new(f.betroffen.join(" · ")).size(12.5).color(INK));
     }
     if !k.zeilen.is_empty() {
         kopf(
             ui,
             if f.auskunft {
-                "Ergebnis"
+                l.t("Ergebnis", "Risultato")
             } else {
-                "Änderungen"
+                l.t("Änderungen", "Modifiche")
             },
         );
         for (n, z) in k.zeilen.iter().enumerate() {
@@ -166,7 +188,7 @@ fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte, auswahl: &[bool], wahl: &mut Op
             } else {
                 ui.label(bold(&z.titel, 12.5).color(TEAL));
             }
-            karte_zeile(ui, z);
+            fachzeile(ui, z, l, f.auskunft && f.name == physik::AUFTRAG.name);
         }
         if !auswahl.is_empty() {
             let an = auswahl.iter().filter(|a| **a).count();
@@ -176,9 +198,12 @@ fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte, auswahl: &[bool], wahl: &mut Op
     if let Some(h) = &k.hinweis {
         ui.label(txt(h));
     }
-    kopf(ui, "Unsicherheiten");
+    kopf(ui, l.t("Unsicherheiten", "Aspetti da verificare"));
     if f.unsicher.is_empty() {
-        ui.label(txt("Der Agent nennt keine. Bitte trotzdem prüfen."));
+        ui.label(txt(l.t(
+            "Der Agent nennt keine. Bitte trotzdem prüfen.",
+            "Nessuno segnalato. Verificare comunque.",
+        )));
     }
     for t in &f.unsicher {
         ui.label(RichText::new(t).size(12.5).color(WARNUNG));
@@ -186,22 +211,22 @@ fn inhalt(ui: &mut Ui, k: &Karte, f: &Fachkarte, auswahl: &[bool], wahl: &mut Op
 }
 
 /// Annehmen gibt es nur auf dem Stand der Vorschau.
-fn entscheidung(ui: &mut Ui, aktuell: bool, wahl: &mut Option<Wahl>) {
+fn entscheidung(l: Lang, ui: &mut Ui, aktuell: bool, wahl: &mut Option<Wahl>) {
     if !aktuell {
-        ui.label(txt("Das Projekt hat sich seit der Vorschau geändert. Dieser Vorschlag lässt sich nicht mehr übernehmen."));
+        ui.label(txt(l.t("Das Projekt hat sich seit der Vorschau geändert. Dieser Vorschlag lässt sich nicht mehr übernehmen.","Il progetto è cambiato dopo l’anteprima. La proposta non è più applicabile.")));
     }
     let b = ((ui.available_width() - 6.) / 2.).max(60.);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.;
         let (text, w) = if aktuell {
-            ("Annehmen", Fachwahl::Uebernehmen)
+            (l.t("Annehmen", "Accetta"), Fachwahl::Uebernehmen)
         } else {
-            ("Erneut prüfen", Fachwahl::Erneut)
+            (l.t("Erneut prüfen", "Riverifica"), Fachwahl::Erneut)
         };
         if knopf(ui, text, true, b).clicked() {
             *wahl = Some(Wahl::Fach(w));
         }
-        if knopf(ui, "Ablehnen", false, b).clicked() {
+        if knopf(ui, l.t("Ablehnen", "Rifiuta"), false, b).clicked() {
             *wahl = Some(Wahl::Fach(Fachwahl::Verwerfen));
         }
     });

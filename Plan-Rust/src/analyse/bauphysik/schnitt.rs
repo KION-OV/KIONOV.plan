@@ -305,8 +305,9 @@ pub(super) fn ausgabe(sp: bp::model::Lang, ui: &mut Ui, x: &Value) {
     if let Some(psi) = x["psi"].as_f64() {
         ui.label(fachtext!(
             sp,
-            "ψ {psi:.5} W/(mK) · keine automatische Übernahme",
-            "ψ {psi:.5} W/(mK) · nessuna assegnazione automatica"
+            "ψ {} W/(mK) · keine automatische Übernahme",
+            "ψ {} W/(mK) · nessuna assegnazione automatica",
+            sp.num(psi, 5)
         ));
     }
     let (Some(xs), Some(ys), Some(cs)) = (x["x"].as_array(), x["y"].as_array(), x["c"].as_array())
@@ -352,10 +353,11 @@ pub(super) fn ausgabe(sp: bp::model::Lang, ui: &mut Ui, x: &Value) {
             if response.hover_pos().is_some_and(|p| z.contains(p)) {
                 probe = Some(fachtext!(
                     sp,
-                    "Zellmittel {mittel:.3} °C · x {:.3} m · y {:.3} m",
-                    "Media della cella {mittel:.3} °C · x {:.3} m · y {:.3} m",
-                    0.5 * (xx(i) + xx(i + 1)),
-                    0.5 * (yy(j) + yy(j + 1))
+                    "Zellmittel {} °C · x {} m · y {} m",
+                    "Media della cella {} °C · x {} m · y {} m",
+                    sp.num(mittel, 3),
+                    sp.num(0.5 * (xx(i) + xx(i + 1)), 3),
+                    sp.num(0.5 * (yy(j) + yy(j + 1)), 3)
                 ));
             }
         }

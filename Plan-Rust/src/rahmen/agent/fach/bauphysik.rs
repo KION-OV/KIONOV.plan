@@ -52,7 +52,12 @@ impl Plan {
         } else if let Some(answer) = answer {
             self.fach_empfangen(&physik::AUFTRAG, Some(&text), &answer, None)
         } else {
-            Err("Bitte einen einzelnen Bauphysikauftrag angeben.".into())
+            Err(physik::sprache(self)
+                .t(
+                    "Bitte einen einzelnen Bauphysikauftrag angeben.",
+                    "Indica una sola operazione di fisica tecnica.",
+                )
+                .into())
         };
         if let Err(e) = result {
             self.fach_eingabe_zurueck(&text);
@@ -146,7 +151,12 @@ impl Plan {
             return;
         }
         let result = if !self.fach_aktuell() {
-            Err("Stand oder Auswahl geändert. Bauphysiklauf verworfen.".to_owned())
+            Err(physik::sprache(self)
+                .t(
+                    "Stand oder Auswahl geändert. Bauphysiklauf verworfen.",
+                    "Stato o selezione modificati. Calcolo scartato.",
+                )
+                .to_owned())
         } else if self
             .rahmen
             .agent

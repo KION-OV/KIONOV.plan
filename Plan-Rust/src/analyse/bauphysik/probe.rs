@@ -413,6 +413,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     c.request_repaint_after(Duration::from_millis(45));
     let mut r = probe.lock().unwrap();
     let i = r.index;
+    let it = i >= AGENT && std::env::args_os().any(|a| a == "--italiano");
     let sommer = i >= AGENT && std::env::args_os().any(|a| a == "--sommer");
     if i >= AGENT + 3 + usize::from(sommer)
         || (i < AGENT && i >= TITEL.len() + FORMULARE.len())
@@ -460,6 +461,13 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             if i == AGENT {
                 p.select(Some(13));
                 p.focus_selection = true;
+                if it {
+                    let mut d = Daten::laden(p).expect("F13");
+                    d.studie.lang = Lang::It;
+                    d.stand.quelle[0] = "PLAN".into();
+                    d.stand.ausgabe[0] = "A-101".into();
+                    d.speichern(p, None).expect("F13 · IT");
+                }
                 p.agent_oeffnen();
                 p.fach_waehlen(Some(&fachauftrag::AUFTRAG));
             } else {
@@ -510,7 +518,11 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
         if i >= AGENT {
             let phase = i - AGENT - usize::from(sommer && i > AGENT);
             if r.frames == 6 {
-                let name = ["Eingabe", "Annehmen", "Zurücknehmen"][phase];
+                let name = if it {
+                    ["Eingabe", "Accetta", "Annulla"]
+                } else {
+                    ["Eingabe", "Annehmen", "Zurücknehmen"]
+                }[phase];
                 let key = Id::new(("Agent", name.to_owned()));
                 if let Some(rect) = c.data(|d| d.get_temp::<egui::Rect>(key)) {
                     println!("KI-Agent · {name} · {rect:?}");
@@ -518,7 +530,15 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                         crate::fensterprobe::bedienbild::zahl(
                             c,
                             rect.center(),
-                            if !sommer {
+                            if it {
+                                if !sommer {
+                                    "Imposta la larghezza della finestra a tre metri"
+                                } else if i == AGENT {
+                                    "Quanto resta della parete esterna se allarghiamo la finestra di 49 centimetri?"
+                                } else {
+                                    "Cosa succede in estate?"
+                                }
+                            } else if !sommer {
                                 "Mach das Fenster hier drei Meter breit"
                             } else if i == AGENT {
                                 "Was bleibt von der Außenwand, wenn wir das Fenster um 49 Zentimeter verbreitern?"
@@ -544,7 +564,9 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 let ok = (!sommer
                     || i != AGENT + 1
                     || p.rahmen.agent.verlauf.last().is_some_and(|q| {
-                        q.text.contains("Kühlbedarf") && q.text.contains("6,7800")
+                        q.text
+                            .contains(if it { "raffrescamento" } else { "Kühlbedarf" })
+                            && q.text.contains("6,7800")
                     }))
                     && p.fach_aktuell() == (phase == 0)
                     && (o.width() - if phase == 1 { 3. } else { 2.51 }).abs() < 1e-6;
@@ -570,6 +592,14 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             } else {
                 r.fehler = true;
             }
+        }
+        // Open the first declared product on the isolated 1440 × 900 fixture.
+        if i == 39 && r.frames == 14 && std::env::args_os().any(|a| a == "--produkt") {
+            crate::fensterprobe::bedienbild::zeiger(
+                c,
+                egui::pos2(511., 645.),
+                Some(egui::PointerButton::Primary),
+            );
         }
         if matches!(i, 14..=16) && r.frames == 5 {
             let key = id().with(["Variante B", "Vergleich", "Land und Quellen"][i - 14]);

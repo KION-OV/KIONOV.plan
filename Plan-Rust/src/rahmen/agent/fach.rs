@@ -32,6 +32,9 @@ pub(crate) struct Fachkarte {
     /// Nur eine Auskunft, es gab nichts zu übernehmen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) auskunft: bool,
+    /// Keep a stored card in the same language as its result rows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) italienisch: bool,
     /// Nach der Übernahme zurückgenommen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) zurueck: bool,
@@ -289,8 +292,12 @@ impl Plan {
         antwort: &str,
         gefragt: Option<&Stand>,
     ) -> R<()> {
+        let it = fach.name == physik::AUFTRAG.name && physik::sprache(self) == bp::model::Lang::It;
         let stand = Stand::neu(self, fach)?;
         if gefragt.is_some_and(|s| *s != stand) {
+            if it {
+                return Err("Il progetto è cambiato dopo la richiesta. La risposta è stata scartata. Ripeti la richiesta.".into());
+            }
             return Err("Das Projekt hat sich seit der Anfrage geändert. Die Antwort gilt nicht mehr und wurde verworfen. Bitte den Auftrag erneut senden.".into());
         }
         let v = match pruefen(self, fach, antwort)? {
@@ -305,7 +312,6 @@ impl Plan {
             }
             Antwort::Vorschlag(v) => v,
         };
-        let it=fach.name==physik::AUFTRAG.name && physik::sprache(self)==bp::model::Lang::It;
         let auskunft = v.vorschau.auskunft;
         let mut unsicher = v.unsicher;
         for t in &v.vorschau.unsicher {
@@ -320,6 +326,7 @@ impl Plan {
             auftrag: auftrag.clone(),
             zeilen: zeilen.iter().take(GRENZE_KARTE).cloned().collect(),
             hinweis: (mehr > GRENZE_KARTE).then(|| {
+                if it {return format!("La scheda mostra fino a {GRENZE_KARTE} voci. Modifiche totali {} in {} punti.",zeilen.len(),betroffen.len())}
                 format!(
                     "Die Karte zeigt höchstens {GRENZE_KARTE} Einträge. Insgesamt sind es {} Änderungen an {} Stellen.",
                     zeilen.len(),
@@ -340,6 +347,7 @@ impl Plan {
                 betroffen: betroffen.iter().take(GRENZE_KARTE).cloned().collect(),
                 unsicher,
                 auskunft,
+                italienisch:it,
                 zurueck: false,
             }),
         };
@@ -349,7 +357,11 @@ impl Plan {
         a.verlauf.push(Eintrag {
             rolle: Rolle::Agent,
             text: if it {
-                if auskunft {"Risultato della verifica. Nessuna modifica applicata.".to_owned()}else{"Proposta verificata. Le modifiche richiedono la tua conferma.".to_owned()}
+                if auskunft {
+                    "Risultato della verifica. Nessuna modifica applicata.".to_owned()
+                } else {
+                    "Proposta verificata. Le modifiche richiedono la tua conferma.".to_owned()
+                }
             } else if auskunft {
                 "Das ergibt die Prüfung. Geändert wurde nichts.".to_owned()
             } else {
@@ -378,7 +390,11 @@ impl Plan {
     pub(super) fn fach_abbrechen(&mut self) -> bool {
         if self.rahmen.agent.fach.rechnung.is_some() {
             self.fach_verwerfen();
-            self.rahmen.agent.sagen(Rolle::Agent, "Bauphysik abgebrochen. Das Projekt ist unverändert.");
+            let msg = physik::sprache(self).t(
+                "Bauphysik abgebrochen. Das Projekt ist unverändert.",
+                "Calcolo interrotto. Progetto invariato.",
+            );
+            self.rahmen.agent.sagen(Rolle::Agent, msg);
             return true;
         }
         let a = &mut self.rahmen.agent;

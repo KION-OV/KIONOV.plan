@@ -122,9 +122,11 @@ fn feld(sp: bp::model::Lang, ui: &mut Ui, feld: &Field3, f: &Fabric, ebene: &mut
         });
     ui.label(fachtext!(
         sp,
-        "Temperaturfeld · {a:.2} bis {b:.2} °C · {nx} × {ny} × {nz} Zellen · z = {:.1} mm",
-        "Campo di temperatura da {a:.2} a {b:.2} °C · {nx} × {ny} × {nz} celle · z = {:.1} mm",
-        500. * (z[*ebene] + z[*ebene + 1])
+        "Temperaturfeld · {} bis {} °C · {nx} × {ny} × {nz} Zellen · z = {} mm",
+        "Campo di temperatura da {} a {} °C · {nx} × {ny} × {nz} celle · z = {} mm",
+        sp.num(a, 2),
+        sp.num(b, 2),
+        sp.num(500. * (z[*ebene] + z[*ebene + 1]), 1)
     ));
     legende(ui, a, b, "°C");
     ui.label(sp.t(
@@ -159,13 +161,13 @@ fn feld(sp: bp::model::Lang, ui: &mut Ui, feld: &Field3, f: &Fabric, ebene: &mut
             .circle_stroke(zelle.center(), 4., egui::Stroke::new(2_f32, Color32::WHITE));
         ui.label(fachtext!(
             sp,
-            "Probe · x {:.2} mm · y {:.2} mm · {:.3} °C · qx {:.3} W/m² · qy {:.3} W/m²",
-            "Punto · x {:.2} mm · y {:.2} mm · {:.3} °C · qx {:.3} W/m² · qy {:.3} W/m²",
-            500. * (x[i] + x[i + 1]),
-            500. * (y[j] + y[j + 1]),
-            feld.t[k],
-            q(0),
-            q(1)
+            "Probe · x {} mm · y {} mm · {} °C · qx {} W/m² · qy {} W/m²",
+            "Punto · x {} mm · y {} mm · {} °C · qx {} W/m² · qy {} W/m²",
+            sp.num(500. * (x[i] + x[i + 1]), 2),
+            sp.num(500. * (y[j] + y[j + 1]), 2),
+            sp.num(feld.t[k], 3),
+            sp.num(q(0), 3),
+            sp.num(q(1), 3)
         ));
     } else {
         ui.label(sp.t(
@@ -344,15 +346,21 @@ pub(super) fn zeigen(
             }
             for a in &r.rows {
                 ui.label(format!(
-                    "{} · {:.3} m · {}",
+                    "{} · {} m · {}",
                     a.line.label(),
-                    a.line.metres,
+                    sp.num(a.line.metres, 3),
                     a.state(s.lang)
                 ));
                 if let Some(x) = a.reading() {
-                    ui.label(format!(
-                        "{:.2} °C · {:.2} % · Δm {:.4} kg · Rest {:.4} kg · {:.2} J",
-                        x.t, x.rh, x.delta_kg, x.balance_kg, x.balance_j
+                    ui.label(fachtext!(
+                        sp,
+                        "{} °C · {} % · Δm {} kg · Rest {} kg · {} J",
+                        "{} °C · {} % · Δm {} kg · residuo {} kg · {} J",
+                        sp.num(x.t, 2),
+                        sp.num(x.rh, 2),
+                        sp.num(x.delta_kg, 4),
+                        sp.num(x.balance_kg, 4),
+                        sp.num(x.balance_j, 2)
                     ));
                 }
             }
@@ -792,20 +800,20 @@ pub(super) fn zeigen(
             }
             ui.label(fachtext!(
                 sp,
-                "Oberfläche min. {:.2} °C · {} Schritte · Rest {:.3e}",
-                "Superficie min. {:.2} °C · {} passi · residuo {:.3e}",
-                b.field.surface_min,
+                "Oberfläche min. {} °C · {} Schritte · Rest {}",
+                "Superficie min. {} °C · {} passi · residuo {}",
+                sp.num(b.field.surface_min, 2),
                 b.field.steps,
-                b.field.residual
+                format!("{:.3e}", b.field.residual).replace('.', ",")
             ));
             if let Some(c) = &b.change {
                 ui.label(fachtext!(
                     sp,
-                    "Netzvergleich mit {} Zellen · Δψ {:.6} W/(mK) · ΔTmin {:.3} K",
-                    "Confronto delle mesh con {} celle · Δψ {:.6} W/(mK) · ΔTmin {:.3} K",
+                    "Netzvergleich mit {} Zellen · Δψ {} W/(mK) · ΔTmin {} K",
+                    "Confronto delle mesh con {} celle · Δψ {} W/(mK) · ΔTmin {} K",
                     c.cells,
-                    c.delta_psi,
-                    c.delta_min
+                    sp.num(c.delta_psi, 6),
+                    sp.num(c.delta_min, 3)
                 ));
             }
             feld(sp, ui, &b.field, &s.case().fabric, schnitt);
@@ -873,7 +881,7 @@ pub(super) fn zeigen(
                 for m in &e.monthly{
                     let ende=start+m.hours as usize;
                     if let Some(werte)=e.zones.get(s.zone).and_then(|v|v.get(start..ende)){
-                        ui.label(format!("{:02}/{} · Wärme {} kWh · Kälte {} kWh · Solar {} · CO₂ maximal {:.0} ppm",m.month,m.year,s.lang.num(werte.iter().map(|h|h.heat).sum(),3),s.lang.num(werte.iter().map(|h|h.cool).sum(),3),solar(werte.iter().map(|h|h.solar).sum()),werte.iter().map(|h|h.co2).fold(0.,f64::max)));
+                        ui.label(fachtext!(sp,"{:02}/{} · Wärme {} kWh · Kälte {} kWh · Solar {} · CO₂ maximal {:.0} ppm","{:02}/{} · Calore {} kWh · Freddo {} kWh · Solare {} · CO₂ massimo {:.0} ppm",m.month,m.year,s.lang.num(werte.iter().map(|h|h.heat).sum(),3),s.lang.num(werte.iter().map(|h|h.cool).sum(),3),solar(werte.iter().map(|h|h.solar).sum()),werte.iter().map(|h|h.co2).fold(0.,f64::max)));
                     }
                     start=ende;
                 }
@@ -962,13 +970,14 @@ pub(super) fn zeigen(
                     "Suono diretto e prime riflessioni a 500 Hz",
                 ),
                 |ui| {
+                    let pos = |x: [f64; 3]| format!("({})", x.map(|v| sp.num(v, 3)).join(" / "));
                     ui.label(fachtext!(
                         sp,
-                        "Quelle {:?} m · Empfänger {:?} m · {:.2} m³",
-                        "Sorgente {:?} m · Ricevitore {:?} m · {:.2} m³",
-                        a.source,
-                        a.receiver,
-                        a.volume
+                        "Quelle {} m · Empfänger {} m · {} m³",
+                        "Sorgente {} m · Ricevitore {} m · {} m³",
+                        pos(a.source),
+                        pos(a.receiver),
+                        sp.num(a.volume, 2)
                     ));
                     for p in &a.paths {
                         let ort = p.via.map_or_else(
@@ -976,14 +985,19 @@ pub(super) fn zeigen(
                             |[x, y, z]| {
                                 fachtext!(
                                     sp,
-                                    "Über ({x:.3}, {y:.3}, {z:.3}) m",
-                                    "Via ({x:.3}, {y:.3}, {z:.3}) m"
+                                    "Über ({} / {} / {}) m",
+                                    "Via ({} / {} / {}) m",
+                                    sp.num(x, 3),
+                                    sp.num(y, 3),
+                                    sp.num(z, 3)
                                 )
                             },
                         );
                         ui.label(format!(
-                            "{ort} · {:.3} m · {:.2} ms · {:.2} dB",
-                            p.length, p.arrival_ms, p.strength_db
+                            "{ort} · {} m · {} ms · {} dB",
+                            sp.num(p.length, 3),
+                            sp.num(p.arrival_ms, 2),
+                            sp.num(p.strength_db, 2)
                         ));
                     }
                 },
@@ -995,11 +1009,11 @@ pub(super) fn zeigen(
                         ui.collapsing(
                             fachtext!(
                                 sp,
-                                "{} Hz · {:.2} m² · diffus {:.3} s · Raum {} dB",
-                                "{} Hz · {:.2} m² · diffuso {:.3} s · locale {} dB",
+                                "{} Hz · {} m² · diffus {} s · Raum {} dB",
+                                "{} Hz · {} m² · diffuso {} s · locale {} dB",
                                 b.hz,
-                                b.area,
-                                b.diffuse_s,
+                                sp.num(b.area, 2),
+                                sp.num(b.diffuse_s, 3),
                                 wert(b.room_db)
                             ),
                             |ui| {
@@ -1009,9 +1023,9 @@ pub(super) fn zeigen(
                                     .show_rows(ui, 22., b.decay.len(), |ui, range| {
                                         for n in range {
                                             ui.label(format!(
-                                                "{:.3} s · {:.3} dB",
-                                                n as f64 * 0.01,
-                                                b.decay[n]
+                                                "{} s · {} dB",
+                                                sp.num(n as f64 * 0.01, 3),
+                                                sp.num(b.decay[n], 3)
                                             ));
                                         }
                                     });
@@ -1069,7 +1083,7 @@ pub(super) fn zeigen(
             ui.collapsing(sp.t("Oktavbeiträge und Flanken","Contributi per ottava e percorsi laterali"),|ui|{
                 for band in &a.bands{
                     ui.label(fachtext!(sp,"{} Hz · Fassade {} dB · Glas {} dB · Anlage Luft {} dB · Körperschall {} dB","{} Hz · Facciata {} dB · Vetro {} dB · Impianto per via aerea {} dB · strutturale {} dB",band.hz,wert(band.composite),wert(band.glass),wert(band.plant_air),wert(band.plant_solid)));
-                    if let Some(p)=band.path_share{ui.label(fachtext!(sp,"Direkt {:.2} · Flanken {:.2} / {:.2} / {:.2} / {:.2}","Diretto {:.2} · Laterali {:.2} / {:.2} / {:.2} / {:.2}",p[0],p[1],p[2],p[3],p[4]));}
+                    if let Some(p)=band.path_share{ui.label(fachtext!(sp,"Direkt {} · Flanken {} / {} / {} / {}","Diretto {} · Laterali {} / {} / {} / {}",sp.num(p[0],2),sp.num(p[1],2),sp.num(p[2],2),sp.num(p[3],2),sp.num(p[4],2)));}
                 }
             });
             let labels = s.case().model.deck_labels();
@@ -1102,10 +1116,10 @@ pub(super) fn zeigen(
                 ui.push_id(idx, |ui| {
                     ui.collapsing(
                         format!(
-                            "{} · {} · {:.3} m² · {}",
+                            "{} · {} · {} m² · {}",
                             labels.get(&q.key).unwrap_or(&q.key),
                             name,
-                            q.area,
+                            sp.num(q.area, 3),
                             if q.r_db.is_some() {
                                 q.source
                                     .split_once(" / ")
@@ -1124,8 +1138,9 @@ pub(super) fn zeigen(
                             if let (Some(r), Some(delta)) = (q.r_db, q.difference_db) {
                                 for (i, hz) in bp::model::BANDS.iter().enumerate() {
                                     ui.label(format!(
-                                        "{hz} Hz · R {:.2} dB · D {:.2} dB",
-                                        r[i], delta[i]
+                                        "{hz} Hz · R {} dB · D {} dB",
+                                        sp.num(r[i], 2),
+                                        sp.num(delta[i], 2)
                                     ));
                                 }
                             } else {
@@ -1324,10 +1339,10 @@ fn feuchtefeld(
     );
     ui.label(fachtext!(
         sp,
-        "Zellmitte [mm] · x {:.2} · y {:.2} · z {:.2}",
-        "Centro della cella [mm] · x {:.2} · y {:.2} · z {:.2}",
-        500. * (axis(0, i) + axis(0, i + 1)),
-        500. * (axis(1, j) + axis(1, j + 1)),
-        500. * (axis(2, ebene) + axis(2, ebene + 1))
+        "Zellmitte [mm] · x {} · y {} · z {}",
+        "Centro della cella [mm] · x {} · y {} · z {}",
+        sp.num(500. * (axis(0, i) + axis(0, i + 1)), 2),
+        sp.num(500. * (axis(1, j) + axis(1, j + 1)), 2),
+        sp.num(500. * (axis(2, ebene) + axis(2, ebene + 1)), 2)
     ));
 }

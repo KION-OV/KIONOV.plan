@@ -114,6 +114,39 @@ pub(crate) fn probe() -> R<()> {
     ] {
         lokalfrage(&p, t)?;
     }
+    for (i, name) in super::super::verfahren(Lang::It).iter().enumerate() {
+        let t = format!(
+            "Confronta {name} per le varianti A e B{}",
+            if matches!(i, 2 | 3 | 4 | 12) {
+                " qui"
+            } else {
+                ""
+            }
+        );
+        let answer = lokal(&p, &t, false).ok_or(t.clone())?;
+        let parsed: Value = serde_json::from_str(&answer).map_err(|e| e.to_string())?;
+        if parsed["auftrag"]["verfahren"] != VERFAHREN[i]
+            || parsed["auftrag"]["vorgang"] != "vergleich"
+        {
+            return Err(format!("{t} · {answer}"));
+        }
+    }
+    for (t, expected) in [
+        (
+            "Attiva variante B",
+            json!({"vorgang":"variante","variante":"B"}),
+        ),
+        (
+            "Variante A fonte Piano 12 edizione 2 come ipotesi",
+            json!({"vorgang":"quelle","variante":"A","quelle":"Piano 12","ausgabe":"2","annahme":true}),
+        ),
+    ] {
+        let answer = lokal(&p, t, false).ok_or(t)?;
+        let parsed: Value = serde_json::from_str(&answer).map_err(|e| e.to_string())?;
+        if parsed["auftrag"] != expected {
+            return Err(format!("{t} · {answer}"));
+        }
+    }
     let req = Anfrage::neu(&p, &AUFTRAG, auftrag)?;
     if req.paket().is_ok()
         || req.json("lokal")["messages"][1]["content"]
@@ -206,6 +239,8 @@ pub(crate) fn probe() -> R<()> {
     for t in [
         "Das hier soll drei Meter breit werden. Was heißt das für die Wand?",
         "Was bleibt von der Außenwand, wenn wir das Fenster um 49 Zentimeter verbreitern?",
+        "Imposta la larghezza della finestra a tre metri",
+        "Quanto resta della parete esterna se allarghiamo la finestra di 49 centimetri?",
         "Ändere die Breite von F13 auf 3,00 m",
         "Setze das markierte Fenster auf 300 cm Breite",
     ] {
