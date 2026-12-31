@@ -54,11 +54,24 @@ pub(super) fn zeilen(
     sprung: Option<usize>,
     mut zeile: impl FnMut(&mut Ui, usize),
 ) {
+    let mut sprung = sprung;
+    if n > 200 && matches!(id, "Grenzflächen" | "Befunde") {
+        ui.horizontal_wrapped(|ui| {
+            if ui.small_button("Zum Anfang").clicked() {
+                sprung = Some(0);
+            }
+            if ui.small_button("Zum Ende").clicked() {
+                sprung = Some(n - 1);
+            }
+        });
+    }
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 0.;
         let mut scroll = ScrollArea::vertical().id_salt(id).max_height(h);
         if let Some(ix) = sprung {
-            scroll = scroll.vertical_scroll_offset(crate::rahmen::zeilensprung(ix, n, h, 26.));
+            let offset = if ix + 1 == n { (26. * n as f32 - h).max(0.) }
+                else { crate::rahmen::zeilensprung(ix, n, h, 26.) };
+            scroll = scroll.vertical_scroll_offset(offset);
         }
         scroll.show_rows(ui, 26., n, |ui, r| {
             for j in r {
@@ -499,8 +512,8 @@ impl Plan {
     }
 }
 
-#[test]
-fn cae_raumprofil_grosse_liste() {
+#[cfg(test)]
+fn raumraster() -> Box<Plan> {
     use crate::referenzgebaeude::{leer, zeichnen};
     let mut p = leer("Raumprobe");
     // 15 × 14 echte Raumkonturen. Keine vorausgefüllten Ergebniszeilen.
@@ -514,6 +527,12 @@ fn cae_raumprofil_grosse_liste() {
         waende.push(((Pt::new(0., y), Pt::new(60., y)), 0.2));
     }
     zeichnen(&mut p, 2.7, &waende).unwrap();
+    p
+}
+
+#[test]
+fn cae_raumprofil_grosse_liste() {
+    let mut p = raumraster();
     let s = crate::zonen::stand::auswerten(&p.doc, &p.book).unwrap();
     assert_eq!(s.raeume.len(), 210);
     let mut l = Liste::default();
@@ -570,4 +589,57 @@ fn cae_raumprofil_grosse_liste() {
     assert!(p.book.zonen.lasten.is_empty());
     p.projektschritt(true);
     assert_eq!(p.book.zonen.lasten.len(), 2);
+}
+
+#[test]
+fn cae_grosse_grenzliste_und_befunde() {
+    fn letzte_zeile(s: &Zonenstand, book: &Book, e: &mut Eingabe, flaechen: bool) -> Ziel {
+        let c = Context::default();
+        let _plan = Box::new(Plan::new(&c));
+        let mut folge = Folge::default();
+        let mut bild = |events| c.run(RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1360., 960.))),
+            events, focused: true, ..Default::default()
+        }, |c| {
+            CentralPanel::default().show(c, |ui| {
+                if flaechen {
+                    grenzen(ui, s, e, &mut folge);
+                } else {
+                    befunde(ui, book, s, e, &mut folge);
+                }
+            });
+        });
+        for text in ["Zum Ende", "Zeigen"] {
+            for _ in 0..4 { bild(vec![]); }
+            let ausgabe = bild(vec![]);
+            let pos = ausgabe.shapes.iter().rev().find_map(|s| {
+                let Shape::Text(t) = &s.shape else {return None};
+                let r = Rect::from_min_size(t.pos, t.galley.size());
+                (t.galley.text() == text && s.clip_rect.contains(r.center())).then_some(r.center())
+            }).expect(text);
+            bild(vec![Event::PointerMoved(pos)]);
+            for pressed in [true,false] {
+                bild(vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+            }
+        }
+        folge.sprung.expect("Ziel der letzten sichtbaren Zeile")
+    }
+    let mut p = raumraster();
+    let s = crate::zonen::stand::auswerten(&p.doc, &p.book).unwrap();
+    let (ix,zone) = s.zonen.iter().enumerate().max_by_key(|(i,_)| s.grenzen_von(*i).count()).unwrap();
+    let n = s.grenzen_von(ix).count();
+    assert!(n > 210, "{n}");
+    let mut e = Eingabe { zone: Some(zone.id), ..Default::default() };
+    letzte_zeile(&s, &p.book, &mut e, true);
+    assert!(s.grenzen_von(ix).skip(200).any(|g| Some(&s.raeume[g.raum].key) == e.raum.as_ref()));
+    let r = &s.raeume[0];
+    Auftrag::Anlegen { name: "Einzelraum".into(), konditionierung: Konditionierung::Beheizt,
+        raeume: vec![Raumbezug::schluessel(r.ix,&r.key)] }.ausfuehren(&mut p).unwrap();
+    let s = crate::zonen::stand::auswerten(&p.doc, &p.book).unwrap();
+    assert!(s.befunde.len()>200);
+    e.liste.befund = "keiner thermischen Zone".into();
+    let ort = letzte_zeile(&s, &p.book, &mut e, false);
+    let i = e.liste.punkt.unwrap();
+    assert!(i>=200, "{i}");
+    assert_eq!(s.befunde[i].ziel, Some(ort));
 }

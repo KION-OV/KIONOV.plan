@@ -761,3 +761,50 @@ fn cae_fenstergruppe_mit_ausnahme() {
     assert_eq!(p.doc, nach);
     assert_eq!(p.back.len(), start + 1);
 }
+
+#[test]
+fn cae_typwechsel_mit_lokaler_ausnahme() {
+    use crate::referenzgebaeude::{leer, zeichnen, oeffnen};
+    for art in [Kind::Wall,Kind::Door] {
+        let mut p = leer("Typwechsel");
+        let w = [0.,4.,8.].map(|y| ((Pt::new(0.,y), Pt::new(6.,y)),0.24));
+        zeichnen(&mut p, 2.8, &w).unwrap();
+        for (achse,_) in w {
+            oeffnen(&mut p, achse, Pt::new(3., achse.0.y), "tuer_innen").unwrap();
+        }
+        let ids: Vec<_> = p.doc.items.iter().filter(|i|i.kind==art).map(|i|i.id).collect();
+        assert_eq!(ids.len(),3);
+        let (alt,neu) = if art==Kind::Wall {
+            (p.book.types.wandtyp_mit_aufbau("Bestand",240.), p.book.types.wandtyp_mit_aufbau("Neu",300.))
+        } else {
+            (p.book.types.typ_anlegen(art,"Tür 90",[900.,2100.,0.]), p.book.types.typ_anlegen(art,"Tür 100",[1000.,2100.,0.]))
+        };
+        for &id in &ids { p.typ_wechseln(id,Some(alt)).unwrap(); }
+        let mut item = find(&p.doc, ids[1]).unwrap().clone();
+        item.height -= 0.05;
+        let d = crate::anschluss::apply(&p.doc,&[Op::Set{item:item.clone()}],p.linked).unwrap();
+        p.commit_drawing(d).unwrap();
+        assert!(Feld::Typ.lokal(&p.book,ids[1]));
+        p.start_group(&ids);
+        let vorher = p.record();
+        let schritte = p.back.len();
+        let mut e = Editor { art:Some(art), feld:Feld::Typ, typ:Some(neu), ..Default::default() };
+        assert_eq!(e.ziel(&p), [ids[0],ids[2]].into_iter().collect::<Ids>());
+        e.vorschau = Some(e.pruefen(&p).unwrap());
+        assert_eq!(p.book,vorher.book);
+        e.anwenden(&mut p).unwrap();
+        assert_eq!(p.back.len(),schritte+1);
+        assert_eq!(find(&p.doc,ids[1]),Some(&item));
+        assert!(Feld::Typ.lokal(&p.book,ids[1]));
+        for (i,&id) in ids.iter().enumerate() {
+            assert_eq!(p.book.types.quelle(id),Some(if i==1 {alt} else {neu}));
+        }
+        let danach = p.record();
+        p.projektschritt(false);
+        assert_eq!(p.doc,vorher.doc);
+        assert_eq!(p.book,vorher.book);
+        p.projektschritt(true);
+        assert_eq!(p.doc,danach.doc);
+        assert_eq!(p.book,danach.book);
+    }
+}
