@@ -1504,23 +1504,14 @@ fn pruefbauteile(p: &mut Plan, ham: bool) -> R<()> {
     p.try_commit_all(p.doc.clone(), book, false)
 }
 
-/// Use the normal PLAN action with the unmodified room loads, openings and
-/// partial walls of the reference house. Only climate input is synthetic.
-#[test]
-fn wohnhaus_raumhohe_innenwaende_und_energiebilanz() -> R<()> {
-    let mut p = crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
-    if p.book.zonen.liste.is_empty() {
-        crate::zonen::Auftrag::VorschlagUebernehmen.ausfuehren(&mut p)?;
+/// Keep the PLAN loads and zone assignments for the public examples. Only
+/// the climate inputs and the 24-hour study period are set by the check.
+#[cfg(test)]
+fn referenzstunden(mut d: Daten, name: &str, n: usize) -> R<()> {
+    assert_eq!(d.studie.case().model.zones.len(), n);
+    if !d.energie_offen.is_empty() {
+        return Err(d.energie_offen.join(" · "));
     }
-    let mut d = Daten::laden(&p)?;
-    assert!(d.energie_offen.is_empty(), "{:?}", d.energie_offen);
-    let m = &d.studie.case().model;
-    let mut wand: Vec<_> = m.partitions.iter().map(|f| f.wall).collect();
-    wand.sort_unstable();
-    assert_eq!(wand, [6, 59]);
-    assert!(m.partitions.iter().all(|f| Some(f.from) == f.to));
-    let n = m.zones.len();
-    assert!(n > 1);
     let projekt = &mut d.studie.project;
     projekt.site = bp::model::Site::preset("IT");
     projekt.site.oriented = true;
@@ -1541,11 +1532,54 @@ fn wohnhaus_raumhohe_innenwaende_und_energiebilanz() -> R<()> {
         assert_eq!(q.zones.len(), n);
         assert!(q.zones.iter().all(|z| z.len() == 24));
         let sum: f64 = q.zones.iter().flatten().map(|h| h.heat).sum();
+        let kuehlen: f64 = q.zones.iter().flatten().map(|h| h.cool).sum();
         assert!(sum.is_finite() && sum > 0. && (q.heat - sum).abs() < 1e-6);
-        println!("Wohnhaus V{} · W6/W59 · {n} Räume · 24 h · {sum:.6} kWh Heizen", i + 1);
+        assert!(kuehlen.is_finite() && kuehlen >= 0. && (q.cool - kuehlen).abs() < 1e-6);
+        assert!(q.zones.iter().flatten().all(|h| h.air.is_finite() && h.operative.is_finite()));
+        println!("{name} V{} · {n} Räume · 24 h · {sum:.6} kWh Heizen · {kuehlen:.6} kWh Kühlen", i + 1);
         assert!(super::super::auswertung::eintragen(&mut d, r));
     }
     Ok(())
+}
+
+/// Use the normal PLAN action with the unmodified room loads, openings and
+/// partial walls of the reference house. Only climate input is synthetic.
+#[test]
+fn wohnhaus_raumhohe_innenwaende_und_energiebilanz() -> R<()> {
+    let mut p = crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
+    if p.book.zonen.liste.is_empty() {
+        crate::zonen::Auftrag::VorschlagUebernehmen.ausfuehren(&mut p)?;
+    }
+    let d = Daten::laden(&p)?;
+    assert!(d.energie_offen.is_empty(), "{:?}", d.energie_offen);
+    let m = &d.studie.case().model;
+    let mut wand: Vec<_> = m.partitions.iter().map(|f| f.wall).collect();
+    wand.sort_unstable();
+    assert_eq!(wand, [6, 59]);
+    assert!(m.partitions.iter().all(|f| Some(f.from) == f.to));
+    let n = m.zones.len();
+    assert!(n > 1);
+    referenzstunden(d, "Wohnhaus · W6/W59", n)
+}
+
+#[test]
+fn stundenrechnung_der_drei_grossen_referenzgebaeude() -> R<()> {
+    let mut befunde = Vec::new();
+    for (g, n) in [
+        (&crate::referenzbuero::GEBAEUDE, 80),
+        (&crate::referenzmehrfamilienhaus::GEBAEUDE, 68),
+        (&crate::referenzhotel::GEBAEUDE, 121),
+    ] {
+        let mut p = crate::referenzgebaeude::bauen(g)?;
+        if p.book.zonen.liste.is_empty() {
+            crate::zonen::Auftrag::VorschlagUebernehmen.ausfuehren(&mut p)?;
+        }
+        let d = Daten::laden(&p)?;
+        if let Err(e) = referenzstunden(d, &g.name, n) {
+            befunde.push(format!("{} · {e}", g.name));
+        }
+    }
+    if befunde.is_empty() { Ok(()) } else { Err(befunde.join("\n")) }
 }
 
 fn zonenfall(v: usize, dir: &std::path::Path) -> R<()> {
