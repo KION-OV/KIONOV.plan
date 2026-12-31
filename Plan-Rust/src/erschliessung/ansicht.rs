@@ -282,7 +282,7 @@ pub(crate) fn drucken(d: &mut Drawing, doc: &Doc, book: &Book, ebene: usize, mm:
     for (_, formen) in zeichnung(doc, book, ebene) {
         formen_drucken(d, formen, mm, &at);
     }
-    avoid.extend(rechtecke(book, ebene).into_iter().map(|(lo, hi)| Rect::from_two_pos(at(lo), at(hi))));
+    avoid.extend(rechtecke(doc, book, ebene).into_iter().map(|(lo, hi)| Rect::from_two_pos(at(lo), at(hi))));
 }
 /// Formen auf Papier. `mm` sind Millimeter je Meter.
 pub(crate) fn formen_drucken(d: &mut Drawing, formen: Vec<Form>, mm: f32, at: &impl Fn(Pt) -> Pos2) {
