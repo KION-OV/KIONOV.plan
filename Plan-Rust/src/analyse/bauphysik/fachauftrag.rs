@@ -337,7 +337,7 @@ pub(crate) fn sommer(p: &Plan, offen: Option<&str>) -> R<String> {
             eingabe::zonenmeldung(l, t).trim_end_matches('.')
         ));
     }
-    out.push_str(l.t(" Geht es um Raumtemperatur, Kühlbedarf oder direkte Sonne? Für welchen Zeitraum?","Vuoi valutare temperatura del locale, fabbisogno di raffrescamento o sole diretto? Per quale periodo?"));
+    out.push_str(l.t(" Geht es um Raumtemperatur, Kühlbedarf oder direkte Sonne? Für welchen Zeitraum?"," Vuoi valutare temperatura del locale, fabbisogno di raffrescamento o sole diretto? Per quale periodo?"));
     Ok(out)
 }
 fn waehlen(d: &mut Daten, i: usize, verfahren: &str, raum: &Option<String>) -> R<usize> {

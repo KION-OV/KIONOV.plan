@@ -578,19 +578,20 @@ impl Plan {
     /// Eine Zeile: arbeitet, wartet auf Entscheidung, Fehler oder bereit, dazu
     /// lokal oder extern.
     fn agent_zustand(&mut self, ui: &mut Ui) {
+        let sp = self.auftragssprache();
         let fehler = self.rahmen.agent.verlauf.last().is_some_and(|e| e.rolle == Rolle::Fehler);
         let (farbe, text) = if let Some(job) = &self.job {
             (TEAL, format!("Arbeitet · {} s", job.since.elapsed().as_secs()))
         } else if self.proposal.is_some() {
             (WARNUNG, "Vorschlag wartet auf dich".to_owned())
-        } else if let Some(z) = self.rahmen.agent.fach.zustand() {
+        } else if let Some(z) = self.rahmen.agent.fach.zustand(sp) {
             z
         } else if self.dictation.is_some() {
-            (TEAL, "Diktat läuft · sprich jetzt einen Satz".to_owned())
+            (TEAL, sp.t("Diktat läuft · sprich jetzt einen Satz", "Dettatura attiva · parla ora").to_owned())
         } else if fehler {
-            (RED, "Fehler · siehe letzte Antwort".to_owned())
+            (RED, sp.t("Fehler · siehe letzte Antwort", "Errore · vedi ultima risposta").to_owned())
         } else {
-            (GUT, "Bereit".to_owned())
+            (GUT, sp.t("Bereit", "Pronto").to_owned())
         };
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(vec2(10., 20.), Sense::hover());
@@ -598,18 +599,18 @@ impl Plan {
             ui.label(bold(text, 12.5).color(farbe));
             if self.job.is_some() || self.rahmen.agent.fach.arbeitet() {
                 ui.spinner();
-                if ui.small_button("Abbrechen").clicked() {
+                if ui.small_button(sp.t("Abbrechen", "Interrompi")).clicked() {
                     self.agent_abbrechen();
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let fern = self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual());
                 if ui
-                    .add(Button::new(txt(self.konto.provider_label())).frame(false))
+                    .add(Button::new(txt(match self.konto.provider_label() { "Ohne KI"=>sp.t("Ohne KI","Senza IA"), "Lokal"=>sp.t("Lokal","Locale"),name=>name })).frame(false))
                     .on_hover_text(if fern {
-                        "Anbieter für Planaufträge auswählen. Klick öffnet „KI und Konto“."
+                        sp.t("Anbieter für Planaufträge auswählen. Klick öffnet „KI und Konto“.", "Seleziona un servizio per il progetto nelle impostazioni dell’account.")
                     } else {
-                        "Die KI rechnet auf diesem Rechner. Es wird nichts übertragen. Klick öffnet „KI und Konto“."
+                        sp.t("Die KI rechnet auf diesem Rechner. Es wird nichts übertragen. Klick öffnet „KI und Konto“.", "Elaborazione locale. Apri le impostazioni dell’account.")
                     })
                     .clicked()
                 {
@@ -621,7 +622,7 @@ impl Plan {
             let da = *self.rahmen.agent.modell.get_or_insert_with(crate::lokal::available);
             if !da {
                 ui.label(txt(
-                    "Das lokale Sprachmodell ist nicht eingerichtet. Maßbefehle wie „Verschiebe 40 cm nach rechts“ gehen ohne Modell.",
+                    sp.t("Das lokale Sprachmodell ist nicht eingerichtet. Maßbefehle wie „Verschiebe 40 cm nach rechts“ gehen ohne Modell.", "Modello linguistico locale non configurato. I comandi per le misure funzionano comunque."),
                 ));
             }
         }
@@ -752,16 +753,24 @@ impl Plan {
     }
 
     fn agent_verlauf(&mut self, ui: &mut Ui, wahl: &mut Option<Wahl>) {
+        let sp = self.auftragssprache();
         let verlauf = std::mem::take(&mut self.rahmen.agent.verlauf);
         if verlauf.is_empty() {
             ui.label(
-                RichText::new("Beschreibe, was sich ändern soll. Der Agent zeichnet einen Vorschlag in den Plan, du nimmst ihn an oder lehnst ihn ab.")
+                RichText::new(sp.t("Beschreibe, was sich ändern soll. Der Agent zeichnet einen Vorschlag in den Plan, du nimmst ihn an oder lehnst ihn ab.", "Descrivi cosa vuoi verificare. Puoi accettare o rifiutare ogni proposta."))
                     .size(13.)
                     .color(SUB),
             );
             ui.add_space(6.);
-            ui.label(bold("Zum Ausprobieren", 12.).color(SUB));
-            for b in self.agent_beispiele() {
+            ui.label(bold(sp.t("Zum Ausprobieren", "Esempi"), 12.).color(SUB));
+            let beispiele = if self.bauphysik_aktiv() {
+                vec![
+                    sp.t("Zeige den Stand der Variante A","Mostra lo stato della variante A"),
+                    sp.t("Vergleiche Wärmedurchgang für Variante A und B","Confronta la trasmittanza per le varianti A e B"),
+                    sp.t("Setze das markierte Fenster auf 3 m Breite","Imposta la larghezza della finestra a tre metri")
+                ]
+            } else { self.agent_beispiele() };
+            for b in beispiele {
                 let r = ui.add(
                     Button::new(RichText::new(b).size(12.5).color(TEAL))
                         .wrap()
@@ -769,12 +778,12 @@ impl Plan {
                         .stroke(Stroke::new(1f32, EDGE))
                         .corner_radius(9),
                 );
-                if r.on_hover_text("In die Eingabe übernehmen").clicked() {
+                if r.on_hover_text(sp.t("In die Eingabe übernehmen", "Copia nel campo di testo")).clicked() {
                     *wahl = Some(Wahl::Einsetzen(b.to_owned()));
                 }
             }
             ui.add_space(4.);
-            ui.label(txt("Tipp: „/“ zeigt Schnellbefehle. Rechtsklick auf ein Bauteil und „Agent fragen …“ nimmt es als Bezug."));
+            ui.label(txt(sp.t("Tipp: „/“ zeigt Schnellbefehle. Rechtsklick auf ein Bauteil und „Agent fragen …“ nimmt es als Bezug.", "Seleziona un elemento per usarlo come riferimento. Digita / per i comandi rapidi.")));
         }
         for (nr, e) in verlauf.iter().enumerate() {
             match e.rolle {
@@ -782,14 +791,14 @@ impl Plan {
                     Frame::new().fill(PAPER).corner_radius(9).inner_margin(8).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.spacing_mut().item_spacing.y = 2.;
-                        ui.label(bold(format!("Du · zu {}", e.kontext), 11.5).color(SUB));
+                        ui.label(bold(format!("{} {}", sp.t("Du · zu","Tu ·"), e.kontext), 11.5).color(SUB));
                         ui.label(RichText::new(&e.text).size(13.).color(INK));
                     });
                 }
                 Rolle::Agent | Rolle::Fehler => {
                     let fehler = e.rolle == Rolle::Fehler;
                     ui.label(
-                        bold(if fehler { "Agent · Fehler" } else { "Agent" }, 11.5)
+                        bold(if fehler { sp.t("Agent · Fehler", "Agent · Errore") } else { "Agent" }, 11.5)
                             .color(if fehler { RED } else { TEAL }),
                     );
                     ui.label(RichText::new(&e.text).size(13.).color(if fehler { RED } else { INK }));
@@ -813,19 +822,20 @@ impl Plan {
         let c = ui.ctx().clone();
         ui.spacing_mut().item_spacing.y = 5.;
         ui.add_space(4.);
+        let sp = self.auftragssprache();
         // Sichtbarer Bezug. Er folgt der Auswahl im Plan.
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 5.;
-            ui.label(txt("Bezieht sich auf"));
-            ui.label(bold(self.agent_kontext(), 12.5).color(TEAL));
+            ui.label(txt(sp.t("Bezieht sich auf", "Riferimento")));
+            ui.label(bold(self.fachbezug(), 12.5).color(TEAL));
             if self.sel.is_some() && !self.group_active() {
                 let nur = self.focus_selection;
                 if ui
-                    .small_button(if nur { "ganzer Plan" } else { "nur Auswahl" })
+                    .small_button(if nur { sp.t("ganzer Plan", "intero progetto") } else { sp.t("nur Auswahl", "solo selezione") })
                     .on_hover_text(if nur {
-                        "Dem Agenten den ganzen Plan zeigen statt nur der Auswahl mit ihren Öffnungen."
+                        sp.t("Dem Agenten den ganzen Plan zeigen statt nur der Auswahl mit ihren Öffnungen.", "Usa l’intero progetto come riferimento.")
                     } else {
-                        "Dem Agenten nur die Auswahl mit ihren Öffnungen zeigen."
+                        sp.t("Dem Agenten nur die Auswahl mit ihren Öffnungen zeigen.", "Usa solo la selezione con le sue aperture.")
                     })
                     .clicked()
                 {
@@ -834,6 +844,7 @@ impl Plan {
             }
         });
         self.fach_eingabe(ui);
+        let sp = self.auftragssprache();
         let id = Id::new("agentEingabe");
         for (kurz, titel, auftrag) in schnellbefehle(&self.prompt).into_iter().copied() {
             let r = ui.add(
@@ -860,7 +871,7 @@ impl Plan {
                 .desired_width(f32::INFINITY)
                 .margin(Margin::symmetric(10, 8))
                 .hint_text(if fach {
-                    "Was soll der Fachauftrag ändern?"
+                    sp.t("Was soll der Fachauftrag ändern?", "Cosa vuoi verificare?")
                 } else if gruppe {
                     "Auswahl verschieben oder kopieren …"
                 } else {
@@ -876,8 +887,8 @@ impl Plan {
         }
         ui.horizontal(|ui| {
             if !self.live.listening()
-                && crate::bedienung::key(ui, 62., 30., "", "Diktat", false, false)
-                    .on_hover_text("Einen Satz am Mikrofon diktieren. Die Erkennung läuft lokal, der Text erscheint zur Prüfung in der Eingabe.")
+                && crate::bedienung::key(ui, 62., 30., "", sp.t("Diktat", "Detta"), false, false)
+                    .on_hover_text(sp.t("Einen Satz am Mikrofon diktieren. Die Erkennung läuft lokal, der Text erscheint zur Prüfung in der Eingabe.", "Detta una frase. Il riconoscimento è locale. Controlla il testo prima di inviarlo."))
                     .clicked()
             {
                 self.ng.voice = false;
@@ -885,11 +896,11 @@ impl Plan {
             }
             // Sprachbegleitung: fortlaufend sprechen statt einen Satz diktieren.
             let laeuft = self.live.open;
-            let r = crate::bedienung::key(ui, 84., 30., "", if laeuft { "Gespräch ●" } else { "Gespräch" }, laeuft, false)
+            let r = crate::bedienung::key(ui, 84., 30., "", if laeuft { sp.t("Gespräch ●", "Dialogo ●") } else { sp.t("Gespräch", "Dialogo") }, laeuft, false)
                 .on_hover_text(if laeuft {
-                    "Sprachbegleitung beenden"
+                    sp.t("Sprachbegleitung beenden", "Termina il dialogo")
                 } else {
-                    "Sprachbegleitung: beim Zeichnen mit dem Agenten sprechen. Die Leiste dazu erscheint unter der Zeichnung."
+                    sp.t("Sprachbegleitung: beim Zeichnen mit dem Agenten sprechen. Die Leiste dazu erscheint unter der Zeichnung.", "Parla con l’agente mentre disegni. La barra appare sotto il disegno.")
                 });
             #[cfg(test)]
             ui.ctx().data_mut(|d| d.insert_temp(Id::new(("Agent", "Gespräch".to_owned())), r.rect));
@@ -907,7 +918,7 @@ impl Plan {
                 let text = if direkt {
                     "Direkt ausführen"
                 } else if eingefuegt {
-                    "Prüfen"
+                    sp.t("Prüfen", "Verifica")
                 } else if self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual()) {
                     "Daten prüfen"
                 } else {
@@ -919,7 +930,7 @@ impl Plan {
                     .on_hover_text(if direkt {
                         "Exakter Maßbefehl ohne Sprachmodell. Du siehst die Änderung zuerst als Vorschlag."
                     } else if eingefuegt {
-                        "Prüft den Auftrag auf diesem Rechner. Geändert wird erst nach deiner Zustimmung."
+                        sp.t("Prüft den Auftrag auf diesem Rechner. Geändert wird erst nach deiner Zustimmung.", "Verifica locale. Le modifiche richiedono la tua conferma.")
                     } else if self.konto.remote || (self.konto.configured() && !self.konto.builtin() && !self.konto.manual()) {
                         "Zeigt den Ausschnitt, bevor etwas gesendet wird."
                     } else {
