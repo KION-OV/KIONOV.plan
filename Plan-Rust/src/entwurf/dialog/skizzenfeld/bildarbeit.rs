@@ -187,6 +187,14 @@ impl Pad {
                         self.state.2 = Some(bild.clone());
                     }
                     self.source(Some(bild), self.state.0.level);
+                    // Ein lesbares Blatt mit mehreren Plänen braucht eine
+                    // Auswahl. Die Originalvorlage bleibt unangetastet.
+                    if linien.as_ref().is_err_and(|e| e == linien::MEHRERE_GRUNDRISSE) {
+                        self.reset_tool(Tool::Crop);
+                        self.mehrere_grundrisse = true;
+                        ui.ctx().request_repaint();
+                        return Ok(());
+                    }
                 }
                 self.gefunden(linien?);
             }

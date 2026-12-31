@@ -2,6 +2,8 @@
 use image::GrayImage;
 mod karo;
 mod mauerwerk;
+pub(super) const MEHRERE_GRUNDRISSE: &str =
+    "Mehrere Wandgruppen auf dem Blatt. Bitte einen Grundriss als Ausschnitt wählen.";
 mod raumkante;
 mod raumzug;
 pub(super) mod strich;

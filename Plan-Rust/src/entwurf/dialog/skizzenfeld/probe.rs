@@ -62,6 +62,11 @@ impl Plan {
         assert!(self.concept.error.is_empty(), "{}", self.concept.error);
         assert_eq!(pad.state.0.room, std::env::args_os().any(|v| v == "--einzelraum"));
         assert!(pad.state.1.is_some() && self.doc.items.is_empty() && self.book.skizzen.is_empty());
+        if std::env::var_os("PLAN_TEST_SKIZZEN_MEHRERE").is_some() {
+            assert!(pad.mehrere_grundrisse && pad.tool == Tool::Crop);
+            assert!(pad.pending.is_empty() && pad.state.0.lines.ring.is_empty());
+            assert!(std::sync::Arc::ptr_eq(pad.state.1.as_ref().unwrap(), pad.state.2.as_ref().unwrap()));
+        }
         true
     }
 

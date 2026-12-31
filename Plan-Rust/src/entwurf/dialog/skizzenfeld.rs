@@ -75,6 +75,7 @@ pub(super) struct Pad {
     keller_zeigen: bool,
     arbeit: Option<bildarbeit::Arbeit>,
     startbild: Option<std::path::PathBuf>,
+    mehrere_grundrisse: bool,
     initialized: bool,
     teilung: raumplan::Eingabe,
     varianten: Option<aufteilungen::Vergleich>,
@@ -289,6 +290,7 @@ impl Pad {
     }
 
     fn reset_tool(&mut self, tool: Tool) {
+        self.mehrere_grundrisse = false;
         self.blatt.werkzeug();
         self.pending.clear();
         self.stroke.clear();
@@ -667,6 +669,10 @@ impl Pad {
                     self.reset_tool(Tool::Crop);
                 }
                 if self.tool == Tool::Crop {
+                    if self.mehrere_grundrisse {
+                        ui.strong("Welchen Grundriss möchtest du übernehmen?");
+                        ui.label("Das Blatt enthält mehrere Wandgruppen. Grenze zuerst einen Grundriss ein.");
+                    }
                     ui.label("Vier Ecken des Ausschnitts ab oben links im Uhrzeigersinn setzen. Die erste Seite wird waagerecht.");
                     if self.vollbild().is_some() {
                         ui.checkbox(&mut self.fein,"Details aus dem Original verwenden")

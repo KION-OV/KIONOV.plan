@@ -174,10 +174,7 @@ pub(super) fn massiv(
             .count()
     }
     if aussen.iter().sum::<usize>() > 0 && belegt.iter().sum::<usize>() >= 1 {
-        return Err(
-            "Mehrere Wandgruppen auf dem Blatt. Bitte einen Grundriss als Ausschnitt wählen."
-                .into(),
-        );
+        return Err(super::MEHRERE_GRUNDRISSE.into());
     }
     if belegt.contains(&0) || belegt.iter().sum::<usize>() < 3 || deckung < 0.44 * umfang {
         return Ok(false);
