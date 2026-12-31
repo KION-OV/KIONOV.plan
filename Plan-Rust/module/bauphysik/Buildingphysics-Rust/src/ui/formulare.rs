@@ -27,3 +27,25 @@ mod glaser {
 #[path="klimahaus/static_view/form.rs"]
 mod view;
 pub use view::Forms;
+
+/// Use the same Glaser diagram in the standalone editor and in native hosts.
+/// Stored results are external input. Reject mismatched node arrays before
+/// handing them to the indexed plot.
+pub fn pressure(
+    ui: &mut egui::Ui,
+    l: model::Lang,
+    section: &klimahaus::static137::review::moisture::Section,
+    month: &klimahaus::static137::review::moisture::Month,
+    depth: &mut bool,
+) -> bool {
+    let n = section.nodes.len();
+    if n < 2 || n > 513 || month.temperature.len() != n || month.pressure.len() != n
+        || month.stores.len() != n || section.layers.is_empty()
+        || section.nodes.iter().skip(1).any(|p| !(1..=section.layers.len()).contains(&p.layer))
+        || section.nodes.last().is_none_or(|p| p.mm <= 0. || p.sd <= 0.)
+    {
+        return false;
+    }
+    glaser::pressure(ui, l, section, month, depth);
+    true
+}

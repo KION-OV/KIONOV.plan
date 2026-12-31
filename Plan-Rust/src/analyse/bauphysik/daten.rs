@@ -50,6 +50,8 @@ pub(crate) struct Stand {
     zusatz: Vec<Paket>,
     #[serde(default)]
     pub(super) glaser: [Option<serde_json::Value>; 2],
+    #[serde(default)]
+    pub(super) gutachten: [Option<Value>; 2],
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -394,6 +396,7 @@ impl Daten {
                 historisch: vec![],
                 anschlussfeuchte: vec![],
                 glaser: Default::default(),
+                gutachten: Default::default(),
                 klima: Default::default(),
                 fem: Default::default(),
                 linie: Default::default(),
@@ -588,7 +591,14 @@ impl Daten {
             12 => c.model.zones[self.studie.zone].name.clone(),
             10 => werte["bezug"].as_str().unwrap_or("FEM-Schnitt").to_owned(),
             11 => self.stand.linie[i].clone().unwrap_or_default(),
-            6 | 13 => format!("Bauteil · {}", c.name),
+            6 | 13 => format!(
+                "{} · {}",
+                c.section.as_deref().unwrap_or("Referenzaufbau"),
+                self.stand.gutachten[i]
+                    .as_ref()
+                    .and_then(|v| v["title"].as_str())
+                    .unwrap_or(&c.name)
+            ),
             _ => self.studie.project.name.clone(),
         };
         self.zusatz
@@ -882,6 +892,8 @@ impl Daten {
                 .any(|w| w.pfad.first() == Some(&i.to_string()))
                 || s.fem[i].is_some()
                 || s.glaser[i].is_some()
+                || s.gutachten[i].is_some()
+                || s.klima[i] != Default::default()
                 || s.linie[i].is_some()
             {
                 self.pruefen(i)?;

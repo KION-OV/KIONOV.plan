@@ -122,7 +122,9 @@ fn hash(
         ))
     } else if v == 13 {
         bp::store::fingerprint(&(
-            "Bauteil/1",
+            "Bauteil/2",
+            &d.stand.gutachten[i],
+            &d.stand.glaser[i],
             &d.stand.klima[i],
             bp::expertise::Assembly::from_case(c),
             bp::engine::hygro::Solver::local().digest,
@@ -134,7 +136,12 @@ fn hash(
     } else if v == 12 {
         Method::Light.stamp(&s.project, i, z)
     } else if v == 6 {
-        bp::store::fingerprint(&("Glaser/1", &c.fabric, &d.stand.glaser[i]))
+        bp::store::fingerprint(&(
+            "Glaser/2",
+            bp::expertise::Assembly::from_case(c),
+            &d.stand.gutachten[i],
+            &d.stand.glaser[i],
+        ))
     } else if v == 7 {
         joint_hygro::stamp(&s.project, i)
     } else {
@@ -173,6 +180,11 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
     if signatur.is_empty() {
         return Err("Rechenblattvorlage prüfen.".into());
     }
+    let aufbau = if matches!(v, 6 | 13) {
+        Some(super::gutachten::vorlage(d, i)?.assembly)
+    } else {
+        None
+    };
     let p = s.project.clone();
     let klima = (v == 13).then(|| d.stand.klima[i].clone());
     let fem = d.stand.fem[i].clone();
@@ -195,8 +207,9 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
                 let c = &p.cases[i];
                 Ok(match v {
                     6 => {
-                        let a = bp::expertise::Assembly::from_case(c);
+                        let a = aufbau.as_ref().ok_or("Aufbau fehlt")?;
                         let klima = glaser.ok_or("Randbedingungen für das Glaserprofil fehlen")?;
+                        if klima["rippe"]==true && a.fraction()==0.{return Err("Kein Rippenpfad im Aufbau.".into())}
                         let (section, month) = a.profile(
                             serde_json::from_value(klima["klima"].clone())?,
                             klima["monat"].as_u64().unwrap_or(0) as usize,
@@ -268,7 +281,7 @@ fn starten(d: &Daten, v: usize, ctx: egui::Context) -> R<Lauf> {
                         Ausgang::Zusatz(serde_json::json!({"linie":l,"ergebnis":wert}))
                     }
                     12=>Ausgang::Zusatz(serde_json::to_value(bp::engine::light::overcast(&p,c,z,&abbruch)?)?),
-                    13=>Ausgang::Zusatz(klima.as_ref().ok_or("Szenario fehlt")?.berechnen(c,&abbruch)?),
+                    13=>Ausgang::Zusatz(klima.as_ref().ok_or("Szenario fehlt")?.berechnen(aufbau.as_ref().ok_or("Aufbau fehlt")?,&abbruch)?),
                     _ => unreachable!(),
                 })
             };
@@ -383,7 +396,10 @@ impl Arbeitsplatz {
                     .map_or("ungespeichert".to_owned(), |v| v.to_string())
             ));
             for i in 0..2 {
-                ui.selectable_value(&mut s.selected, i, &s.project.cases[i].name);
+                let r = ui.selectable_value(&mut s.selected, i, &s.project.cases[i].name);
+                if i == 1 {
+                    probe::knopf(r, "Variante B");
+                }
             }
             let m = &s.project.cases[s.selected].model;
             ComboBox::from_id_salt("bp_raum")
@@ -417,7 +433,10 @@ impl Arbeitsplatz {
             .iter()
             .enumerate()
             {
-                ui.selectable_value(&mut self.seite, i, *n);
+                let r = ui.selectable_value(&mut self.seite, i, *n);
+                if i == 3 || i == 6 {
+                    probe::knopf(r, n);
+                }
             }
         });
         let i = s.selected;
@@ -442,6 +461,15 @@ impl Arbeitsplatz {
         ui.separator();
         d.quellwechsel(i, bisher);
         let mut vorschau = None;
+        // Reserve space for the actual footer after the project/variant
+        // controls have wrapped. The host can otherwise push Calculate below
+        // the viewport on compact monitors.
+        let footer = if ui.available_width() < 790. {
+            128.
+        } else {
+            96.
+        };
+        let h = h.min((ui.clip_rect().bottom() - ui.cursor().min.y - footer).max(125.));
         ScrollArea::vertical()
             .id_salt(("bp", self.seite, self.verfahren))
             .auto_shrink([false, false])
@@ -494,7 +522,8 @@ impl Arbeitsplatz {
         }
         ui.separator();
         if !self.meldung.is_empty() {
-            ui.label(&self.meldung);
+            ui.add(egui::Label::new(&self.meldung).truncate())
+                .on_hover_text(&self.meldung);
         }
         ui.small(
             "Entwurfsrechnung · Vorgaben und Gültigkeit vor Verwendung prüfen. Kein Nachweis.",
@@ -531,8 +560,8 @@ impl Arbeitsplatz {
                 }
                 let mut aktion=None;
                 ui.menu_button("Ausgabe …",|ui|{
-                    for (art, name) in [(0,"Bericht und Tabellen"),(1,"KlimaHaus-Ausgabe"),(3,"Dossier"),(4,"XLSM abgleichen"),(5,"Fachpläne"),(2,"Studie sichern")]{
-                        if (matches!(art,1|3|4) && self.verfahren!=9) || (art==5 && !matches!(self.verfahren,8|9)){continue}
+                    for (art, name) in [(0,"Bericht und Tabellen"),(1,"KlimaHaus-Ausgabe"),(3,"Dossier"),(4,"XLSM abgleichen"),(5,"Fachpläne"),(6,"Glasergutachten DE und IT"),(7,"Dynamisches Gutachten DE und IT"),(2,"Studie sichern")]{
+                        if (art==6 && self.verfahren!=6) || (art==7 && self.verfahren!=13) || (matches!(art,1|3|4) && self.verfahren!=9) || (art==5 && !matches!(self.verfahren,8|9)){continue}
                         let mut button=ui.button(name);
                         if art==4{button=button.on_hover_text("Separate lokale Vergleichsdatei für die aktive Variante. Die Quelle bleibt unverändert.");}
                         if button.clicked(){aktion=Some(art);ui.close_menu();}
@@ -569,6 +598,7 @@ impl Arbeitsplatz {
             self.seite,
             &self.meldung,
             self.auswahl.land.dateien.buch.is_some(),
+            d,
         );
         close
     }

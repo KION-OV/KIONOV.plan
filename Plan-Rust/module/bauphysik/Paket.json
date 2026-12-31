@@ -712,7 +712,7 @@
     "Buildingphysics-Rust/src/ui/fach/tabelle.rs": "793277171e3b72463f8c0ffa9bc63d9bf4f5ef00adc1922d7b66f70d2ff6eff1",
     "Buildingphysics-Rust/src/ui/fach/workbook.rs": "9d4a1adc4cba7428507b9945f434ef6dfba7d2b356ecf202c2bbeb1e20f002e5",
     "Buildingphysics-Rust/src/ui/fach/zahlen.rs": "be0a3ac199c4cf785471f2e965b7f0429fd34ca15f49e6cc3e6cf0d1dfee9c5f",
-    "Buildingphysics-Rust/src/ui/formulare.rs": "61162033a537bcb0e62521859043f2d85be49089c3c8a1410505d5c4e11e4a08",
+    "Buildingphysics-Rust/src/ui/formulare.rs": "0d7effc066c3f573ef953f20cadb53c9b09b68cc8f5bc7230794f78d44dae0c6",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/application.rs": "1007be81c84e85f08acd599858455625790cc3b1ef14264eabd3982ab9aea17f",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/application/edit.rs": "82ce0d61af671299534f2df689984b7e41e9294582c456bb182db9cf1f71834d",
     "Buildingphysics-Rust/src/ui/klimahaus/static_view/application/extra.rs": "5019f7efbdf9895879da1acdedefe8e40f5e430094daadbe43e4c04da2494c3d",
@@ -815,6 +815,6 @@
     "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
     "THIRD_PARTY_NOTICES.md": "c3d05349a4b51afa8ef61f2c76a3bf80d0014b08ebd6c6a1459762616337801a"
   },
-  "revision": "24f8e2445ef14d715a61012297c3d19e88b13269",
+  "revision": "7c15372ad6615f9df6c2152194ed0a3be1746eda",
   "source": "https://github.com/KION-OV/KIONOV.buildingphysics"
 }
