@@ -557,7 +557,7 @@ pub(super) fn zeigen(
                 s.lang.num(h.flux, 3)
             ));
             for (i, t) in h.interfaces.iter().enumerate() {
-                ui.label(format!("Grenzfläche {} · {t:.3} °C", i + 1));
+                ui.label(format!("Grenzfläche {} · {} °C", i + 1, s.lang.num(*t, 3)));
             }
             ui.separator();
             let labels = s.case().model.deck_labels();
@@ -595,9 +595,13 @@ pub(super) fn zeigen(
                 });
         }
         Output::Bridge(b) => {
-            ui.heading(format!("ψ {:.5} W/(mK) · fRsi {:.4}", b.psi, b.factor));
+            ui.heading(format!(
+                "ψ {} W/(mK) · fRsi {}",
+                s.lang.num(b.psi, 5),
+                s.lang.num(b.factor, 4)
+            ));
             if let Some(x) = b.chi {
-                ui.label(format!("χ {x:.6} W/K"));
+                ui.label(format!("χ {} W/K", s.lang.num(x, 6)));
             }
             ui.label(format!(
                 "Oberfläche min. {:.2} °C · {} Schritte · Rest {:.3e}",
@@ -613,20 +617,50 @@ pub(super) fn zeigen(
         }
         Output::Energy(e) => {
             ui.heading(format!(
-                "Heizen {:.2} kWh · Kühlen {:.2} kWh",
-                e.heat, e.cool
+                "Heizen {} kWh · Kühlen {} kWh",
+                s.lang.num(e.heat, 2),
+                s.lang.num(e.cool, 2)
             ));
             ui.label(format!(
-                "Spitzen {:.3} / {:.3} kW · Rest {:.3e} Wh · keine Endenergie",
-                e.peak_heat, e.peak_cool, e.imbalance_wh
+                "Spitzen {} / {} kW · Rest {} Wh · keine Endenergie",
+                s.lang.num(e.peak_heat, 3),
+                s.lang.num(e.peak_cool, 3),
+                format!("{:.3e}", e.imbalance_wh).replace('.', ",")
             ));
-            if let Some(reihe) = e.zones.get(s.zone) {
+            let solar = |n: f64| {
+                if e.solar_available {
+                    format!("{} kWh", s.lang.num(n, 3))
+                } else {
+                    "offen".into()
+                }
+            };
+            if let Some(reihe) = e
+                .zones
+                .get(s.zone)
+                .filter(|v| e.hours > 0 && v.len() == e.hours)
+            {
                 *zeit = (*zeit).min(e.hours - 1);
                 ui.add(egui::Slider::new(zeit, 0..=e.hours - 1).text("Stunde ab Beginn"));
                 let h = &reihe[*zeit];
-                ui.label(format!("Start {} UTC · Stunde +{} · Heizen {:.3} kWh · Kühlen {:.3} kWh · Sonne {:.3} kWh",e.start.format("%d.%m.%Y %H:%M"), *zeit,h.heat,h.cool,h.solar));
-                ui.label(format!("Mittlere Oberflächentemperatur {:.2} °C · Raumluftkondensat ist kein Oberflächennachweis",h.surface));
-                ui.label(format!("{} · Luft {:.2} °C · operativ {:.2} °C · {:.1} % · CO₂ {:.0} ppm · Kondensat {:.2} g",s.case().model.zones[s.zone].name,h.air,h.operative,h.rh,h.co2,h.condensate_g));
+                if let Some(w) = s.project.weather.hours.get(*zeit) {
+                    ui.label(format!(
+                        "Stundenende {} UTC · Heizen {} kWh · Kühlen {} kWh · Solar {}",
+                        w.time.format("%d.%m.%Y %H:%M"),
+                        s.lang.num(h.heat, 3),
+                        s.lang.num(h.cool, 3),
+                        solar(h.solar)
+                    ));
+                }
+                ui.label(format!("Mittlere Oberflächentemperatur {} °C · Raumluftkondensat ist kein Oberflächennachweis",s.lang.num(h.surface,2)));
+                ui.label(format!(
+                    "{} · Luft {} °C · operativ {} °C · {} % · CO₂ {:.0} ppm · Kondensat {} g",
+                    s.case().model.zones[s.zone].name,
+                    s.lang.num(h.air, 2),
+                    s.lang.num(h.operative, 2),
+                    s.lang.num(h.rh, 1),
+                    h.co2,
+                    s.lang.num(h.condensate_g, 2)
+                ));
             }
             ui.label(format!(
                 "Freier Betrieb {} Raumstunden · Über Kühlsoll während Nutzung {} Raumstunden",
@@ -637,7 +671,7 @@ pub(super) fn zeigen(
                 for m in &e.monthly{
                     let ende=start+m.hours as usize;
                     if let Some(werte)=e.zones.get(s.zone).and_then(|v|v.get(start..ende)){
-                        ui.label(format!("{:02}/{} · Wärme {:.3} kWh · Kälte {:.3} kWh · Solar {:.3} kWh · CO₂ maximal {:.0} ppm",m.month,m.year,werte.iter().map(|h|h.heat).sum::<f64>(),werte.iter().map(|h|h.cool).sum::<f64>(),werte.iter().map(|h|h.solar).sum::<f64>(),werte.iter().map(|h|h.co2).fold(0.,f64::max)));
+                        ui.label(format!("{:02}/{} · Wärme {} kWh · Kälte {} kWh · Solar {} · CO₂ maximal {:.0} ppm",m.month,m.year,s.lang.num(werte.iter().map(|h|h.heat).sum(),3),s.lang.num(werte.iter().map(|h|h.cool).sum(),3),solar(werte.iter().map(|h|h.solar).sum()),werte.iter().map(|h|h.co2).fold(0.,f64::max)));
                     }
                     start=ende;
                 }
@@ -645,8 +679,13 @@ pub(super) fn zeigen(
             ui.strong("Gesamtgebäude");
             for m in &e.monthly {
                 ui.label(format!(
-                    "{:02}/{} · {} h · Heizen {:.2} kWh · Kühlen {:.2} kWh · Solar {:.2} kWh",
-                    m.month, m.year, m.hours, m.heat, m.cool, m.solar
+                    "{:02}/{} · {} h · Heizen {} kWh · Kühlen {} kWh · Solar {}",
+                    m.month,
+                    m.year,
+                    m.hours,
+                    s.lang.num(m.heat, 2),
+                    s.lang.num(m.cool, 2),
+                    solar(m.solar)
                 ));
             }
         }
@@ -668,10 +707,10 @@ pub(super) fn zeigen(
             raster(ui, s, &l.total, "lx");
             if let Some(e) = &l.electric {
                 ui.label(format!(
-                    "Mit Kunstlicht {:.1} lx im Mittel · {:.1} W · {:.1} %",
-                    e.mean_lux,
-                    e.power_w,
-                    e.dim * 100.
+                    "Mit Kunstlicht {} lx im Mittel · {} W · {} %",
+                    s.lang.num(e.mean_lux, 1),
+                    s.lang.num(e.power_w, 1),
+                    s.lang.num(e.dim * 100., 1)
                 ));
                 ui.collapsing("Leuchten", |ui| raster(ui, s, &e.artificial, "lx"));
                 ui.collapsing("Tages- und Kunstlicht", |ui| {
@@ -876,22 +915,30 @@ pub(super) fn zeigen(
                 );
             }
             ui.label(format!(
-                "{} Schritte · Wasserrest {:.5} kg · Wärmerest {:.3} J",
-                f.accepted_steps, f.water_balance_kg, f.heat_balance_j
+                "{} Schritte · Wasserrest {} kg · Wärmerest {} J",
+                f.accepted_steps,
+                format!("{:.3e}", f.water_balance_kg).replace('.', ","),
+                format!("{:.3e}", f.heat_balance_j).replace('.', ",")
             ));
             if !f.frames.is_empty() {
                 *zeit = (*zeit).min(f.frames.len() - 1);
                 ui.add(egui::Slider::new(zeit, 0..=f.frames.len() - 1).text("Ausgabe"));
                 let a = &f.frames[*zeit];
-                ui.label(format!("{} · Wasser {:.4} kg", a.time, a.water_kg));
+                ui.label(format!(
+                    "{} · Wasser {} kg",
+                    a.time,
+                    s.lang.num(a.water_kg, 4)
+                ));
                 feuchtefeld(ui, f, a, schnitt);
                 if !a.fields.is_empty() {
                     *schnitt = (*schnitt).min(a.fields.len() - 1);
                     ui.add(egui::Slider::new(schnitt, 0..=a.fields.len() - 1).text("Zelle"));
                     if let Some(p) = &a.fields[*schnitt] {
                         ui.label(format!(
-                            "{:.2} °C · {:.2} % · {:.3} kg/m³",
-                            p.t, p.rh, p.water
+                            "{} °C · {} % · {} kg/m³",
+                            s.lang.num(p.t, 2),
+                            s.lang.num(p.rh, 2),
+                            s.lang.num(p.water, 3)
                         ));
                     }
                 }
