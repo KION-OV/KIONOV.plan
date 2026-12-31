@@ -370,8 +370,10 @@ impl Plan {
                 WHITE,
             );
         }
-        self.zonen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // ENE-01, KUE-01
-        self.achsen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // BIM-33
+        self.zonen_raum(&painter, big, |q, z| renderer.bildpunkt(self, area, q, z)); // ENE-01, KUE-01
+        if big {
+            self.achsen_raum(&painter, |q, z| renderer.bildpunkt(self, area, q, z)); // BIM-33
+        }
         let mut reserved_lod = 0.;
         if big && area.width() >= 210. && area.height() >= 134. {
             if let Some(backend) = renderer.backend(ui.ctx()) {
@@ -827,6 +829,7 @@ impl Plan {
             self.workspace.fit_hoehe = r.height();
             self.fit = false
         }
+        self.kollision_einpassen(r);
         let inside = resp.hovered() || resp.dragged();
         let pos = ui.input(|i| i.pointer.latest_pos()).unwrap_or(r.center());
         let shift = ui.input(|i| i.modifiers.shift) || self.ortho;
@@ -1208,6 +1211,9 @@ impl Plan {
             .collect();
         drop(handlagen);
         let blick = bildschirm::Blick { ansicht, abbildung, schilder };
+        if idle && !placing && !raumwahl && self.tool == Tool::Select {
+            self.kollision_rueckweg(ui, &p, o, scale);
+        }
         if idle && !placing && !raumwahl {
             if resp.clicked() && hit.is_none() && !grouped && !ui.input(|i| i.modifiers.shift) {
                 if let Some(k) = stair {

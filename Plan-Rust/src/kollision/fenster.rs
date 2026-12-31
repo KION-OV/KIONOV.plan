@@ -15,6 +15,7 @@ pub(crate) struct Editor {
     lage: lage::Karte,
     /// Schlüssel des gewählten Befunds.
     pub(super) wahl: Option<String>,
+    pub(super) fokus: Option<ansicht::fokus::Fokus>,
     /// Zuletzt ausgewerteter Planstand und die damals verfallenen Ausnahmen.
     pub(super) gemeldet: Option<[u64; 2]>,
     pub(super) verfallen: Vec<String>,
@@ -169,7 +170,7 @@ enum Tat {
     Uebernehmen,
     Verwerfen,
     Weiter,
-    Zeigen(usize, String),
+    Zeigen,
     Netz,
     Schliessen,
     /// KOD-06: Seite wechseln, Anfrage beginnen und Schritte der Anfrage.
@@ -191,6 +192,7 @@ impl Plan {
             self.note("Zuerst die laufende Änderung abschließen.", true);
             return;
         }
+        self.kollision.fokus = None;
         self.kollision.open = true;
         self.kollision.wahl = befund.or(self.kollision.wahl.take());
     }
@@ -234,14 +236,7 @@ impl Plan {
                 self.kollision.verwerfen = false;
             }
             Tat::Weiter => self.kollision.verwerfen = false,
-            Tat::Zeigen(ix, k) => {
-                if ix != self.book.index() && !self.switch_floor(ix) {
-                    return Err("Das Geschoss lässt sich gerade nicht wechseln.".into());
-                }
-                self.kollision.wahl = Some(k);
-                self.kollision.open = false;
-                self.fit = true;
-            }
+            Tat::Zeigen => self.kollision_zur_fundstelle()?,
             Tat::Netz => {
                 self.kollision.open = false;
                 self.run_entry_action(crate::einstieg::Action::Network);
@@ -505,7 +500,7 @@ fn einzelheiten(ui: &mut Ui, book: &Book, b: &Befund) -> Option<Tat> {
             tat = Some(Tat::Anfordern(b.schluessel.clone()));
         }
         if ui.add(knopf("Im Grundriss zeigen", false)).clicked() {
-            tat = Some(Tat::Zeigen(b.ix, b.schluessel.clone()));
+            tat = Some(Tat::Zeigen);
         }
         let text = if ausnahme.is_some() { "Erneut prüfen …" } else { "Ausnahme eintragen …" };
         if ui.add(knopf(text, false)).clicked() {

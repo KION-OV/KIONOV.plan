@@ -46,7 +46,7 @@ pub(super) const AUFZUG: [&str; 3] = [
 /// BIM-28. Der Aufzug reicht von X 15,10 bis 16,90 und von Y 3,90 bis
 /// 5,90 m. Dieselbe Leitung liegt zuerst mittig im Schacht, dann 3 m
 /// weiter westlich im Technikraum. Nur die horizontale Lage ändert sich.
-pub(super) fn hotel(p: &mut Plan, ix: usize, breite: u32, dir: &std::path::Path) {
+pub(super) fn hotel(p: &mut Plan, ix: usize, _breite: u32, dir: &std::path::Path) {
     use crate::{kern::Pt, kollision::Art, netze::gesamt::beispielstrecke};
     use std::time::Duration;
 
@@ -88,13 +88,16 @@ pub(super) fn hotel(p: &mut Plan, ix: usize, breite: u32, dir: &std::path::Path)
     }
 
     if ix == 1 {
-        p.kollision.open = false;
-        p.fit = false;
-        p.perspective = false;
-        p.center = Pt::new(16., 4.9);
-        p.scale = (breite as f32 * 0.058).clamp(60., 170.);
+        p.kollision_zur_fundstelle().expect("Aus dem gewählten Befund zum Grundriss");
+        assert!(!p.kollision.open && !p.perspective);
         p.notice = None;
         return;
+    }
+    if ix == 2 {
+        assert!(p.center.dist(Pt::new(16., 4.9)) < 1e-6 && p.scale > 0., "Fundstelle im Zentrum");
+        p.kollision_oeffnen(None);
+        assert!(p.kollision.open);
+        p.kollision.open = false;
     }
     if ix == 0 {
         technikbild::schliessen(p);

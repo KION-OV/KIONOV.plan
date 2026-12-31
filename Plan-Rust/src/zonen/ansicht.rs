@@ -106,7 +106,7 @@ impl Plan {
     }
 
     /// Farbige Raumböden über dem 3D-Bild.
-    pub(crate) fn zonen_raum(&self, p: &Painter, bild: impl Fn(Pt, f64) -> Option<Pos2>) {
+    pub(crate) fn zonen_raum(&self, p: &Painter, gross: bool, bild: impl Fn(Pt, f64) -> Option<Pos2>) {
         if !self.zonen_sichtbar() || bild(Pt::default(), 0.).is_none() {
             return;
         }
@@ -114,6 +114,7 @@ impl Plan {
         let einzeln = (self.view.single && self.book.house.is_some()).then(|| self.book.index());
         let gap = self.bau.gap.max(0.) as f64;
         let haupt = hauptraeume(&s);
+        let mut schilder = Vec::new();
         for (i, r) in s.raeume.iter().enumerate().filter(|(_, r)| einzeln.is_none_or(|e| e == r.ix)) {
             let z = r.fussboden + r.ix as f64 * gap;
             let c = s.raumzone(i).map_or(WARNUNG, farbe);
@@ -129,13 +130,44 @@ impl Plan {
                 }
             }
             p.add(Shape::mesh(mesh));
-            let Some(at) = bild(r.mitte, z) else { continue };
-            match s.raumzone(i) {
-                Some(zone) if r.zone.is_some_and(|z| haupt.get(&(r.ix, z)) == Some(&i)) => {
-                    marke(p, at, &text(&s, zone, true), c);
+            // In der kleinen Modellübersicht ist nur der Raum unter dem
+            // Tabellenzeiger beschriftet. Die Flächenfarben bleiben bestehen.
+            let aktiv = self.zonen.hervorgehoben(&s, i);
+            if !aktiv && !gross {
+                continue;
+            }
+            let Some(at) = bild(r.mitte, z).filter(|q| q.is_finite()) else { continue };
+            if aktiv || r.zone.is_none_or(|z| haupt.get(&(r.ix, z)) == Some(&i)) {
+                schilder.push((!aktiv, r.ix != self.book.index(), i, at, c));
+            }
+        }
+        // Zuerst alle Böden, dann die Schrift. Im Gesamtmodell reicht
+        // eine Marke je Zone, falls mehrere Geschosse dieselbe Zone haben.
+        schilder.sort_by_key(|&(passiv, neben, i, _, _)| (passiv, neben, i));
+        let mut vergeben = std::collections::BTreeSet::new();
+        let mut belegt: Vec<eframe::egui::Rect> = Vec::new();
+        let blick = p.clip_rect().shrink(4.);
+        for (_, _, i, at, c) in schilder {
+            let zone = s.raumzone(i);
+            if zone.is_some_and(|z| vergeben.contains(&z.id)) {
+                continue;
+            }
+            let (lang, kurz) = match zone {
+                Some(z) => (text(&s, z, true), z.kennung()),
+                None => (String::from("ohne Zone"), String::from("?")),
+            };
+            for titel in [lang, kurz] {
+                let g = p.layout_no_wrap(titel.clone(), FontId::proportional(11.), WHITE);
+                let platz = eframe::egui::Rect::from_center_size(at, g.size() + vec2(14., 10.));
+                if !blick.contains_rect(platz) || belegt.iter().any(|alt| alt.intersects(platz)) {
+                    continue;
                 }
-                Some(_) => {}
-                None => marke(p, at, "ohne Zone", WARNUNG),
+                marke(p, at, &titel, c);
+                belegt.push(platz);
+                if let Some(z) = zone {
+                    vergeben.insert(z.id);
+                }
+                break;
             }
         }
     }

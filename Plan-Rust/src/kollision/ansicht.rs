@@ -2,6 +2,7 @@
 use super::*;
 use crate::app::{INK, RED, SUB, TEAL, WARNUNG, WHITE};
 use eframe::egui::*;
+pub(super) mod fokus;
 
 pub(super) fn farbe(z: &Zustand) -> Color32 {
     match z {
@@ -45,7 +46,6 @@ impl Plan {
             let c = map(b.p);
             let farbe = farbe(&b.zustand);
             if gewaehlt(b) {
-                schrift(p, c + vec2(0., -25.), &b.schluessel);
                 p.circle_filled(c, 15., farbe.gamma_multiply(0.22));
             }
             p.circle(c, 8., WHITE, Stroke::new(1.8_f32, farbe));
