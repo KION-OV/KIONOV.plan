@@ -2,6 +2,8 @@
 use super::*;
 mod bauteil;
 mod land;
+mod dateien;
+mod auswertung;
 mod daten;
 mod import;
 mod schnitt;

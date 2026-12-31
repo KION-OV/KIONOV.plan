@@ -15,11 +15,17 @@ pub(super) fn bericht(d: &Daten, ziel: &Path) -> Result<(), String> {
         matches!(&r.result, Output::Hygro(h)
         if s.active(Method::Hygro,r.case,r.zone).is_some_and(|a| a.id == r.id)
         && { let local = bp::engine::hygro::Solver::local();
-             h.solver != local.digest || local.checked().is_err() })
+             h.solver != local.digest || !local.path.is_file() || local.checked().is_err() })
     }) {
         return Err(
             "Archiviertes Feuchtefeld · Solver prüfen und vor dem Bericht neu berechnen.".into(),
         );
+    }
+    if s.joint_runs.iter().any(|q| {
+        s.survey(q.case).is_some_and(|a| std::ptr::eq(a, q))
+            && super::dateien::solver().ok().as_deref() != Some(q.solver.as_str())
+    }) {
+        return Err("Archivierte Anschlussfeuchte · Solver vor dem Bericht prüfen.".into());
     }
     let roh = json!({"schema":"kionov.plan-bauphysik-bericht/1","projekt":s.project.uid,"index":s.case().model.revision,
         "eingabe":d.revision,"datei":d.datei,"letzte_dateipruefsumme":d.gespeichert,"entwurf":bp::store::hash(&d.original),"plan":s.project.source,"raum":s.case().model.zones[s.zone].id,
@@ -29,43 +35,28 @@ pub(super) fn bericht(d: &Daten, ziel: &Path) -> Result<(), String> {
         "hinweise":d.hinweise,"energie_offen":d.energie_offen,
         "ergebnisse":s.records.iter().map(|r|json!({"id":r.id,"verfahren":r.version,"eingaben":r.stamp,
           "aktuell":s.active(r.result.method(),r.case,r.zone).is_some_and(|a|a.id==r.id)})).collect::<Vec<_>>(),
-        "zusatz":d.zusatz.iter().map(|((i,v),(k,x))|json!({"variante":i,"verfahren":super::fenster::NAMEN.get(*v),"quelle":k,"aktuell":*k==super::fenster::kennung(d,*v,*i,s.zone),"werte":x})).collect::<Vec<_>>(),
+        "zusatz":d.zusatz.iter().map(|q|json!({"variante":q.i,"verfahren":super::fenster::NAMEN.get(q.v),"quelle":q.quelle,"eingabe":q.eingabe,"kennung":q.kennung,"objekt":q.objekt,"raum":q.raum,"aktuell":super::auswertung::aktuell(d,q.i,q.v).is_some_and(|x|std::ptr::eq(q,x)),"werte":q.werte})).collect::<Vec<_>>(),
         "historisch":d.historisch.iter().map(|(q,r)|json!({"quelle":q,"id":r.id,"verfahren":r.version,"eingaben":r.stamp,"aktuell":false})).collect::<Vec<_>>(),
         "freigabe":false});
-    bp::report::export(s, ziel, s.lang).map_err(|e| format!("{e:#}"))?;
+    let tmp = ziel
+        .parent()
+        .ok_or("Zielordner fehlt")?
+        .join(format!(".fach-{}", bp::store::unique()));
+    bp::report::export(s, &tmp, s.lang).map_err(|e| format!("{e:#}"))?;
     std::fs::write(
-        ziel.join("PLAN.json"),
+        tmp.join("PLAN.json"),
         serde_json::to_vec_pretty(&roh).map_err(|e| e.to_string())?,
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    super::auswertung::tabellen(d, &tmp)?;
+    if d.zusatz.iter().any(|q| q.v == 9)
+        && d.pruefung.vorlage != super::fenster::vorlagenschluessel(d.vorlage.as_deref()).ok()
+    {
+        return Err("Vorlage während der Ausgabe geändert. Bericht erneut erstellen.".into());
+    }
+    std::fs::rename(tmp, ziel).map_err(|e| e.to_string())
 }
-
-pub(super) fn vergleich(ui: &mut Ui, s: &Study) {
-    ui.heading("Variantenvergleich");
-    let a = bp::report::metrics(s, 0, s.lang);
-    let b = bp::report::metrics(s, 1, s.lang);
-    egui::ScrollArea::horizontal().show(ui, |ui| {
-        egui::Grid::new("bp_vergleich")
-            .striped(true)
-            .show(ui, |ui| {
-                ui.strong("Größe");
-                ui.strong(&s.project.cases[0].name);
-                ui.strong(&s.project.cases[1].name);
-                ui.strong("A − B");
-                ui.end_row();
-                for (links, rechts) in a.iter().zip(&b) {
-                    ui.label(format!("{} [{}]", links.name, links.unit));
-                    ui.label(links.formatted(s.lang));
-                    ui.label(rechts.formatted(s.lang));
-                    ui.label(
-                        bp::report::delta(s, 1, links, rechts)
-                            .map_or_else(|| "–".into(), |x| s.lang.num(x, links.precision)),
-                    );
-                    ui.end_row();
-                }
-            });
-    });
-}
+pub(super) use super::auswertung::vergleich;
 
 pub(super) fn farbe(x: f64, min: f64, max: f64) -> Color32 {
     let v = ((x - min) / (max - min).max(1e-10)).clamp(0., 1.);
@@ -98,7 +89,9 @@ fn feld(ui: &mut Ui, feld: &Field3, f: &Fabric, ebene: &mut usize) {
         "Temperaturfeld · {a:.2} bis {b:.2} °C · {nx} × {ny} × {nz} Zellen · z = {:.1} mm",
         500. * (z[*ebene] + z[*ebene + 1])
     ));
-    let w = ui.available_width().min(680.);
+    legende(ui, a, b, "°C");
+    ui.label("Außen links · Innen rechts · Schnitt in der x/y-Ebene");
+    let w = ui.available_width().min(920.);
     let (rect, r) = ui.allocate_exact_size(vec2(w, 245.), egui::Sense::hover());
     let mass = (rect.width() as f64 / (x[nx] - x[0])).min(rect.height() as f64 / (y[ny] - y[0]));
     let pt = |i: usize, j: usize| {
@@ -137,30 +130,133 @@ fn feld(ui: &mut Ui, feld: &Field3, f: &Fabric, ebene: &mut usize) {
     }
 }
 
-fn raster(ui: &mut Ui, m: &Map, einheit: &str) {
+pub(super) fn legende(ui: &mut Ui, a: f64, b: f64, e: &str) {
+    if !a.is_finite() || !b.is_finite() {
+        return;
+    }
+    let w = ui.available_width().min(860.);
+    let (r, _) = ui.allocate_exact_size(vec2(w, 36.), egui::Sense::hover());
+    let p = ui.painter();
+    for j in 0..96 {
+        let at = |j: i32| r.left() + r.width() * j as f32 / 96.;
+        let q = Rect::from_min_max(
+            egui::pos2(at(j), r.top()),
+            egui::pos2(at(j + 1) + 0.4, r.top() + 10.),
+        );
+        p.rect_filled(q, 0., farbe(a + (b - a) * j as f64 / 95., a, b));
+    }
+    let count = if b == a {
+        0
+    } else if w >= 505. {
+        4
+    } else {
+        2
+    };
+    for j in 0..=count {
+        let t = j as f64 / count.max(1) as f64;
+        let align = if j == 0 {
+            egui::Align2::LEFT_TOP
+        } else if j == count {
+            egui::Align2::RIGHT_TOP
+        } else {
+            egui::Align2::CENTER_TOP
+        };
+        p.text(
+            egui::pos2(r.left() + t as f32 * w, r.top() + 13.),
+            align,
+            format!("{} {e}", bp::model::Lang::De.num(a + t * (b - a), 2)),
+            egui::FontId::proportional(13.),
+            ui.visuals().text_color(),
+        );
+    }
+}
+fn raster(ui: &mut Ui, s: &Study, m: &Map, einheit: &str) {
+    if m.cols == 0 || m.rows == 0 || m.cols.checked_mul(m.rows) != Some(m.values.len()) {
+        ui.label("Raster nicht verfügbar");
+        return;
+    }
     let (min, mittel, max) = m.stats();
+    let z = &s.case().model.zones[s.zone];
+    let (lo, hi) = z.bounds();
+    let size = hi - lo;
+    if size.min_element() <= 0. {
+        return;
+    }
+    let scale = ((ui.available_width() - 66.).max(60.) as f64 / size.x).min(300. / size.y);
+    let extent = vec2((size.x * scale) as f32, (size.y * scale) as f32);
+    let height = if einheit == "dB" {
+        s.case().sound.receiver[2] * z.height
+    } else {
+        s.case().optics.workplane
+    };
     ui.label(format!(
-        "Minimum {min:.2} · Mittel {mittel:.2} · Maximum {max:.2} {einheit}"
+        "{} · {} × {} m · Ebene {} m · Mittel {} {einheit}",
+        z.name,
+        s.lang.num(size.x, 2),
+        s.lang.num(size.y, 2),
+        s.lang.num(height, 2),
+        s.lang.num(mittel, 2)
     ));
-    let seite = (ui.available_width().min(580.) / m.cols as f32).min(230. / m.rows as f32);
-    let (r, response) = ui.allocate_exact_size(
-        vec2(seite * m.cols as f32, seite * m.rows as f32),
-        egui::Sense::hover(),
-    );
-    let mut probe = None;
+    let (r, response) = ui.allocate_exact_size(extent, egui::Sense::click());
+    let cell = vec2(extent.x / m.cols as f32, extent.y / m.rows as f32);
+    let pos = |i: usize| {
+        r.left_bottom()
+            + vec2(
+                (i % m.cols) as f32 * cell.x,
+                -((i / m.cols + 1) as f32) * cell.y,
+            )
+    };
+    let key = ui.make_persistent_id(("punkt", &z.id, einheit, m.cols, m.rows));
+    let mut selected = ui
+        .data(|d| d.get_temp::<usize>(key))
+        .filter(|&j| m.values.get(j).is_some_and(Option::is_some));
+    let mut pick = None;
+    let mut mesh = egui::Mesh::default();
     for (i, v) in m.values.iter().enumerate() {
         if let Some(v) = v {
-            let pos =
-                r.left_bottom() + vec2((i % m.cols) as f32, -((i / m.cols + 1) as f32)) * seite;
-            let zelle = Rect::from_min_size(pos, vec2(seite, seite));
-            ui.painter().rect_filled(zelle, 0., farbe(*v, min, max));
-            if response.hover_pos().is_some_and(|p| zelle.contains(p)) {
-                probe = Some((i, v));
+            let rect = Rect::from_min_size(pos(i), cell);
+            mesh.add_colored_rect(rect, farbe(*v, min, max));
+            if response.hover_pos().is_some_and(|p| rect.contains(p)) {
+                pick = Some(i);
             }
         }
     }
-    if let Some((i, v)) = probe {
-        ui.label(format!("Messpunkt {} · {v:.2} {einheit}", i + 1));
+    ui.painter().add(egui::Shape::mesh(mesh));
+    let a = s.project.site.north.to_radians();
+    let center = r.right_top() + vec2(34., 38.);
+    let dir = vec2(a.sin() as f32, -a.cos() as f32);
+    ui.painter().arrow(
+        center - 12. * dir,
+        24. * dir,
+        egui::Stroke::new(1.8_f32, ui.visuals().text_color()),
+    );
+    ui.painter().text(
+        center + 23. * dir,
+        egui::Align2::CENTER_CENTER,
+        if s.project.site.oriented { "N" } else { "?" },
+        egui::FontId::proportional(13.),
+        ui.visuals().text_color(),
+    );
+    if let Some(i) = pick.filter(|_| response.clicked()) {
+        selected = Some(i);
+        ui.data_mut(|d| d.insert_temp(key, i));
+    }
+    legende(ui, min, max, einheit);
+    if let Some(i) = pick.or(selected) {
+        let q = Rect::from_min_size(pos(i), cell).center();
+        ui.painter()
+            .circle_stroke(q, 4., egui::Stroke::new(1.6_f32, Color32::WHITE));
+        let x = lo.x + size.x * ((i % m.cols) as f64 + 0.5) / m.cols as f64;
+        let y = lo.y + size.y * ((i / m.cols) as f64 + 0.5) / m.rows as f64;
+        ui.label(format!(
+            "Punkt {} · Plan x {} m · y {} m · {} {einheit}",
+            i + 1,
+            s.lang.num(x, 3),
+            s.lang.num(-y, 3),
+            s.lang.num(m.values[i].unwrap(), 2)
+        ));
+    } else {
+        ui.small("Messpunkt anklicken · Koordinaten im Grundriss");
     }
 }
 pub(super) fn zeigen(
@@ -173,7 +269,17 @@ pub(super) fn zeigen(
 ) {
     let s = &d.studie;
     if v == 7 {
+        if let Some(x) = extra {
+            super::auswertung::details(ui, v, x, s.lang);
+        }
         if let Some(r) = s.survey(s.selected) {
+            if extra.is_none() || !d.pruefung.passend(&r.solver) {
+                ui.colored_label(
+                    crate::app::RED,
+                    format!("Archiviert · {}", d.pruefung.programm),
+                );
+                return;
+            }
             for e in &r.issues {
                 ui.label(e);
             }
@@ -233,7 +339,7 @@ pub(super) fn zeigen(
                 12 => {
                     if let Ok(licht) = serde_json::from_value::<bp::engine::light::Light>(x.clone())
                     {
-                        raster(ui, &licht.total, "%");
+                        raster(ui, s, &licht.total, "%");
                     }
                 }
                 6 => {
@@ -267,31 +373,97 @@ pub(super) fn zeigen(
                     }
                 }
                 9 => {
-                    ui.label(format!(
-                        "{} Zellen gerechnet · Version {} · {}",
-                        x["evaluated"], x["version"], x["vorlage"]
-                    ));
-                    ui.label(format!("SHA-256 · {}", x["vorlage_sha256"]));
-                    if let Some(errors) = x["errors"].as_object() {
-                        for (k, msg) in errors {
-                            ui.colored_label(crate::app::RED, format!("{k} · {msg}"));
+                    if let Ok(r) =
+                        serde_json::from_value::<bp::klimahaus::static137::ResultSet>(x.clone())
+                    {
+                        let l = s.lang;
+                        ui.small(l.t("Jahreswerte · Heizen Oktober bis April · Kühlen Mai bis September","Valori annui · riscaldamento da ottobre ad aprile · raffrescamento da maggio a settembre"));
+                        if !r.annual_complete() {
+                            ui.colored_label(crate::app::RED,l.t("Jahreswerte unvollständig · Eingaben und Zellfehler prüfen.","Risultati annuali incompleti · controllare i dati e gli errori nelle celle."));
+                        }
+                        ui.label(format!(
+                            "{} · {} · {} · {}",
+                            r.variant,
+                            r.version,
+                            l.t("Stand der Eingaben", "Impronta dei dati"),
+                            &r.input_sha256.chars().take(12).collect::<String>()
+                        ))
+                        .on_hover_text(&r.input_sha256);
+                        for key in ["heat", "cool", "primary", "co2"] {
+                            if let Some(m) = bp::klimahaus::static137::metrics()
+                                .iter()
+                                .find(|m| m.id == key)
+                            {
+                                ui.strong(format!(
+                                    "{} · {} {} · {}",
+                                    m.label(l),
+                                    r.num(key)
+                                        .map(|w| l.num(w, 3))
+                                        .unwrap_or_else(|| l.t("offen", "aperto").to_owned()),
+                                    m.unit,
+                                    m.addr()
+                                ));
+                            }
                         }
                     }
-                    for m in bp::klimahaus::static137::metrics() {
-                        let wert = &x["values"][m.id];
-                        let text = match wert {
-                            serde_json::Value::Null => "offen".into(),
-                            serde_json::Value::String(s) => s.clone(),
-                            _ => wert.to_string(),
-                        };
-                        ui.label(format!(
-                            "{} · {} {} · {}",
-                            m.label(s.lang),
-                            text,
-                            m.unit,
-                            m.addr()
-                        ));
+                    ui.label(format!(
+                        "{} {} · {}",
+                        x["evaluated"],
+                        s.lang.t("berechnete Zellen", "celle calcolate"),
+                        x["vorlage"].as_str().unwrap_or_default()
+                    ))
+                    .on_hover_text(format!(
+                        "SHA-256 · {}",
+                        x["vorlage_sha256"].as_str().unwrap_or_default()
+                    ));
+                    if let Some(offen) = x["aussen_offen"].as_array().filter(|v| !v.is_empty()) {
+                        ui.collapsing(
+                            format!(
+                                "{} offene Oberflächenwerte · unter Eingabezellen prüfen",
+                                offen.len()
+                            ),
+                            |ui| {
+                                for n in offen {
+                                    if let Some(cell) = n.as_str() {
+                                        ui.colored_label(crate::app::RED, cell);
+                                    }
+                                }
+                            },
+                        );
                     }
+                    if let Some(errors) = x["errors"].as_object() {
+                        for (k, msg) in errors {
+                            let name = bp::klimahaus::static137::metrics()
+                                .iter()
+                                .find(|m| m.id == k.as_str())
+                                .map(|m| format!("{} · {}", m.label(s.lang), m.addr()))
+                                .unwrap_or_else(|| k.clone());
+                            ui.colored_label(
+                                crate::app::RED,
+                                format!("{name} · {}", msg.as_str().unwrap_or("—")),
+                            );
+                        }
+                    }
+                    ui.collapsing("Kennwerte und Zellbezug", |ui| {
+                        for m in bp::klimahaus::static137::metrics() {
+                            let wert = &x["values"][m.id];
+                            let text = match wert {
+                                serde_json::Value::Null => s.lang.t("offen", "aperto").into(),
+                                serde_json::Value::Number(n) => {
+                                    n.as_f64().map(|w| s.lang.num(w, 4)).unwrap_or_default()
+                                }
+                                serde_json::Value::String(s) => s.clone(),
+                                _ => wert.to_string(),
+                            };
+                            ui.label(format!(
+                                "{} · {} {} · {}",
+                                m.label(s.lang),
+                                text,
+                                m.unit,
+                                m.addr()
+                            ));
+                        }
+                    });
                 }
                 _ => {
                     ui.label(format!(
@@ -301,11 +473,14 @@ pub(super) fn zeigen(
                 }
             }
             for e in x["issues"].as_array().into_iter().flatten() {
-                ui.label(e.to_string());
+                let e = e.as_str().unwrap_or("Eingaben prüfen");
+                ui.label(if v == 9 {
+                    bp::klimahaus::static137::issue(s.lang, e)
+                } else {
+                    e.to_string()
+                });
             }
-            ui.collapsing("Alle Werte und Quellen", |ui| {
-                ui.monospace(serde_json::to_string_pretty(x).unwrap_or_default());
-            });
+            super::auswertung::details(ui, v, x, s.lang);
         } else {
             ui.label("Noch kein aktuelles Ergebnis.");
         }
@@ -320,11 +495,7 @@ pub(super) fn zeigen(
             ui.collapsing(
                 format!("Historisch · {quelle} · {ausgabe} · {}", r.version),
                 |ui| {
-                    ui.label(&r.stamp);
-                    if let Output::Heat(h) = &r.result {
-                        ui.label(format!("{:.4} W/K", h.h));
-                    }
-                    ui.monospace(serde_json::to_string_pretty(&r.result).unwrap_or_default());
+                    super::auswertung::alt(ui, d, r);
                 },
             );
         });
@@ -336,10 +507,11 @@ pub(super) fn zeigen(
             .iter()
             .filter(|r| r.case == s.selected && r.result.method() == m)
         {
-            ui.label(format!("Historisch · {} · {}", r.version, r.stamp));
-            if let Output::Heat(h) = &r.result {
-                ui.label(format!("Früherer Leitwert {:.4} W/K", h.h));
-            }
+            ui.push_id(&r.id, |ui| {
+                ui.collapsing(format!("Archiv · {} · {:.12}", r.version, r.stamp), |ui| {
+                    super::auswertung::alt(ui, d, r)
+                })
+            });
         }
         return;
     };
@@ -459,15 +631,19 @@ pub(super) fn zeigen(
         Output::Light(l) => {
             ui.heading("Beleuchtungsstärke auf der Nutzebene [lx]");
             ui.label(format!(
-                "Sonnenhöhe {:.2}° · {} Messpunkte · {} Strahlen · {} Reflexionen",
-                l.altitude, l.points, l.rays, l.bounces
+                "Sonnenhöhe {}° · {} Messpunkte · {} Strahlen · {} Reflexionen",
+                s.lang.num(l.altitude, 2),
+                l.points,
+                l.rays,
+                l.bounces
             ));
             if let Some(area) = l.direct_area_m2 {
                 ui.label(format!(
-                    "Direkt beleuchtet · Rasterabschätzung {area:.3} m²"
+                    "Direkt beleuchtet · Rasterabschätzung {} m²",
+                    s.lang.num(area, 3)
                 ));
             }
-            raster(ui, &l.total, "lx");
+            raster(ui, s, &l.total, "lx");
             if let Some(e) = &l.electric {
                 ui.label(format!(
                     "Mit Kunstlicht {:.1} lx im Mittel · {:.1} W · {:.1} %",
@@ -475,20 +651,23 @@ pub(super) fn zeigen(
                     e.power_w,
                     e.dim * 100.
                 ));
-                ui.collapsing("Leuchten", |ui| raster(ui, &e.artificial, "lx"));
-                ui.collapsing("Tages- und Kunstlicht", |ui| raster(ui, &e.combined, "lx"));
+                ui.collapsing("Leuchten", |ui| raster(ui, s, &e.artificial, "lx"));
+                ui.collapsing("Tages- und Kunstlicht", |ui| {
+                    raster(ui, s, &e.combined, "lx")
+                });
             }
             for (name, m) in [
                 ("Direkt", &l.direct),
                 ("Diffus", &l.diffuse),
                 ("Reflektiert", &l.reflected),
             ] {
-                ui.collapsing(name, |ui| raster(ui, m, "lx"));
+                ui.collapsing(name, |ui| raster(ui, s, m, "lx"));
             }
         }
         Output::Sound(a) => {
             ui.heading("Nachhall und Übertragungswege");
-            let wert = |x: Option<f64>| x.map_or("offen".into(), |v| format!("{v:.2}"));
+            let wert =
+                |x: Option<f64>| x.map_or(s.lang.t("offen", "aperto").into(), |v| s.lang.num(v, 2));
             let raum = |idx: Option<usize>| {
                 idx.and_then(|i| s.case().model.zones.get(i))
                     .map_or_else(|| "offen".to_owned(), |z| z.name.clone())
@@ -541,20 +720,49 @@ pub(super) fn zeigen(
                     );
                 }
             });
-            for b in &a.bands {
-                let mit = |x: Option<f64>, u: &str| {
-                    x.map_or_else(|| "offen".into(), |v| format!("{v:.2} {u}"))
-                };
-                ui.label(format!(
-                    "{} Hz · T {} · Luft {} · Trittschall {} · Anlage {} · außen {}",
-                    b.hz,
-                    mit(b.rt, "s"),
-                    mit(b.air, "dB"),
-                    mit(b.impact, "dB"),
-                    mit(b.plant, "dB"),
-                    mit(b.outdoor, "dB")
-                ));
-            }
+            egui::ScrollArea::horizontal()
+                .id_salt("oktaven-bp")
+                .show(ui, |ui| {
+                    egui::Grid::new("frequenzwerte")
+                        .striped(true)
+                        .spacing([14., 5.])
+                        .show(ui, |ui| {
+                            for label in [
+                                "Hz",
+                                "T [s]",
+                                "Luft [dB]",
+                                "Tritt [dB]",
+                                "Anlage [dB]",
+                                "Außen [dB]",
+                            ] {
+                                if label == "Hz" {
+                                    ui.strong(label);
+                                } else {
+                                    ui.allocate_ui_with_layout(
+                                        vec2(86., 18.),
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            ui.strong(label);
+                                        },
+                                    );
+                                }
+                            }
+                            ui.end_row();
+                            for b in &a.bands {
+                                ui.label(b.hz.to_string());
+                                for x in [b.rt, b.air, b.impact, b.plant, b.outdoor] {
+                                    ui.allocate_ui_with_layout(
+                                        vec2(86., 18.),
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            ui.label(wert(x));
+                                        },
+                                    );
+                                }
+                                ui.end_row();
+                            }
+                        });
+                });
             ui.collapsing("Oktavbeiträge und Flanken",|ui|{
                 for band in &a.bands{
                     ui.label(format!("{} Hz · Fassade {} dB · Glas {} dB · Anlage Luft {} dB · Körperschall {} dB",band.hz,wert(band.composite),wert(band.glass),wert(band.plant_air),wert(band.plant_solid)));
@@ -593,7 +801,15 @@ pub(super) fn zeigen(
                             name,
                             q.area,
                             if q.r_db.is_some() {
-                                q.source.as_str()
+                                q.source
+                                    .split_once(" / ")
+                                    .map_or(q.source.as_str(), |(de, it)| {
+                                        if s.lang == bp::model::Lang::It {
+                                            it
+                                        } else {
+                                            de
+                                        }
+                                    })
                             } else {
                                 "Daten offen"
                             }
@@ -613,7 +829,7 @@ pub(super) fn zeigen(
                     );
                 });
             }
-            raster(ui, &a.map, "dB");
+            raster(ui, s, &a.map, "dB");
         }
         Output::Hygro(h) => {
             let f = &h.result;
@@ -625,12 +841,13 @@ pub(super) fn zeigen(
                 "SHA-256\nSolver {}\nWetter {}",
                 h.solver, h.weather_hash
             ));
-            let solver = bp::engine::hygro::Solver::local();
-            if h.solver != solver.digest || !solver.path.is_file() {
-                ui.label("Archiviertes Feld · Lokaler Solver fehlt oder hat sich geändert.");
-            } else if !solver.integrated() {
-                ui.label(
-                    "Archiviertes Feld · Externer Solver wird beim Start und beim Bericht geprüft.",
+            if !d.pruefung.passend(&h.solver) {
+                ui.colored_label(
+                    crate::app::RED,
+                    format!(
+                        "Archiviertes Feld · Solver fehlt, weicht ab oder wird geprüft. {}",
+                        d.pruefung.programm
+                    ),
                 );
             }
             ui.label(format!(
@@ -705,12 +922,24 @@ fn feuchtefeld(
         ui.label("Keine Materialzellen auf dieser Ebene.");
         return;
     }
-    ui.label(format!(
-        "{nx} × {ny} × {nz} Zellen · {min:.3} bis {max:.3} · Messpunkt anklicken"
-    ));
+    ui.label(format!("{nx} × {ny} × {nz} Zellen · Messpunkt anklicken"));
     let axis = |k: usize, j: usize| f.project["axes"][k][j].as_f64().unwrap_or_default();
+    let dx = axis(0, nx) - axis(0, 0);
+    let dy = axis(1, ny) - axis(1, 0);
+    if dx <= 0. || dy <= 0. {
+        return;
+    }
+    let scale = (ui.available_width() as f64 / dx)
+        .min(((ui.clip_rect().height() - 347.).clamp(128., 390.) as f64) / dy);
+    ui.label(format!(
+        "Außen links · Innen rechts · Schnitt z {} mm · x × y {} × {} mm",
+        bp::model::Lang::De.num(500. * (axis(2, ebene) + axis(2, ebene + 1)), 1),
+        bp::model::Lang::De.num(dx * 1000., 1),
+        bp::model::Lang::De.num(dy * 1000., 1)
+    ));
+    legende(ui, min, max, ["°C", "%", "kg/m³"][art]);
     let (rect, response) = ui.allocate_exact_size(
-        vec2(ui.available_width().min(610.), 206.),
+        vec2((dx * scale) as f32, (dy * scale) as f32),
         egui::Sense::click(),
     );
     let pos = |x: usize, y: usize| {

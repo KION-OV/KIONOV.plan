@@ -261,6 +261,13 @@ fn einsetzen(p: &mut Project, v: Value) -> R<()> {
             }
         }
         *c = serde_json::from_value(basis).map_err(fehler)?;
+        if let Some(mut cfg) = c.kh_static.take() {
+            if !cfg.stock.items.is_empty() {
+                *c = bp::klimahaus::static137::stock::prepare(c, &mut cfg).map_err(fehler)?;
+            } else {
+                c.kh_static = Some(cfg);
+            }
+        }
     }
     Ok(())
 }
@@ -275,6 +282,44 @@ impl Stand {
         )
     }
 }
+#[derive(Clone, Debug)]
+pub(super) struct Konflikt {
+    alt: Wert,
+    neu: Option<Value>,
+    fehlt: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(super) struct Zusatz {
+    pub i: usize,
+    pub v: usize,
+    pub raum: Option<String>,
+    pub objekt: String,
+    pub eingabe: u64,
+    pub quelle: Herkunft,
+    pub kennung: String,
+    pub werte: Value,
+}
+impl Zusatz {
+    pub fn passt(&self, d: &Daten, i: usize, v: usize) -> bool {
+        if self.i != i || self.v != v {
+            return false;
+        }
+        if let Some(raum) = &self.raum {
+            if d.studie.project.cases[i]
+                .model
+                .zones
+                .get(d.studie.zone)
+                .is_none_or(|z| &z.id != raum)
+            {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+#[derive(Clone)]
 pub(super) struct Daten {
     pub historisch: Vec<(Herkunft, Record)>,
     pub studie: Study,
@@ -282,8 +327,9 @@ pub(super) struct Daten {
     pub hinweise: Vec<String>,
     pub energie_offen: Vec<String>,
     pub stand: Stand,
-    pub zusatz: std::collections::BTreeMap<(usize, usize), (String, Value)>,
-    pub konflikte: Vec<String>,
+    pub zusatz: Vec<Zusatz>,
+    pub pruefung: super::dateien::Stand,
+    pub konflikte: Vec<Konflikt>,
     verwaist: std::collections::BTreeMap<(usize, String), Vec<Wert>>,
     ziele: std::collections::BTreeMap<(usize, String), BTreeSet<String>>,
     pub vorher: Vec<String>,
@@ -389,15 +435,19 @@ impl Daten {
                 .try_fold(&mut v, |t, key| t.get_mut(key))
                 .and_then(Value::as_object_mut)
             else {
-                konflikte.push(format!(
-                    "{} · Zuordnung fehlt, bisheriger Wert {}",
-                    w.pfad.join(" · "),
-                    w.wert.as_ref().unwrap_or(&Value::Null)
-                ));
+                konflikte.push(Konflikt {
+                    alt: w.clone(),
+                    neu: None,
+                    fehlt: true,
+                });
                 continue;
             };
             if map.get(k) != w.basis.as_ref() && map.get(k) != w.wert.as_ref() {
-                konflikte.push(w.pfad.join(" · "));
+                konflikte.push(Konflikt {
+                    alt: w.clone(),
+                    neu: map.get(k).cloned(),
+                    fehlt: false,
+                });
             }
             if let Some(x) = &w.wert {
                 map.insert(k.clone(), x.clone());
@@ -483,17 +533,35 @@ impl Daten {
             studie.zone = zone;
             studie.opening = Some(id);
         }
-        let mut zusatz = std::collections::BTreeMap::new();
+        let mut zusatz = vec![];
         for paket in &stand.zusatz {
-            match paket.lesen::<((usize, usize), (String, Value))>() {
-                Ok((key, value)) if key.0 < 2 => {
-                    zusatz.insert(key, value);
+            let item: R<Zusatz> = paket.lesen::<Zusatz>().or_else(|_| {
+                let ((i, v), (kennung, werte)) =
+                    paket.lesen::<((usize, usize), (String, Value))>()?;
+                if i >= 2 {
+                    return Err("Variante".into());
+                }
+                Ok(Zusatz {
+                    i,
+                    v,
+                    kennung,
+                    werte,
+                    quelle: stand.herkunft(i),
+                    eingabe: 0,
+                    raum: None,
+                    objekt: "Altstand · Bezug prüfen".into(),
+                })
+            });
+            match item {
+                Ok(q) if q.i < 2 && (6..14).contains(&q.v) && !q.kennung.is_empty() => {
+                    zusatz.push(q)
                 }
                 _ => hinweise.push("Zusatzrechnung neu berechnen.".into()),
             }
         }
         Ok(Self {
             studie,
+            pruefung: Default::default(),
             historisch,
             zusatz,
             zonen,
@@ -512,6 +580,107 @@ impl Daten {
             vorlage: None,
         })
     }
+    pub fn zusatz_abgeben(&mut self, v: usize, kennung: String, werte: Value) {
+        let i = self.studie.selected;
+        let c = self.studie.case();
+        let raum = (v == 12).then(|| c.model.zones[self.studie.zone].id.clone());
+        let objekt = match v {
+            12 => c.model.zones[self.studie.zone].name.clone(),
+            10 => werte["bezug"].as_str().unwrap_or("FEM-Schnitt").to_owned(),
+            11 => self.stand.linie[i].clone().unwrap_or_default(),
+            6 | 13 => format!("Bauteil · {}", c.name),
+            _ => self.studie.project.name.clone(),
+        };
+        self.zusatz
+            .retain(|q| !(q.i == i && q.v == v && q.kennung == kennung && q.raum == raum));
+        self.zusatz.push(Zusatz {
+            i,
+            v,
+            raum,
+            objekt,
+            eingabe: self.revision,
+            quelle: self.stand.herkunft(i),
+            kennung,
+            werte,
+        });
+    }
+    pub fn konfliktwahl(&mut self, ui: &mut eframe::egui::Ui) {
+        let mut bearbeitet = None;
+        let mut aktuell = eingaben(&self.studie.project);
+        let text = |v: Option<&Value>| match v {
+            None => "Nicht zugeordnet".to_owned(),
+            Some(Value::String(s)) => s.clone(),
+            Some(v) => v.to_string(),
+        };
+        for (i, k) in self.konflikte.iter().enumerate() {
+            let w = &k.alt;
+            let name = w
+                .pfad
+                .iter()
+                .map(|feld| self.stand.namen.get(feld).unwrap_or(feld).as_str())
+                .collect::<Vec<_>>()
+                .join(" · ");
+            ui.push_id(i, |ui| {
+                ui.colored_label(crate::app::RED, format!("Quelle geändert · {name}"));
+                let eigen = w.pfad.iter().try_fold(&aktuell, |q, s| q.get(s));
+                for (titel, wert) in [
+                    ("Ursprünglich", w.basis.as_ref()),
+                    ("Jetzt im Modell", k.neu.as_ref()),
+                    (
+                        "Eigener Wert",
+                        if k.fehlt { w.wert.as_ref() } else { eigen },
+                    ),
+                ] {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.strong(titel);
+                        ui.label(text(wert));
+                    });
+                }
+                if !k.fehlt && ui.button("Eigenen Wert als Abweichung behalten").clicked() {
+                    bearbeitet = Some((i, false));
+                }
+                if ui
+                    .button(if k.fehlt {
+                        "Verwaisten Wert verwerfen"
+                    } else {
+                        "Aktuellen Modellwert übernehmen"
+                    })
+                    .clicked()
+                {
+                    bearbeitet = Some((i, !k.fehlt));
+                }
+                ui.separator();
+            });
+        }
+        if let Some((i, modell)) = bearbeitet {
+            if modell {
+                let k = &self.konflikte[i];
+                let Some((feld, pfad)) = k.alt.pfad.split_last() else {
+                    return;
+                };
+                let Some(o) = pfad
+                    .iter()
+                    .try_fold(&mut aktuell, |v, s| v.get_mut(s))
+                    .and_then(Value::as_object_mut)
+                else {
+                    return;
+                };
+                if let Some(q) = &k.neu {
+                    o.insert(feld.clone(), q.clone());
+                } else {
+                    o.remove(feld);
+                }
+                let mut neu = self.studie.project.clone();
+                if let Err(e) = einsetzen(&mut neu, aktuell) {
+                    ui.colored_label(crate::app::RED, e);
+                    return;
+                }
+                self.studie.project = neu;
+            }
+            self.konflikte.remove(i);
+        }
+    }
+
     pub fn quellwechsel(&mut self, i: usize, bisher: Herkunft) {
         if bisher == self.stand.herkunft(i) {
             return;
@@ -724,11 +893,7 @@ impl Daten {
         } else {
             Some(Paket::neu(&(&q.weather, &q.weather_site))?)
         };
-        s.zusatz = self
-            .zusatz
-            .iter()
-            .map(|eintrag| Paket::neu(&eintrag))
-            .collect::<R<_>>()?;
+        s.zusatz = self.zusatz.iter().map(Paket::neu).collect::<R<_>>()?;
         s.anschlussfeuchte = self
             .studie
             .joint_runs
@@ -1172,8 +1337,9 @@ mod tests {
                 assert_eq!(angebot["freigabe"], false);
                 assert_eq!(angebot["ergebnisse"][0]["aktuell"], true);
                 assert_eq!(angebot["projekt"], daten.studie.project.uid);
-                let schedule=std::fs::read_to_string(dir.join("Bauteile-DE.csv")).map_err(fehler)?;
-                assert!(schedule.lines().count()>1);
+                let schedule =
+                    std::fs::read_to_string(dir.join("Bauteile-DE.csv")).map_err(fehler)?;
+                assert!(schedule.lines().count() > 1);
                 assert!(!dir.join("Bauteilbibliothek.json").exists());
                 std::fs::remove_dir_all(&dir).map_err(fehler)?;
             }

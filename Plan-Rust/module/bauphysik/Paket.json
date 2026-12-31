@@ -253,7 +253,7 @@
     "Buildingphysics-Rust/src/entry/roundtrip.rs": "a24a4a63a3534bd6a52c1d1cdec00c57fcaf1a270360c02fd5d0ff61d9aca02c",
     "Buildingphysics-Rust/src/expertise.rs": "6109e19c5901f75bc25d581fca202d0168c653bef7c155daffb8727e953f0d0f",
     "Buildingphysics-Rust/src/expertise/convergence.rs": "81a682f9626922f0a8e48c751d00182e5a4714bb60f899560278de472c07bb86",
-    "Buildingphysics-Rust/src/expertise/dynamic.rs": "a2eb8e25f423cc761585701511920f67fd28b9f0ff3b77640a305273c8339af7",
+    "Buildingphysics-Rust/src/expertise/dynamic.rs": "108d6a357c04abcc78340734a1ebe3e756a1651b65722eb4355f3fe368a2e1a7",
     "Buildingphysics-Rust/src/expertise/interface.rs": "d127fdc327e1dfe63be9e190e43b215b4e5228a075057c6fd33958e6a733169e",
     "Buildingphysics-Rust/src/junctions.rs": "f5f74a44754dc978b404ce676c0231c9a5e9641c3b3ad09179af6c6b03a81579",
     "Buildingphysics-Rust/src/klimahaus.rs": "adc82bce2e387ead62d02c49dea9140e4bf3264b0b494991c3e5f4ee234c63d9",
@@ -815,6 +815,6 @@
     "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
     "THIRD_PARTY_NOTICES.md": "c3d05349a4b51afa8ef61f2c76a3bf80d0014b08ebd6c6a1459762616337801a"
   },
-  "revision": "ef7fbe4277c036a8df4637af102e86bde13434e7",
+  "revision": "24f8e2445ef14d715a61012297c3d19e88b13269",
   "source": "https://github.com/KION-OV/KIONOV.buildingphysics"
 }

@@ -164,19 +164,10 @@ pub(super) fn modell(
 
 pub(super) fn offen(ui: &mut Ui, d: &mut Daten) {
     d.zuordnen(ui);
+    ui.heading("Zu prüfen");
+    d.konfliktwahl(ui);
     let s = &d.studie;
     let m = &s.case().model;
-    ui.heading("Zu prüfen");
-    for e in &d.konflikte {
-        ui.colored_label(crate::app::RED, format!("Quelle geändert · {e}"));
-    }
-    if !d.konflikte.is_empty()
-        && ui
-            .button("Zugeordnete Werte behalten, fehlende Zuordnungen verwerfen")
-            .clicked()
-    {
-        d.konflikte.clear();
-    }
     for g in &m.gaps {
         ui.label(g.to_string());
     }
@@ -240,6 +231,18 @@ pub(super) fn geltung(ui: &mut Ui, d: &mut Daten, fehler: &mut String) {
     });
     if let Err(e) = site.validate() {
         ui.colored_label(crate::app::RED, e.to_string());
+    }
+    for j in 0..3 {
+        ui.small(paket.level(lang, j));
+    }
+    if !paket.areas.contains(&site.region) {
+        ui.colored_label(
+            crate::app::RED,
+            lang.t(
+                "Region für dieses Land auswählen.",
+                "Selezionare la regione del paese.",
+            ),
+        );
     }
     let key = site.key();
     for (i, (de, it)) in SUBJECTS.iter().enumerate() {
@@ -884,12 +887,32 @@ pub(super) fn formular(
     fehler: &mut String,
 ) {
     if v == 9 {
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Lokale Vorlage · ProCasaClima 1.3.7");
+            if ui.button("Vorlage wählen …").clicked() {
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("XLSM", &["xlsm"])
+                    .pick_file()
+                {
+                    if d.vorlage.as_deref() != Some(path.as_path())
+                        || auswahl.land.dateien.buch.is_none()
+                    {
+                        d.vorlage = Some(path);
+                        d.pruefung.vorlage = None;
+                        auswahl.land.dateien = Default::default();
+                    }
+                }
+            }
+            if let Some(path) = &d.vorlage {
+                ui.label(path.file_name().unwrap_or_default().to_string_lossy());
+            }
+        });
         auswahl.land.fach(ui, d);
     }
     let s = &mut d.studie;
     let (i, z) = (s.selected, s.zone);
     if v == 9 {
-        auswahl.land.zeigen(ui, s, d.vorlage.as_deref());
+        auswahl.land.zeigen(ui, s);
     }
     if matches!(v, 2 | 3 | 5 | 7 | 8 | 9 | 12) {
         ui.collapsing("Standort und Wetter", |ui| ort(ui, &mut s.project, fehler));
@@ -1129,80 +1152,15 @@ fn klimahaus(
     ui: &mut Ui,
     c: &mut Case,
     v: usize,
-    vorlage: &mut Option<PathBuf>,
-    kennwert: &mut String,
+    _vorlage: &mut Option<PathBuf>,
+    _kennwert: &mut String,
     fehler: &mut String,
 ) {
-    use bp::klimahaus::{balance::*, static137};
+    use bp::klimahaus::balance::*;
     if v == 9 {
-        ui.label("ProCasaClima 1.3.7 · lokale Vorlage. Keine externe Freigabe.");
-        if ui.button("Vorlage wählen …").clicked() {
-            if let Some(path) = rfd::FileDialog::new()
-                .add_filter("XLSM", &["xlsm"])
-                .pick_file()
-            {
-                *vorlage = Some(path);
-            }
-        }
-        if let Some(path) = vorlage.as_ref() {
-            ui.label(path.file_name().unwrap_or_default().to_string_lossy());
-        }
         let a = c.kh_static.get_or_insert_with(Default::default);
         ui.checkbox(&mut a.north_confirmed, "Nordrichtung geprüft");
         ui.checkbox(&mut a.surfaces_confirmed, "Bezugsflächen geprüft");
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Eingabezelle");
-            ui.text_edit_singleline(kennwert);
-            if ui.button("Zelle prüfen und ergänzen").clicked() {
-                match static137::Template::load(vorlage.as_deref())
-                    .and_then(|t| t.input(kennwert.trim()))
-                {
-                    Ok(_) => {
-                        a.fields
-                            .entry(kennwert.trim().to_owned())
-                            .or_insert(static137::Input::Blank);
-                        fehler.clear();
-                    }
-                    Err(e) => *fehler = e.to_string(),
-                }
-            }
-        });
-        let mut weg = None;
-        for (name, wert) in &mut a.fields {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(name);
-                use static137::Input;
-                if ui.button("Zahl").clicked() {
-                    *wert = Input::Number(0.);
-                }
-                if ui.button("Text").clicked() {
-                    *wert = Input::Text(String::new());
-                }
-                if ui.button("Ja/Nein").clicked() {
-                    *wert = Input::Flag(false);
-                }
-                match wert {
-                    Input::Number(x) => {
-                        ui.add(DragValue::new(x).speed(0.01));
-                    }
-                    Input::Text(x) => {
-                        ui.text_edit_singleline(x);
-                    }
-                    Input::Flag(x) => {
-                        ui.checkbox(x, "Ja");
-                    }
-                    Input::Blank => {
-                        ui.label("offen");
-                    }
-                }
-                if ui.button("Entfernen").clicked() {
-                    weg = Some(name.clone());
-                }
-            });
-        }
-        if let Some(k) = weg {
-            a.fields.remove(&k);
-        }
         return;
     }
     if ui.button("Bilanzdaten laden …").clicked() {

@@ -38,6 +38,15 @@ fn signiere(h: &hygro::Run) -> R<String> {
     )))
 }
 pub(crate) fn feldvergleich() -> R<()> {
+    if std::env::args_os().any(|a| a == "--laender") {
+        return laender();
+    }
+    if std::env::args_os().any(|a| a == "--fachwege") {
+        return fachwege();
+    }
+    if std::env::args_os().any(|a| a == "--klimahaus") {
+        return klima_probe();
+    }
     if std::env::args_os().any(|a| a == "--modell") {
         return modellvergleich();
     }
@@ -177,7 +186,7 @@ struct Serie {
     fehler: bool,
 }
 type Probe = Arc<Mutex<Serie>>;
-const TITEL: [&str; 10] = [
+const TITEL: [&str; 12] = [
     "01-F13",
     "02-Vorschau",
     "03-Wohnhaus",
@@ -188,6 +197,8 @@ const TITEL: [&str; 10] = [
     "08-Licht",
     "09-Hof",
     "10-Schall",
+    "11-Formulare",
+    "12-Rechenblatt",
 ];
 fn id() -> Id {
     Id::new("bauphysik-fensterprobe")
@@ -198,7 +209,11 @@ pub(crate) fn anlegen(c: &Context) {
     println!("{}", dir.display());
     let serie = Serie {
         dir,
-        index: 0,
+        index: if std::env::args_os().any(|a| a == "--klimahaus") {
+            10
+        } else {
+            0
+        },
         frames: 0,
         start: Instant::now(),
         wartet: false,
@@ -214,7 +229,17 @@ fn nummer(c: &Context) -> Option<usize> {
 }
 pub(super) fn eingabe(c: &Context, a: &mut Arbeitsplatz, d: &mut Daten) {
     let Some(i) = nummer(c) else { return };
-    if i == 6 {
+    if i == 10 {
+        kh_eingaben(d).expect("Standort");
+        d.vorlage = std::env::var_os("KIONOV_KH_TEMPLATE").map(std::path::PathBuf::from);
+        let sha = std::env::var("KIONOV_KH_EXPECTED").expect("Lokaler Vorlagenstand");
+        assert_eq!(
+            vorlagenschluessel(d.vorlage.as_deref()).expect("Vorlage").1,
+            sha
+        );
+        a.verfahren = 9;
+        a.seite = 1;
+    } else if i == 6 {
         vorbereiten(d, true);
         a.verfahren = 5;
         a.zeit = 8;
@@ -248,11 +273,13 @@ pub(in crate::analyse::bauphysik) fn knopf(r: egui::Response, name: &str) -> boo
     }
     r.clicked()
 }
-pub(super) fn stand(c: &Context, entwurf: bool, seite: usize, meldung: &str) {
+pub(super) fn stand(c: &Context, entwurf: bool, seite: usize, meldung: &str, geladen: bool) {
     if let Some(i) = nummer(c) {
         let ok = match i {
             0 => true,
             1 => entwurf,
+            10 => seite == 1 && geladen,
+            11 => seite == 2 && meldung.starts_with("Rechenblatt berechnet"),
             _ => seite == 2 && meldung == "Berechnet · Entwurf",
         };
         c.data_mut(|d| d.insert_temp(id(), (ok, meldung.to_owned())));
@@ -265,10 +292,11 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
     c.request_repaint_after(Duration::from_millis(45));
     let mut r = probe.lock().unwrap();
     let i = r.index;
-    if i >= TITEL.len() {
+    if i >= TITEL.len() || (i == 10 && !std::env::args_os().any(|a| a == "--klimahaus")) {
         std::process::exit(if r.fehler { 2 } else { 0 })
     }
-    if r.start.elapsed().as_secs() > 180 {
+    let limit = if i >= 10 { 2400 } else { 75 };
+    if r.start.elapsed().as_secs() > limit + 105 {
         std::process::exit(3)
     }
     if r.frames == 0 {
@@ -279,14 +307,17 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 d.remove::<egui::Pos2>(id().with(name));
             }
         });
-        if !matches!(i, 1 | 2) {
+        if !matches!(i, 1 | 2 | 11) {
             let g = match i {
                 3 => &crate::referenzbuero::GEBAEUDE,
                 4 => &crate::referenzmehrfamilienhaus::GEBAEUDE,
                 5 => &crate::referenzhotel::GEBAEUDE,
                 _ => &crate::referenzwohnhaus::GEBAEUDE,
             };
-            let q = crate::referenzgebaeude::bauen(g).expect("Referenzgebäude");
+            let mut q = crate::referenzgebaeude::bauen(g).expect("Referenzgebäude");
+            if i == 10 {
+                pruefbauteile(&mut q, false).expect("Planbauteile");
+            }
             p.show_reference(g, q);
             p.entry.open = false;
             p.section.open = false;
@@ -337,7 +368,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
                 crate::fensterprobe::bedienbild::zahl(c, pos, "3.00");
             }
         }
-        if i > 0 && r.frames == if i == 1 { 18 } else { 7 } {
+        if i > 0 && i != 10 && r.frames == if i == 1 { 18 } else { 7 } {
             let key = id().with(if i == 1 { "Vorschau" } else { "Rechnen" });
             if let Some(pos) = c.data(|d| d.get_temp::<egui::Pos2>(key)) {
                 println!("{} · Klick {:?}", TITEL[i], pos);
@@ -349,7 +380,7 @@ pub(crate) fn bild(p: &mut Plan, c: &Context) -> bool {
             .unwrap_or_default();
         if r.frames >= (if i == 1 { 25 } else { 14 })
             && (ok
-                || r.start.elapsed().as_secs() > 75
+                || r.start.elapsed().as_secs() > limit
                 || (!m.is_empty() && !m.starts_with("Vorschau")))
         {
             r.fehler |= !ok;
@@ -602,4 +633,715 @@ fn schall(c: &mut bp::model::Case, z: usize, room: &String) -> R<String> {
     pfad.difference_db[0] = None;
     c.bypasses.push(pfad);
     Ok(decke.key.clone())
+}
+
+/// The licensed workbook is read exclusively by the native workbook library.
+/// The local path, the SHA pin and generated files never enter a PLAN fixture.
+fn klima_probe() -> R<()> {
+    use bp::klimahaus::static137 as kh;
+    let path = std::env::var_os("KIONOV_KH_TEMPLATE")
+        .map(std::path::PathBuf::from)
+        .ok_or("Lokale Vorlage angeben")?;
+    let expected = std::env::var("KIONOV_KH_EXPECTED").map_err(|_| "Prüfsumme fehlt")?;
+    if !path.is_absolute()
+        || path.to_string_lossy().starts_with(r"\")
+        || path.is_symlink()
+        || vorlagenschluessel(Some(&path))?.1 != expected
+    {
+        return Err("Lokale Vorlage prüfen".into());
+    }
+    let mut p = crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
+    pruefbauteile(&mut p, false)?;
+    let mut d = Daten::laden(&p)?;
+    d.vorlage = Some(path.clone());
+    d.pruefung.vorlage = Some((path.clone(), expected.clone()));
+    let (doc, book) = d.fenster(&p, 13, 3.)?;
+    kh_eingaben(&mut d)?;
+    {
+        let t = kh::Template::load(Some(&path)).map_err(|e| format!("{e:#}"))?;
+        if t.sha256 != expected {
+            return Err("Vorlage gewechselt".into());
+        }
+        kh_aussen(&mut d, &t)?;
+    }
+    let ctx = egui::Context::default();
+    for i in 0..2 {
+        d.studie.selected = i;
+        let lauf = starten(&d, 9, ctx.clone())?;
+        let Ausgang::Blatt(run, x) = lauf
+            .post
+            .recv_timeout(Duration::from_secs(2400))
+            .map_err(|e| e.to_string())??
+        else {
+            return Err("Rechenblatt fehlt".into());
+        };
+        let r = &run.result;
+        if r.version != kh::VERSION
+            || r.template_sha256 != expected
+            || r.evaluated == 0
+            || r.example
+            || r.manual
+        {
+            return Err("Ausführung oder Vorlagenstand".into());
+        }
+        let field = |sheet: &str, addr: &str| {
+            run.plan
+                .fields
+                .get(&format!("{sheet}!{addr}"))
+                .and_then(kh::Input::number)
+                .ok_or_else(|| format!("{addr} fehlt"))
+        };
+        let row = (47..=197)
+            .find(|j| {
+                run.plan
+                    .fields
+                    .get(&format!("{}!B{j}", kh::WINDOWS))
+                    .is_some_and(|v| v.display() == "F-13")
+            })
+            .ok_or("Zellbezug F13 fehlt")?;
+        let a = field(kh::WINDOWS, &format!("H{row}"))? * field(kh::WINDOWS, &format!("I{row}"))?;
+        let net = field(kh::OBJECT, "F10")?;
+        let vol = field(kh::OBJECT, "F12")?;
+        let model = &d.studie.case().model;
+        let mut area = 0.;
+        let mut volume = 0.;
+        for z in model
+            .zones
+            .iter()
+            .filter(|z| z.inside && !model.shell.boundary.unheated.contains(&z.id))
+        {
+            area += z.area;
+            volume += z.volume;
+        }
+        if (a - 6.78).abs() > 1e-6
+            || (16.38 - a - 9.60).abs() > 1e-6
+            || (net - area).abs() > 1e-5
+            || (vol - volume).abs() > 1e-5
+        {
+            return Err(format!(
+                "Zellen prüfen · F13 {a}, F10 {net}/{area}, F12 {vol}/{volume}"
+            ));
+        }
+        println!("{} · {} · {} Eingaben · {} Auswertungen · {} offene Punkte · {} Zellfehler · Zeile {row} · {a:.4} m² · F10 {net:.4} F12 {vol:.4} · Qh {:?} · Jahreswerte vollständig {}",
+            i,r.version,r.fields,r.evaluated,r.issues.len(),r.errors.len(),r.num("heat"),r.annual_complete());
+        for (id, sommer) in [
+            ("heat", false),
+            ("cool", true),
+            ("ref_heat", false),
+            ("ref_cool", true),
+        ] {
+            let wert = r
+                .num(id)
+                .ok_or_else(|| format!("{id} · Jahreswert fehlt"))?;
+            let sum = r
+                .months
+                .iter()
+                .filter(|m| kh::production::summer(m.month as u8) == sommer)
+                .map(|m| match id {
+                    "heat" => m.heating,
+                    "cool" => m.cooling,
+                    "ref_heat" => m.heating_ref,
+                    _ => m.cooling_ref,
+                })
+                .sum::<Option<f64>>()
+                .ok_or("Monate fehlen")?;
+            println!("{id} · Saison {sum:.6} kWh · Δ {:.6} kWh", sum - wert);
+            if (sum - wert).abs() > 1e-6 {
+                return Err("Saisonbilanz".into());
+            }
+        }
+        d.zusatz_abgeben(9, lauf.signatur.clone(), x);
+    }
+    d.studie.selected = 0;
+    d.speichern(&mut p, Some((doc, book)))?;
+    let dir = bp::store::local().join(format!("Rechenblatt-{}", bp::store::unique()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("Kontrolle.kplan");
+    crate::modellkern::save(&file, &p.doc, &p.book, None)?;
+    let (doc, book, _) = crate::modellkern::load(&file)?;
+    p.load_project(doc, book, "Kontrolle");
+    let mut d = Daten::laden(&p)?;
+    d.vorlage = Some(path.clone());
+    d.pruefung.vorlage = Some((path.clone(), expected));
+    for i in 0..2 {
+        let q = super::super::auswertung::aktuell(&d, i, 9)
+            .ok_or_else(|| format!("Variante {i} nach Öffnen nicht aktuell"))?;
+        if q.quelle != d.stand.herkunft(i) {
+            return Err("Herkunft nach Öffnen".into());
+        }
+    }
+    let out = std::thread::Builder::new()
+        .stack_size(96 * 1024 * 1024)
+        .spawn({
+            let d = d.clone();
+            let dir = dir.clone();
+            move || {
+                let mut d = d;
+                let dossier = std::env::args_os().any(|a| a == "--dossier");
+                if dossier {
+                    d.studie.lang = Lang::It;
+                }
+                super::super::auswertung::export(&d, &dir, if dossier { 3 } else { 1 })
+            }
+        })
+        .map_err(|e| e.to_string())?
+        .join()
+        .map_err(|_| "Ausgabe unterbrochen")??;
+    println!("{out}");
+    let out = super::super::auswertung::export(&d, &dir, 0)?;
+    println!("{out}");
+    d.pruefung.vorlage = None;
+    if super::super::auswertung::aktuell(&d, 0, 9).is_some() {
+        return Err("Vorlagenstatus".into());
+    }
+    Ok(())
+}
+
+fn fachwege() -> R<()> {
+    use super::super::{auswertung as eval, bauteil, schnitt};
+    let mut p = crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?;
+    if p.book.zonen.liste.is_empty() {
+        crate::zonen::Auftrag::VorschlagUebernehmen.ausfuehren(&mut p)?;
+    }
+    let mut d = Daten::laden(&p)?;
+    vorbereiten(&mut d, false);
+    let z = d.studie.case().model.opening(13).ok_or("F13 fehlt")?.0.from;
+    d.studie.zone = z;
+    let room = d.studie.case().model.zones[z].id.clone();
+    let mut csv = String::from(
+        "time_utc,temperature_c,rh_pct,rain_mm,wind_ms,wind_from_deg,ghi_wm2,dni_wm2,dhi_wm2\n",
+    );
+    let mut time = d.studie.project.weather.hours[0].time;
+    let delta = d.studie.project.weather.hours[1].time - time;
+    time = "2025-01-01T00:00:00+00:00".parse().map_err(|_| "UTC")?;
+    for _ in 0..8760 {
+        time += delta;
+        csv.push_str(&format!("{},5,70,0,1,180,0,0,0\n", time.to_rfc3339()));
+    }
+    let project = &mut d.studie.project;
+    project.weather = bp::weather::Weather::from_csv("Konstant 5 °C · 2025", csv.as_bytes())
+        .map_err(|e| e.to_string())?;
+    project.weather_site = project.weather_key();
+    let mut failed = vec![];
+    for i in 0..2 {
+        d.studie.selected = i;
+        d.stand.quelle[i] = "PLAN · Synthetisches Prüfjahr 2025".into();
+        d.stand.ausgabe[i] = format!("Prüfstand {}", i + 1);
+        let c = &mut d.studie.project.cases[i];
+        c.per_zone.clear();
+        c.usage = Default::default();
+        c.fabric = Default::default();
+        c.fabric.layers.truncate(1);
+        c.moisture = Default::default();
+        c.moisture.hours = 24;
+        c.detail.height = 1.;
+        licht(c);
+        schall(c, z, &room)?;
+        let a = bp::expertise::Assembly::from_case(c);
+        d.stand.glaser[i] = Some(serde_json::json!({"klima":a.climate,"monat":1,"rippe":false}));
+        let mut f = schnitt::Eingabe::aus(c);
+        f.bezug = "Eindimensional · Prüfwand".into();
+        f.leitwert = Some(c.fabric.u() * c.detail.height);
+        d.stand.fem[i] = Some(serde_json::json!(f));
+        d.stand.klima[i] = bauteil::Klima::prueffall(&d.studie.project.weather)?;
+        d.stand.linie[i] = c
+            .junctions()
+            .graph
+            .lines
+            .iter()
+            .find(|line| bp::engine::thermal::junction_mesh::estimate(c, line).is_some())
+            .map(fingerprint);
+    }
+    d.pruefung.solver = super::super::dateien::solver().ok();
+    for i in 0..2 {
+        d.studie.selected = i;
+        for v in (0..14).filter(|v| !matches!(*v, 2 | 7 | 9)) {
+            let mut pruefen = || -> R<()> {
+                let lauf = starten(&d, v, egui::Context::default())?;
+                match lauf
+                    .post
+                    .recv_timeout(Duration::from_secs(900))
+                    .map_err(|e| e.to_string())??
+                {
+                    Ausgang::Rechnung(r) => {
+                        if !eval::eintragen(&mut d, r) {
+                            return Err("Rechenstand".into());
+                        }
+                    }
+                    Ausgang::Feuchte(r) => {
+                        let x = eval::anschluss(&r, d.studie.lang);
+                        println!(
+                            "Anschlüsse · {} von {} mit Messwert",
+                            r.rows.iter().filter(|q| q.reading().is_some()).count(),
+                            r.rows.len()
+                        );
+                        d.studie.accept_survey(r).map_err(|e| e.to_string())?;
+                        d.zusatz_abgeben(v, lauf.signatur.clone(), x);
+                    }
+                    Ausgang::Zusatz(x) => {
+                        if v == 8 {
+                            let year = x["heating_kwh"].as_f64().ok_or("Jahr")?;
+                            let sum = x["months"]
+                                .as_array()
+                                .ok_or("Monate")?
+                                .iter()
+                                .filter_map(|m| m["heating_kwh"].as_f64())
+                                .sum::<f64>();
+                            if (year - sum).abs() > 1e-6 {
+                                return Err("Monatssumme".into());
+                            }
+                            println!("Monate · {sum} kWh");
+                        }
+                        if v == 10 {
+                            let psi = x["psi"].as_f64().ok_or("Netz nicht konvergent")?;
+                            if psi.abs() > 1e-4 {
+                                return Err(format!("Ebene Wand · ψ {psi}"));
+                            }
+                        }
+                        d.zusatz_abgeben(v, lauf.signatur.clone(), x);
+                    }
+                    _ => return Err("Verfahren".into()),
+                }
+                Ok(())
+            };
+            match pruefen() {
+                Ok(()) => println!("{i} · {} · berechnet", NAMEN[v]),
+                Err(e) => {
+                    println!("{i} · {} · {e}", NAMEN[v]);
+                    failed.push(v);
+                }
+            }
+        }
+    }
+    d.studie.selected = 0;
+    let dir = bp::store::local().join(format!("Varianten-{}", bp::store::unique()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("Varianten.kplan");
+    d.speichern(&mut p, None)?;
+    crate::modellkern::save(&file, &p.doc, &p.book, None)?;
+    let (doc, book, _) = crate::modellkern::load(&file)?;
+    p.load_project(doc, book, "Varianten");
+    let mut neu = Daten::laden(&p)?;
+    neu.pruefung.solver = super::super::dateien::solver().ok();
+    for v in (0..14)
+        .filter(|v| !matches!(*v, 2 | 7 | 9) && !failed.contains(v))
+        .collect::<Vec<_>>()
+    {
+        let r = eval::zeilen(&neu, v);
+        if r.is_empty()
+            || r != eval::zeilen(&d, v)
+            || !r.iter().any(|q| q[4] == "0,0000" || q[4] == "0")
+        {
+            println!(
+                "Abgleich · {} · {} Zeilen · {:?}",
+                NAMEN[v],
+                r.len(),
+                r.first()
+            );
+            failed.push(v);
+        } else {
+            println!("{} · {} Zeilen identisch", NAMEN[v], r.len());
+        }
+    }
+    println!("{}", eval::export(&neu, &dir, 0)?);
+    println!("{}", eval::export(&neu, &dir, 2)?);
+    let datei = std::fs::read_dir(&dir)
+        .map_err(|e| e.to_string())?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|x| x == "kionovbp"))
+        .ok_or("Studie fehlt")?;
+    let roh = bp::store::read(&datei, 512).map_err(|e| e.to_string())?;
+    let basis = bp::model::Project::from_plan(&neu.original).map_err(|e| e.to_string())?;
+    let vorschau = study::Study::preview_import(&roh, &basis).map_err(|e| format!("{e:#}"))?;
+    if fingerprint(&vorschau.project.cases) != fingerprint(&neu.studie.project.cases) {
+        return Err("Abweichende Eingaben in der Fachstudie".into());
+    }
+    println!("Fachstudie · beide Varianten identisch");
+    let alt = neu.stand.herkunft(0);
+    neu.stand.quelle[0] = "A geändert".into();
+    neu.quellwechsel(0, alt);
+    if neu.studie.records.iter().any(|r| r.case == 0)
+        || (6..14).any(|v| eval::aktuell(&neu, 0, v).is_some())
+    {
+        return Err("Quellwechsel".into());
+    }
+    for v in [2, 7] {
+        if let Err(e) = zonenfall(v, &dir) {
+            println!("{} · {e}", NAMEN[v]);
+            failed.push(v);
+        }
+    }
+    if !failed.is_empty() {
+        return Err(format!("Offen · {failed:?}"));
+    }
+    Ok(())
+}
+
+fn kh_eingaben(d: &mut Daten) -> R<()> {
+    use bp::klimahaus::static137 as kh;
+    d.studie.project.site = bp::model::Site::preset("IT");
+    d.studie.project.site.oriented = true;
+    for i in 0..2 {
+        d.stand.quelle[i] = "PLAN · Referenzwohnhaus · synthetischer Höhenvergleich".into();
+        d.stand.ausgabe[i] = format!(
+            "ProCasaClima {} · {}",
+            kh::VERSION,
+            if i == 0 { "A" } else { "B" }
+        );
+        let mut cfg = kh::Settings::default();
+        cfg.station(2, 1, 9, Some(if i == 0 { 0. } else { 100. }))
+            .map_err(|e| e.to_string())?;
+        for (addr, v) in [("F13", 4.), ("I6", 2.), ("I7", 3.)] {
+            cfg.fields
+                .insert(format!("{}!{addr}", kh::OBJECT), kh::Input::Number(v));
+        }
+        // Synthetic plant from the public 1.3.7 example. No defaults in product data.
+        for (sheet, items) in [
+            (
+                kh::HEAT,
+                &[
+                    ("J118", 1.),
+                    ("J119", 1.),
+                    ("J120", 2.4),
+                    ("J126", 35.),
+                    ("J127", 55.),
+                    ("H121", -7.),
+                    ("H123", 7.),
+                    ("I121", 35.),
+                    ("I122", 55.),
+                    ("J121", 2.7),
+                    ("J122", 1.9),
+                    ("J123", 4.5),
+                    ("J124", 3.),
+                ][..],
+            ),
+            (kh::COOL, &[("J42", 1.6), ("L38", 1.), ("L7", 1.)]),
+            (kh::DHW, &[("F7", 1.)]),
+            (
+                kh::AIR,
+                &[
+                    ("J7", 3.),
+                    ("D12", 1.),
+                    ("G13", 140.),
+                    ("G14", 80.),
+                    ("G17", 0.36),
+                    ("G18", 400.),
+                    ("G19", 24.),
+                ],
+            ),
+            (
+                kh::SOLAR,
+                &[
+                    ("G40", 20.),
+                    ("G41", 20.),
+                    ("G42", 4.),
+                    ("G43", 0.),
+                    ("G44", 25.),
+                ],
+            ),
+            (kh::LIGHT, &[("M7", 1.)]),
+        ] {
+            for (k, v) in items {
+                cfg.fields
+                    .insert(format!("{sheet}!{k}"), kh::Input::Number(*v));
+            }
+        }
+        for (sh, key) in [(kh::HEAT, "L114"), (kh::SOLAR, "L35")] {
+            cfg.fields
+                .insert(format!("{sh}!{key}"), kh::Input::Flag(true));
+        }
+        cfg.fields
+            .insert(format!("{}!L7", kh::HEAT), kh::Input::Number(7.));
+        cfg.north_confirmed = true;
+        d.studie.project.cases[i].kh_static = Some(cfg);
+    }
+    Ok(())
+}
+
+fn pruefbauteile(p: &mut Plan, ham: bool) -> R<()> {
+    use crate::library::components::{Bindings, Catalogue, Kind};
+    let mut model = crate::analyse::Model::from_plan(&p.doc, &p.book);
+    model.teilwaende_zuordnen();
+    let inv = model.inventory();
+    let db = Catalogue::examples();
+    let mut parts = Bindings::default();
+    for (key, slot) in &inv.0 {
+        let code = match slot.kind {
+            Kind::Wall => {
+                if slot.mm.unwrap_or(360.) > 330. {
+                    "AW01"
+                } else {
+                    "AW04"
+                }
+            }
+            Kind::Door => {
+                if model
+                    .faces
+                    .iter()
+                    .filter(|f| f.to.is_none())
+                    .any(|f| f.openings.iter().any(|o| format!("T-{}", o.id) == *key))
+                {
+                    "TE01"
+                } else {
+                    "TI01"
+                }
+            }
+            Kind::Window => "FE01",
+            Kind::Partition => {
+                if slot.mm.is_some_and(|x| (x - 120.).abs() > 0.05) {
+                    continue;
+                }
+                "IW01"
+            }
+            Kind::Floor => "BP01",
+            Kind::Slab => "GD01",
+            Kind::Roof => "DA01",
+        };
+        let q = db
+            .iter()
+            .find(|q| q.part.id == code)
+            .ok_or("Bibliotheksbeispiel fehlt")?;
+        q.u(slot)?;
+        parts.set(key, q)?;
+    }
+    if ham {
+        let curve = &bp::engine::hygro::CURVES[0];
+        let mut q = db.iter().find(|q| q.part.id == "AW01").unwrap().clone();
+        q.part.id = "HAM36".into();
+        q.part.name = "Einlagige 36 cm Prüfwand".into();
+        q.part.layers.truncate(1);
+        q.part.layers[0].mm = 360.;
+        q.part.layers[0].material = "Z".into();
+        q.materials.retain(|k, _| k == "Z");
+        let m = q.materials.get_mut("Z").unwrap();
+        m.name = "Ziegel · OpenHAM".into();
+        m.source = curve["source"].as_str().unwrap().into();
+        m.lambda = curve["lambda_dry"].as_f64().unwrap();
+        m.rho = curve["density"].as_f64().unwrap();
+        m.cp = curve["heat_capacity"].as_f64().unwrap();
+        m.mu = curve["mu"].as_f64().unwrap();
+        q.part.r_db = None;
+        q.part.acoustic_source = None;
+        for key in ["W-45", "W-46"] {
+            parts.set(key, &q)?;
+        }
+        parts.prune();
+    }
+    parts.check_geometry(&inv)?;
+    let mut book = p.book.clone();
+    book.physics = Some(parts);
+    p.try_commit_all(p.doc.clone(), book, false)
+}
+
+fn zonenfall(v: usize, dir: &std::path::Path) -> R<()> {
+    use super::super::auswertung as eval;
+    let mut p = if v == 2 {
+        // ENE-01 defines both rooms, their loads and the door transfer explicitly.
+        crate::zonen::pruefhaus::zwei_zonen()?
+    } else {
+        crate::referenzgebaeude::bauen(&crate::referenzwohnhaus::GEBAEUDE)?
+    };
+    if v == 7 {
+        pruefbauteile(&mut p, true)?;
+    }
+    if p.book.zonen.liste.is_empty() {
+        crate::zonen::Auftrag::VorschlagUebernehmen.ausfuehren(&mut p)?;
+    }
+    let mut d = Daten::laden(&p)?;
+    let projekt = &mut d.studie.project;
+    projekt.site = bp::model::Site::preset("IT");
+    projekt.site.oriented = true;
+    projekt.weather = bp::weather::Weather::example();
+    projekt.weather_site = projekt.weather_key();
+    d.pruefung.solver = super::super::dateien::solver().ok();
+    for i in 0..2 {
+        d.studie.selected = i;
+        d.stand.quelle[i] = "ERA5 Bozen · synthetischer Profilvergleich".into();
+        d.stand.ausgabe[i] = format!("05.12.2020 · {}", i + 1);
+        let c = &mut d.studie.project.cases[i];
+        c.moisture.hours = 24;
+        c.moisture.output_hours = 3;
+        let count = c.model.zones.len();
+        if v == 2 {
+            if count != 2 || c.transfers.len() != 1 || c.per_zone.len() != 2 {
+                return Err("Zonenbezug".into());
+            }
+            if i == 1 {
+                for u in c.per_zone.values_mut() {
+                    u.heat += 1.;
+                }
+            }
+        }
+        let lauf = starten(&d, v, egui::Context::default())?;
+        match lauf
+            .post
+            .recv_timeout(Duration::from_secs(900))
+            .map_err(|e| e.to_string())??
+        {
+            Ausgang::Rechnung(r) => {
+                if let Output::Energy(q) = &r.result {
+                    let sum = q.zones.iter().flatten().map(|h| h.heat).sum::<f64>();
+                    if (q.heat - sum).abs() > 1e-6 {
+                        return Err("Stundensumme".into());
+                    }
+                    println!(
+                        "{i} · {} Stunden · {} Räume · {sum:.4} kWh Heizen",
+                        q.hours, count
+                    );
+                }
+                if !matches!(&r.result,Output::Energy(q) if q.hours==24 && q.zones.len()==count) {
+                    return Err("Raumstunden fehlen".into());
+                }
+                if !eval::eintragen(&mut d, r) {
+                    return Err("Rechenstand".into());
+                }
+            }
+            Ausgang::Feuchte(r) => {
+                let x = eval::anschluss(&r, d.studie.lang);
+                let row = r
+                    .rows
+                    .iter()
+                    .find(|q| q.line.parts == ["W-45", "W-46"])
+                    .ok_or("Ecke fehlt")?;
+                if let Some(q) = row.reading() {
+                    println!(
+                        "W45/W46 · {} Zellen · T {:.4} °C · rF {:.4} %",
+                        q.cells, q.t, q.rh
+                    )
+                } else {
+                    return Err(format!("Ecke offen · {:?}", row.status));
+                }
+                d.studie.accept_survey(r).map_err(|e| e.to_string())?;
+                d.zusatz_abgeben(v, lauf.signatur.clone(), x);
+            }
+            _ => return Err("Rechentyp".into()),
+        }
+    }
+    d.speichern(&mut p, None)?;
+    let file = dir.join(format!("Varianten-{v}.kplan"));
+    crate::modellkern::save(&file, &p.doc, &p.book, None)?;
+    let (doc, book, _) = crate::modellkern::load(&file)?;
+    p.load_project(doc, book, "Kontrolle");
+    let mut neu = Daten::laden(&p)?;
+    neu.pruefung.solver = super::super::dateien::solver().ok();
+    let r = eval::zeilen(&neu, v);
+    if r.is_empty() || r != eval::zeilen(&d, v) {
+        return Err("A/B nach Öffnen".into());
+    }
+    println!("{} · {} Zeilen nach Öffnen identisch", NAMEN[v], r.len());
+    println!("{}", eval::export(&neu, dir, 0)?);
+    Ok(())
+}
+
+// Explicit test assumptions for exposed areas. Bind to the actual model rows.
+// Neither the editor nor imported user projects inherit these values.
+fn kh_aussen(d: &mut Daten, t: &bp::klimahaus::static137::Template) -> R<()> {
+    use bp::klimahaus::static137 as kh;
+    let p = &mut d.studie.project;
+    for i in 0..2 {
+        let mut cfg = kh::Settings::for_case(p, &p.cases[i]);
+        let raw = kh::plan(t, p, &p.cases[i], &cfg).map_err(|e| format!("{e:#}"))?;
+        let mut calc = t.evaluate(&raw.fields).map_err(|e| e.to_string())?;
+        for row in 47..=197 {
+            if raw.fields.contains_key(&format!("{}!B{row}", kh::WINDOWS)) {
+                let key = t
+                    .book
+                    .key(kh::SHADE, &format!("D{}", row - 35))
+                    .map_err(|e| e.to_string())?;
+                let list = calc.options(key).map_err(|e| e.to_string())?;
+                let value = list.first().ok_or("Sonnenschutz")?.clone();
+                cfg.fields.insert(
+                    t.book.label(key),
+                    kh::Input::from_value(value).map_err(|e| e.to_string())?,
+                );
+            }
+        }
+        for i in 8..=107 {
+            if raw.fields.contains_key(&format!("{}!C{i}", kh::OUTSIDE)) {
+                for (col, v) in [("H", 0.6), ("I", 0.9), ("J", 1.), ("K", 1.), ("L", 1.)] {
+                    cfg.fields
+                        .insert(format!("{}!{col}{i}", kh::OUTSIDE), kh::Input::Number(v));
+                }
+            }
+        }
+        p.cases[i].kh_static = Some(cfg);
+    }
+    Ok(())
+}
+pub(super) fn vorbereitete_flaechen(
+    c: &Context,
+    d: &mut Daten,
+    book: Option<&bp::klimahaus::static137::Template>,
+) {
+    if nummer(c) != Some(10) {
+        return;
+    }
+    let Some(t) = book else { return };
+    let mark = id().with("kh-envelope");
+    if c.data(|d| d.get_temp::<bool>(mark)).is_none() {
+        kh_aussen(d, t).expect("Synthetische Hülle");
+        c.data_mut(|d| d.insert_temp(mark, true));
+    }
+}
+
+fn laender() -> R<()> {
+    use bp::model::{Note, Site};
+    let p = crate::zonen::pruefhaus::zwei_zonen()?;
+    let mut d = Daten::laden(&p)?;
+    d.stand.quelle[0] = "PLAN · Länderprobe".into();
+    d.stand.ausgabe[0] = "Synthetische Eingabe".into();
+    let dir = bp::store::local().join(format!("Geltung-{}", bp::store::unique()));
+    for pkg in bp::rules::all(Lang::De) {
+        let s = &mut d.studie;
+        s.project.site = Site::preset(&pkg.code);
+        s.project.site.region = pkg.areas.first().ok_or("Keine Regionen")?.clone();
+        s.lang = if pkg.code == "IT" { Lang::It } else { Lang::De };
+        let key = s.project.site.key();
+        let quelle = format!("Fachprobe-{}", pkg.code);
+        let notes = s.project.notes.entry(key.clone()).or_default();
+        notes.insert(
+            0,
+            Note {
+                source: quelle.clone(),
+                edition: "1".into(),
+                clause: "Probe".into(),
+                include: true,
+                ..Default::default()
+            },
+        );
+        notes.insert(
+            1,
+            Note {
+                source: "NichtAusgeben".into(),
+                ..Default::default()
+            },
+        );
+        let lang = s.lang;
+        let ziel = dir.join(&pkg.code);
+        super::super::ergebnis::bericht(&d, &ziel)?;
+        for name in [
+            lang.t("Geltungsbereich-DE.csv", "Ambito-IT.csv"),
+            lang.t("Arbeitsbericht-DE.json", "Relazione-IT.json"),
+        ] {
+            let wert = std::fs::read_to_string(ziel.join(name)).map_err(|e| e.to_string())?;
+            if !wert.contains(&quelle)
+                || wert.contains("NichtAusgeben")
+                || bp::model::COUNTRIES
+                    .iter()
+                    .any(|code| *code != pkg.code && wert.contains(&format!("Fachprobe-{code}")))
+            {
+                return Err(format!("Geltung · {} · {name}", pkg.code));
+            }
+            if name.ends_with("csv") && wert.lines().count() != 14 {
+                return Err("Ländertabelle".into());
+            }
+        }
+        println!(
+            "{} · 13 Fachgebiete · nur gewählte Quellen · {}",
+            pkg.code,
+            ziel.display()
+        );
+    }
+    Ok(())
 }

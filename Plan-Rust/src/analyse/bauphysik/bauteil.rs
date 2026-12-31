@@ -19,9 +19,34 @@ pub(super) struct Klima {
     kontrolle: Option<usize>,
 }
 impl Klima {
+    pub(super) fn prueffall(w: &bp::weather::Weather) -> Result<Self, String> {
+        let hours = 24;
+        let csv = String::from_utf8(w.csv(0, hours).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let mut innen = String::from(
+            "time_utc,temperature_c,rh_pct,rain_mm,wind_ms,wind_from_deg,ghi_wm2,dni_wm2,dhi_wm2\n",
+        );
+        for h in w.hours.iter().take(hours) {
+            innen.push_str(&format!("{},20,50,0,0,0,0,0,0\n", h.time.to_rfc3339()));
+        }
+        let s = Scenario {
+            hours,
+            ..Scenario::default()
+        };
+        Ok(Self {
+            aussen: Some(Paket::neu(&csv)?),
+            innen: Some(Paket::neu(&innen)?),
+            quelle: [
+                "Synthetischer Wintertag".into(),
+                "Konstant 20 °C und 50 %".into(),
+            ],
+            daten: Some(serde_json::json!(s)),
+            kontrolle: None,
+        })
+    }
     pub fn formular(&mut self, ui: &mut Ui, fehler: &mut String, lat: f64, lon: f64) {
         ui.heading("Dynamische Bauteiluntersuchung");
-        ui.label("Außen- und Innenklima mit derselben lückenlosen Stundenfolge in UTC. CSV mit time_utc, temperature_c und rh_pct sowie den für den Solver nötigen Wetterspalten.");
+        ui.label("Außen- und Innenklima mit denselben Stundenenden in UTC. Beide CSV-Dateien benötigen time_utc, temperature_c, rh_pct, rain_mm, wind_ms und wind_from_deg. In Innenräumen ohne Wind und Regen jeweils 0 eintragen.");
         for (i, (titel, datei)) in [
             ("Außenklima", &mut self.aussen),
             ("Innenklima", &mut self.innen),
