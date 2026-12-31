@@ -72,6 +72,7 @@ pub(super) struct Pad {
     selected: Option<usize>,
     preview: Option<Proposal>,
     spatial: bool,
+    keller_zeigen: bool,
     arbeit: Option<bildarbeit::Arbeit>,
     startbild: Option<std::path::PathBuf>,
     initialized: bool,
@@ -528,6 +529,13 @@ impl Pad {
                         ui.label(format!("{} · {hoehe} m{eg}", built.book.level_name(i)));
                     }
                     if let Some(optionen) = self.state.0.hausaufbau {
+                        if self.spatial && optionen.keller && h.datum.ground > 0 {
+                            ui.checkbox(&mut self.keller_zeigen, "Keller in 3D zeigen")
+                                .on_hover_text("Ändert nur die Ansicht. Das Untergeschoss wird immer mit übernommen.");
+                            if !self.keller_zeigen {
+                                ui.small("Ansicht ab EG · Der Keller bleibt im Modell.");
+                            }
+                        }
                         optionen.umfang(ui);
                     }
                 }
@@ -945,6 +953,7 @@ impl Pad {
                     .starten(ui, &entwurf, sketch, ix, &self.teilung.moebel)?;
             }
             self.preview = Some(entwurf);
+            self.keller_zeigen = false;
             self.spatial = sketch.hausaufbau.is_some();
         }
         Ok(false)
@@ -962,7 +971,10 @@ impl Pad {
         }
         if let Some(model) = &self.preview {
             if self.spatial {
-                view.orbit(ui, model);
+                let ab_eg = !self.keller_zeigen
+                    && self.state.0.hausaufbau.is_some_and(|s| s.keller)
+                    && model.book.house.as_ref().is_some_and(|h| h.datum.ground > 0);
+                view.hausansicht(ui, model, ab_eg);
                 return Ok(());
             }
         }

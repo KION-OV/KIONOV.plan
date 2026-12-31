@@ -25,13 +25,22 @@ impl Piece {
         doc: &crate::kern::Doc,
         book: &crate::detail::Book,
         selected: Option<u32>,
+        ab_eg: bool,
     ) -> Self {
         let o = super::drawing_origin(doc);
-        Self::from_scene(
-            ctx,
-            super::prepare(doc, book, selected, 0., true),
-            [o.x, o.y, 0.],
-        )
+        // Erst nach der Geschosswahl entstehen CPU-Szene und GPU-Puffer.
+        // Die Geschosskennungen, Höhen und Dachbezüge des Modells bleiben erhalten.
+        let scene = match book.house.as_ref() {
+            Some(h) if ab_eg => super::geschoss_szene(
+                doc, h, selected, 0., true, book, super::Ebenenwahl::AbErdgeschoss, super::scene_at,
+            ),
+            _ => super::prepare(doc, book, selected, 0., true),
+        };
+        Self::from_scene(ctx, scene, [o.x, o.y, 0.])
+    }
+    #[cfg(test)]
+    pub(crate) fn plattenhoehen(&self) -> Vec<f32> {
+        self.scene.decks.iter().map(|d| d.top).collect()
     }
     pub(crate) fn new(ctx: &Context, skin: &Skin) -> Self {
         Self::build(ctx, skin, false)

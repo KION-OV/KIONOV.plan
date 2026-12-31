@@ -1117,6 +1117,33 @@ fn storey_scene(
     single: bool,
     content_at: fn(&Doc, Option<u32>, Pt, &crate::detail::Book) -> Scene,
 ) -> Scene {
+    let sicht = if single { Ebenenwahl::Aktive } else { Ebenenwahl::Alle };
+    geschoss_szene(doc, house, selected, explode, cap, book, sicht, content_at)
+}
+
+enum Ebenenwahl {
+    Alle,
+    Aktive,
+    /// Nur im neuen Skizzenhaus. Der Keller hat dort Wände, Türen und
+    /// eine Geschossplatte, aber keine unabhängigen Anbauten oder Leitungen.
+    AbErdgeschoss,
+}
+
+fn geschoss_szene(
+    doc: &Doc,
+    house: &crate::gebaeude::House,
+    selected: Option<u32>,
+    explode: f32,
+    cap: bool,
+    book: &crate::detail::Book,
+    sicht: Ebenenwahl,
+    content_at: fn(&Doc, Option<u32>, Pt, &crate::detail::Book) -> Scene,
+) -> Scene {
+    let single = matches!(sicht, Ebenenwahl::Aktive);
+    let erste = match sicht {
+        Ebenenwahl::AbErdgeschoss if house.datum.ground < house.levels.len() => house.datum.ground,
+        _ => 0,
+    };
     let Some(last) = house.levels.last() else {
         return scene(doc, selected);
     };
@@ -1183,7 +1210,7 @@ fn storey_scene(
         result.add_fussbodenheizung(doc, book, origin, gap, Some(ix)); // HEI-03
     }
     for (ix, floor) in house.levels.iter().enumerate() {
-        if single && ix != house.active {
+        if ix < erste || (single && ix != house.active) {
             continue;
         }
         let z = house.z(ix) as f32 + gap * ix as f32;

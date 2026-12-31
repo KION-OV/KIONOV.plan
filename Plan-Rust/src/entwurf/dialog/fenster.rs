@@ -7,6 +7,7 @@ pub(super) struct Viewport {
     pub(super) window: Option<usize>,
     pub(super) piece: Option<Piece>,
     camera: [f32; 5],
+    ab_eg: bool,
 }
 impl Default for Viewport {
     fn default() -> Self {
@@ -15,6 +16,7 @@ impl Default for Viewport {
             window: None,
             piece: None,
             camera: [0.68, 0.64, 1., 0., 0.],
+            ab_eg: false,
         }
     }
 }
@@ -26,6 +28,13 @@ impl Viewport {
         }
     }
     pub(super) fn orbit(&mut self, ui: &mut Ui, m: &Proposal) {
+        self.hausansicht(ui, m, false);
+    }
+    pub(super) fn hausansicht(&mut self, ui: &mut Ui, m: &Proposal, ab_eg: bool) {
+        if self.ab_eg != ab_eg {
+            self.piece = None;
+            self.ab_eg = ab_eg;
+        }
         let size = ui.available_size();
         if size.x < 40. || size.y < 40. {
             return;
@@ -48,7 +57,7 @@ impl Viewport {
                 .window
                 .and_then(|n| m.doc.items.iter().filter(|v| v.kind == Kind::Window).nth(n))
                 .map(|v| v.id);
-            Piece::concept(ui.ctx(), &m.doc, &m.book, focus)
+            Piece::concept(ui.ctx(), &m.doc, &m.book, focus, ab_eg)
         });
         let pen = ui.painter_at(r);
         piece.paint(&pen, r, self.camera, &[]);

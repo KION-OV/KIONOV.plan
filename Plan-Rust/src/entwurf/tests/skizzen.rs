@@ -245,6 +245,18 @@ fn skizze_haus_vorschau_und_ruecknahme() {
     assert_eq!(zahlen(0), (5, 1, 0, 2));
     assert_eq!(zahlen(1), (5, 2, 1, 2));
     assert_eq!(zahlen(2), (5, 1, 1, 2));
+    let ctx = eframe::egui::Context::default();
+    let platten = |ab_eg| {
+        crate::raum::werkstueck::Piece::concept(&ctx, &v.doc, &v.book, None, ab_eg)
+            .plattenhoehen()
+    };
+    let ganz = platten(false);
+    assert_eq!(ganz.len(), 4);
+    assert_eq!(ganz[0], h.z(0) as f32);
+    assert_eq!(ganz[1], h.z(1) as f32);
+    assert_eq!(platten(true), ganz[1..]);
+    assert_eq!(platten(false), ganz);
+    assert_eq!(zahlen(0), (5, 1, 0, 2));
     assert!(v.book.volumes.bodies.iter().any(|b| b.kind == Shape::Roof));
     p.commit_identified(v.doc, v.book, false).unwrap();
     assert!(s.prepare(&p, None, None).is_err());
