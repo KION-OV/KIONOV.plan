@@ -821,8 +821,26 @@ fn gesamtmodell_und_ablage() -> R<()> {
         k.ende,
         formen(g.stabilitaet.as_ref().unwrap().as_ref().unwrap())
     );
+    let flaechenwerte = |v: &lauf::Netzstufe| {
+        // Flächenintegral über das ganze Bauteil. Die Differenz ist
+        // RMS(alt − neu), nicht die Differenz der beiden RMS-Werte.
+        for id in e.bilanz.keys() {
+            let werte = v
+                .felder
+                .iter()
+                .filter(|x| {
+                    x.teil == *id
+                        && x.fall == "G"
+                        && matches!(x.groesse.as_str(), "uz" | "Mx" | "Qx")
+                })
+                .map(|x| (&x.groesse, x.rms))
+                .collect::<Vec<_>>();
+            println!("G · {id} · RMS alt, neu, Differenz der auffälligen Felder {werte:.6?}");
+        }
+    };
     let mut n = e.knoten;
     for v in &k.stufen {
+        flaechenwerte(v);
         println!(
             "Netzschritt {} · Formzahl {:.2} · Winkel {:.3}° · Kanten {:.5?} m",
             v.grund, v.formzahl_max, v.kleinster_winkel_grad, v.kanten_m
@@ -970,16 +988,31 @@ fn gesamtmodell_und_ablage() -> R<()> {
         alternativ.knickfall = None;
         alternativ.zielweite = Some(3.);
         alternativ.innenrotation = innen;
-        alternativ.folge.as_mut().unwrap().paare = 2;
+        // Dritte vollständige Halbierung des formverbesserten Netzes
+        // mit dem ursprünglichen Element, ohne erneuten Eigenwertlauf.
+        let paare = if innen { 2 } else { 3 };
+        alternativ.folge.as_mut().unwrap().paare = paare;
         let variante = lauf_in(&p, &alternativ)?;
         assert!(variante.faelle.iter().all(|f| f.schub.is_empty() != innen));
         let reihe = variante.konvergenz.as_ref().unwrap();
         println!("Zielweite 3 m · innere Rotationen {innen} · {}", reihe.ende);
         for v in &reihe.stufen {
             println!("{} Knoten · Formzahl {:.2} · Winkel {:.3}° · Kanten {:.5?} m · {}/{} über Ziel · offen {} · Wege gemeinsam {:?} · neu {:?} · Zonen {:?}",v.knoten,v.formzahl_max,v.kleinster_winkel_grad,v.kanten_m,v.feldueberschreitungen,v.feldpruefungen,v.unentschieden,v.abgleich.gemeinsam_xyz,v.abgleich.neu_xyz,v.zonen);
+            flaechenwerte(v);
             assert!(v.durchgehend_feiner && v.feldpruefungen > 0);
+            assert!(v
+                .abgleich
+                .last_delta
+                .iter()
+                .chain(&v.abgleich.lager_delta)
+                .all(|x| x.abs() < 1e-5));
+            assert!(v
+                .abgleich
+                .naehte_m
+                .iter()
+                .all(|(_, _, l)| (l[1] - l[0]).abs() < 1e-8));
         }
-        assert_eq!(reihe.stufen.len(), 2, "{}", reihe.ende);
+        assert_eq!(reihe.stufen.len(), paare, "{}", reihe.ende);
         assert!(
             (variante.faelle.iter().find(|f| f.name == "G").unwrap().last - g.last).abs() < 1e-6
         );

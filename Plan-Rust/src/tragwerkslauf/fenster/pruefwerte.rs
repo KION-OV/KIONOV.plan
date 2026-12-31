@@ -309,7 +309,7 @@ pub(super) fn zeigen(
                 for (i,v) in k.stufen.iter().enumerate(){
                     ui.collapsing(format!("Netzpaar {} · örtliche Abweichungen für {}",i+1,e.faelle[f.fall].name),|ui|{
                         for x in v.felder.iter().filter(|x|x.fall==e.faelle[f.fall].name){
-                            if ui.selectable_label(f.auswahl==x.teil,format!("{} · {} · {} Überschreitungen, {} unentschieden · {:.4?} m · {:.5} → {:.5} {} · Grenze {:.5}",x.teil,x.groesse,x.ueberschritten,x.unentschieden,x.ort_m,x.vorher,x.nachher,x.einheit,x.grenze)).on_hover_text("Bauteil im Modell und in der Bilanz anzeigen").clicked(){
+                            if ui.selectable_label(f.auswahl==x.teil,format!("{} · {} · {} Überschreitungen, {} unentschieden · {:.4?} m · {:.5} → {:.5} {} · Grenze {:.5}",x.teil,x.groesse,x.ueberschritten,x.unentschieden,x.ort_m,x.vorher,x.nachher,x.einheit,x.grenze)).on_hover_text(format!("Über die gesamte Bauteilfläche · RMS vorher {:.6}, nachher {:.6}, örtliche Differenz als RMS {:.6} {}. Zum Bauteil wechseln.",x.rms[0],x.rms[1],x.rms[2],x.einheit)).clicked(){
                                 auswahl=Some(x.teil.clone());
                             }
                         }
