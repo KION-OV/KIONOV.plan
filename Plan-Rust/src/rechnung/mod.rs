@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod ablage;
+pub(crate) mod kompakt;
 pub(crate) use ablage::Ablage;
 mod stand;
 #[cfg(test)]
