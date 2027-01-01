@@ -254,6 +254,12 @@ fn einachsig_gedrueckte_quadratplatte() {
             let r = pruefen(&m, &l, 0, 0);
             let a = erster(&r);
             let fehler = (a / soll - 1.).abs();
+            // Der größere Fall wird dünn zerlegt. Zusätzlich zur analytischen
+            // Plattenlösung mit dem zuvor berechneten Profilwert vergleichen.
+            if k == 18 {
+                assert!(l.anzahl>768);
+                nah(a, if dreieck { 15.44152880 } else { 15.21410988 }, 1e-8);
+            }
             println!("Platte · Dreieck {dreieck} · {k} · {a:.8} · Differenz {fehler:.6} · {} Matrixanwendungen",r.anwendungen);
             assert!(fehler < vorher);
             vorher = fehler;

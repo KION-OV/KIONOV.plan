@@ -16,9 +16,9 @@ Teilungen 8, 7 und 6 unterschreiten 12 mm Knotenabstand. Bei Teilung 5 erzeugen 
 
 **Netz und Anschluss getrennt prüfen.** Ziel je Ort und Komponente ist 1 % des größeren Betrags plus 0,001 mm bzw. 0,01 in der jeweiligen Schnittgrößeneinheit. Bei 3 m Zielweite und 261 → 1.006 → 3.882 → 15.178 Knoten überschreiten zuletzt 43.728 von 46.584 gemeinsamen uz und 3.725.558 von 3.902.976 Feldwerten die Grenzen. Die Biegeenergie in G steigt von 0,640 auf 3,837 kNm, die Schubenergie sinkt von 0,490 auf 0,180 kNm. Arbeitsrest unter 10⁻⁸ kNm. Allein eine integrierte Bettung senkt die Zahl der Wegabweichungen bei 3.882 Knoten nicht.
 
-Mit 16 m durchgehend starrem Traufanschluss und integrierter Bettung sinkt die letzte RMS-Differenz auf „first-plus“ in G bei uz von 0,376 auf 0,136 mm, bei Qx von 20,26 auf 6,66 kN/m. Bei 15.306 Knoten bleiben 3.703.593 von 3.936.768 Feldwerten über Ziel. αcr 517,55 → 462,23 → 426,07, MAC über 0,999. Am letzten Netz überschreitet das Matrixprofil 256 MiB.
+Mit 16 m durchgehend starrem Traufanschluss und integrierter Bettung sinkt die letzte RMS-Differenz auf „first-plus“ in G bei uz von 0,376 auf 0,136 mm, bei Qx von 20,26 auf 6,66 kN/m. Bei 15.306 Knoten bleiben 3.703.593 von 3.936.768 Feldwerten über Ziel, eine Prüfung ist offen. Die dünn besetzte Zerlegung liefert bei unveränderter Speichergrenze αcr 517,55 → 462,23 → 426,07 → 412,58, MAC über 0,999.
 
-Bei 1,5 m Zielweite mit inneren Rotationen und Linienverbund folgen 628 → 2.442 → 9.562 Knoten. Zuletzt 13.737 von 29.304 gemeinsamen uz sowie 2.534.047 von 2.905.344 Feldwerten über Ziel, 33 Prüfungen offen. RMS-Differenz am selben Dach 0,064 mm und 2,96 kN/m. αcr 448,08 → 420,97, letzte Stufe offen. Geänderte Anschlüsse sind eigene Modellvarianten. Weder Singularitäten noch ein Modenwechsel erklären alle Feldabweichungen.
+Bei 1,5 m Zielweite mit inneren Rotationen und Linienverbund folgen 628 → 2.442 → 9.562 Knoten. Zuletzt 13.737 von 29.304 gemeinsamen uz sowie 2.534.047 von 2.905.344 Feldwerten über Ziel, 33 Prüfungen offen. RMS-Differenz am selben Dach 0,064 mm und 2,96 kN/m. αcr 448,08 → 420,97 → 410,53, letzte Änderung 2,48 % bei MAC 0,99999. Die erste Form hat ihr Maximum weiterhin bei (6,00 / −0,30 / 9,625) m. Geänderte Anschlüsse sind eigene Modellvarianten. Weder Singularitäten noch ein Modenwechsel erklären alle Feldabweichungen.
 
 ## Gegenrechnung am zweiten Gebäude
 
@@ -26,4 +26,4 @@ Dachplatte 24 × 6,5 = 156 kN, Unterzüge 12 × 3,75 = 45 kN. Die Stützenköpfe
 
 Bei durchgehendem Verbund tragen zehn Anschlüsse 156 kN. Die Stützen- und Lagersummen bleiben gleich. Gegenproben im Kern umfassen die 4-mm-Sinusplatte mit 1,232 % Wegfehler bei Teilung 20 bzw. 0,865 % mit innerer Rotation sowie NAFEMS LE5 mit −108,493 MPa im Ufermittel gegenüber −108 MPa. Die Einzelufer weichen stärker ab.
 
-36 PLAN-Prüfungen einschließlich STR-13 sowie 22 Kernprüfungen bestanden. Separat reproduziert `Tragwerk/tests/plan_netz.rs` den historischen Stand 141 → 535 → 1.672 mit 119.706 und 410.616 Überschreitungen und einem unentschiedenen Vergleich.
+36 PLAN-Prüfungen einschließlich STR-13 sowie 23 Kernprüfungen bestanden. Separat reproduziert `Tragwerk/tests/plan_netz.rs` den historischen Stand 141 → 535 → 1.672 mit 119.706 und 410.616 Überschreitungen und einem unentschiedenen Vergleich.

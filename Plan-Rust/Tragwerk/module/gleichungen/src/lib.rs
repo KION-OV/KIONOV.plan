@@ -25,10 +25,12 @@ const GRENZE_MIB: usize = if cfg!(target_pointer_width = "64") {
 };
 
 use std::collections::BTreeSet;
+#[derive(Clone)]
 struct Spalte {
     index: Vec<u32>,
     wert: Vec<f64>,
 }
+#[derive(Clone)]
 pub struct Faktor(Vec<Spalte>);
 
 fn aktiv(stop: &AtomicBool) -> Ergebnis<()> {
@@ -47,6 +49,19 @@ impl Faktor {
         frei: &[usize],
         stop: &AtomicBool,
     ) -> Ergebnis<(Vec<usize>, Self)> {
+        Self::begrenzt(n, federn, teile, frei, stop, GRENZE_MIB)
+    }
+    /// Für den Eigenwertlauf werden unzerlegte Matrix und Faktor benötigt.
+    /// Die Grenze je Matrix bleibt auch bei dünner Speicherung wirksam.
+    pub fn begrenzt(
+        n: usize,
+        federn: &HashMap<usize, [f64; 6]>,
+        teile: &[Teil<'_>],
+        frei: &[usize],
+        stop: &AtomicBool,
+        mib: usize,
+    ) -> Ergebnis<(Vec<usize>, Self)> {
+        let grenze = mib.min(GRENZE_MIB);
         aktiv(stop)?;
         if n > u32::MAX as usize / 6 || n > usize::MAX / 6 {
             return Err("Knotenzahl außerhalb des Indexbereichs.".into());
@@ -96,9 +111,9 @@ impl Faktor {
             let p = block[i].len();
             eintraege +=
                 p * (p + 1) / 2 + p * umfeld.iter().map(|&j| block[j].len()).sum::<usize>();
-            if eintraege > GRENZE_MIB * 1024 * 1024 / 12 {
+            if eintraege > grenze * 1024 * 1024 / 12 {
                 return Err(format!(
-                    "Cholesky-Faktor über {GRENZE_MIB} MiB. Kopplungen und Teilung prüfen."
+                    "Cholesky-Faktor über {grenze} MiB. Kopplungen und Teilung prüfen."
                 ));
             }
             for &j in &umfeld {
@@ -162,7 +177,37 @@ impl Faktor {
         }
         Ok((ids, Self(spalten)))
     }
+    /// Beitrag im unteren Dreieck der unzerlegten Matrix. Das symbolische
+    /// Muster umfasst vollständige Knotenblöcke einschließlich Starrarmen.
+    pub fn ergaenzen(&mut self, i: usize, j: usize, x: f64) -> Ergebnis<()> {
+        if i < j || i >= self.0.len() || !x.is_finite() {
+            return Err("Ungültiger Beitrag zur verschobenen Matrix.".into());
+        }
+        let s = &mut self.0[j];
+        let k = s
+            .index
+            .binary_search(&(i as u32))
+            .map_err(|_| "Kopplung der verschobenen Matrix fehlt im symbolischen Muster.")?;
+        s.wert[k] += x;
+        Ok(())
+    }
+    /// Rest vor der Faktorisierung, im selben Gleichungsraum wie K.
+    pub fn rest(&self, u: &[f64], r: &mut [f64]) {
+        assert_eq!(u.len(), self.0.len());
+        assert_eq!(r.len(), u.len());
+        for (i, s) in self.0.iter().enumerate() {
+            r[i] -= s.wert[0] * u[i];
+            for (&j, &a) in s.index[1..].iter().zip(&s.wert[1..]) {
+                r[j as usize] -= a * u[i];
+                r[i] -= a * u[j as usize];
+            }
+        }
+    }
     pub fn zerlegen(&mut self, stop: &AtomicBool) -> Ergebnis<()> {
+        self.pivot(stop).map(|_| ())
+    }
+    pub fn pivot(&mut self, stop: &AtomicBool) -> Ergebnis<f64> {
+        let mut pivot = 1_f64;
         let n = self.0.len();
         let mut arbeit = vec![0.; n];
         let mut naechste = vec![Vec::<(usize, usize)>::new(); n];
@@ -192,6 +237,7 @@ impl Faktor {
                     i + 1
                 ));
             }
+            pivot = pivot.min(d / sp.wert[0]);
             let wurzel = d.sqrt();
             sp.wert[0] = wurzel;
             for (&j, v) in sp.index[1..].iter().zip(&mut sp.wert[1..]) {
@@ -201,7 +247,7 @@ impl Faktor {
                 naechste[j as usize].push((i, 1))
             }
         }
-        Ok(())
+        Ok(pivot)
     }
     pub fn einsetzen(&self, f: &mut [Vec<f64>], stop: &AtomicBool) -> Ergebnis<()> {
         for b in f {
@@ -209,26 +255,41 @@ impl Faktor {
             if b.len() != self.0.len() {
                 return Err("Lastvektor und Faktor unterschiedlich groß.".into());
             }
-            for (i, sp) in self.0.iter().enumerate() {
-                if i % 1024 == 0 {
-                    aktiv(stop)?;
-                }
-                b[i] /= sp.wert[0];
-                let x = b[i];
-                for (&j, &w) in sp.index[1..].iter().zip(&sp.wert[1..]) {
-                    b[j as usize] -= x * w;
-                }
+            self.vorwaerts(b, stop)?;
+            self.rueckwaerts(b, stop)?;
+        }
+        Ok(())
+    }
+    /// L⁻¹ und L⁻ᵀ getrennt für das symmetrische Eigenproblem.
+    pub fn vorwaerts(&self, b: &mut [f64], stop: &AtomicBool) -> Ergebnis<()> {
+        if b.len() != self.0.len() {
+            return Err("Vektor und Faktor unterschiedlich groß.".into());
+        }
+        for (i, sp) in self.0.iter().enumerate() {
+            if i % 1024 == 0 {
+                aktiv(stop)?;
             }
-            for (i, sp) in self.0.iter().enumerate().rev() {
-                if i % 1024 == 0 {
-                    aktiv(stop)?;
-                }
-                let mut x = b[i];
-                for (&j, &w) in sp.index[1..].iter().zip(&sp.wert[1..]) {
-                    x -= w * b[j as usize];
-                }
-                b[i] = x / sp.wert[0];
+            b[i] /= sp.wert[0];
+            let x = b[i];
+            for (&j, &w) in sp.index[1..].iter().zip(&sp.wert[1..]) {
+                b[j as usize] -= x * w;
             }
+        }
+        Ok(())
+    }
+    pub fn rueckwaerts(&self, b: &mut [f64], stop: &AtomicBool) -> Ergebnis<()> {
+        if b.len() != self.0.len() {
+            return Err("Vektor und Faktor unterschiedlich groß.".into());
+        }
+        for (i, sp) in self.0.iter().enumerate().rev() {
+            if i % 1024 == 0 {
+                aktiv(stop)?;
+            }
+            let mut x = b[i];
+            for (&j, &w) in sp.index[1..].iter().zip(&sp.wert[1..]) {
+                x -= w * b[j as usize];
+            }
+            b[i] = x / sp.wert[0];
         }
         Ok(())
     }
@@ -253,10 +314,23 @@ fn zwei_rechte_seiten_feste_freiheitsgrade_und_stopp() {
     let mut federn = HashMap::new();
     federn.insert(2, [1., 0., 0., 0., 0., 0.]);
     let (ids, mut f) = Faktor::aufbau(3, &federn, &teile, &[12, 6], &z).unwrap();
-    let mut lasten: Vec<_> = [[-1., 5.], [13., -10.]]
+    let mut lasten: Vec<Vec<f64>> = [[-1., 5.], [13., -10.]]
         .into_iter()
         .map(|b| ids.iter().map(|&i| b[i / 6 - 1]).collect())
         .collect();
+    let mut rest = lasten[0].clone();
+    let u = ids.iter().map(|&j| [1., 2.][j / 6 - 1]).collect::<Vec<_>>();
+    f.rest(&u, &mut rest);
+    assert_eq!(rest, [0.; 2]);
+    // Verlust der positiven Definitheit ohne die letzte Auflagerfeder
+    // und ohne die Feder zum festen Rand. Kein kleiner Pivot wird übersprungen.
+    let mut verschoben = f.clone();
+    for (i, &j) in ids.iter().enumerate() {
+        verschoben
+            .ergaenzen(i, i, if j == 6 { -2. } else { -1. })
+            .unwrap();
+    }
+    assert!(verschoben.pivot(&z).is_err());
     f.zerlegen(&z).unwrap();
     f.einsetzen(&mut lasten, &z).unwrap();
     for (x, u) in lasten.iter().zip([[1., 2.], [2., -1.]]) {
