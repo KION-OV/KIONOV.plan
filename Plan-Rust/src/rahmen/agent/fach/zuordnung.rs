@@ -9,7 +9,9 @@ use serde_json::json;
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Wahl {
+    #[serde(alias = "art")]
     ziel: String,
+    fach: Option<String>,
     frage: Option<String>,
     #[serde(default)]
     garten: bool,
@@ -17,38 +19,50 @@ struct Wahl {
     bad_ausnehmen: bool,
     geschoss: Option<Stock>,
     nur_auskunft: bool,
+    raum: Option<String>,
+    lage: Option<super::folge::Lage>,
+    name: Option<String>,
+    #[serde(default)]
+    boden: bool,
+    #[serde(default)]
+    plaene: bool,
 }
 use crate::agentenlauf::fenster::{Fensterwunsch, Stock};
 static ZUORDNUNG: Fachauftrag = Fachauftrag {
     name: "fachwahl",
     titel: "Auftrag zuordnen",
     beschreibung: "Fachbereich oder Rückfrage",
-    anleitung: r#"PLAN: Ordne nur die Absicht zu. Ein JSON-Objekt, keine Zahlen, Berechnungen oder Freigaben. ziel aus dem Schema. Fehlende Maße, Bauteile und mehrdeutige Geschosse klärt PLAN danach selbst.
-Stand, Lücken oder Planreife vor Ausführung/Abgabe: {"geschoss":"beibehalten","nur_auskunft":true,"ziel":"werkplan_zeigen"}. Nur ausdrückliche Vorbereitung: werkplan_vorbereiten. Verneinung oder bloße Frage: nur_auskunft true.
-Fenster verbreitern: fenster. Bei aktivem fensterauftrag gilt eine Einschränkung für diesen Vorgang. Beispiel für die höhere Etage: {"geschoss":"oben","nur_auskunft":false,"ziel":"fenster_fortsetzen"}. Relative Etagen aus geschosse, oben über EG, unten EG, sonst beibehalten. garten und bad_ausnehmen nur bei Nennung. Auswirkungen: folgen.
-Sonst technischer Fachauftrag oder zeichnen. Nur bei unklarem Ziel: rueckfrage mit frage in der Sprache der Eingabe."#,
+    anleitung: r#"PLAN. Ordne die Absicht zu, ohne selbst zu rechnen oder etwas zu bestätigen. Zuerst art wählen. PLAN löst alle Objektkennungen, Maße und fehlenden Auswahlen danach selbst auf. Verneinung oder bloße Frage ergibt nur_auskunft true.
+Raum umnutzen, umbenennen oder Bodenaufbau wählen ergibt raumfolge, auch zusammen mit Plänen. Kopiere alten Raumnamen in raum, neuen in name (sonst leer), lage links/rechts/offen. Boden gewünscht ergibt boden true, auch bei unbekannter Auswahl. Pläne mitführen ergibt plaene true. Beispiel „Aus dem Atelier rechts wird eine Werkstatt mit meinem gewählten Boden. Zeichnungen aktualisieren.“ ergibt {"art":"raumfolge","boden":true,"geschoss":"aktuell","lage":"rechts","name":"Werkstatt","nur_auskunft":false,"plaene":true,"raum":"Atelier"}.
+Verlegeabstand einer Fußbodenheizung ändern und Plan nachführen ergibt {"art":"heizabstand","geschoss":"aktuell","nur_auskunft":false,"plaene":true}. Ohne Planwunsch plaene false.
+Auswirkungen der aktiven Vorschlagsgruppe oder des Fensterauftrags, auch Kosten oder Technik, ergeben {"art":"folgen","geschoss":"beibehalten","nur_auskunft":true}.
+Stand oder Lücken vor Planausgabe ergeben {"art":"werkplan_zeigen","geschoss":"beibehalten","nur_auskunft":true}. Nur ausdrückliche Vorbereitung ergibt werkplan_vorbereiten.
+Fenster verbreitern ergibt fenster. Bei aktivem fensterauftrag gilt eine Einschränkung für diesen Vorgang. Höhere Etage ergibt {"art":"fenster_fortsetzen","geschoss":"oben","nur_auskunft":false}. Oben über EG, unten EG, sonst beibehalten. garten und bad_ausnehmen nur bei Nennung.
+Übrige einzelne Fachaufträge ergeben einzelauftrag mit fach aus dem Verzeichnis, freies Zeichnen ergibt zeichnen. Nur bei unklarer Absicht rueckfrage in der Sprache der Eingabe."#,
     schema: || {
-        let z = VERZEICHNIS
-            .iter()
-            .map(|f| f.name)
-            .chain([
-                "werkplan_zeigen",
-                "werkplan_vorbereiten",
-                "fenster",
-                "fenster_fortsetzen",
-                "folgen",
-                "zeichnen",
-                "rueckfrage",
-            ])
-            .collect::<Vec<_>>();
-        json!({"type":"object","additionalProperties":false,"required":["geschoss","nur_auskunft","ziel"],"properties":{
-            "ziel":{"type":"string","enum":z},"frage":{"type":"string","maxLength":240},"garten":{"type":"boolean"},"bad_ausnehmen":{"type":"boolean"},
-            "geschoss":{"type":"string","enum":["beibehalten","oben","unten","aktuell","alle"]},"nur_auskunft":{"type":"boolean"}
-        }})
+        // Das lokale Modell bindet die Felder in der Reihenfolge des
+        // Schemas. Erst die Art bestimmen, dann die Felder dieser Art.
+        let faecher = VERZEICHNIS.iter().map(|f| f.name).collect::<Vec<_>>();
+        let wahr = json!({"type":"boolean"});
+        let stock = json!({"type":"string","enum":["beibehalten","oben","unten","aktuell","alle"]});
+        let text = json!({"type":"string","maxLength":48});
+        json!({"anyOf":[
+        {"type":"object","additionalProperties":false,"required":["art","boden","geschoss","lage","name","nur_auskunft","plaene","raum"],"properties":{
+            "art":{"type":"string","enum":["raumfolge"]},"boden":wahr,"geschoss":stock,"lage":{"type":"string","enum":["links","rechts","offen"]},"name":text,"nur_auskunft":wahr,"plaene":wahr,"raum":text}},
+        {"type":"object","additionalProperties":false,"required":["art","geschoss","nur_auskunft","plaene"],"properties":{
+            "art":{"type":"string","enum":["heizabstand"]},"geschoss":stock,"nur_auskunft":wahr,"plaene":wahr}},
+        {"type":"object","additionalProperties":false,"required":["art","geschoss","nur_auskunft"],"properties":{
+            "art":{"type":"string","enum":["werkplan_zeigen","werkplan_vorbereiten","fenster","fenster_fortsetzen","folgen","zeichnen"]},
+            "geschoss":stock,"nur_auskunft":wahr,"garten":wahr,"bad_ausnehmen":wahr}},
+        {"type":"object","additionalProperties":false,"required":["art","fach","nur_auskunft"],"properties":{
+            "art":{"type":"string","enum":["einzelauftrag"]},"fach":{"type":"string","enum":faecher},"nur_auskunft":wahr}},
+        {"type":"object","additionalProperties":false,"required":["art","frage","nur_auskunft"],"properties":{
+            "art":{"type":"string","enum":["rueckfrage"]},"frage":{"type":"string","maxLength":240},"nur_auskunft":wahr}}
+        ]})
     },
     auszug: |p| {
         Ok(
-            json!({"fensterauftrag":p.agentenlauf.fenster.absicht(&p.book),"werkplan":p.agentenlauf.werkplan,
+            json!({"vorschlagsgruppe":p.rahmen.agent.fach.hat_karten(),"fensterauftrag":p.agentenlauf.fenster.absicht(&p.book),"werkplan":p.agentenlauf.werkplan,
         "auswahl":p.sel.is_some()||p.group_active(),"ansicht":if p.section.open{"Schnitt"}else if p.perspective{"3D"}else{"Grundriss"}}),
         )
     },
@@ -62,7 +76,9 @@ Sonst technischer Fachauftrag oder zeichnen. Nur bei unklarem Ziel: rueckfrage m
                 p.section.open,
                 p.perspective,
                 p.agentenlauf.fenster.bezug(),
-                p.agentenlauf.werkplan
+                p.agentenlauf.werkplan,
+                p.ausbau.bereich.as_deref(),
+                p.rahmen.agent.fach.zaehler
             )
         ))
     }),
@@ -80,7 +96,7 @@ Sonst technischer Fachauftrag oder zeichnen. Nur bei unklarem Ziel: rueckfrage m
 /// KI-10-Umschlags selbst und lässt ihn durch die gemeinsame Prüfung laufen.
 pub(super) fn umschlag(text: &str) -> R<String> {
     let w: Wahl = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    if w.ziel == "rueckfrage" || w.frage.is_some() {
+    if w.ziel == "rueckfrage" || w.frage.as_ref().is_some_and(|s| !s.trim().is_empty()) {
         let frage = w
             .frage
             .filter(|t| !t.trim().is_empty())
@@ -110,6 +126,21 @@ impl Plan {
         let lesen = nur_zeigen(text) || w.nur_auskunft;
         self.rahmen.agent.fach.gewaehlt = None;
         let antwort = match w.ziel.as_str() {
+            "raumfolge" | "heizabstand" if lesen || unsicher => {
+                "Welche Änderung soll ich nur als Auswirkung prüfen?".into()
+            }
+            "raumfolge" | "heizabstand" if !matches!(w.geschoss, None | Some(Stock::Beibehalten | Stock::Aktuell)) => {
+                "Bitte das gemeinte Geschoss öffnen und den Auftrag dort prüfen.".into()
+            }
+            "raumfolge" => self.raumfolge_beginnen(
+                text,
+                w.raum.unwrap_or_default(),
+                w.lage.unwrap_or_default(),
+                w.name.unwrap_or_default(),
+                w.boden,
+                w.plaene,
+            )?,
+            "heizabstand" => self.heizfolge(text, w.plaene)?,
             "werkplan_zeigen" | "werkplan_vorbereiten" => {
                 if !lesen && !unsicher && w.ziel == "werkplan_vorbereiten" {
                     self.offenliste.wiederholen();
@@ -120,7 +151,8 @@ impl Plan {
                     "Hier sind die offenen Punkte bis zur Planausgabe.".into()
                 }
             }
-            "folgen" if !self.agentenlauf.fenster.aktiv => self.fachfolgen_frage(text,true)
+            "folgen" if !self.agentenlauf.fenster.aktiv => self
+                .fachfolgen_frage(text, true)
                 .ok_or("Auf welche Auswahl beziehst du dich?")?,
             "fenster" | "fenster_fortsetzen" | "folgen" | "fensterbreite" => {
                 let neu = matches!(w.ziel.as_str(), "fenster" | "fensterbreite") && !self.agentenlauf.fenster.aktiv;
@@ -147,6 +179,11 @@ impl Plan {
             }
             "zeichnen" => "Welche Auswirkung soll ich am Modell prüfen?".into(),
             name => {
+                let name = if name == "einzelauftrag" {
+                    w.fach.as_deref().ok_or("Welcher Fachbereich ist gemeint?")?
+                } else {
+                    name
+                };
                 let f = finde(name).ok_or("Diesen Fachauftrag gibt es nicht.")?;
                 if unsicher {
                     return Err(format!(

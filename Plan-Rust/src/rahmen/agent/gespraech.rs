@@ -139,7 +139,7 @@ impl Plan {
         if text.starts_with('{') {
             return false;
         }
-        if let Some(antwort)=self.fachfolgen_frage(text,false){
+        if let Some(antwort)=self.raumfolge_antwort(text).or_else(||self.fachfolgen_frage(text,false)){
             let kontext=self.agent_kontext();
             let a=&mut self.rahmen.agent;
             a.verlauf.push(Eintrag{rolle:Rolle::Nutzer,text:text.into(),kontext,karte:None});
@@ -271,7 +271,7 @@ impl Plan {
             return true;
         }
         if let Some(f) = fach(text) {
-            if f.name == "bauphysik" {
+            if f.name == "bauphysik" || self.konto.builtin() && crate::agentenlauf::folge::gemeinsam(f) {
                 return false;
             }
             self.fach_waehlen(Some(f));

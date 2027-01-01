@@ -217,6 +217,9 @@ pub(crate) struct Stand {
     modul: String,
 }
 impl Stand {
+    pub(crate) fn gleicher_bezug(&self, neu:&Self)->bool {
+        self.projekt==neu.projekt && self.geschoss==neu.geschoss && self.modul==neu.modul
+    }
     pub fn neu(p: &Plan, f: &Fachauftrag) -> R<Self> {
         let modul = match f.stand {
             Some(stand) => stand(p)?,

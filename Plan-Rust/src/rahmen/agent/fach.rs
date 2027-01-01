@@ -17,6 +17,8 @@ mod bauphysik;
 mod zuordnung;
 mod entscheidung;
 mod mappe;
+mod folge;
+mod sprachprobe;
 mod karte;
 use crate::analyse::bauphysik::fachauftrag as physik;
 
@@ -93,6 +95,9 @@ pub(crate) struct Fachzustand {
     weitere: Vec<Offen>,
     zaehler: u64,
     mappe: mappe::Fachmappe,
+    raumfolge: Option<folge::OffeneFrage>,
+    sammelt: bool,
+    sprachprobe: bool,
     letzte: Option<Letzte>,
     ctx: Context,
 }
@@ -320,6 +325,10 @@ impl Plan {
             None => None,
         };
         if let Some((a, r)) = fertig {
+            if self.rahmen.agent.fach.sprachprobe {
+                let l=self.rahmen.agent.fach.lauf.as_ref().unwrap();
+                println!("Lokale Fachwahl · {:.2} s · {:?}",l.seit.elapsed().as_secs_f64(),r.as_ref().map(|(_,t)|t));
+            }
             self.rahmen.agent.fach.lauf = None;
             let r = r.map(|(server, text)| {
                 if server.is_some() {
@@ -482,7 +491,7 @@ impl Plan {
                 },
                 vorschau: v.vorschau,
             });
-            self.fach_bild_start(nr);
+            if !self.rahmen.agent.fach.sammelt {self.fach_bild_start(nr);}
         }
         Ok(())
     }

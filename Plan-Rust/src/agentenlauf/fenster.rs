@@ -342,7 +342,7 @@ pub(crate) struct Gespraech {
 fn marke(p: &Plan) -> ([u64; 2], u64, bool) {
     (p.modellrevision(), crate::richtpreise::bestand::fassung(), p.linked)
 }
-fn mass(t: &str) -> Option<f64> {
+pub(crate) fn mass(t: &str) -> Option<f64> {
     let t = t.replace(',', ".");
     let w: Vec<_> = t.split_whitespace().collect();
     let mut masse = vec![];

@@ -153,6 +153,11 @@ impl Konto {
             self.init_provider()
         }
     }
+    /// Nur die isolierte Sprachprobe. Weder Anbieterdatei noch Konten laden.
+    pub(crate) fn lokale_sprachprobe(&mut self) {
+        self.ohne_ki();
+        self.provider.as_mut().unwrap().mode=Mode::Builtin;
+    }
     pub(crate) fn ohne_ki(&mut self) {
         *self = Self::default();
         self.provider = Some(Provider::default());

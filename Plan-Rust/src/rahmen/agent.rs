@@ -830,6 +830,7 @@ impl Plan {
             });
         }
         self.rahmen.agent.verlauf = verlauf;
+        self.raumfolge_auswahl(ui);
         self.werkplan_panel(ui);
         if let Some(t) = self.fenster_panel(ui) {
             self.rahmen.agent.sagen(Rolle::Agent, t);

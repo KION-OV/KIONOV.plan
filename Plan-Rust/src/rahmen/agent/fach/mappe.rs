@@ -36,7 +36,7 @@ impl Fachmappe {
 }
 
 impl Fachzustand {
-    fn alle(&self) -> impl Iterator<Item = &Offen> {
+    pub(super) fn alle(&self) -> impl Iterator<Item = &Offen> {
         self.weitere.iter().chain(self.offen.iter())
     }
     pub(crate) fn hat_karten(&self) -> bool {
@@ -91,6 +91,36 @@ impl Plan {
                 }
             })
             .collect()
+    }
+    pub(super) fn fachfolge_start(&mut self, vor: u64, plaene: bool) {
+        let z = &mut self.rahmen.agent.fach;
+        z.mappe.auswahl = (vor + 1..=z.zaehler).collect();
+        z.mappe.plaene = plaene;
+        self.fach_prueflauf();
+        self.fachmappe_oeffnen(None);
+    }
+    pub(super) fn fachgruppe_erneut(&mut self) -> R<()> {
+        let z = &self.rahmen.agent.fach;
+        let mut aktuell = Vec::new();
+        for nr in &z.mappe.auswahl {
+            let o = z.finden(*nr).ok_or("Karte fehlt.")?;
+            let stand = Stand::neu(self, o.fach)?;
+            if !o.stand.gleicher_bezug(&stand)
+                || !folge::gemeinsam(o.fach)
+                || (o.fach.vorschau)(self, &o.json)? != o.vorschau
+            {
+                return Err(format!("{} hat sich geändert. Bitte einzeln prüfen.", o.fach.titel));
+            }
+            aktuell.push((*nr, stand));
+        }
+        let z = &mut self.rahmen.agent.fach;
+        for (nr, stand) in aktuell {
+            if let Some(o) = z.offen.iter_mut().chain(&mut z.weitere).find(|o| o.nr == nr) {
+                o.stand = stand;
+            }
+        }
+        self.fach_prueflauf();
+        Ok(())
     }
     fn fach_prueflauf(&mut self) {
         let stand = marke(self);
@@ -217,7 +247,9 @@ impl Plan {
             "together",
             "insieme",
         ]);
-        if ids.len() > 1 && (!zusammen || hat(&["beide"]) && ids.len() != 2) {
+        if !zusammen && !z.mappe.auswahl.is_empty() && z.mappe.auswahl.is_subset(&ids) {
+            ids = z.mappe.auswahl.clone();
+        } else if ids.len() > 1 && (!zusammen || hat(&["beide"]) && ids.len() != 2) {
             ids.clear();
             antwort = "Welche Vorschläge gehören zusammen? Wähle sie in der Mappe aus.";
         }
@@ -240,7 +272,7 @@ impl Plan {
         self.rahmen.agent.fach.mappe.sichtbar = true;
         self.agentenlauf.offen = true;
     }
-    fn fachgruppe_entscheiden(&mut self, annehmen: bool) -> R<()> {
+    pub(super) fn fachgruppe_entscheiden(&mut self, annehmen: bool) -> R<()> {
         let z = &self.rahmen.agent.fach;
         if z.arbeitet() || z.mappe.auswahl.is_empty() {
             return Err("Zurzeit ist keine Entscheidung möglich.".into());
@@ -305,6 +337,8 @@ impl Plan {
         let mut zu = false;
         let mut zurueck = false;
         let mut entscheidung = None;
+        let mut heizung = None;
+        let mut pruefen = false;
         let mut sprung = None;
         let mut neu = None;
         let modal = crate::bereich::show(c, id, |ui| {
@@ -381,10 +415,23 @@ impl Plan {
                                     }
                                     Some(Err(e)) => {
                                         ui.colored_label(crate::app::RED, e);
+                                        if !z.arbeitet() && ui.button("Auswahl auf aktuellem Stand prüfen").clicked() {
+                                            pruefen = true;
+                                        }
                                     }
                                     Some(Ok(r)) => {
                                         bereit = r.folge.bereit();
                                         r.werte(ui);
+                                        if let Some(nr) = r.heizflaeche() {
+                                            if ui.link(format!("{nr} · Fußbodenheizung prüfen")).clicked() {
+                                                heizung = Some(Some(nr));
+                                            }
+                                        }
+                                        for (text, nr) in &r.technik {
+                                            if ui.link(text).clicked() {
+                                                heizung = Some(nr.clone());
+                                            }
+                                        }
                                         ui.separator();
                                         if geteilt && !fenster {
                                             ui.label(&r.folge.befund);
@@ -439,7 +486,18 @@ impl Plan {
                 }
             });
         });
-        if let Some(nr) = neu {
+        if let Some(nr) = heizung {
+            zu = true;
+            if let Some(nr) = nr {
+                self.heizflaeche_zeigen(&nr);
+            } else {
+                self.run_entry_action(crate::einstieg::Action::Fussbodenheizung);
+            }
+        } else if pruefen {
+            if let Err(e) = self.fachgruppe_erneut() {
+                self.note(e, true);
+            }
+        } else if let Some(nr) = neu {
             if self.rahmen.agent.fach.aktivieren(nr) {
                 if let Err(e) = self.fach_erneut() {
                     self.note(e, true);
@@ -468,14 +526,8 @@ impl Plan {
 
 // Derselbe Programmeinstieg wie beim Einfügen fertiger Fachaufträge.
 impl Plan {
-    pub(crate) fn raumfolge_probe(&mut self, c: &Context) -> R<()> {
-        use crate::{
-            ausbau::{Auftrag, Ort},
-            detail::Book,
-            kern::Pt,
-            raumdaten::RoomBook,
-        };
-        use serde_json::json;
+    pub(super) fn buerobeispiel(&mut self) -> R<crate::kern::Pt> {
+        use crate::{detail::Book, kern::Pt, raumdaten::RoomBook};
         let d = crate::beispiel::haus();
         let mut b = Book {
             house: Some(crate::gebaeude::House::new(&d).unwrap()),
@@ -488,6 +540,12 @@ impl Plan {
         self.entry.open = false;
         self.ng.auto = false;
         self.agent_oeffnen();
+        Ok(punkt)
+    }
+    pub(crate) fn raumfolge_probe(&mut self, c: &Context) -> R<()> {
+        use crate::ausbau::{Auftrag, Ort};
+        use serde_json::json;
+        let punkt = self.buerobeispiel()?;
         let ausbau = &crate::ausbau::FACHAUFTRAG;
         let raum = &crate::raumdaten::FACHAUFTRAG;
         let boden = Auftrag::Anlegen {
@@ -517,6 +575,28 @@ impl Plan {
         let m = &self.rahmen.agent.fach.mappe;
         assert!(m.sichtbar && m.auswahl.len() == 2 && m.plaene);
         Ok(())
+    }
+    pub(super) fn heizflaeche_zeigen(&mut self, nr: &str) {
+        if self.fussbodenheizung.pending() {
+            self.note("Bitte zuerst die offene Eingabe der Fußbodenheizung abschließen.", true);
+            return;
+        }
+        crate::werkbereich::bearbeiten::<crate::fussbodenheizung::Bereich>(self, nr);
+    }
+    pub(super) fn sprachgruppe(&self) -> (usize, bool, bool) {
+        let m = &self.rahmen.agent.fach.mappe;
+        (m.auswahl.len(), m.plaene, m.sichtbar)
+    }
+    pub(super) fn sprachstand(&self) -> R<Option<&folge::Ergebnis>> {
+        let m = &self.rahmen.agent.fach.mappe;
+        m.ergebnis
+            .as_ref()
+            .map(|r| r.as_ref().map_err(Clone::clone))
+            .transpose()
+    }
+    pub(super) fn sprachmappe_schliessen(&mut self) {
+        self.rahmen.agent.fach.mappe.sichtbar = false;
+        self.agentenlauf.offen = false;
     }
     pub(crate) fn raumfolge_bereit(&self) -> bool {
         self.rahmen.agent.fach.mappe.ergebnis.is_some()

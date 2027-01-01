@@ -110,7 +110,9 @@ impl Lauf {
             if !p.apply_step(false)? || p.doc != doc || p.book != book {
                 return Err("Diese Folge lässt sich nicht vollständig zurücknehmen.".into());
             }
+            let technik = bodenheizung(&book, &folge.stand.book, &folge.stand.doc);
             Ok(Ergebnis {
+                technik,
                 gruppe,
                 folge,
                 kosten,
@@ -124,13 +126,50 @@ impl Lauf {
     }
 }
 
+// Den geänderten Boden über die Geometrie im Vorschlag zuordnen.
+// Ein Raumname allein beweist weder eine Heizfläche noch ihre Leistung.
+fn bodenheizung(alt: &Book, neu: &Book, d: &Doc) -> Vec<(String, Option<String>)> {
+    use crate::ausbau::{dialog::im_raum, Art};
+    let ix = neu.index();
+    let mut aus = Vec::new();
+    for a in neu.ausbau.auf_ebene(ix).filter(|a| a.art() == Art::Boden) {
+        if alt.ausbau.auf_ebene(ix).any(|b| a == b) {
+            continue;
+        }
+        let mut zugeordnet = false;
+        for (&id, raum) in &neu.fussbodenheizung.raeume {
+            if raum.ebene == ix && im_raum(d, &neu.ausbau, ix, Art::Boden, raum.punkt) == Some(a) {
+                let nr = crate::fussbodenheizung::raumkennung(id);
+                aus.push((
+                    format!("{} · {nr} · Heizleistung mit dem neuen Bodenaufbau prüfen", a.name()),
+                    Some(nr),
+                ));
+                zugeordnet = true;
+            }
+        }
+        if !zugeordnet {
+            aus.push((format!("{} · Keine Fußbodenheizung zugeordnet. Die Heizleistung lässt sich für diesen Boden nicht vergleichen.", a.name()), None));
+        }
+    }
+    aus
+}
+
 pub(crate) struct Ergebnis {
+    pub technik: Vec<(String, Option<String>)>,
     gruppe: Vec<Auftrag>,
     pub folge: Folge,
     pub kosten: String,
     pub wirkung: Vec<wirkung::Wirkung>,
 }
 impl Ergebnis {
+    pub(crate) fn heizflaeche(&self) -> Option<String> {
+        let o = self.gruppe.iter().find(|o| o.fach.name == "fussbodenheizung")?;
+        let a = serde_json::from_str::<serde_json::Value>(&o.json).ok()?;
+        a["bauteil"]
+            .as_str()
+            .filter(|s| s.starts_with("BH-"))
+            .map(str::to_owned)
+    }
     pub(crate) fn werte(&self, ui: &mut Ui) {
         for o in &self.gruppe {
             ui.strong(o.fach.titel);
@@ -149,7 +188,7 @@ impl Ergebnis {
         }
     }
     pub(crate) fn annehmen(&self, p: &mut Plan) -> R<()> {
-        if p.agentenlauf_gesperrt() || p.bau.inputs.is_some() || p.sheets.pending() {
+        if p.agentenlauf_gesperrt() || p.bau.inputs.is_some() || p.sheets.pending() || p.fussbodenheizung.pending() {
             return Err("Bitte zuerst die laufende Bearbeitung abschließen.".into());
         }
         p.gemeinsam("Agent · Fachfolge", |p| {

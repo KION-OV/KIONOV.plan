@@ -322,7 +322,9 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
     startzustand(p);
     let index = if cae && !aufzug && !skizze && !zonen { cae::einzelbild().unwrap_or(0) } else { 0 };
     if werkplan {
-        crate::agentenlauf::fenster::probe(p,c,0);
+        if !std::env::args_os().any(|a|a=="--sprachfolgeprobe") {
+            crate::agentenlauf::fenster::probe(p,c,0);
+        }
     } else if aufzug {
         kollisionsbild::hotel(p, 0, width, &dir);
     } else if skizze {
@@ -628,7 +630,10 @@ impl Plan {
         names.extend(stabmodellbild::NAMEN); // STR-02, STR-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
-        if r.werkplan {
+        let sprache=r.werkplan && std::env::args_os().any(|a|a=="--sprachfolgeprobe");
+        if sprache {
+            names=vec!["Sprache-Rueckfrage","Sprache-Buero","Sprache-Folgen","Sprache-Heizung","Sprache-Neupruefung","Sprache-Heizflaeche"];
+        } else if r.werkplan {
             names=vec!["Werkplan-Agent","Werkplan-Mappe","Garten-Auswahl","Garten-Grundriss","Garten-Schnitt","Garten-3D","Garten-Planfolge","Raum-Planfolge"];
         } else if r.aufzug {
             names = kollisionsbild::AUFZUG.to_vec();
@@ -661,7 +666,7 @@ impl Plan {
             eprintln!("{text}");
             std::process::exit(2)
         }
-        if r.start.elapsed().as_secs() > 160 {
+        if r.start.elapsed().as_secs() > if sprache {380}else{160} {
             let _ = std::fs::write(r.dir.join("Fehler.txt"), format!("Zeitlimit in {name}"));
             std::process::exit(2)
         }
@@ -672,7 +677,14 @@ impl Plan {
             r.awaiting = false;
             return true;
         }
-        if r.werkplan && !crate::agentenlauf::fenster::bereit(self,r.index) {
+        // main setzt nach setup jede Fensterprobe auf den kontofreien
+        // Startzustand. Die lokale Sprachprobe beginnt erst im ersten Bild.
+        if sprache && r.index == 0 && self.konto.manual() {
+            self.sprachfolge_probe(c, 0).expect("Sprachprobe");
+            return true;
+        }
+        if sprache && !self.sprachfolge_bereit(r.index) {return true;}
+        if r.werkplan && !sprache && !crate::agentenlauf::fenster::bereit(self,r.index) {
             return true;
         }
         if !r.awaiting {
@@ -806,14 +818,16 @@ impl Plan {
             r.frames = 0;
             r.index += 1;
             if r.index>=names.len() {
-                if r.werkplan {crate::agentenlauf::fenster::probe(self,c,r.index);}
+                if sprache {self.sprachfolge_probe(c,r.index).expect("Sprachprobe");}
+                else if r.werkplan {crate::agentenlauf::fenster::probe(self,c,r.index);}
                 self.allow_exit=true;
                 c.send_viewport_cmd(ViewportCommand::Close);
                 return true;
             }
             if r.werkplan {
                 r.awaiting=false;
-                crate::agentenlauf::fenster::probe(self,c,r.index);
+                if sprache {self.sprachfolge_probe(c,r.index).expect("Sprachprobe");}
+                else {crate::agentenlauf::fenster::probe(self,c,r.index);}
                 r.start=Instant::now();
                 return true;
             }
