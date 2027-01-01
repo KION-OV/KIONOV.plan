@@ -73,6 +73,15 @@ fn rech01_fenster_im_referenzhaus() {
     let (doc, book) = crate::tragwerkslauf::tests::referenzhaus();
     let mut p = Box::new(Plan::new(&Context::default()));
     p.load_project(doc, book, "Lokale Prüffassung");
+    // Zwei Fachbereiche teilen sich dieselbe Datei und denselben Verlauf.
+    // Der Tragwerkslauf bleibt auch nach der Fensteränderung als Beleg erhalten.
+    p.tragwerksarchiv_probe().unwrap();
+    p.tragwerkslauf.offen = false;
+    let tragwerk = |p: &Plan| Rechenstand::aus_projekt(&p.book, "tragwerk").unwrap();
+    let beleg = tragwerk(&p);
+    assert_eq!(beleg.archiv.len(), 1);
+    assert!(beleg.archiv[0].freigabe.is_none());
+    assert_eq!(beleg.archiv[0].werte["G/reaktion/Fz"].1, "kN");
     rechnen(&mut p);
     let vorher = stand(&p);
     assert!(vorher
@@ -97,6 +106,7 @@ fn rech01_fenster_im_referenzhaus() {
     e.freigeben(&mut p, k, &alt.id).unwrap();
     p.history(false);
     assert!(stand(&p).ergebnisse.is_empty());
+    assert!(tragwerk(&p) == beleg);
     assert!(stand(&p)
         .archiv
         .iter()
@@ -108,6 +118,7 @@ fn rech01_fenster_im_referenzhaus() {
     let ctx = Context::default();
     let mut p = mit_kontext(&datei, &ctx);
     let start = stand(&p);
+    assert!(tragwerk(&p) == beleg);
     let freigabe = start.ergebnisse[k]
         .gueltig()
         .unwrap()
@@ -196,6 +207,12 @@ fn rech01_fenster_im_referenzhaus() {
     let p = oeffnen(&datei);
     let s = stand(&p);
     assert_eq!(s, neu);
+    assert!(tragwerk(&p) == beleg);
+    assert!(p
+        .book
+        .tragannahmen
+        .as_ref()
+        .is_some_and(|a| a.ergebnis.is_some()));
     for key in ["sonnenstand", "stabschatten", "besonnung"] {
         let l = s.ergebnisse[key].gueltig().unwrap();
         assert!(crate::rechnung::reproduziere(l, rechenstand::VERFAHREN)

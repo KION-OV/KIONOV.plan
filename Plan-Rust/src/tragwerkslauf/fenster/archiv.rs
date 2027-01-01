@@ -6,6 +6,22 @@ use crate::rechnung::{Ablage, Lauf, Rechenstand};
 use crate::tragwerkslauf::beleg::FACH;
 use eframe::egui::*;
 
+impl crate::app::Plan {
+    /// Für die native Fensterprobe am frisch erzeugten BIM-20-Wohnhaus.
+    /// Derselbe Rechen- und Speicherweg wie bei manueller Bedienung.
+    pub(crate) fn tragwerksarchiv_probe(&mut self) -> R<()> {
+        let (modell, _) = self.tragbild()?;
+        let a = crate::tragwerkslauf::modell::probe(&modell, false);
+        self.tragwerkslauf_starten(a, None)?;
+        self.tragwerkslauf_abwarten()?;
+        self.traglauf_ablegen(true)?;
+        self.traglauf_laden()?;
+        self.tragwerkslauf_oeffnen();
+        self.tragwerkslauf.reiter = super::Reiter::Archiv;
+        Ok(())
+    }
+}
+
 pub(super) struct Ansicht {
     projekt: String,
     quelle: Ablage,
