@@ -37,6 +37,13 @@ pub(crate) fn suchen(a: &Auftrag, t: &Körper) -> R<Option<Vorschlag>> {
         return Ok(Some(Vorschlag::offen(t, MAUERWERK, x)));
     }
     let mut v = wand(a, t).unwrap_or_else(|x| Vorschlag::offen(t, MAUERWERK, x));
+    if a.stand
+        .pruefplan
+        .get(&t.id)
+        .is_some_and(|p| [10, 12, 15].into_iter().any(|nr| p.verlangt(nr)))
+    {
+        v.offen.push("Der Nachweisplan verlangt Brand. Für diese Mauerwerkswand ist ein eigener Brandnachweis erforderlich.".into());
+    }
     probe_nennen(&a.stand.system, &mut v);
     Ok(Some(v))
 }

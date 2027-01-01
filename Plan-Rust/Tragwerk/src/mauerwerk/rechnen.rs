@@ -193,11 +193,12 @@ impl Wand {
         if gesamt > fall.werte[3].n * 1.00001 {
             return Err("Auflagerkräfte übersteigen Wandkopfkraft desselben Falls".into());
         }
+        let sturz = a.sturz.as_ref().map(|s| s.ausgabe(a.kraft)).transpose()?;
         let ab = a.breite * a.tiefe;
         let sigma = a.kraft / (ab * 1000.) + extra;
         let u = sigma / fd;
         Ok(
-            json!({"areaM2":ab,"beta":1.0,"pressureMPa":sigma,"NRdWithoutBackground":ab*1000.*fd,"utilization":u,"headN":fall.werte[3].n,"sumLocalN":gesamt}),
+            json!({"lintel":sturz,"areaM2":ab,"beta":1.0,"pressureMPa":sigma,"NRdWithoutBackground":ab*1000.*fd,"utilization":u,"headN":fall.werte[3].n,"sumLocalN":gesamt}),
         )
     }
     pub(super) fn rechnen(&self, e: &Eingabe, s: &System, run: &str, f: Fem) -> R<Value> {
@@ -367,6 +368,21 @@ impl Wand {
                 }
             } else {
                 offen.push(format!("{} · Auflager prüfen", a.name))
+            }
+            if let Some(u) = v["lintel"]["utilization"].as_f64() {
+                if u > maxwert {
+                    maxwert = u;
+                    kritisch = json!({"case":a.fall,"lintel":v["lintel"]["id"],"ratio":u});
+                }
+                if u > 1. {
+                    offen.push(format!("{} · Widerstand des Sturzes überschritten", a.name));
+                }
+                if !self.gegenlager(e, a) {
+                    offen.push(format!(
+                        "{} · Gegenlager mit gleichem Lastansatz und Gegenrichtung fehlt",
+                        a.name
+                    ));
+                }
             }
             v["name"] = json!(a.name);
             v["case"] = json!(a.fall);

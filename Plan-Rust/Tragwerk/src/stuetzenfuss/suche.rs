@@ -16,6 +16,45 @@ const DICKEN: [f64; 18] = [
 ];
 pub(crate) const RASTER: &str = "Fußplattendicke · Suchraster von KIONOV.plan zwischen 6 und 80 mm. Keine Lieferreihe, Blechdicke mit dem Lieferprogramm abgleichen.";
 
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Variante {
+    pub(super) hpm: u16,
+    pub(super) t_mm: f64,
+    pub(super) loch_mm: f64,
+    pub(super) quelle: String,
+    pub(super) bezug: String,
+}
+impl Fuss {
+    pub(super) fn variantenbezug(&self, b: &super::Bezug) -> String {
+        let mut f = self.clone();
+        if let Some(v) = &mut f.variante {
+            v.bezug.clear();
+        }
+        f.stand(b)
+    }
+    pub(super) fn mit_beleg(&self, p: &Produkt, t: f64, b: &super::Bezug) -> Option<Self> {
+        let v = self.variante.as_ref()?;
+        if *p != Produkt::Hpm(v.hpm)
+            || v.t_mm != t
+            || !super::belegt(&v.quelle)
+            || v.bezug != self.variantenbezug(b)
+            || !v.loch_mm.is_finite()
+            || v.loch_mm <= 0.
+        {
+            return None;
+        }
+        let mut neu = self.clone();
+        neu.produkt = p.clone();
+        neu.t_mm = t;
+        neu.loch_mm = v.loch_mm;
+        neu.steifigkeit = v.quelle.clone();
+        neu.variante = None;
+        neu.bestaetigt.clear();
+        Some(neu)
+    }
+}
+
 /// Ein Kandidat mit Plattendicke und, falls hinterlegt, Ankergröße.
 #[derive(Clone)]
 pub(crate) struct Kandidat {
@@ -92,6 +131,17 @@ pub(crate) fn suchen(
             }
             f.produkt = p.clone();
             let gleich = f == *v;
+            if !gleich {
+                if let Some(neu) = v.mit_beleg(&p, t_mm, &bezug) {
+                    quellen.push(format!(
+                        "{} · Platte {t_mm} mm · Loch {} mm · {}",
+                        ankername(&p),
+                        neu.loch_mm,
+                        neu.steifigkeit
+                    ));
+                    f = neu;
+                }
+            }
             kandidaten.push(Kandidat {
                 anker: ankername(&p),
                 fuss: f,
@@ -120,9 +170,13 @@ pub(crate) fn suchen(
         );
         // Der Beleg der starren Platte gilt für die eingetragene Ausführung.
         // Eine dickere Platte bei gleichen Ankern ist steifer.
-        if !k.gleich && (k.fuss.t_mm < v.t_mm || k.fuss.produkt != v.produkt) {
+        if !k.gleich
+            && (k.fuss.t_mm < v.t_mm || k.fuss.produkt != v.produkt)
+            && v.mit_beleg(&k.fuss.produkt, k.fuss.t_mm, &bezug).is_none()
+        {
             b.offen.insert("Steifigkeitsnachweis der Fußplatte nach EN 1992-4, 6.2.1 für die neue Ausführung führen und bestätigen.".into());
         }
+        f.bestaetigt.clear();
         let e = Eingabe {
             stuetzen: [(t.id.clone(), f)].into(),
         };

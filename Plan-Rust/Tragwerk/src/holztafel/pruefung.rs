@@ -224,6 +224,7 @@ pub(super) fn beispiel(p: &Plan, at: bool) -> entwurf::Stand {
             durchgehend: true,
             beleg: QUELLE.into(),
             enden: [z.clone(), z.clone()],
+            ankerbereich: None,
             winkel: Winkel {
                 anzahl: 2,
                 rd_kn: [8., 6.],

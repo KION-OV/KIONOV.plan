@@ -175,12 +175,7 @@ fn verlangt(stand: &Stand, id: &str) -> Vec<String> {
     let Some(v) = stand.pruefplan.get(id) else {
         return Vec::new();
     };
-    let v = serde_json::to_value(v).unwrap_or_default();
-    let pflicht = |nr: u64| {
-        v["pflicht"]
-            .as_array()
-            .is_some_and(|a| a.iter().any(|x| x.as_u64() == Some(nr)))
-    };
+    let pflicht = |nr| v.verlangt(nr);
     let details = stand.holzdetails.as_ref();
     let decke = stand.holzdecke.as_ref();
     [
@@ -189,7 +184,15 @@ fn verlangt(stand: &Stand, id: &str) -> Vec<String> {
             "Anschlussnachweis",
             stand.holzanschluss.values().any(|a| a.stabkennung() == id),
         ),
-        (15, "Brandschutznachweis", stand.holzbrand.contains_key(id)),
+        (
+            15,
+            "Brandschutznachweis",
+            stand.holzbrand.contains_key(id)
+                || stand
+                    .brettsperrholz
+                    .as_ref()
+                    .is_some_and(|e| e.hat_brandvergleich(id)),
+        ),
         (
             20,
             "Nachweis der Holzdetails",

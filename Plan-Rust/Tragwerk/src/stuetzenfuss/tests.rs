@@ -172,6 +172,29 @@ fn ergebnis(st: &Stand, m: &Netz, l: &Lauf) -> Ergebnis {
     rechnen(daten(st), s, &s.teile[0], &s.bestaetigt, m, l).unwrap()
 }
 #[test]
+fn str07_ankerbeleg_nur_fuer_eine_ausfuehrung() {
+    let (_, st, m, l) = beispiel(true);
+    let s = &st.system;
+    let b = modell::uebernehmen(&s.teile[0], s, &s.bestaetigt, &m, &l).unwrap();
+    let mut f = daten(&st).clone();
+    f.variante = Some(suche::Variante {
+        hpm: 24,
+        t_mm: 40.,
+        loch_mm: 26.,
+        quelle: "Beispiel mit Montageplan".into(),
+        ..Default::default()
+    });
+    let key = f.variantenbezug(&b);
+    f.variante.as_mut().unwrap().bezug = key;
+    let k = f.mit_beleg(&Produkt::Hpm(24), 40., &b).unwrap();
+    assert_eq!(k.loch_mm, 26.);
+    assert!(k.bestaetigt.is_empty());
+    assert!(f.mit_beleg(&Produkt::Hpm(24), 35., &b).is_none());
+    f.a_gurt_mm += 1.;
+    assert!(f.mit_beleg(&Produkt::Hpm(24), 40., &b).is_none());
+}
+
+#[test]
 fn projektstand_de_at_und_ausgabe() {
     for de in [true, false] {
         let (p, stand, m, l) = beispiel(de);

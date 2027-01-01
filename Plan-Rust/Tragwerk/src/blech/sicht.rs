@@ -556,6 +556,28 @@ impl Sicht {
         ui.push_id(("blech", &id), |ui| {
             grundlagen(ui, b, &g);
             einleitungen(ui, b, &g, t, s, fem, &mut self.meldung);
+            ui.collapsing("Profilwechsel mit gleichen Anschlussdetails",|ui|{
+                let mut aktiv=b.alternative.is_some();
+                if ui.checkbox(&mut aktiv,"Zusätzliches Profil prüfen").changed(){
+                    b.alternative=aktiv.then(super::suche::Alternative::default);
+                }
+                let Some(a)=b.alternative.as_mut() else{return};
+                let Some(reihe)=crate::stahlbau::reihe::suchreihe(t,&s.teile) else{return};
+                ComboBox::from_id_salt("zielprofil").selected_text(&a.profil).show_ui(ui,|ui|{
+                    for k in reihe.profile.iter().filter(|k|k.name!=reihe.jetzt){
+                        ui.selectable_value(&mut a.profil,k.name.clone(),&k.name);
+                    }
+                });
+                text(ui,"Beleg für unveränderte Steifen, Lastplatten, Lastpfade, Lager und Nähte am neuen Profil",&mut a.quelle);
+                let Some(k)=reihe.profile.iter().find(|k|k.name==a.profil && k.name!=reihe.jetzt) else {
+                    ui.label("Ein anderes Zielprofil derselben Reihe wählen.");
+                    return;
+                };
+                let neu=k.einsetzen(t);
+                let key=b.profilbezug(t,&neu,run);
+                let a=b.alternative.as_mut().unwrap();
+                if a.bezug!=key && belegt(&a.quelle) && ui.button("Beleg dem Zielprofil und dem Lauf zuordnen").clicked(){a.bezug=key;}
+            });
         });
         let key = b.stand(&g, &id);
         if vorher != key {

@@ -6,11 +6,11 @@ pub struct Sicht {
     fall: usize,
     weg: Option<String>,
 }
-fn text(ui: &mut Ui, name: &str, x: &mut String) {
+pub(super) fn text(ui: &mut Ui, name: &str, x: &mut String) {
     ui.label(name);
     ui.add(TextEdit::singleline(x).desired_width(ui.available_width()));
 }
-fn zahl(ui: &mut Ui, name: &str, x: &mut f64) {
+pub(super) fn zahl(ui: &mut Ui, name: &str, x: &mut f64) {
     ui.label(name);
     ui.add(DragValue::new(x).speed(0.01).max_decimals(6));
 }
@@ -369,6 +369,7 @@ fn lasten(ui: &mut Ui, w: &mut Wand, m: Fem) {
  ui.horizontal_wrapped(|ui|{
  zahl(ui,"Links ab Ursprung m",&mut a.x);zahl(ui,"Breite m",&mut a.breite);zahl(ui,"Tiefe m",&mut a.tiefe);zahl(ui,"Ausmitte quer m",&mut a.ex);zahl(ui,"N lokal kN",&mut a.kraft);
  });
+ sturz::eingabe(ui,a);
  opt(ui,"Zusätzliche Pressung MPa",&mut a.hintergrund);
  text(ui,"Lastbeleg einschließlich maßgebender Stellungen und Lastverteilung",&mut a.beleg);
  ui.checkbox(&mut a.vollstein,"Vollstein Gruppe 1, gleichförmige Pressung, 60° Ausbreitung und Überlagerung in Wandmitte geprüft");
@@ -542,6 +543,16 @@ fn ergebnis(ui: &mut Ui, r: &Value, fall: &mut usize) {
             wert(&x["pressureMPa"]),
             wert(&x["utilization"])
         ));
+        if let Some(s) = x["lintel"].as_object() {
+            ui.label(format!(
+                "Sturz {} · R links/rechts {} kN · M {} kNm · η {} · {}",
+                name(&s["id"]),
+                s["reactionsKN"],
+                wert(&s["momentKNm"]),
+                wert(&s["utilization"]),
+                name(&s["source"])
+            ));
+        }
         if let Some(t) = x.get("blocked") {
             ui.label(name(t));
         }

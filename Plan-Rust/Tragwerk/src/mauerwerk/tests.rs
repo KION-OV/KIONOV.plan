@@ -164,6 +164,7 @@ pub(crate) fn beispiel(at: bool) -> (Plan, System, Eingabe) {
         hand.faelle.push(a);
     }
     hand.lager.push(Auflager {
+        sturz: None,
         name: "A1".into(),
         fall: "Hand ULS_STR".into(),
         beleg: text.clone(),

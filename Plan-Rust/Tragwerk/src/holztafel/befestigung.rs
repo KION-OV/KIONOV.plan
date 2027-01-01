@@ -396,6 +396,12 @@ pub(super) fn vorbereiten(
         }
         licht = licht.max(ab);
     }
+    if t.ankerbereich.as_ref().is_some_and(|b| !b.gilt(t.rand_mm)) {
+        return Err(
+            "Breite der Randrippen außerhalb des belegten Bereichs der Endanker oder Beleg fehlt."
+                .into(),
+        );
+    }
     for (i, z) in t.enden.iter().enumerate() {
         if !z.direkt
             || ![z.zug_rd_kn, z.druck_rd_kn, z.k_kn_mm]

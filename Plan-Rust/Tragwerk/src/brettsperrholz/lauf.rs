@@ -181,10 +181,22 @@ impl Platte {
                     .is_some_and(|w| w.iter().any(|r| r["achse"] == j))
             })
         });
+        let zusatz = if let Some(z) = &self.zusatz {
+            let r = z.rechnen(self, id, run, &v.land, &v.region)?;
+            for (name, eta) in &r {
+                if *eta > max {
+                    max = *eta;
+                    leitend = format!("{} · {name}", z.fall);
+                }
+            }
+            Some(r)
+        } else {
+            None
+        };
         let rechnerisch = max <= 1. && deckung == [true, true];
         Ok(json!({
             "designApproved":false,"criteriaMet":rechnerisch&&offen.is_empty(),"numericalCriteriaMet":rechnerisch,
-            "eta":max,"etaULS":gzt,"etaSLS":gzg,"governing":leitend,"directionsSLS":deckung,
+            "supplementaryRatios":zusatz,"eta":max,"etaULS":gzt,"etaSLS":gzg,"governing":leitend,"directionsSLS":deckung,
             "open":offen,"stand":self.stand,"country":v.land,"national":a,"product":ETA,
             "sourceMaterial":t.material,"surfaceThicknessM":t.b,"weightKNM3":t.wichte,
             "productDeclaration":if self.aufbau.werk_w{"DOP_KLH_W_2026_v01_de"}else{"DOP_KLH_K_2026_v01_de"},

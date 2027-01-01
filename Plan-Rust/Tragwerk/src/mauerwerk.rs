@@ -10,6 +10,8 @@ mod pfeiler;
 mod rechnen;
 mod schale;
 mod sicht;
+mod sturz;
+pub use sturz::Sturz;
 pub(crate) mod suche;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -92,6 +94,8 @@ pub struct Wegziel {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Auflager {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sturz: Option<Sturz>,
     pub name: String,
     pub fall: String,
     pub beleg: String,
