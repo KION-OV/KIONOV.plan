@@ -14,6 +14,7 @@ use crate::agent::fachauftraege::{
 use crate::konto::massauftrag::{Packet, Review};
 
 mod bauphysik;
+mod zuordnung;
 mod entscheidung;
 mod karte;
 use crate::analyse::bauphysik::fachauftrag as physik;
@@ -62,9 +63,20 @@ struct Letzte {
     stand: Stand,
 }
 
+struct Rueckfrage {
+    stand: Stand,
+    text: String,
+    frage: String,
+    auswahl: Option<u32>,
+    gruppe: Vec<u32>,
+    schnitt: bool,
+    perspektive: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Fachzustand {
     gewaehlt: Option<&'static Fachauftrag>,
+    rueckfrage: Option<Rueckfrage>,
     /// Lokale Anfrage.
     lauf: Option<Lauf>,
     rechnung: Option<Box<physik::Rechnung>>,
@@ -80,7 +92,7 @@ impl Fachzustand {
         self.gewaehlt
     }
     /// Eine Anfrage läuft oder wartet auf die Freigabe.
-    pub(super) fn arbeitet(&self) -> bool {
+    pub(crate) fn arbeitet(&self) -> bool {
         self.lauf.is_some() || self.freigabe.open() || self.rechnung.is_some()
     }
     /// Warum gerade kein neuer Auftrag möglich ist.
@@ -163,8 +175,31 @@ impl Panel {
 impl Plan {
     /// Wählt den Fachauftrag für die nächste Eingabe.
     pub(crate) fn fach_waehlen(&mut self, fach: Option<&'static Fachauftrag>) {
+        self.rahmen.agent.fach.rueckfrage = None;
         self.rahmen.agent.fach.gewaehlt = fach;
         self.rahmen.agent.fokus = true;
+    }
+    pub(super) fn fach_auskunft(&mut self, c: &Context, f: &'static Fachauftrag, text: &str, json: &str) {
+        let kontext=self.agent_kontext();
+        self.rahmen.agent.verlauf.push(Eintrag {rolle:Rolle::Nutzer,text:text.into(),kontext,karte:None});
+        self.rahmen.agent.fach.ctx=c.clone();
+        let antwort=serde_json::json!({"fachauftrag":f.name,"anlass":text,"unsicherheiten":[],"auftrag":serde_json::from_str::<serde_json::Value>(json).unwrap()});
+        if let Err(e)=self.fach_empfangen(f,Some(text),&antwort.to_string(),None){
+            self.rahmen.agent.sagen(Rolle::Fehler,e);
+        }
+        self.prompt.clear();
+        self.agent_abgleichen();
+    }
+    pub(crate) fn fach_folge(&self, fach: &Fachauftrag, text: &str) -> R<String> {
+        let Some(r) = &self.rahmen.agent.fach.rueckfrage else {
+            return Ok(text.to_owned());
+        };
+        if Stand::neu(self, fach)? != r.stand || self.sel != r.auswahl
+            || self.highlighted() != r.gruppe || self.section.open != r.schnitt || self.perspective != r.perspektive
+        {
+            return Err("Der Bezug hat sich geändert. Bitte den Auftrag für die neue Auswahl wiederholen.".into());
+        }
+        Ok(format!("{}\nRückfrage des Agenten: {}\nAntwort: {text}", r.text, r.frage))
     }
     /// Schickt die Eingabe als Fachauftrag. Beginnt sie mit `{`, ist sie schon
     /// die fertige Antwort und wird ohne Sprachmodell geprüft.
@@ -191,10 +226,20 @@ impl Plan {
         let ergebnis = if fertig {
             self.fach_empfangen(f, None, &text, None)
         } else {
-            self.fach_starten(f, &text, c)
+            let auftrag = self.fach_folge(f, &text);
+            if auftrag.is_err() {
+                self.rahmen.agent.fach.rueckfrage = None;
+                self.rahmen.agent.fach.gewaehlt = None;
+            }
+            auftrag.and_then(|t| self.fach_starten(f, &t, c))
         };
         match ergebnis {
-            Ok(()) => self.prompt.clear(),
+            Ok(()) => {
+                self.prompt.clear();
+                if self.rahmen.agent.fach.rueckfrage.take().is_some() {
+                    self.rahmen.agent.fach.gewaehlt = None;
+                }
+            }
             Err(e) => self.rahmen.agent.sagen(Rolle::Fehler, e),
         }
         self.agent_abgleichen();
@@ -315,10 +360,23 @@ impl Plan {
             }
             return Err("Das Projekt hat sich seit der Anfrage geändert. Die Antwort gilt nicht mehr und wurde verworfen. Bitte den Auftrag erneut senden.".into());
         }
+        let umschlag;
+        let antwort = if fach.name == "fachwahl" {
+            umschlag = zuordnung::umschlag(antwort)?;
+            &umschlag
+        } else {
+            antwort
+        };
         let v = match pruefen(self, fach, antwort)? {
             Antwort::Frage(t) => {
+                if let Some(text)=auftrag.filter(|_|gefragt.is_some()){
+                    self.rahmen.agent.fach.gewaehlt=Some(fach);
+                    self.rahmen.agent.fach.rueckfrage = Some(Rueckfrage {
+                        stand, text: text.to_owned(), frage: t.clone(), auswahl: self.sel,
+                        gruppe: self.highlighted(), schnitt: self.section.open, perspektive: self.perspective,
+                    });
+                }else{self.fach_eingabe_zurueck(auftrag.unwrap_or_default());}
                 self.rahmen.agent.sagen(Rolle::Agent, t);
-                self.fach_eingabe_zurueck(auftrag.unwrap_or_default());
                 return Ok(());
             }
             Antwort::Verweis(t) => {
@@ -327,7 +385,13 @@ impl Plan {
             }
             Antwort::Vorschlag(v) => v,
         };
-        let auskunft = v.vorschau.auskunft;
+        if fach.name=="fachwahl" {
+            return self.zuordnen(auftrag.ok_or("Der ursprüngliche Auftrag fehlt.")?,&v.json,!v.unsicher.is_empty())
+        }
+        if let Some(text)=auftrag.filter(|_|gefragt.is_some() && fach.name=="fensterbreite"){
+            crate::agentenlauf::fenster::messwert_pruefen(text,&v.json)?;
+        }
+        let auskunft = v.vorschau.auskunft || auftrag.is_some_and(super::gespraech::nur_zeigen);
         let mut unsicher = v.unsicher;
         for t in &v.vorschau.unsicher {
             if !unsicher.contains(t) {

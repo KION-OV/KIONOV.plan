@@ -18,8 +18,8 @@ const REGELN: &str = r#"Du bereitest in einem CAD-Programm genau einen Fachauftr
 
 Form der Antwort
 {"fachauftrag":"NAME","anlass":"ein Satz, warum die Änderung nötig ist","unsicherheiten":["was angenommen oder nicht belegt ist"],"auftrag":{...}}
-Verwende nur Kennungen aus „daten“. Erfinde keine Messwerte, Normwerte, Quellen oder Personen. Nenne jede Annahme unter „unsicherheiten“, sonst gib dort eine leere Liste an. Fehlt eine nötige Angabe oder ist der Auftrag mehrdeutig, antworte mit {"fachauftrag":"NAME","frage":"kurze Rückfrage auf Deutsch"}.
-Der lokale Auftrag „bauphysik“ nutzt die Fachverfahren in PLAN. Andere Fachaufträge dürfen dafür nur auf „bauphysik“ verweisen. PLAN rechnet keine Statik, erkennt keine Bauteile in Scans oder Fotos und prüft keine Kollisionen mit fremden IFC-Modellen. Das eigene Modell wertet der Fachauftrag „kollisionen“ aus. Wird danach gefragt, antworte nur mit {"fachauftrag":"NAME","fachmodul":"tragwerk"} oder mit „energie“, „bauphysik“, „scan“ oder „kollision“."#;
+Verwende nur Kennungen aus „daten“. Erfinde keine Messwerte, Normwerte, Quellen oder Personen. Nenne jede Annahme unter „unsicherheiten“, sonst gib dort eine leere Liste an. Fehlt eine nötige Angabe oder ist der Auftrag mehrdeutig, antworte mit {"fachauftrag":"NAME","frage":"kurze Rückfrage in der Sprache der Eingabe"}.
+Der lokale Auftrag „bauphysik“ nutzt die Fachverfahren in PLAN. Andere Fachaufträge dürfen dafür nur auf „bauphysik“ verweisen. Tragwerk, Stabmodell und thermische Zonen haben eigene Fachaufträge in PLAN. Nur Fachkerne rechnen. Keine Freigaben erteilen. Erkennung in Scans und Fotos sowie Kollisionsprüfungen fremder IFC-Modelle sind extern. Das eigene Modell wertet der Fachauftrag „kollisionen“ aus. Für eine Frage außerhalb deiner Zuständigkeit antworte mit {"fachauftrag":"NAME","fachmodul":"tragwerk"} oder mit „energie“, „bauphysik“, „scan“ oder „kollision“."#;
 
 /// Vollständige Anfrage. Lokal und nach einer Freigabe auch extern gehen genau
 /// diese beiden Texte mit dem Antwortschema hinaus.
@@ -42,13 +42,19 @@ impl Anfrage {
         }
         let stand = Stand::neu(p, fach)?;
         let daten = (fach.auszug)(p)?;
-        let system = format!(
-            "{}\n\n{}",
-            REGELN.replace("NAME", fach.name),
-            fach.anleitung
-        );
+        // Eine Zuordnung wählt nur den nächsten Dienst. Die Regeln zum Erstellen
+        // eines Fachvorschlags würden hier unnötige Rückfragen auslösen.
+        let system = if fach.name == "fachwahl" {
+            fach.anleitung.to_owned()
+        } else {
+            format!("{}\n\n{}", REGELN.replace("NAME", fach.name), fach.anleitung)
+        };
         let nutzer = json!({"auftrag": auftrag, "daten": daten}).to_string();
-        let schema = antwortschema(fach);
+        let schema = if fach.name == "fachwahl" {
+            (fach.schema)()
+        } else {
+            antwortschema(fach)
+        };
         if system.len() > TEXT_BYTES || schema.to_string().len() > SCHEMA_BYTES {
             return Err(format!("{}: Die Anleitung ist zu lang.", fach.titel));
         }
@@ -69,8 +75,9 @@ impl Anfrage {
     }
     /// Anfrage im Format des lokalen Dienstes.
     pub fn json(&self, modell: &str) -> Value {
+        let wahl = self.fach.name == "fachwahl";
         json!({
-            "model": modell, "temperature": 0.0, "max_tokens": 1600, "stream": false,
+            "model": modell, "temperature": 0.0, "max_tokens": if wahl { 192 } else { 1600 }, "stream": false,
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "Fachauftrag", "strict": true, "schema": self.schema}},
             "messages": [

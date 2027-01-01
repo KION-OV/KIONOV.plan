@@ -118,6 +118,7 @@ pub(crate) static VERZEICHNIS: &[&Fachauftrag] = &[
     &crate::leistungsverzeichnis::FACHAUFTRAG,    // PLN-09
     &crate::kostenfortschreibung::FACHAUFTRAG,    // PLN-10
     &crate::fachformate::FACHAUFTRAG,             // IFC-13
+    &crate::agentenlauf::fenster::AUFTRAG,
     &crate::oeffnung::REIHENAUFTRAG,              // BIM-27
     &crate::tuer::FACHAUFTRAG,                    // BIM-39
     &crate::glaswand::FACHAUFTRAG,                // BIM-39
@@ -170,7 +171,7 @@ pub(crate) struct Sammlung {
     /// Verkleinert den Fachteil auf die gewählten Vorschläge.
     pub auswahl: fn(&str, &[bool]) -> R<String>,
 }
-static SAMMLUNGEN: &[&Sammlung] = &[&super::tragwerk::SAMMLUNG];
+static SAMMLUNGEN: &[&Sammlung] = &[&super::tragwerk::SAMMLUNG, &crate::agentenlauf::fenster::SAMMLUNG];
 
 pub(crate) fn sammlung(f: &Fachauftrag) -> Option<&'static Sammlung> {
     SAMMLUNGEN.iter().copied().find(|s| s.fach == f.name)

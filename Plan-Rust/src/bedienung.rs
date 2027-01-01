@@ -501,7 +501,7 @@ impl Plan {
         let breite = c.screen_rect().width();
         (if self.rahmen.cae.dock.eigenschaften_links{SidePanel::left("detail")}else{SidePanel::right("detail")})
             .resizable(true)
-            .default_width(if breite < 1200. { 300. } else { 340. })
+            .default_width(if breite < 1200. { 300. } else if self.rahmen.agent.offen { (breite * 0.26).clamp(360.,520.) } else { 340. })
             .width_range(286. ..= (breite * 0.35).clamp(300., 580.))
             .frame(
                 Frame::new()
@@ -615,7 +615,6 @@ impl Plan {
         self.agentenlauf_takt(Some(c)); // KI-15
         self.entscheidungen_takt(Some(c)); // LIVE-04
         self.kollision_takt(c); // KOD-05
-        self.offenliste_takt(Some(c)); // KI-16
         self.zonen_takt(c); // ENE-01, KUE-01
         self.huelle_takt(c); // ENE-02, ENE-03
         self.agent_beobachten();

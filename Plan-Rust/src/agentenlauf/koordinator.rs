@@ -58,6 +58,9 @@ pub(crate) struct Agentenlauf {
     pub an: bool,
     /// Die Mappe ist geöffnet.
     pub offen: bool,
+    pub(crate) werkplan: bool,
+    an_vor_auftrag: Option<bool>,
+    pub(crate) fenster: super::fenster::Gespraech,
     pfad: Option<PathBuf>,
     pub(super) rollen: Vec<Arc<dyn Fachrolle>>,
     pub(super) quellen: Vec<Arc<dyn Arbeitsquelle>>,
@@ -90,6 +93,9 @@ impl Default for Agentenlauf {
         Self {
             an: false,
             offen: false,
+            werkplan: false,
+            an_vor_auftrag:None,
+            fenster: Default::default(),
             pfad: None,
             rollen: super::verzeichnis(),
             quellen: super::arbeitsquellen(),
@@ -120,7 +126,7 @@ impl Agentenlauf {
     pub(crate) fn zuruecksetzen(&mut self) {
         let alt = std::mem::take(self);
         *self = Self {
-            an: alt.an,
+            an: alt.an_vor_auftrag.unwrap_or(alt.an),
             pfad: alt.pfad.clone(),
             rollen: alt.rollen.clone(),
             quellen: alt.quellen.clone(),
@@ -142,9 +148,12 @@ impl Agentenlauf {
     pub(crate) fn umschalten(&mut self) -> std::io::Result<()> {
         self.an = !self.an;
         if !self.an {
+            self.aufnahme = None;
             self.liste.anhalten();
             self.freigabe_beenden();
         }
+        // Pause und Fortsetzung eines Projektauftrags ändern keine Geräteeinstellung.
+        if self.werkplan {return Ok(());}
         if let Some(p) = &self.pfad {
             if let Some(ordner) = p.parent() {
                 std::fs::create_dir_all(ordner)?;
@@ -168,9 +177,29 @@ impl Agentenlauf {
     /// Die Mappe ist mit genau diesem Projektstand abgeglichen.
     pub(super) fn abgeglichen(&self, revision: [u64; 2]) -> bool {
         // Auch neue Preise und belegte Bauteile gehören zum Stand.
-        self.heute.as_ref().is_some_and(|(m, _)| m.revision == revision && self.aufgenommen.as_ref() == Some(m))
+        self.heute.as_ref().is_some_and(|(m, _)| m.revision == revision && m.preise == crate::richtpreise::bestand::fassung() && self.aufgenommen.as_ref() == Some(m))
     }
     /// Der nächste Takt nimmt den Projektstand noch einmal auf.
+    pub(crate) fn abbrechen(&mut self) {
+        // Ein Gespräch über Fenster ist kein Teil der Hintergrundarbeit.
+        let fenster=std::mem::take(&mut self.fenster);
+        self.zuruecksetzen();
+        self.an_vor_auftrag=Some(self.an);
+        self.an=false;
+        self.fenster=fenster;
+    }
+    pub(crate) fn werkplan_start(&mut self) {
+        self.an_vor_auftrag.get_or_insert(self.an);
+        self.werkplan = true;
+        self.wahl = Some(super::werkplan::plangruppe());
+        self.an = true;
+        self.aufnahme = None;
+        self.fehler = None;
+        self.neu_abgleichen();
+    }
+    pub(crate) fn vorschlaege(&self, revision:[u64;2])-> Option<usize> {
+        self.abgeglichen(revision).then(|| self.liste.eintraege.iter().filter(|e|e.vorschlag().is_some()).count())
+    }
     pub(super) fn neu_abgleichen(&mut self) {
         self.aufgenommen = None;
     }
@@ -210,6 +239,8 @@ impl Agentenlauf {
         if self.heute.as_ref().is_none_or(|(m, _)| *m != u.marke) {
             self.heute = Some((u.marke.clone(), Instant::now()));
             self.aufnahme = None;
+            self.freigabe_beenden();
+            self.fehler = None;
             self.verlauf_beachten(&u.projekt.back, &u.projekt.future);
         }
         if !self.an && self.liste.leer() {
@@ -300,7 +331,7 @@ impl Agentenlauf {
         let fehlt = self.aufgenommen.as_ref() != Some(&u.marke) && self.aufnahme.is_none();
         let gescheitert = self.fehler.is_some() && self.lage.is_none();
         let seit = self.heute.as_ref().map_or(Duration::ZERO, |(_, t)| t.elapsed());
-        if !fehlt || u.beschaeftigt || (gescheitert && seit < WEG_GILT * 10) {
+        if !fehlt || u.beschaeftigt || gescheitert {
             return;
         }
         let rest = self.ruhe.saturating_sub(seit);
@@ -310,6 +341,11 @@ impl Agentenlauf {
             }
             return;
         }
+        let Some(offen) = u.projekt.offenliste.aufnahme(u.marke.revision) else {
+            if let Some(t) = u.projekt.offenliste.fehler() { self.fehler = Some(t.into()); }
+            return;
+        };
+        let werkplan = self.werkplan;
         let stand = Modellstand {
             doc: u.projekt.doc.clone(),
             book: u.projekt.book.clone(),
@@ -318,7 +354,10 @@ impl Agentenlauf {
         let (belegt, bezuege) = (u.marke.belegt.clone(), self.liste.bezuege());
         let (quellen, rollen) = (self.quellen.clone(), self.rollen.clone());
         let lauf = Arbeiter::starten("Bestandsaufnahme", &self.plaetze, c.cloned(), move |h| {
-            let lage = Arc::new(Lage::neu(stand, belegt));
+            let mut lage = Lage::neu(stand, belegt);
+            lage.offen = offen;
+            lage.werkplan = werkplan;
+            let lage = Arc::new(lage);
             let mut liste: Vec<(Aufgabe, Gelesen)> = Vec::new();
             for q in &quellen {
                 h.atempause()?;
@@ -335,6 +374,10 @@ impl Agentenlauf {
                         liste.push((a, g));
                     }
                 }
+            }
+            for (a, _) in &mut liste {
+                a.abhaengig_von.sort();
+                a.abhaengig_von.dedup();
             }
             Ok((lage, liste, bezuege))
         });
@@ -476,6 +519,10 @@ impl Agentenlauf {
 impl Plan {
     /// Einmal je Bild, auch ohne geöffnete Mappe.
     pub(crate) fn agentenlauf_takt(&mut self, c: Option<&Context>) {
+        self.fenster_abholen(c);
+        let braucht_liste = self.agentenlauf.an || self.agentenlauf.offen || !self.agentenlauf.liste.leer();
+        self.offenliste.beobachten(braucht_liste);
+        self.offenliste_takt(c);
         let ng = &self.ng;
         let belegt = ng
             .queue
@@ -492,7 +539,8 @@ impl Plan {
         };
         let zeigt = c.is_some_and(|c| c.input(|i| i.pointer.any_down()));
         let beschaeftigt = zeigt || self.agentenlauf_gesperrt();
-        let modell_frei = self.ng.busy.is_none() && self.job.is_none() && self.st.job.is_none();
+        let modell_frei = self.ng.busy.is_none() && self.job.is_none() && self.st.job.is_none()
+            && !self.rahmen.agent.fach.arbeitet();
         let mut lauf = std::mem::take(&mut self.agentenlauf);
         let u = Umgebung { marke, projekt: self, beschaeftigt, modell_frei };
         let dienst = lauf.takt(&u, c);

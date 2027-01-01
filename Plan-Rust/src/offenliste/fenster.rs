@@ -38,6 +38,10 @@ fn springt(e: &Eintrag) -> bool {
 }
 
 impl Plan {
+    pub(crate) fn offenliste_fach(&mut self,rolle:Option<Rolle>,entscheidung:bool){
+        self.offenliste.auswahl=Auswahl{rolle,entscheidung,blatt:None};
+        self.offenliste_oeffnen();
+    }
     pub(crate) fn offenliste_oeffnen(&mut self) {
         self.offenliste.open = true;
     }
@@ -45,6 +49,24 @@ impl Plan {
     pub(crate) fn offenliste_zeigen(&mut self, e: &Eintrag) -> Result<(), String> {
         if self.proposal.is_some() || self.job.is_some() {
             return Err("Bitte zuerst den offenen Vorschlag abschließen.".into());
+        }
+        if let Some(key)=e.schluessel.strip_prefix("kollision/").filter(|_|e.pruefbar) {
+            self.kollision_oeffnen(Some(key.into()));
+            self.offenliste.open=false;
+            return Ok(());
+        }
+        if let Some(id)=e.schluessel.strip_prefix("durchbruch/").and_then(|s|s.parse().ok()){
+            self.kollision_oeffnen(None);
+            self.kollision.durchbruch.zeigen(id);
+            self.offenliste.open=false;
+            return Ok(());
+        }
+        if e.schluessel.starts_with("aussenleitung/") {
+            use crate::aussenleitungen::{Einstieg,Teil};
+            let teil=e.schluessel.split('/').nth(1).and_then(|t|Teil::try_from(t.to_owned()).ok());
+            self.aussenleitungen_oeffnen(teil.map_or(Einstieg::Uebersicht,Einstieg::Teil));
+            self.offenliste.open=false;
+            return Ok(());
         }
         match &e.ziel {
             Ziel::Bauteil { ebene, id } => self.befund_zeigen(&blattangaben::Ziel::Bauteil { ebene: *ebene, id: *id })?,

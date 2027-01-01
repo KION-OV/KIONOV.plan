@@ -1317,6 +1317,9 @@ impl Plan {
         });
     }
     pub fn start_ai(&mut self, ctx: &Context) {
+        self.start_ai_mit_fachwahl(ctx,false)
+    }
+    pub(crate) fn start_ai_mit_fachwahl(&mut self, ctx:&Context, im_gespraech:bool) {
         if self.group.previewing() || self.group.marking() {
             self.note(
                 "Bitte zuerst die aktuelle Auswahl oder Vorschau abschließen.",
@@ -1410,6 +1413,7 @@ impl Plan {
         if scope.is_none() && self.try_direct(&text) {
             return;
         }
+        if im_gespraech && self.agent_fachwahl(ctx,&text) { return; }
         let context = if scope.is_none() {
             match crate::ausschnitt::Snapshot::capture(self, source, focus, &text) {
                 Ok(s) => Some(s),

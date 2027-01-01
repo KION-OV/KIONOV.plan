@@ -1238,6 +1238,7 @@ impl Plan {
         }
         self.schild_merken(blick);
         if idle && !placing && !raumwahl && self.tool == Tool::Select {
+            self.fenster_markieren(ui,&p,map);
             self.kollision_rueckweg(ui, &p, o, scale);
         }
         if idle && placing {

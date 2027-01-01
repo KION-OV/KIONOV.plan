@@ -8,6 +8,7 @@ use crate::kern::Kind;
 
 // KI-10 · Fachaufträge der Module.
 mod fach;
+pub(crate) mod gespraech;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Rolle {
@@ -164,8 +165,11 @@ impl Panel {
         self.unten = true;
     }
     fn sagen(&mut self, rolle: Rolle, text: impl Into<String>) {
-        self.verlauf.push(Eintrag { rolle, text: text.into(), kontext: String::new(), karte: None });
         self.unten = true;
+        let text = text.into();
+        if !text.is_empty() {
+            self.verlauf.push(Eintrag { rolle, text, kontext: String::new(), karte: None });
+        }
     }
 }
 
@@ -362,6 +366,7 @@ impl Plan {
     }
     /// Worauf sich der nächste Auftrag bezieht. Folgt der Auswahl.
     pub(crate) fn agent_kontext(&self) -> String {
+        if let Some(t)=self.agentenlauf.fenster.kontext(self){return t;}
         let geschoss = self.book.level_name(self.book.index());
         if self.group_active() {
             return format!("{} Bauteile · {geschoss}", self.highlighted().len());
@@ -422,6 +427,7 @@ impl Plan {
                 .sagen(Rolle::Agent, "Ich arbeite noch am vorigen Auftrag. Du kannst ihn oben abbrechen.");
             return;
         }
+        if self.gespraech(c, &text) { return; }
         // LIVE-04: Fragen zum letzten Schritt beantwortet PLAN selbst. Es geht nichts hinaus.
         if let Some(antwort) = self.wirkung_erklaeren(&text) {
             let kontext = self.agent_kontext();
@@ -446,7 +452,7 @@ impl Plan {
         a.wartet = true;
         a.unten = true;
         a.hinweis = hinweis;
-        self.start_ai(c);
+        self.start_ai_mit_fachwahl(c,true);
         // Der Auftrag steht im Verlauf. Die Eingabe ist frei für den nächsten.
         self.prompt.clear();
         self.agent_beobachten();
@@ -816,6 +822,10 @@ impl Plan {
             });
         }
         self.rahmen.agent.verlauf = verlauf;
+        self.werkplan_panel(ui);
+        if let Some(t) = self.fenster_panel(ui) {
+            self.rahmen.agent.sagen(Rolle::Agent, t);
+        }
     }
 
     fn agent_eingabe(&mut self, ui: &mut Ui) {
@@ -1038,6 +1048,8 @@ impl Plan {
                     {
                         ui.close_menu();
                         self.rahmen.agent.verlauf.clear();
+                        self.agentenlauf.fenster=Default::default();
+                        self.rahmen.agent.fach_zuruecksetzen();
                     }
                 })
                 .response

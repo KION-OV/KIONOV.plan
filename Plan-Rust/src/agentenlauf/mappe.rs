@@ -38,6 +38,12 @@ enum Aktion {
     Vorlegen(String),
     Umschalten,
     Schliessen,
+    Befund(String),
+    Wirkung(super::wirkung::Wirkung),
+    Offenliste,
+    Fach(Option<crate::offenliste::Rolle>,bool),
+    Wiederholen,
+    Abbrechen,
 }
 
 fn anzahl(n: usize, eins: &str, viele: &str) -> String {
@@ -120,7 +126,15 @@ impl Plan {
             return;
         }
         let lang = ui.ctx().screen_rect().width() > 1000.;
-        let text = self.agentenlauf.statustext(lang);
+        let aktuell=self.agentenlauf.abgeglichen(self.modellrevision());
+        let mut text = if !aktuell && self.agentenlauf.an {
+            if self.agentenlauf.fehler.is_some() {"Agent · Prüfung offen".into()}else{"Agent · Abgleich läuft".into()}
+        } else {self.agentenlauf.statustext(lang)};
+        if lang {
+            if let Some(n)=self.offenliste.liste(self.modellrevision()).and_then(|l|l.stand.gesamt.prozent()) {
+                text = format!("Werkplan {n} % · {text}");
+            }
+        }
         // Ein anderer geöffneter Bereich wird zuerst abgeschlossen.
         let frei = !crate::bereich::offen(ui.ctx()) && self.agentenmappe_erlaubt();
         let knopf = ui
@@ -174,7 +188,9 @@ impl Plan {
         // Fragt den Weg vorab, damit die Anzeige das Konto nur lesen muss.
         let mut lauf = std::mem::take(&mut self.agentenlauf);
         let weg = lauf.weg(&self.konto);
-        let gruppen = lauf.gruppen();
+        let stand = self.offenliste.liste(self.modellrevision());
+        let aktuell = lauf.abgeglichen(self.modellrevision());
+        let gruppen = if aktuell {lauf.gruppen()}else{Vec::new()};
         let gewaehlt = |w: &Option<(String, String)>| {
             w.as_ref().and_then(|(r, n)| gruppen.iter().position(|g| g.rolle.name == r && g.name == *n))
         };
@@ -198,15 +214,34 @@ impl Plan {
                 });
             });
             ui.horizontal_wrapped(|ui| {
-                ui.label(bold(lauf.statustext(true), 13.5));
+                if aktuell || !lauf.an {ui.label(bold(lauf.statustext(true), 13.5));}
+                if let Some(l)=stand {
+                    let manuell=l.eintraege.iter().filter(|e|e.entscheidung.is_some()).count();
+                    let unklar=l.eintraege.iter().filter(|e|!e.pruefbar).count();
+                    if ui.link(format!("Offenliste · {} offen",l.eintraege.len())).clicked(){aktion=Some(Aktion::Offenliste);}
+                    if ui.link(format!("{manuell} Entscheidungen")).clicked(){aktion=Some(Aktion::Fach(None,true));}
+                    ui.label(format!("{unklar} nicht prüfbar"));
+                    ui.menu_button("Nach Fach",|ui|{
+                        for (r,anteil) in &l.stand.je_rolle{
+                            let offen=anteil.noetig-anteil.erledigt;
+                            if offen>0 && ui.button(format!("{} · {offen}",r.titel())).clicked(){
+                                aktion=Some(Aktion::Fach(Some(*r),false));
+                            }
+                        }
+                    });
+                }
+                if lauf.an && ui.small_button("Lauf abbrechen").clicked(){aktion=Some(Aktion::Abbrechen);}
                 if let Some(e) = &lauf.fehler {
                     ui.label(txt(format!("Hinweis: {e}")).color(RED).size(13.));
+                    if ui.button("Erneut prüfen").clicked(){aktion=Some(Aktion::Wiederholen);}
                 }
             });
             ui.separator();
             if gruppen.is_empty() {
                 ui.add_space(24.);
-                let text = if lauf.an {
+                let text = if !aktuell && lauf.an {
+                    "Die Vorschläge werden mit dem aktuellen Modell abgeglichen."
+                }else if lauf.an {
                     "Zurzeit liegt nichts vor. Die Agenten bereiten Preise und Details vor, sobald beim Zeichnen etwas offen bleibt."
                 } else {
                     "Die Agenten sind angehalten. Mit „Agenten fortsetzen“ bereiten sie beim Zeichnen Preise und Details vor."
@@ -298,6 +333,19 @@ impl Plan {
             Aktion::Umschalten => {
                 self.agentenlauf.umschalten().map_err(|e| format!("Die Einstellung wurde nicht gespeichert. {e}"))?
             }
+            Aktion::Offenliste => {self.agentenlauf.offen=false;self.offenliste_fach(None,false);}
+            Aktion::Fach(r,e) => {self.agentenlauf.offen=false;self.offenliste_fach(r,e);}
+            Aktion::Wiederholen => {self.offenliste.wiederholen();self.agentenlauf.neu_abgleichen();}
+            Aktion::Abbrechen => {
+                self.agentenlauf.abbrechen();
+                self.note("Lauf beendet. Die Vorschläge wurden verworfen. Das Projekt bleibt unverändert.",false);
+            }
+            Aktion::Wirkung(w)=>{self.agentenlauf.offen=false;w.zeigen(self);}
+            Aktion::Befund(k) => {
+                let e=self.offenliste.liste(self.modellrevision()).and_then(|l|l.finden(&k)).cloned().ok_or("Der Befund hat sich geändert.")?;
+                self.agentenlauf.offen=false;
+                self.offenliste_zeigen(&e)?;
+            }
             Aktion::Schliessen => self.agentenlauf.offen = false,
         }
         Ok(())
@@ -321,7 +369,7 @@ fn liste(ui: &mut Ui, lauf: &Agentenlauf, gruppen: &[Gruppe], wahl: &mut usize) 
             }
         }
         if leer {
-            ui.label(txt("Nichts offen"));
+            ui.label(txt("Kein Vorschlag in der Mappe"));
         }
         ui.add_space(12.);
     }
@@ -418,6 +466,9 @@ fn absatz(ui: &mut Ui, name: &str, text: &str) {
 }
 fn eintrag(ui: &mut Ui, lauf: &Agentenlauf, e: &Eintrag, mehrere: bool, aktion: &mut Option<Aktion>) {
     let s = &e.aufgabe.schluessel;
+    if e.aufgabe.ziel.is_none() && matches!(e.aufgabe.rolle.as_str(),"ausbau"|"technik"|"koordination"|"plaene") && s!="plaene/ausfuehrung" && ui.link("Zur Stelle").clicked(){
+        *aktion=Some(Aktion::Befund(s.clone()));
+    }
     let Some(v) = e.vorschlag() else {
         ui.label(bold(&e.aufgabe.was, 14.));
         let farbe = if e.frage().is_some() { WARNUNG } else { SUB };
@@ -439,6 +490,13 @@ fn eintrag(ui: &mut Ui, lauf: &Agentenlauf, e: &Eintrag, mehrere: bool, aktion: 
         return;
     };
     ui.label(bold(&v.titel, 14.));
+    let plansatz = e.aufgabe.rolle == "plaene";
+    if plansatz {
+        ui.push_id(s, |ui| super::bilder::zeigen(ui, &v.bilder));
+    }
+    for s in &v.schritte {
+        if let super::Schritt::Trasse(t)=s { t.zeigen(ui); }
+    }
     for z in &v.zeilen {
         ui.horizontal_wrapped(|ui| {
             ui.label(txt(&z.titel).size(13.).color(INK));
@@ -460,6 +518,9 @@ fn eintrag(ui: &mut Ui, lauf: &Agentenlauf, e: &Eintrag, mehrere: bool, aktion: 
         match b {
             Beleg::Quelle(t) => absatz(ui, "Quelle", t),
             Beleg::Annahme(t) => absatz(ui, "Annahme", t),
+            Beleg::Wirkung(w) => {
+                if ui.link(&w.text).clicked(){*aktion=Some(Aktion::Wirkung(w.clone()));}
+            }
         }
     }
     for f in &v.fragen {
@@ -481,4 +542,8 @@ fn eintrag(ui: &mut Ui, lauf: &Agentenlauf, e: &Eintrag, mehrere: bool, aktion: 
             *aktion = Some(Aktion::Ablehnen(vec![s.clone()]));
         }
     });
+    // Bei niedrigen Bildschirmen bleiben Rückfragen und Einzelaktionen vor dem Detail sichtbar.
+    if !plansatz {
+        ui.push_id(s, |ui| super::bilder::zeigen(ui, &v.bilder));
+    }
 }

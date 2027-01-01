@@ -41,7 +41,7 @@ fn einfuegen(p: &mut Plan, text: &str) {
 
 #[test]
 fn verzeichnis_ist_vollstaendig_und_eindeutig() {
-    assert_eq!(VERZEICHNIS.len(), 80);
+    assert_eq!(VERZEICHNIS.len(), 81);
     for f in VERZEICHNIS.iter().copied() {
         assert_eq!(finde(f.name).unwrap().titel, f.titel);
         assert_eq!(VERZEICHNIS.iter().filter(|g| g.name == f.name).count(), 1);
@@ -125,7 +125,7 @@ fn antwort_braucht_name_anlass_und_unsicherheiten() {
 }
 
 #[test]
-fn rueckfrage_legt_den_auftrag_zum_ergaenzen_zurueck() {
+fn rueckfrage_ergaenzt_den_auftrag_nur_im_selben_kontext() {
     let mut p = plan();
     let (lauf, tx) = Lauf::probe(Anfrage::neu(&p, FACH, "Miss nach").unwrap());
     p.fach_lauf_probe(lauf);
@@ -139,7 +139,13 @@ fn rueckfrage_legt_den_auftrag_zum_ergaenzen_zurueck() {
     p.agent_beobachten();
     let e = p.rahmen.agent.verlauf.last().unwrap();
     assert_eq!((e.rolle, e.text.as_str()), (Rolle::Agent, "Welche Wand?"));
-    assert_eq!(p.prompt, "Miss nach");
+    assert!(p.prompt.is_empty());
+    let antwort = "Wand 101";
+    let folge = p.fach_folge(FACH, antwort).unwrap();
+    assert!(folge.starts_with("Miss nach") && folge.ends_with(antwort));
+    p.sel = Some(101);
+    assert!(p.fach_folge(FACH, antwort).is_err());
+    assert!(letzte_karte(&p).is_none());
 }
 
 #[test]
