@@ -40,6 +40,8 @@ pub struct Eingabe {
     pub ziel: String,
     /// Lotrechte starre Arme statt einer direkten Naht.
     pub arme: Vec<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verbund: Vec<[[f64; 2]; 2]>,
     /// Koordinaten in der globalen Mittelfläche, Freiheitsgrade X Y Z φx φy φz.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lager: Vec<(Punkt, [bool; 6])>,
@@ -238,6 +240,14 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
                 )
             })?;
         if d.funktion == Funktion::Schale {
+            for &[a, b] in &d.verbund {
+                s.verbund.push(crate::anschluss::linie::Linie {
+                    id: t.token.clone(),
+                    ziel: d.ziel.clone(),
+                    oben: [lot(k, a)?, lot(k, b)?],
+                    unten: [lot(ziel, a)?, lot(ziel, b)?],
+                });
+            }
             for &xy in &d.arme {
                 s.arme.push(Anschluss {
                     id: t.token.clone(),
@@ -354,4 +364,49 @@ pub fn bilanz(
         aus.insert(id.clone(), b);
     }
     Ok(aus)
+}
+
+/// Dieselbe Winkler-Bettung mit konsistenter Matrix statt auf die
+/// Diagonale summierten Knotenfedern. Die vorhandene Integration für
+/// Auflagerflächen führt K, Reaktionen und Druckbilanz gemeinsam.
+pub fn netto_bettung(s: &mut System) -> R<()> {
+    use crate::polster::{Auflager, Wirkung};
+    let mut neu = vec![];
+    for t in &s.teile {
+        let Some(b) = &t.bettung else { continue };
+        if b.nur_druck
+            || b.grenze_kpa.is_some()
+            || b.setzung_mm.is_some()
+            || !(0.001..=1e7).contains(&b.ks)
+        {
+            return Err(format!(
+                "{} · Für die konsistente Bettung linearen Kontakt und Flächenmodul prüfen.",
+                t.id
+            ));
+        }
+        let mitte = schwerpunkt(t)?;
+        let ring = crate::polygon::ringe(t)?.remove(0);
+        let mass = |j: usize| {
+            2. * ring
+                .iter()
+                .map(|q| (q[j] - mitte[j]).abs())
+                .fold(0., f64::max)
+        };
+        neu.push(Auflager {
+            id: t.id.clone(),
+            name: format!("Bettung {}", t.id),
+            mitte,
+            laenge_m: mass(0),
+            breite_m: mass(1),
+            winkel_grad: 0.,
+            ks_mn_m3: b.ks,
+            beleg: b.quelle.clone(),
+            wirkung: Some(Wirkung::Nettoplatte),
+        });
+    }
+    for t in &mut s.teile {
+        t.bettung = None;
+    }
+    s.auflagerflaechen.extend(neu);
+    Ok(())
 }

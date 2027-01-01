@@ -86,6 +86,8 @@ pub(crate) struct Annahmen {
     pub kontrollnetz: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub innenrotation: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub integriert: bool,
     pub knickfall: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folge: Option<Box<tragwerk::lauf::Netzauftrag>>,
@@ -120,7 +122,7 @@ impl Annahmen {
             region: "Bayern".into(),
             teilung: 1,
             zielweite: None,
-            kontrollnetz: false,innenrotation:false,
+            kontrollnetz: false,innenrotation:false,integriert:false,
             knickfall: None,
             folge: None,
             imperfektion: None,
@@ -232,6 +234,9 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
         ..Default::default()
     }));
     tragwerk::lauf::stab::koppeln(&mut s, p, &a.staebe)?;
+    if a.integriert {
+        tragwerk::lauf::flaechen::netto_bettung(&mut s)?;
+    }
     s.teilung = a.teilung;
     s.zielweite = a.zielweite;
     tragwerk::lauf::innere_rotationen(&mut s, a.innenrotation);

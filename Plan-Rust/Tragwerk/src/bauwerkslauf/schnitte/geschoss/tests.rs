@@ -51,6 +51,7 @@ fn bewegung_mit_exzentrischer_bezugsflaeche_und_zusatzweg() {
         .collect();
     let f = Fall {
         u,
+        arbeit: None,
         netzvergleich: None,
         schubfeld: None,
         schritte: vec![],

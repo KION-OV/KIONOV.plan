@@ -1,5 +1,6 @@
 //! Explizite Verbindung zwischen zwei Punkten des Gebäudemodells.
 //! Stabenden und Randpunkte folgen der Bauteilgeometrie einschließlich Versatz.
+pub(crate) mod linie;
 use crate::{
     bilanz::Rolle,
     fem::{norm, Arm, Netz, Punkt},
@@ -131,6 +132,9 @@ impl System {
                 ende,
                 vektor: minus(m.punkte[ende], m.punkte[bezug]),
             });
+        }
+        for v in &self.verbund {
+            v.binden(m)?;
         }
         m.pruefen()
     }

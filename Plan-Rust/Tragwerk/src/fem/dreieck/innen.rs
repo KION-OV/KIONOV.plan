@@ -120,6 +120,10 @@ impl Innen {
             d: e.e * e.d.powi(3) / (12. * (1. - e.nu * e.nu)),
         }
     }
+    pub(super) fn biegearbeit(&self, q: [f64; 2]) -> f64 {
+        // βbᵀ Kb βb aus dem inneren Rotationsgleichgewicht.
+        -0.5 * (self.b[0] * q[0] + self.b[1] * q[1])
+    }
     pub fn ergaenzen(&self, x: f64, y: f64, v: &mut [f64; 8]) {
         let n = self.grad.map(|[a, b]| 1. / 3. + x * a + y * b);
         let [dx, dy]: [f64; 2] = std::array::from_fn(|j| {

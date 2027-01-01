@@ -60,6 +60,7 @@ fn flaeche(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut Eingabe) {
             if ui.selectable_value(&mut d.funktion, art, name).changed() {
                 if art != Funktion::Schale {
                     d.arme.clear();
+                    d.verbund.clear();
                     d.lager.clear();
                     d.bettung = 0.;
                     d.versatz_z = 0.;
@@ -142,6 +143,22 @@ fn flaeche(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut Eingabe) {
         if ui.button("Versatzarm hinzufügen").clicked() {
             d.arme.push([t.a.x, t.a.y]);
         }
+        let mut entfernen = None;
+        for (i, [a, b]) in d.verbund.iter_mut().enumerate() {
+            ui.push_id(("linie", i), |ui| {
+                zahlen(ui, "Verbund A · X Y in m", a);
+                zahlen(ui, "Verbund B · X Y in m", b);
+                if ui.button("Verbundlinie entfernen").clicked() {
+                    entfernen = Some(i);
+                }
+            });
+        }
+        if let Some(i) = entfernen {
+            d.verbund.remove(i);
+        }
+        if ui.button("Durchgehende Verbundlinie hinzufügen").on_hover_text("Starre Verbindung an jedem FE-Knoten. Nur für parallele Linien mit konstantem Höhenversatz.").clicked(){
+            d.verbund.push([[t.a.x,t.a.y],[t.b.x,t.b.y]]);
+        }
     } else {
         ui.label("Lastempfänger");
         ziel(ui, p, &t.token, &mut d.ziel, true);
@@ -214,6 +231,7 @@ fn achse(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut stab::Eingabe) {
         });
     }
     let mut weg = None;
+    ui.checkbox(&mut d.durchgehend,"Durchgehender starrer Verbund").on_hover_text("Beide Enden über Versatzarme an derselben Fläche. Konstanter Höhenversatz, ohne Einzelverbinder oder Gelenke.");
     for (i, (x, id)) in d.verbund.iter_mut().enumerate() {
         ui.push_id(("verbund", i), |ui| {
             feld(ui, "Verbinder · Anteil ab A", x);
@@ -527,6 +545,9 @@ pub(super) fn zeigen(
             ui.label(bold(t.titel(), 15.));
             ui.small(&t.token);
             if let Some(e) = f.gueltig(stand) {
+                if !e.konvergenz.as_ref().is_some_and(|k|k.erreicht){
+                    ui.colored_label(super::WARNUNG,"Ausgangsnetz · Netzunabhängigkeit örtlicher Werte und Spitzen offen. Keine Freigabe.");
+                }
                 if let Some(w) = e.faelle.get(f.fall).and_then(|v| v.werte.get(&t.token)) {
                     ui.label(format!(
                         "{} · {:.3} mm bei {:.3?} m",
@@ -538,7 +559,7 @@ pub(super) fn zeigen(
                         "Lokale Achsen X, Y, Z in Modellkoordinaten · {basis:.4?}"
                     ));
                 }
-                if let Some(paare) = e.faelle[f.fall].staebe.get(&t.token) {
+                if let Some(paare) = e.faelle.get(f.fall).and_then(|v|v.staebe.get(&t.token)) {
                     ui.collapsing("Stabschnitte am positiven Ufer", |ui| {
                         ui.small("N, Qy, Qz in kN · T, My, Mz in kNm");
                         for s in paare.iter().flatten() {

@@ -64,6 +64,39 @@ fn platte(n: usize) -> (Netz, usize) {
     (m, j(n / 2, n / 2))
 }
 #[test]
+fn sinusplatte_schlankheit_und_verzerrung() {
+    // Gleiche glatte Lastform. Mit t³ skalieren, damit die Wege klein bleiben.
+    let k = std::f64::consts::PI / 6.;
+    for t in [0.04_f64, 0.004] {
+        let skala = (t / 0.4).powi(3);
+        let d = 30e6 * t.powi(3) / (12. * (1. - 0.2 * 0.2));
+        let schub = 30e6 * t * 5. / (12. * 1.2);
+        let soll = 1000. * skala * (10. / (4. * d * k.powi(4)) + 10. / (2. * k * k * schub));
+        for innen in [false, true] {
+            let mut vorher = f64::INFINITY;
+            for n in [8, 20] {
+                let (mut m, i) = platte(n);
+                m.innenrotation = innen;
+                for q in &mut m.schalen {
+                    q.1 = t;
+                }
+                for q in &mut m.lasten {
+                    q.2 *= skala;
+                }
+                let l = crate::fem::rechnen(&m, false).unwrap();
+                let f = &l.faelle[0];
+                let u = f.u[i][2];
+                let fehler = (u / soll - 1.).abs();
+                let w = f.arbeit.as_ref().unwrap();
+                println!("Sinusplatte t={t} n={n} innen={innen} · w={u:.8}/{soll:.8} mm · Fehler {fehler:.6} · Arbeitsrest {:.2e}",w.rest());
+                assert!(fehler < vorher);
+                vorher = fehler;
+            }
+        }
+    }
+}
+
+#[test]
 fn sinusplatte_feldweg_schub_und_freischnitt() {
     let k = std::f64::consts::PI / 6.;
     let d = 30e6 * 0.4_f64.powi(3) / (12. * (1. - 0.2 * 0.2));

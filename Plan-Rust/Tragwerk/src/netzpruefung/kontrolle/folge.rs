@@ -502,7 +502,7 @@ impl Folge {
         if loads.len() != self.cases.len() {
             return Err("Die Netzfolge enthält unvollständige Lastfälle.".into());
         }
-        let abgleich = abgleich::vergleichen(vor, neu, feld, grenzen)?;
+        let abgleich = abgleich::vergleichen(s, vor, neu, feld, grenzen)?;
         let mut schritt = Schritt {
             abgleich,
             number: self.steps.len() + 1,

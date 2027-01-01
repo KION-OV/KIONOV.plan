@@ -64,6 +64,7 @@ impl Fall {
             fehler += w.abs() * f.fehler;
         }
         Ok(Fall {
+            arbeit: None,
             netzvergleich: None,
             schubfeld: None,
             schritte: vec![],

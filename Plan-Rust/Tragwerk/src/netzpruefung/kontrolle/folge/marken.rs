@@ -96,6 +96,16 @@ impl Markierung {
                         features.insert(format!("Einzellast {} · K{knoten}", l.fall));
                     }
                 }
+                for a in &m.arme {
+                    if a.bezug == *knoten || a.ende == *knoten {
+                        let art = if m.linienenden.contains(&a.ende) {
+                            "Verbundlinie"
+                        } else {
+                            "Punktverbinder"
+                        };
+                        features.insert(format!("{art} · {} und {}", a.id, a.ziel));
+                    }
+                }
                 for (a, b, .., stab) in &m.staebe {
                     if a == knoten || b == knoten {
                         features.insert(format!("Stab {stab}"));

@@ -251,6 +251,7 @@ impl<'a> Zelle<'a> {
             .max(norm(minus(a, c)));
         if !area.is_finite()
             || area <= 1e-14
+            || dot(kreuz(minus(b, a), minus(c, a)), achsen[2]).abs() < area
             || !laenge.is_finite()
             || achsen.iter().any(|&v| (norm(v) - 1.).abs() > 1e-7)
             || norm(minus(kreuz(achsen[0], achsen[1]), achsen[2])) > 1e-7
@@ -273,8 +274,11 @@ impl<'a> Zelle<'a> {
     fn gewichte(&self, p: Punkt) -> [f64; 3] {
         let [a, b, c] = self.ecken;
         let v = minus(p, a);
-        let u = dot(kreuz(v, minus(c, a)), self.achsen[2]) / (2. * self.area);
-        let w = dot(kreuz(minus(b, a), v), self.achsen[2]) / (2. * self.area);
+        // Die Nummerierung der Ecken darf die physische Messstelle
+        // nicht spiegeln. Die Bauteilachsen bleiben unverändert.
+        let det = dot(kreuz(minus(b, a), minus(c, a)), self.achsen[2]);
+        let u = dot(kreuz(v, minus(c, a)), self.achsen[2]) / det;
+        let w = dot(kreuz(minus(b, a), v), self.achsen[2]) / det;
         [1. - u - w, u, w]
     }
     fn lage(&self, b: &Self) -> Lage {
@@ -971,6 +975,17 @@ fn gegenueberliegende_schubspuren_am_gerundeten_kantenmittelpunkt() {
         assert_eq!(n, 1);
         assert_eq!(f, kind.area);
     }
+    m.schalen[0].0.swap(1, 2);
+    let ort = std::array::from_fn(|j| 0.1 * a[j] + 0.3 * b[j] + 0.6 * c[j]);
+    for (x, y) in Zelle::neu(&m, 0)
+        .unwrap()
+        .gewichte(ort)
+        .into_iter()
+        .zip([0.1, 0.6, 0.3])
+    {
+        assert!((x - y).abs() < 1e-12);
+    }
+    m.schalen[0].0.swap(1, 2);
     // Eine echte Kreuzung muss erhalten bleiben, auch wenn sie in der
     // Gesamtbilanz der Platte kaum zum Flächenmittel beiträgt.
     m.punkte[4][0] += 1e-6;

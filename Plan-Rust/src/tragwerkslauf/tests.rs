@@ -983,20 +983,90 @@ fn gesamtmodell_und_ablage() -> R<()> {
     assert!(p.book.rechenarchiv == vorher);
     // Gleiches Haus und gleiche Ziele. Netzqualität und Formulierung
     // nacheinander ändern, damit die Effekte unterscheidbar bleiben.
-    for innen in [false, true] {
+    for (innen, integriert, linie) in [
+        (false, true, false),
+        (false, true, true),
+        (false, false, false),
+        (true, false, false),
+        (true, true, true),
+    ] {
         let mut alternativ = e.annahmen.clone();
-        alternativ.knickfall = None;
-        alternativ.zielweite = Some(3.);
+        alternativ.knickfall = linie.then(|| "G".into());
+        alternativ.integriert = integriert;
+        if linie {
+            // Im L-Grundriss stehen zwei Traufen und die kürzere
+            // Rücksprungkante parallel zur globalen y-Achse.
+            for d in alternativ
+                .flaechen
+                .values_mut()
+                .filter(|v| !v.arme.is_empty())
+            {
+                let mut xy = std::mem::take(&mut d.arme);
+                xy.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+                for gruppe in xy.chunk_by(|a, b| (a[0] - b[0]).abs() < 1e-8) {
+                    assert_eq!(gruppe.len(), 2, "Traufe {gruppe:?}");
+                    d.verbund.push([gruppe[0], gruppe[1]]);
+                }
+                d.quelle
+                    .push_str(" Variante mit starrer durchgehender Trauflinie.");
+            }
+        }
+        // Kombination der Maßnahmen zuletzt auf einem eigenständig
+        // neu triangulierten, feineren Grundnetz prüfen.
+        let h = if innen && linie { 1.5 } else { 3. };
+        alternativ.zielweite = Some(h);
         alternativ.innenrotation = innen;
         // Dritte vollständige Halbierung des formverbesserten Netzes
-        // mit dem ursprünglichen Element, ohne erneuten Eigenwertlauf.
-        let paare = if innen { 2 } else { 3 };
+        // mit dem ursprünglichen Element und beiden Anschlussvarianten.
+        let paare = if innen || (integriert && !linie) {
+            2
+        } else {
+            3
+        };
         alternativ.folge.as_mut().unwrap().paare = paare;
         let variante = lauf_in(&p, &alternativ)?;
         assert!(variante.faelle.iter().all(|f| f.schub.is_empty() != innen));
         let reihe = variante.konvergenz.as_ref().unwrap();
-        println!("Zielweite 3 m · innere Rotationen {innen} · {}", reihe.ende);
+        let gv = variante.faelle.iter().find(|f| f.name == "G").unwrap();
+        println!("Zielweite {h} m · {} Knoten · innere Rotationen {innen} · integriert {integriert} · Traufe {linie} · {} · G {:.6} kNm · α {:?}", variante.knoten,reihe.ende,gv.arbeit.as_ref().unwrap().aussen/2.,gv.stabilitaet.as_ref().map(|r|r.as_ref().map(|s| (s.faktor,s.ort_m))));
+        if linie {
+            let kraft = gv.verbindungen.iter().map(|x| x.4[2]).sum::<f64>();
+            assert!((kraft - gewicht_dach).abs() < 1e-5);
+            println!("Traufe auf Dach · {kraft:.6} kN, Auflager {:?}", gv.boden);
+        }
+        if integriert {
+            assert_eq!(gv.boden.len(), 2);
+            assert!(
+                (gv.boden.values().map(|q| q.kraft_kn).sum::<f64>() - gv.reaktion).abs() < 1e-5
+            );
+            assert!((gv.boden.values().map(|q| q.flaeche_m2).sum::<f64>() - 112.).abs() < 1e-6);
+        }
         for v in &reihe.stufen {
+            let [w1, w2] = &v.abgleich.arbeit["G"];
+            let anteile = |w: &lauf::Arbeit| {
+                std::array::from_fn::<_, 3, _>(|j| {
+                    w.anteile.values().map(|x| x[j] / 2.).sum::<f64>()
+                })
+            };
+            println!(
+                "G · Membran/Biegung/Schub {:.6?} → {:.6?} kNm, Dach {:.6?}",
+                anteile(w1),
+                anteile(w2),
+                w2.anteile[&dach].map(|x| x / 2.)
+            );
+            println!("G · Energie Schale {:.6} → {:.6}, Bettung {:.6} → {:.6} kNm, Rest {:.2e}, Linienarme {:?}, α {:?}, MAC {:?}",w1.schalen/2.,w2.schalen/2.,w1.federn/2.,w2.federn/2.,w2.rest(),v.abgleich.linienarme,v.stabilitaet.as_ref().map(|r|r.as_ref().map(|s|(s.faktor,s.ort_m))),v.mac);
+            assert!(w2.rest().abs() < 1e-6 && w2.arme < 1e-8);
+            if linie {
+                assert!(v.abgleich.linienarme[1] > v.abgleich.linienarme[0]);
+                assert!(v.abgleich.linienarme[0] >= 6 && v.abgleich.arme == 0);
+                assert_eq!(v.abgleich.verbund_m.len(), 3);
+                for i in 0..2 {
+                    assert!(
+                        (v.abgleich.verbund_m.iter().map(|a| a.3[i]).sum::<f64>() - 16.).abs()
+                            < 1e-7
+                    );
+                }
+            }
             println!("{} Knoten · Formzahl {:.2} · Winkel {:.3}° · Kanten {:.5?} m · {}/{} über Ziel · offen {} · Wege gemeinsam {:?} · neu {:?} · Zonen {:?}",v.knoten,v.formzahl_max,v.kleinster_winkel_grad,v.kanten_m,v.feldueberschreitungen,v.feldpruefungen,v.unentschieden,v.abgleich.gemeinsam_xyz,v.abgleich.neu_xyz,v.zonen);
             flaechenwerte(v);
             assert!(v.durchgehend_feiner && v.feldpruefungen > 0);
@@ -1246,6 +1316,47 @@ fn unterzug_und_stuetzen_im_gesamtmodell() -> R<()> {
         assert!((nur_platte + 156.).abs() < 1e-6 && (g2.reaktion - g.reaktion - 156.).abs() < 1e-6);
     }
 
+    // Alternative Ausführung ohne diskrete Dübel. Die Verbundlinie
+    // überträgt an jeder Unterteilung, nicht nur in den drei Ankern.
+    let mut linie = a.clone();
+    linie.integriert = true;
+    for d in linie.staebe.values_mut().filter(|d| !d.verbund.is_empty()) {
+        d.verbund.clear();
+        d.durchgehend = true;
+    }
+    let e = lauf_in(&p, &linie)?;
+    let g = e.faelle.iter().find(|f| f.name == "G").unwrap();
+    let w = g.arbeit.as_ref().unwrap();
+    let traeger = g
+        .verbindungen
+        .iter()
+        .filter(|v| v.1 == dach)
+        .collect::<Vec<_>>();
+    let fz = traeger.iter().map(|v| v.4[2]).sum::<f64>();
+    println!(
+        "Linienverbund · {} Anschlüsse, Dach {fz:.8} kN, Auflager {:.8} kN · {w:?}",
+        traeger.len(),
+        g.reaktion
+    );
+    assert_eq!(traeger.len(), 2 * (linie.teilung + 1));
+    assert!((fz + 156.).abs() < 1e-6 && (g.reaktion - 405.75).abs() < 1e-6);
+    assert_eq!(g.boden.len(), 1);
+    assert!((g.boden[&grund].kraft_kn - g.reaktion).abs() < 1e-6);
+    assert!(
+        w.rest().abs() < 1e-8 && w.arme < 1e-9 && w.staebe > 0. && w.schalen > 0. && w.federn > 0.
+    );
+    let mut zusaetzlich = 0;
+    for v in traeger
+        .into_iter()
+        .filter(|v| (v.2[0] - 1.5).abs() < 1e-8 || (v.2[0] - 4.5).abs() < 1e-8)
+    {
+        zusaetzlich += 1;
+        let st = &g.staebe[&v.0];
+        let l = st.iter().find(|q| q[1].ort == v.2).unwrap()[1].wert[2];
+        let r = st.iter().find(|q| q[0].ort == v.2).unwrap()[0].wert[2];
+        assert!((l - r - v.4[2]).abs() < 1e-6 && v.4[2].abs() > 1e-6);
+    }
+    assert_eq!(zusaetzlich, 4);
     // Im Referenzhaus liegt die idealisierte Achse des zusätzlichen Unterzugs
     // auf der Plattenmitte. Der Stab schneidet das Feld und endet an dessen Rand.
     let mut haus = plan(&c);

@@ -21,6 +21,9 @@ pub(crate) use sicht::{editor, eingabe, zeigen};
 pub(crate) enum Wirkung {
     ZugUndDruck,
     NurDruck,
+    /// Lineare Integration auf allen Nettoelementen der zugeordneten Platte.
+    /// Die umschreibende Box ist keine weitere Kontaktfläche.
+    Nettoplatte,
 }
 #[derive(Clone, Default, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -60,6 +63,7 @@ impl Auflager {
         match self.wirkung {
             Some(Wirkung::NurDruck) => "nur Druck",
             Some(Wirkung::ZugUndDruck) => "Zug und Druck",
+            Some(Wirkung::Nettoplatte) => "Nettofläche · Zug und Druck",
             None => "Kontakt offen",
         }
     }
@@ -204,7 +208,7 @@ impl Feld {
                         .all(|(v, w)| (v - w).abs() <= 1e-10 * (1. + v.abs() + w.abs()))
             })
     }
-    fn neu(v: &Auflager, index: usize, m: &Netz) -> R<Self> {
+    fn neu(v: &Auflager, index: usize, m: &Netz, netto: Option<f64>) -> R<Self> {
         let mut f = Self {
             index,
             einseitig: v.wirkung == Some(Wirkung::NurDruck),
@@ -215,7 +219,7 @@ impl Feld {
             flaeche: 0.,
         };
         let axes = v.achsen();
-        let soll = v.laenge_m * v.breite_m;
+        let soll = netto.unwrap_or(v.laenge_m * v.breite_m);
         let mut moment = [0.; 3];
         let fehler = |e: &str| format!("Auflagerfläche {} · {e}", v.name);
         for (face, (q, _, id)) in m.schalen.iter().enumerate() {
@@ -237,7 +241,11 @@ impl Feld {
                     "Mitte auf die tatsächliche, waagrechte Mittelfläche der Platte legen.",
                 ));
             }
-            for (richtung, l) in axes.into_iter().zip([v.laenge_m, v.breite_m]) {
+            for (richtung, l) in axes
+                .into_iter()
+                .zip([v.laenge_m, v.breite_m])
+                .filter(|_| netto.is_none())
+            {
                 for sign in [-1., 1.] {
                     let grenze = |e: Ecke| l / 2. + sign * dot(minus(e.p, v.mitte), richtung);
                     if r.iter().any(|&e| grenze(e) < 0.) {
@@ -325,7 +333,17 @@ pub(crate) fn einsetzen(s: &System, m: &mut Netz) -> R<()> {
         if !namen.insert(v.name.to_lowercase()) {
             return Err(format!("Auflagerfläche {} · Name doppelt.", v.name));
         }
-        let f = Feld::neu(v, index, m)?;
+        let netto = if v.wirkung == Some(Wirkung::Nettoplatte) {
+            let t = s
+                .teile
+                .iter()
+                .find(|t| t.id == v.id)
+                .ok_or("Platte fehlt")?;
+            Some(crate::gebaeude::netto(t)?)
+        } else {
+            None
+        };
+        let f = Feld::neu(v, index, m, netto)?;
         for &i in &f.knoten {
             if !belegt.insert(i)
                 || m.fix.get(&i).is_some_and(|x| x[2])

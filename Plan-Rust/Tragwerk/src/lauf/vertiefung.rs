@@ -103,9 +103,15 @@ pub struct Netzabgleich {
     pub lager: [usize; 2],
     pub bettung_kn_m: [f64; 2],
     pub arme: usize,
+    #[serde(default, skip_serializing_if = "keine_linien")]
+    pub linienarme: [usize; 2],
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verbund_m: Vec<(String, String, [Punkt; 2], [f64; 2])>,
     pub nahtpunkte: [usize; 2],
     /// Je Bauteilpaar die Länge der tatsächlich gemeinsamen FE-Kanten.
     pub naehte_m: Vec<(String, String, [f64; 2])>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub arbeit: std::collections::BTreeMap<String, [super::Arbeit; 2]>,
     pub last_delta: [f64; 6],
     pub lager_delta: [f64; 6],
     pub rest: [f64; 2],
@@ -143,6 +149,9 @@ pub struct Konvergenz {
     pub erreicht: bool,
     pub ende: String,
     pub faelle: Vec<String>,
+}
+fn keine_linien(v: &[usize; 2]) -> bool {
+    *v == [0; 2]
 }
 impl Rechnung {
     pub fn konvergenz(&self) -> Option<Konvergenz> {

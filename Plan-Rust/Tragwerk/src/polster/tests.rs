@@ -170,3 +170,28 @@ fn gedrehtes_teilauflager_und_uebergabe() {
     )
     .is_err());
 }
+
+#[test]
+fn netto_bettung_bei_linearer_pressung() {
+    let (mut s, mut m) = platte(Wirkung::Nettoplatte);
+    s.teile[0].kontur = m.punkte.clone();
+    einsetzen(&s, &mut m).unwrap();
+    // q = 10 (1+x) kN/m². Integrale von q N_i über beide Dreiecke.
+    // 0: (2+3+3 + 2+3+1), 1: (1+6+3), 2: (1+3+6 + 1+6+1), 3: (1+3+2).
+    for (i, p) in [14., 10., 18., 6.].into_iter().enumerate() {
+        m.lasten.push((i, 2, -10. * p / 12., 0));
+    }
+    let l = rechnen(&m, false).unwrap();
+    let f = &l.faelle[0];
+    for (i, p) in m.punkte.iter().enumerate() {
+        nahe(f.u[i][2], -1. - p[0]);
+        nahe(f.drehung[i][1], 0.001);
+    }
+    let w = f.arbeit.as_ref().unwrap();
+    // ∫ q²/ks dA = 0,01 [(1+x)³/3] von 0 bis 2.
+    nahe(w.federn, 0.26 / 3.);
+    nahe(w.schalen, 0.);
+    nahe(w.rest(), 0.);
+    nahe(f.reaktion[2], 40.);
+    println!("Platte mit q=10(1+x) · Arbeit {w:?}");
+}

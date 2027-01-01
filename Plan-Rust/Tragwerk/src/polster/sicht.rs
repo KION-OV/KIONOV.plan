@@ -112,7 +112,9 @@ pub(crate) fn editor(ui: &mut Ui, s: &System, p: &mut Auflager) {
                         }else{ui.small("Zuerst Länge und Breite festlegen.");}
                     });
     }
-    if let Some(e) = p.ecken() {
+    if p.wirkung==Some(Wirkung::Nettoplatte){
+        ui.small("Kontakt auf der gesamten Nettofläche der Platte einschließlich ihrer Randform und Öffnungen.");
+    } else if let Some(e) = p.ecken() {
         ui.small(format!(
             "Fläche {:.6} m² · Gesamtsteifigkeit bei Parallelverschiebung {:.3} kN/m",
             p.laenge_m * p.breite_m,
@@ -128,6 +130,7 @@ pub(crate) fn editor(ui: &mut Ui, s: &System, p: &mut Auflager) {
         ui.selectable_value(&mut p.wirkung, Some(Wirkung::ZugUndDruck), "Zug und Druck");
     });
     ui.small(match p.wirkung{
+                    Some(Wirkung::Nettoplatte)=>"Integrierte Bettung mit Zug und Druck. Zugrückhaltung gesondert belegen.",
                     Some(Wirkung::NurDruck)=>"Die unbelastete Fläche liegt in der Plattenebene. Lastschritte aktivieren. Keine Zugwirkung, keine Reibung.",
                     Some(Wirkung::ZugUndDruck)=>"Lineare Feder. Eine negative Pressung setzt eine belegte Zugrückhaltung voraus.",
                     None=>"Wähle die Kontaktart."

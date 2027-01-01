@@ -29,6 +29,8 @@ pub struct Eingabe {
     pub enden: [Ende; 2],
     /// Diskrete starre Verbinder an festen relativen Positionen.
     pub verbund: Vec<(f64, String)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub durchgehend: bool,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum Ende {
@@ -129,6 +131,27 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
                 Ende::Frei => (),
                 _ => return Err(format!("{id} · Anschluss oder Lager bei {ort:?} m fehlt.")),
             }
+        }
+        if d.durchgehend {
+            let [Ende::Arm(x), Ende::Arm(y)] = &d.enden else {
+                return Err(format!(
+                    "{id} · Für durchgehenden Verbund beide Enden über Arme anschließen."
+                ));
+            };
+            if x != y || !d.verbund.is_empty() || d.gelenke.contains(&true) {
+                return Err(format!("{id} · Durchgehender Verbund braucht dieselbe Fläche an beiden Enden ohne zusätzliches Gelenk oder Einzelverbinder."));
+            }
+            let t = s
+                .teile
+                .iter()
+                .find(|t| t.id == *x)
+                .ok_or("Verbundfläche fehlt.")?;
+            s.verbund.push(crate::anschluss::linie::Linie {
+                id: id.clone(),
+                ziel: x.clone(),
+                oben: [a, b],
+                unten: [lot(t, [a[0], a[1]])?, lot(t, [b[0], b[1]])?],
+            });
         }
         for (u, ziel) in &d.verbund {
             if !(*u > 0. && *u < 1.) {

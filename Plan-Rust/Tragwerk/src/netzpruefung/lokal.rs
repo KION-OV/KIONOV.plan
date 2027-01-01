@@ -410,7 +410,39 @@ fn im_raum(raum: Raum, r: &Rand, t: Tri) -> bool {
     raum.innen(dreieck[0]) || raum.teilt(dreieck)
 }
 
+// Dieselbe Teilungsentscheidung auf beiden Seiten einer versetzten
+// Verbundlinie. Für Stäbe ohne eigenen Flächenrand genügt der zusätzliche
+// Achspunkt. Die endgültige Kantenfolge prüft Linie::binden.
+fn paare(
+    netz: &BTreeMap<&String, Rand>,
+    linien: &[crate::anschluss::linie::Linie],
+) -> Vec<[(Kante, Punkt); 2]> {
+    let mut aus = vec![];
+    for l in linien {
+        let Some(unten) = netz.get(&l.ziel) else {
+            continue;
+        };
+        let [a, b] = l.unten;
+        let v = minus(l.oben[0], a);
+        let auf = |p: Punkt| {
+            norm(minus(a, p)) < 1e-8
+                || norm(minus(b, p)) < 1e-8
+                || crate::polygon::parameter(a, b, p).is_some()
+        };
+        let k = |p: Punkt, q: Punkt| (key(p, q), plus(p, q).map(|x| x * 0.5));
+        for &[i, j, h] in &unten.dreiecke {
+            for (i, j) in [(i, j), (j, h), (h, i)] {
+                let [p, q] = [i, j].map(|n| unten.punkte[n]);
+                if auf(p) && auf(q) {
+                    aus.push([k(p, q), k(plus(p, v), plus(q, v))]);
+                }
+            }
+        }
+    }
+    aus
+}
 fn markiert(
+    linien: &[crate::anschluss::linie::Linie],
     z: &[(&Bereich, Option<Raum>)],
     level: u8,
     netz: &BTreeMap<&String, Rand>,
@@ -449,8 +481,15 @@ fn markiert(
             liste.push((k, laengste(r, t), r, t));
         }
     }
+    let paare = paare(netz, linien);
     loop {
         let mut neu = false;
+        for [(a, _), (b, _)] in &paare {
+            if markiert.contains(a) || markiert.contains(b) {
+                neu |= markiert.insert(*a);
+                neu |= markiert.insert(*b);
+            }
+        }
         for (k, i, _, _) in &liste {
             if !markiert.contains(&k[*i]) && k.iter().any(|a| markiert.contains(a)) {
                 neu |= markiert.insert(k[*i]);
@@ -468,6 +507,11 @@ fn markiert(
                 map.entry(k[j])
                     .or_insert_with(|| plus(a, b).map(|x| x * 0.5));
             }
+        }
+    }
+    for (k, p) in paare.into_iter().flatten() {
+        if markiert.contains(&k) {
+            map.entry(k).or_insert(p);
         }
     }
     map
@@ -527,12 +571,24 @@ fn aufteilen(r: &mut Rand, map: &BTreeMap<Kante, Punkt>) -> R<()> {
     Ok(())
 }
 
-pub(crate) fn verdichten(
+#[cfg(test)]
+fn verdichten(
     z: &[Bereich],
     plan: Option<&schnitte::Plan>,
     netz: &mut BTreeMap<&String, Rand>,
     anker: &mut Vec<Punkt>,
     teilung: usize,
+) -> R<()> {
+    mit_verbund(z, plan, netz, anker, teilung, &[])
+}
+
+pub(crate) fn mit_verbund(
+    z: &[Bereich],
+    plan: Option<&schnitte::Plan>,
+    netz: &mut BTreeMap<&String, Rand>,
+    anker: &mut Vec<Punkt>,
+    teilung: usize,
+    linien: &[crate::anschluss::linie::Linie],
 ) -> R<()> {
     if z.is_empty() {
         return Ok(());
@@ -568,7 +624,7 @@ pub(crate) fn verdichten(
         )?;
     }
     for level in 0..z.iter().map(|b| b.stufen).max().unwrap_or_default() {
-        let map = markiert(&aktiv, level, netz);
+        let map = markiert(linien, &aktiv, level, netz);
         if map.is_empty() {
             return Err("In dieser Stufe wurde keine Schalenkante gefunden.".into());
         }
@@ -636,6 +692,36 @@ fn lokaler_uebergang_mit_oeffnung() {
         }
         v
     };
+    // Identische Teilung auch mit räumlich getrennten Mittelflächen.
+    let oben: Vec<Vec<Punkt>> = platte
+        .iter()
+        .map(|r| r.iter().map(|&q| plus(q, [0., 0., 0.3])).collect())
+        .collect::<Vec<_>>();
+    let l = crate::anschluss::linie::Linie {
+        id: a.clone(),
+        ziel: b.clone(),
+        oben: [oben[0][0], oben[0][1]],
+        unten: [platte[0][0], platte[0][1]],
+    };
+    let mut versetzt = BTreeMap::from([
+        (&a, Rand::neu(&oben, &[], &[]).unwrap()),
+        (&b, Rand::neu(&platte, &[], &[]).unwrap()),
+    ]);
+    let v = Bereich {
+        id: b.clone(),
+        stufen: 2,
+        zusaetzlich: 0,
+        kreis: None,
+        raumzugabe_m: None,
+        nur_rand_ab: None,
+    };
+    mit_verbund(&[v], None, &mut versetzt, &mut vec![], 1, &[l]).unwrap();
+    let mut kopie = versetzt.remove(&a).unwrap();
+    for q in &mut kopie.punkte {
+        q[2] -= 0.3;
+    }
+    assert_eq!(rand(&kopie), rand(&versetzt[&b]));
+    assert_eq!(rand(&kopie).len(), 4);
     let k = rand(&m[&a]);
     assert_eq!(k, rand(&m[&b]));
     assert!(k.len() >= 3 && anker.contains(&[1., 0., 0.]));
