@@ -9,6 +9,9 @@ use std::collections::BTreeSet;
 pub(crate) struct Linie {
     pub id: String,
     pub ziel: String,
+    /// Dieselben Kanten an beiden Ufern, aber nur zwei Einzelanschlüsse.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nur_enden: bool,
     pub oben: [Punkt; 2],
     pub unten: [Punkt; 2],
 }
@@ -114,13 +117,17 @@ impl Linie {
         if oben.len() != unten.len() {
             return Err(format!("{} · {} · unterschiedliche Knotenzahlen im Verbund. Netz und Anschlüsse an beiden Linien prüfen.",self.id,self.ziel));
         }
-        for (ende, bezug) in oben.into_iter().zip(unten) {
+        let letzt = oben.len() - 1;
+        for (i, (ende, bezug)) in oben.into_iter().zip(unten).enumerate() {
             let vektor = minus(m.punkte[ende], m.punkte[bezug]);
             if norm(minus(vektor, r)) > 1e-8 {
                 return Err(format!(
                     "{} · Versatz zu {} bei {:?} m nicht konstant.",
                     self.id, self.ziel, m.punkte[ende]
                 ));
+            }
+            if self.nur_enden && i != 0 && i != letzt {
+                continue;
             }
             if let Some(q) = m.arme.iter().find(|q| q.ende == ende) {
                 if q.bezug == bezug && q.id == self.id && q.ziel == self.ziel {
@@ -132,7 +139,9 @@ impl Linie {
                     m.bezug(ende)
                 ));
             }
-            m.linienenden.insert(ende);
+            if !self.nur_enden {
+                m.linienenden.insert(ende);
+            }
             m.arme.push(Arm {
                 id: self.id.clone(),
                 ziel: self.ziel.clone(),

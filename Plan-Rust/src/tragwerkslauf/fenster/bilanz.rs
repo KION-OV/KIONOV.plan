@@ -64,6 +64,7 @@ fn flaeche(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut Eingabe) {
                 if art != Funktion::Schale {
                     d.arme.clear();
                     d.verbund.clear();
+                    d.nur_enden = false;
                     d.lager.clear();
                     d.bettung = 0.;
                     d.versatz_z = 0.;
@@ -159,7 +160,20 @@ fn flaeche(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut Eingabe) {
         if let Some(i) = entfernen {
             d.verbund.remove(i);
         }
-        if ui.button("Durchgehende Verbundlinie hinzufügen").on_hover_text("Starre Verbindung an jedem FE-Knoten. Nur für parallele Linien mit konstantem Höhenversatz.").clicked(){
+        if d.verbund.is_empty() {
+            d.nur_enden = false;
+        } else {
+            ui.checkbox(
+                &mut d.nur_enden,
+                "An allen eingezeichneten Verbundlinien nur A und B starr koppeln",
+            );
+            ui.small(if d.nur_enden {
+                "Zwei Einzelanschlüsse je Linie. Die Netze sind gleich geteilt, dazwischen entsteht kein zusätzlicher Verbund."
+            } else {
+                "Durchgehender starrer Verbund an jedem Knoten der eingezeichneten Linien."
+            });
+        }
+        if ui.button("Verbundlinie hinzufügen").on_hover_text("Nur für parallele Linien mit konstantem Höhenversatz. Die gewählte Kopplung gilt für alle Linien dieser Fläche.").clicked(){
             d.verbund.push([[t.a.x,t.a.y],[t.b.x,t.b.y]]);
         }
     } else {

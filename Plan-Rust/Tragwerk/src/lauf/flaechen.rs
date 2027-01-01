@@ -42,6 +42,10 @@ pub struct Eingabe {
     pub arme: Vec<[f64; 2]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub verbund: Vec<[[f64; 2]; 2]>,
+    /// Die eingezeichneten Linien erzwingen eine identische Netzteilung.
+    /// Bei Punktanschlüssen bleiben ihre Zwischenknoten frei.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nur_enden: bool,
     /// Koordinaten in der globalen Mittelfläche, Freiheitsgrade X Y Z φx φy φz.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lager: Vec<(Punkt, [bool; 6])>,
@@ -266,6 +270,7 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
         if d.funktion == Funktion::Schale {
             for &[a, b] in &d.verbund {
                 s.verbund.push(crate::anschluss::linie::Linie {
+                    nur_enden: d.nur_enden,
                     id: t.token.clone(),
                     ziel: d.ziel.clone(),
                     oben: [lot(k, a)?, lot(k, b)?],

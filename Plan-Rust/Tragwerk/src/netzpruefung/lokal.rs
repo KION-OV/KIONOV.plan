@@ -698,6 +698,7 @@ fn lokaler_uebergang_mit_oeffnung() {
         .map(|r| r.iter().map(|&q| plus(q, [0., 0., 0.3])).collect())
         .collect::<Vec<_>>();
     let l = crate::anschluss::linie::Linie {
+        nur_enden: false,
         id: a.clone(),
         ziel: b.clone(),
         oben: [oben[0][0], oben[0][1]],

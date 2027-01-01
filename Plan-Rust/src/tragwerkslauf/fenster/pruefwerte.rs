@@ -62,6 +62,20 @@ pub(super) fn netz(ui: &mut Ui, a: &mut Annahmen) {
             ui.end_row();
         }
     });
+    if !q.messpunkte.is_empty() {
+        ui.label("Zusätzliche Messorte aus einer früheren Rechnung");
+        ui.small("Bauteil, Koordinaten, lokale Achsen und Lastfall bleiben fest. Fehlt ein eindeutiger Wert, bleibt die Netzprüfung offen.");
+        q.messpunkte.retain(|p| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!(
+                    "{} · {} · {} bei {:.5?} m",
+                    p.teil, p.fall, p.groesse, p.ort_m
+                ));
+                !ui.small_button("Entfernen").clicked()
+            })
+            .inner
+        });
+    }
     if let Err(t) = q.pruefen(a.teilung) {
         ui.colored_label(WARNUNG, t);
     }
@@ -82,12 +96,17 @@ pub(super) fn imperfektion(ui: &mut Ui, a: &mut Annahmen) {
 }
 
 fn feldpunkt(x: &tragwerk::lauf::Feldpunkt) -> String {
-    let ort = ["Einleitung", "Rand oder Naht", "Innenfeld"]
-        .get(x.zone)
-        .copied()
-        .unwrap_or("Lage offen");
+    let ort = [
+        "Einleitung",
+        "Rand oder Naht",
+        "Innenfeld",
+        "Vorgegebener Messort",
+    ]
+    .get(x.zone)
+    .copied()
+    .unwrap_or("Lage offen");
     let paar = match x.werte {
-        None => "Ort auf einer Kante oder Zuordnung mehrdeutig · offen".to_owned(),
+        None => "Ort, Achsen, Fall oder Feldwert nicht eindeutig verfügbar · offen".to_owned(),
         Some([a, b]) => format!(
             "{a:.5} → {b:.5} {} · Grenze {:.5}{}{}",
             x.einheit,
@@ -143,6 +162,20 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
         e.annahmen.quelle,
         e.protokoll.fachmodell
     );
+    for (id, d) in &e.annahmen.flaechen {
+        for [a, b] in &d.verbund {
+            let _ = writeln!(
+                text,
+                "{id} · Verbund mit {} von {a:.5?} bis {b:.5?} m im Grundriss · {}",
+                d.ziel,
+                if d.nur_enden {
+                    "Zwei Einzelanschlüsse"
+                } else {
+                    "Durchgehend starr"
+                }
+            );
+        }
+    }
     for (id, b) in &e.bilanz {
         let _=writeln!(text,"{id} · {} · {:?} · {} · {:.3} m² · {:.3} m · Ziel {} · Anschlüsse {:.4?} m · Kräfte und Momente um den Ursprung {:.4?} kN, kNm",b.titel,b.funktion,b.quelle,b.flaeche,b.dicke,b.ziel,b.knoten,b.lasten);
     }
@@ -423,7 +456,7 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
                 }
             }
             if !v.messorte.is_empty() {
-                let _=writeln!(text,"Feste Messorte · Größte absolute Änderung je Kraftgruppe und Lage an den Zellenschwerpunkten des ersten Paars. Die Lage bleibt auf dieses Paar bezogen. Kantensprung ist die größte Differenz an einer Kantenmitte zum Nachbarelement desselben Teils in gleichen Achsen. Er dient der Diagnose.");
+                let _=writeln!(text,"Feste Messorte · Zusätzlich zu übernommenen Orten die größte absolute Änderung je Kraftgruppe und Lage an den Zellenschwerpunkten des ersten Paars. Die Lage bleibt auf dieses Paar bezogen. Kantensprung ist die größte Differenz an einer Kantenmitte zum Nachbarelement desselben Teils in gleichen Achsen. Er dient der Diagnose.");
                 for x in &v.messorte {
                     let _ = writeln!(text, "{} · {} · {}", x.teil, x.fall, feldpunkt(x));
                 }
@@ -449,12 +482,12 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
 
 pub(super) fn zeigen(
     ui: &mut Ui,
-    f: &Fenster,
+    f: &mut Fenster,
     revision: super::Stand,
     titel: &std::collections::HashMap<String, String>,
     hoehe: f32,
 ) -> Option<String> {
-    let Some(e) = f.gueltig(revision) else {
+    let Some(e) = f.gueltig(revision).cloned() else {
         ui.label("Mit den aktuellen Annahmen neu rechnen.");
         return None;
     };
@@ -466,7 +499,24 @@ pub(super) fn zeigen(
         ui.label("Im Ergebnis den Bezugsfall wählen oder in den Annahmen die Netzfolge einschalten. Danach neu rechnen.");
         return None;
     }
-    let text = bericht(e);
+    let text = bericht(&e);
+    if let (Some(stufe), Some(q)) = (
+        e.konvergenz.as_ref().and_then(|k| k.stufen.first()),
+        f.annahmen.folge.as_mut(),
+    ) {
+        let neu = stufe
+            .messorte
+            .iter()
+            .filter(|x| x.zone != 3 && x.fall == e.faelle[f.fall].name)
+            .map(tragwerk::lauf::Messpunkt::from)
+            .filter(|p| !q.messpunkte.contains(p))
+            .collect::<Vec<_>>();
+        if !neu.is_empty() && ui.add_enabled(q.messpunkte.len()+neu.len()<=24,Button::new(format!("{} Messorte in die Annahmen übernehmen",neu.len()))).on_hover_text("Für eine weitere Modellvariante am selben Ort rechnen. Der Auftrag ändert sich. Einzelne Orte unter Annahmen entfernen. Höchstens 24 Orte.").clicked(){
+            q.messpunkte.extend(neu);
+            f.reiter=Reiter::Annahmen;
+            return None;
+        }
+    }
     let mut auswahl = None;
     if ui.button("Bericht und Eingaben kopieren").clicked() {
         if let Ok(eingaben) = serde_json::to_string_pretty(&e.annahmen) {

@@ -169,6 +169,7 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
                 .find(|t| t.id == *x)
                 .ok_or("Verbundfläche fehlt.")?;
             s.verbund.push(crate::anschluss::linie::Linie {
+                nur_enden: false,
                 id: id.clone(),
                 ziel: x.clone(),
                 oben: [a, b],

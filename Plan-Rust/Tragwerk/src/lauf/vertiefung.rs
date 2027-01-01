@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Netzauftrag {
     pub grenzen: Grenzen,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messpunkte: Vec<Messpunkt>,
     pub begruendung: String,
     pub paare: usize,
     /// Die lokale Markierung bleibt für bestehende Aufträge unverändert.
@@ -22,6 +24,7 @@ impl Default for Netzauftrag {
         let q = folge::Auftrag::default();
         Self {
             grenzen: Grenzen::default(),
+            messpunkte: vec![],
             begruendung: String::new(),
             paare: q.schritte,
             einheitlich: false,
@@ -38,6 +41,7 @@ impl Netzauftrag {
         }
         let auftrag = folge::Auftrag {
             schritte: self.paare,
+            messpunkte: self.messpunkte.clone(),
             einheitlich: self.einheitlich,
             max_elemente: self.elementgrenze,
             anteil_prozent: self.anteil_prozent,
@@ -98,6 +102,25 @@ pub struct Netzstufe {
     pub felder: Vec<Feldabweichung>,
     pub alle_felder: bool,
     pub stabilitaet: Option<R<Stabilitaet>>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Messpunkt {
+    pub teil: String,
+    pub fall: String,
+    pub groesse: String,
+    pub ort_m: Punkt,
+    pub achsen: [Punkt; 3],
+}
+impl From<&Feldpunkt> for Messpunkt {
+    fn from(p: &Feldpunkt) -> Self {
+        Self {
+            teil: p.teil.clone(),
+            fall: p.fall.clone(),
+            groesse: p.groesse.clone(),
+            ort_m: p.ort_m,
+            achsen: p.achsen,
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Feldpunkt {

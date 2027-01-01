@@ -174,6 +174,7 @@ impl Ansatz {
             ));
         }
         s.verbund.push(Linie {
+            nur_enden: false,
             id: id.clone(),
             ziel: ziel.clone(),
             oben,

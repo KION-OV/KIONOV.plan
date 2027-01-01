@@ -21,6 +21,8 @@ mod tests;
 pub(crate) struct Auftrag {
     /// Anzahl Netzpaare einschließlich des zunächst gewählten Paares.
     pub schritte: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messpunkte: Vec<crate::lauf::Messpunkt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub knickfall: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -39,6 +41,7 @@ impl Default for Auftrag {
     fn default() -> Self {
         Self {
             schritte: 3,
+            messpunkte: vec![],
             knickfall: None,
             einheitlich: false,
             anteil_prozent: 60.,
@@ -52,6 +55,22 @@ impl Default for Auftrag {
 }
 impl Auftrag {
     pub(crate) fn pruefen(&self, s: &System) -> R<()> {
+        if self.messpunkte.len() > 24
+            || self.messpunkte.iter().any(|x| {
+                x.teil.is_empty()
+                    || x.fall.is_empty()
+                    || !feld::NAMEN
+                        .iter()
+                        .enumerate()
+                        .any(|(i, k)| *k == x.groesse && !(8..11).contains(&i))
+                    || x.ort_m
+                        .iter()
+                        .chain(x.achsen.iter().flatten())
+                        .any(|q| !q.is_finite())
+            })
+        {
+            return Err("Für die Netzfolge höchstens 24 gültige Messpunkte mit Bauteil, Lastfall und Schnittgröße übernehmen.".into());
+        }
         let k = s
             .kontrollnetz
             .as_ref()
@@ -372,6 +391,9 @@ impl Folge {
                     }
                 }
                 offene.extend(s.joints.warnings.iter().cloned());
+                for x in s.fields.messorte.iter().filter(|x|x.werte.is_none()) {
+                    offene.push(format!("{} · {} · {} bei {:.6?} m · Messwert offen. Fall, Verfahren, Achsen und Lage auf einer Elementkante prüfen.",x.teil,x.fall,x.groesse,x.ort_m));
+                }
                 let spitzen = s
                     .marked
                     .peaks
