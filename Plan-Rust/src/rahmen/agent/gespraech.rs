@@ -139,6 +139,15 @@ impl Plan {
         if text.starts_with('{') {
             return false;
         }
+        if let Some(antwort)=self.fachfolgen_frage(text,false){
+            let kontext=self.agent_kontext();
+            let a=&mut self.rahmen.agent;
+            a.verlauf.push(Eintrag{rolle:Rolle::Nutzer,text:text.into(),kontext,karte:None});
+            a.sagen(Rolle::Agent,antwort);
+            self.prompt.clear();
+            self.agent_abgleichen();
+            return true;
+        }
         if let Some(f) = self.rahmen.agent.fach.gewaehlt() {
             if f.name != "fensterbreite" {
                 return false;

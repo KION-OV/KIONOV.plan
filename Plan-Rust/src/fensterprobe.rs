@@ -629,7 +629,7 @@ impl Plan {
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
         if r.werkplan {
-            names=vec!["Werkplan-Agent","Werkplan-Mappe","Garten-Auswahl","Garten-Grundriss","Garten-Schnitt","Garten-3D"];
+            names=vec!["Werkplan-Agent","Werkplan-Mappe","Garten-Auswahl","Garten-Grundriss","Garten-Schnitt","Garten-3D","Garten-Planfolge","Raum-Planfolge"];
         } else if r.aufzug {
             names = kollisionsbild::AUFZUG.to_vec();
         } else if r.skizze {

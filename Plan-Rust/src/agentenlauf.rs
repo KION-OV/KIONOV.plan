@@ -12,6 +12,7 @@
 
 mod werkplan;
 mod bilder;
+pub(crate) mod folge;
 mod ortung;
 mod trasse;
 mod wirkung;

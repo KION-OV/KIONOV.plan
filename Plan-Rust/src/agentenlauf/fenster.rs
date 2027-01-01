@@ -169,9 +169,19 @@ impl Serie {
         }
         Ok(aus)
     }
-    fn pruefen(&self, doc: Doc, book: Book, linked: bool, h: &Halt, mit_kosten: bool) -> R<Bild> {
+    fn pruefen(
+        &self,
+        doc: Doc,
+        book: Book,
+        linked: bool,
+        revision: crate::journal::Clock,
+        h: &Halt,
+        mit_kosten: bool,
+        plaene: bool,
+    ) -> R<Bild> {
         let mut p = Box::new(Plan::new(&Context::default()));
         (p.doc, p.book, p.linked, p.ng.auto) = (doc.clone(), book.clone(), linked, false);
+        p.revision = revision;
         let diff = p.gemeinsam("Agent · Fenster", |p| self.anwenden(p))?;
         h.atempause()?;
         let wirkung = if mit_kosten {
@@ -183,10 +193,18 @@ impl Serie {
             .then(|| super::wirkung_kosten::folge(&doc, &book, &p, h))
             .transpose()?;
         h.atempause()?;
+        let plan = plaene
+            .then(|| super::folge::Folge::neu(&doc, &book, &p, h, true, false))
+            .transpose()?;
         if !p.apply_step(false)? || p.doc != doc || p.book != book {
             return Err("Die Gruppe lässt sich nicht vollständig zurücknehmen.".into());
         }
-        Ok(Bild { diff, kosten, wirkung })
+        Ok(Bild {
+            diff,
+            kosten,
+            wirkung,
+            plan,
+        })
     }
 }
 #[derive(Debug, PartialEq)]
@@ -199,6 +217,7 @@ fn mm(i: &Item) -> String {
     format!("{:.0} mm", 1000. * i.a.dist(i.b))
 }
 struct Bild {
+    plan: Option<super::folge::Folge>,
     diff: Vec<Differenz>,
     kosten: Option<String>,
     wirkung: Vec<super::wirkung::Wirkung>,
@@ -240,7 +259,7 @@ pub(crate) static AUFTRAG:Fachauftrag=Fachauftrag{
     schema:||json!({"anyOf":[variante("vorgang","breite",&["fenster","delta_mm"],json!({"fenster":{"type":"array","items":{"type":"integer"},"uniqueItems":true},"delta_mm":{"type":"number"}}))]}),
     auszug:|p|Ok(json!({"fenster":liste(auswahl(&p.doc,&p.book).iter().map(|f|json!({"id":f.alt.id,"geschoss":p.book.level_name(f.ebene),"raum":f.raum,"breite_mm":1000.*f.breite(),"auswahl":p.sel==Some(f.alt.id)})),2400)})),
     vorschau:|p,text|{
-        let b=fachserie(text)?.pruefen(p.doc.clone(),p.book.clone(),p.linked,&Halt::default(),false)?;
+        let b=fachserie(text)?.pruefen(p.doc.clone(),p.book.clone(),p.linked,p.revision.clone(),&Halt::default(),false,false)?;
         let mut v=Vorschau::default();
         for d in &b.diff{
             let t=format!("F-{:02} · {}",d.alt.id,p.book.level_name(p.book.level(d.alt.id)));
@@ -302,6 +321,7 @@ pub(crate) struct Fensterwunsch {
 pub(crate) struct Gespraech {
     pub(crate) aktiv: bool,
     pub(crate) nur_folgen: bool,
+    plaene: bool,
     stand: Option<([u64; 2], u64, bool)>,
     fenster: Vec<Fenster>,
     auswahl: BTreeSet<u32>,
@@ -457,8 +477,9 @@ impl Gespraech {
         self.fehler = None;
         let Some(s) = self.serie() else { return };
         let (doc, book, linked) = (p.doc.clone(), p.book.clone(), p.linked);
+        let (revision, plaene) = (p.revision.clone(), self.plaene);
         match Arbeiter::starten("Fenster", &p.agentenlauf.plaetze, c.cloned(), move |h| {
-            s.pruefen(doc, book, linked, h, true)
+            s.pruefen(doc, book, linked, revision, h, true, plaene)
         }) {
             Ok(a) => self.lauf = Some(a),
             Err(t) => self.fehler = Some(t),
@@ -530,6 +551,14 @@ impl Gespraech {
                 s.push('\n');
                 s.push_str(k);
             }
+            if let Some(plan) = &b.plan {
+                for w in &b.wirkung {
+                    s.push_str("\n");
+                    s.push_str(&w.text);
+                }
+                s.push_str("\n");
+                s.push_str(&plan.befund);
+            }
             return s;
         }
         // Der Fortschritt wird live angezeigt. Im gespeicherten Gespräch
@@ -573,8 +602,16 @@ impl Gespraech {
             if !jetzt.iter().eq(erwartet) {
                 return Err("Die Öffnungen weichen von der Vorschau ab.".into());
             }
+            if einzeln.is_none() {
+                if let Some(f) = &b.plan {
+                    f.uebernehmen(p)?;
+                }
+            }
             Ok(())
         })?;
+        if einzeln.is_none() && b.plan.is_some() {
+            crate::planbuch::folgen::aktualisieren(p);
+        }
         if rest.is_empty() {
             *self = Self::default();
         } else {
@@ -685,6 +722,8 @@ impl Plan {
             ]);
         let alle = stock == Some(Stock::Alle) || hat(&["alle geschosse", "all floors", "tutti i piani"]);
         let folge = folgen || hat(&["ändert sich", "auswirkung", "folgen", "what changes", "cosa cambia"]);
+        let plaene = hat(&["pläne", "plaene", "disegni", "plans", "drawings"])
+            && hat(&["bereit", "nachführ", "aktualisier", "prepar", "update"]);
         let kein_bad = hat(&["kein bad", "keines davon", "no bathroom", "nessun bagno"]);
         let ende = matches!(t.trim(), "abbrechen" | "verwerfen" | "cancel" | "annulla");
         let delta = mass(&t);
@@ -706,6 +745,7 @@ impl Plan {
                     || unten
                     || alle
                     || folge
+                    || plaene
                     || ende
                     || kein_bad
                     || id.is_some()
@@ -759,6 +799,9 @@ impl Plan {
             }
         }
         g.nur_folgen |= lesend;
+        if plaene && !lesend {
+            g.plaene = true;
+        }
         if garten || hat(&["garten", "garden", "giardino"]) {
             g.garten = true;
             g.auswahl.remove(&0);
@@ -829,6 +872,7 @@ impl Plan {
             };
         }
         if !folge
+            || plaene && !lesend
             || neu
             || aktuell
             || oben
@@ -943,6 +987,12 @@ impl Gespraech {
             self.ausnahme = Some(0);
             neu = true
         }
+        if ui.checkbox(&mut self.plaene, "Betroffene Pläne vorbereiten").changed() {
+            neu = true;
+        }
+        if !p.agentenlauf.offen && ui.link("In der Vorschlagsmappe prüfen").clicked() {
+            p.fachmappe_oeffnen(None);
+        }
         let mut einzeln = None;
         if let Some(b) = &self.bild {
             ui.label(b.folge());
@@ -957,7 +1007,16 @@ impl Gespraech {
                         p.meldung_zeigen(p.book.level(id), id);
                         p.agent_oeffnen();
                     }
-                    if b.diff.len() > 1 && !self.nur_folgen && ui.small_button("Einzeln annehmen").clicked() {
+                    if b.diff.len() > 1
+                        && !self.nur_folgen
+                        && ui
+                            .small_button(if self.plaene {
+                                "Einzeln ohne Pläne"
+                            } else {
+                                "Einzeln annehmen"
+                            })
+                            .clicked()
+                    {
                         einzeln = Some(id);
                     }
                     if b.diff.len() > 1 && ui.small_button("Nur dieses").clicked() {
@@ -989,6 +1048,14 @@ impl Gespraech {
             if let Some(t) = &b.kosten {
                 if ui.link(t).clicked() {
                     p.run_entry_action(crate::einstieg::Action::Costs);
+                }
+            }
+            if let Some(f) = &b.plan {
+                ui.small("Die Blätter gelten nur für die gewählte Fenstergruppe. Bei Einzelübernahme wird die Restgruppe neu geprüft.");
+                if p.agentenlauf.offen {
+                    f.zeigen(ui);
+                } else {
+                    ui.collapsing("Planfolge", |ui| f.zeigen(ui));
                 }
             }
             ui.horizontal_wrapped(|ui| {
@@ -1039,10 +1106,26 @@ impl Gespraech {
         ui.horizontal_wrapped(|ui| {
             if self.nur_folgen {
                 ui.label("Nur Vorschau · keine Übernahme");
+                if ui.button("Zur Entscheidung").clicked() {
+                    self.nur_folgen = false;
+                }
             }
-            if !self.nur_folgen && !neu && self.bild.is_some() && ui.button("Annehmen").clicked() {
+            if !self.nur_folgen
+                && !neu
+                && self
+                    .bild
+                    .as_ref()
+                    .is_some_and(|b| b.plan.as_ref().is_none_or(|f| f.bereit()))
+                && ui
+                    .button(if self.plaene {
+                        "Mit Plänen annehmen"
+                    } else {
+                        "Annehmen"
+                    })
+                    .clicked()
+            {
                 notiz = Some(match self.uebernehmen(p) {
-                    Ok(()) => "Fenster gemeinsam übernommen. Strg+Z nimmt die Gruppe zurück.".into(),
+                    Ok(()) => "Auswahl gemeinsam übernommen. Strg+Z nimmt die Gruppe zurück.".into(),
                     Err(e) => e,
                 });
             }
@@ -1145,11 +1228,34 @@ pub(crate) fn probe(p: &mut Plan, c: &Context, index: usize) {
             assert!(p.fenster_im_baum(true).1.is_empty() && p.agentenlauf.fenster.kontext(p).is_none());
             assert_eq!((p.sel, p.highlighted()), auswahl);
             println!("Übernahme und Rücknahme am Programmeinstieg geprüft · Fenster {ids:?} · Bad {bad}");
+            sagen(p,"Mach die Fenster auf der Gartenseite im 1. OG um 20 cm breiter, außer im Bad. Prüfe, was das für die Bauphysik und die Kosten bedeutet, und bereite die betroffenen Pläne vor.");
+            sagen(p, "Die Seite bei F-30");
+            sagen(p, "Das Bad ist bei F-32");
+            sagen(p, "Die Fenster noch nicht übernehmen, zeig mir nur die Folgen.");
+            p.fachmappe_oeffnen(None);
         }
+        7 => {
+            let mut g = std::mem::take(&mut p.agentenlauf.fenster);
+            assert!(g.nur_folgen && g.plaene && g.uebernehmen(p).is_err());
+            let vor = (auswahl(&p.doc, &p.book), p.book.sheets.clone(), p.revision.current());
+            assert_eq!(g.gewaehlt(), [30, 31]);
+            println!("Gemeinsame Folge · {}", g.antwort());
+            g.nur_folgen = false;
+            g.uebernehmen(p).expect("Fenster und Plansatz");
+            assert!(p.book.sheets != vor.1 && auswahl(&p.doc, &p.book) != vor.0);
+            p.history(false);
+            assert!(p.revision.current() == vor.2 && p.book.sheets == vor.1 && auswahl(&p.doc, &p.book) == vor.0);
+            p.agentenlauf.offen = false;
+            p.raumfolge_probe(c).expect("Raumfolge");
+        }
+        8 => p.raumfolge_abschluss().expect("Ausbau und Pläne"),
         _ => {}
     }
 }
 pub(crate) fn bereit(p: &Plan, i: usize) -> bool {
+    if i == 7 {
+        return p.raumfolge_bereit();
+    }
     if i < 2 {
         p.agentenlauf.abgeglichen(p.modellrevision())
             && p.agentenlauf
@@ -1340,6 +1446,22 @@ mod tests {
         assert!(p.apply_step(false)?);
         assert_eq!(p.revision.current(), stand);
         assert_eq!(vorher, auswahl(&p.doc, &p.book));
+        probe(&mut p, &c, 2);
+        probe(&mut p, &c, 3);
+        for i in [3, 6, 7, 8] {
+            if i >= 6 {
+                probe(&mut p, &c, i);
+            }
+            while i < 8 && !bereit(&p, i) {
+                p.fenster_abholen(None);
+                p.agent_beobachten();
+                assert!(start.elapsed().as_secs() < 340, "{}", p.agentenlauf.fenster.antwort());
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+        }
+        probe(&mut p, &c, 0);
+        p.agent_beobachten();
+        let stand = p.revision.current();
         // Die Folgefrage gilt dem korrigierten Maß, auch wenn der erste
         // Arbeiter noch läuft oder seine Antwort schon bereit liegt.
         probe(&mut p, &c, 2);

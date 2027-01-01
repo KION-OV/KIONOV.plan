@@ -21,7 +21,7 @@ pub(crate) struct Wirkung {
     pub ort: Option<(usize, u32)>,
 }
 impl Wirkung {
-    pub(super) fn zeigen(&self, p: &mut crate::app::Plan) {
+    pub(crate) fn zeigen(&self, p: &mut crate::app::Plan) {
         use crate::einstieg::Action;
         if let Some((ix, id)) = self.ort {
             p.meldung_zeigen(ix, id);

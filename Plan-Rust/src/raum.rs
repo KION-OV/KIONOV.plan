@@ -1726,7 +1726,6 @@ pub fn render(
 
 /// Gemeinsame axonometrische Darstellung. Der zusätzliche Geschossabstand
 /// verändert ausschließlich die Ansicht. Das letzte Bauteil ist optional das Dach.
-#[cfg(test)]
 pub fn gebaeude(
     doc: &Doc,
     book: &crate::detail::Book,
@@ -1791,7 +1790,6 @@ fn prepare(
     building_scene_with_book(doc, house, selected, explode, cap, book)
 }
 
-#[cfg(test)]
 fn render_scene(sc: Scene, yaw: f32, pitch: f32, width: usize, height: usize) -> ColorImage {
     detail_image(&sc, yaw, pitch, width, height, 1., [0., 0.])
 }

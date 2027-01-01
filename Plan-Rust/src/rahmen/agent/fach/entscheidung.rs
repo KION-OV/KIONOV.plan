@@ -5,11 +5,11 @@ use super::*;
 impl Panel {
     /// STR-17: Die offene Karte zeigt nach der Übernahme nur noch, was
     /// übernommen wurde.
-    fn fach_kuerzen(&mut self, o: &Offen, v: &Vorschau) {
+    pub(super) fn fach_kuerzen(&mut self, o: &Offen, v: &Vorschau) {
         let mut karten = self.verlauf.iter_mut().rev();
         let Some((k, f)) = karten.find_map(|e| {
             let k = e.karte.as_mut()?;
-            (k.zustand == Zustand::Offen && k.fach.is_some()).then_some(())?;
+            (k.zustand == Zustand::Offen && k.fach.as_ref()?.nr == o.nr).then_some(())?;
             let f = k.fach.take()?;
             Some((k, f))
         }) else {
@@ -120,6 +120,8 @@ impl Plan {
         if let Some(o) = &mut self.rahmen.agent.fach.offen {
             if let Some(an) = o.gewaehlt.get_mut(n) {
                 *an = !*an;
+                let nr = o.nr;
+                self.fach_bild_start(nr);
             }
         }
     }
@@ -131,8 +133,13 @@ impl Plan {
     pub(crate) fn fach_erneut(&mut self) -> R<()> {
         let o = self.rahmen.agent.fach.offen.clone();
         let o = o.ok_or("Es liegt kein Fachvorschlag vor.")?;
-        self.fach_verwerfen();
-        self.fach_empfangen(o.fach, Some(&o.auftrag), &o.antwort, None)
+        self.fach_empfangen(o.fach, Some(&o.auftrag), &o.antwort, None)?;
+        let neu = self.rahmen.agent.fach.offen.as_ref().map(|x| x.nr);
+        if neu != Some(o.nr) && self.rahmen.agent.fach.aktivieren(o.nr) {
+            self.fach_verwerfen();
+            if let Some(nr) = neu { self.rahmen.agent.fach.aktivieren(nr); }
+        }
+        Ok(())
     }
     /// Der letzte Fachauftrag, solange danach nichts weiter geschehen ist.
     pub(super) fn fach_ruecknehmbar(&self) -> Option<&Letzte> {

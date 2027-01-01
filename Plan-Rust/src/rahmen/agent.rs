@@ -138,7 +138,7 @@ pub(crate) struct Panel {
     /// Schnittbild des offenen Vorschlags mit dem Stand, für den es gilt.
     schnitt: Option<(Schnittstand, std::sync::Arc<crate::papier::Bild>)>,
     /// KI-10 · Gewählter, laufender und offener Fachauftrag.
-    pub(crate) fach: fach::Fachzustand,
+    pub(crate) fach: Box<fach::Fachzustand>,
 }
 
 type Schnittstand = (crate::kern::Doc, [u64; 4], Option<u32>, bool);
@@ -184,6 +184,8 @@ enum Wahl {
     Nachschaerfen(String),
     /// KI-10 · Entscheidung über einen Fachvorschlag.
     Fach(fach::Fachwahl),
+    FachNr(u64, fach::Fachwahl),
+    Fachmappe(u64),
 }
 
 /// Ein Merkmal eines Bauteils vor und nach dem Vorschlag, etwa
@@ -486,8 +488,14 @@ impl Plan {
             a.stand = self.book.agent.clone();
         }
         if a.verlauf.len() > GRENZE {
-            let zu_viel = a.verlauf.len() - GRENZE;
-            a.verlauf.drain(..zu_viel);
+            let mut zu_viel = a.verlauf.len() - GRENZE;
+            a.verlauf.retain(|e| {
+                if zu_viel == 0 || e.karte.as_ref().is_some_and(|k| k.zustand == Zustand::Offen) {
+                    return true;
+                }
+                zu_viel -= 1;
+                false
+            });
         }
         if a.verlauf != a.stand.0 {
             a.stand = Protokoll(a.verlauf.clone());
@@ -1041,7 +1049,8 @@ impl Plan {
                     ui.separator();
                     if ui
                         .add_enabled(
-                            self.proposal.is_none() && self.rahmen.agent.fach.gesperrt().is_none(),
+                            self.proposal.is_none() && self.rahmen.agent.fach.gesperrt().is_none()
+                                && !self.rahmen.agent.fach.hat_karten(),
                             Button::new("Gespräch leeren"),
                         )
                         .clicked()
@@ -1087,6 +1096,10 @@ impl Plan {
                 self.workspace.inspector = Some(true);
             }
             Some(Wahl::Fach(w)) => self.fach_entscheiden(w),
+            Some(Wahl::FachNr(nr, w)) => {
+                if self.rahmen.agent.fach.aktivieren(nr) { self.fach_entscheiden(w); }
+            }
+            Some(Wahl::Fachmappe(nr)) => self.fachmappe_oeffnen(Some(nr)),
             Some(Wahl::Tauschen) => self.swap = !self.swap,
             Some(Wahl::Einsetzen(text)) => {
                 self.prompt = text;

@@ -7,13 +7,13 @@ use crate::{
 use eframe::egui::*;
 
 pub(crate) struct Paar {
-    titel: String,
-    vor: Option<Page>,
-    nach: Page,
+    pub(super) titel: String,
+    pub(super) vor: Option<Page>,
+    pub(super) nach: Page,
 }
 pub(crate) type Bilder = Vec<Arc<Paar>>;
 
-fn paar(titel: String, mut a: Drawing, mut b: Drawing) -> Option<Arc<Paar>> {
+pub(super) fn paar(titel: String, mut a: Drawing, mut b: Drawing) -> Option<Arc<Paar>> {
     let r = a.bounds().union(b.bounds()).expand(4.);
     if !r.is_finite() || !r.is_positive() {
         return None;
@@ -32,9 +32,27 @@ fn paar(titel: String, mut a: Drawing, mut b: Drawing) -> Option<Arc<Paar>> {
     }))
 }
 
+pub(super) fn zeichnungen(v: &mut crate::planbuch::folgen::Vergleich) -> Bilder {
+    let mut bilder = Bilder::new();
+    for (titel, a, y) in v.bilder.drain(..) {
+        let neu = a.is_none();
+        if let Some(mut paar) = paar(titel, a.unwrap_or_else(|| y.clone()), y) {
+            if neu {
+                Arc::get_mut(&mut paar).unwrap().vor = None;
+            }
+            bilder.push(paar);
+        }
+    }
+    bilder
+}
+
 pub(super) fn vorbereiten(l: &Lage, p: &Plan, rolle: &Rolle, h: &Halt) -> R<Bilder> {
     let s = &l.stand;
     let mut aus = Bilder::new();
+    if matches!(rolle.name, "ausbau" | "technik" | "koordination") {
+        let mut v = crate::planbuch::folgen::vergleichen(&s.doc, &s.book, p, h)?;
+        aus.extend(zeichnungen(&mut v));
+    }
     if rolle.name == "plaene" {
         for (titel, vor, nach) in crate::planbuch::offenliste::blattpaare(s, p) {
             h.atempause()?;

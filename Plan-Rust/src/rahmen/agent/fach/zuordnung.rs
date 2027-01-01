@@ -120,6 +120,8 @@ impl Plan {
                     "Hier sind die offenen Punkte bis zur Planausgabe.".into()
                 }
             }
+            "folgen" if !self.agentenlauf.fenster.aktiv => self.fachfolgen_frage(text,true)
+                .ok_or("Auf welche Auswahl beziehst du dich?")?,
             "fenster" | "fenster_fortsetzen" | "folgen" | "fensterbreite" => {
                 let neu = matches!(w.ziel.as_str(), "fenster" | "fensterbreite") && !self.agentenlauf.fenster.aktiv;
                 if !neu && !self.agentenlauf.fenster.aktiv {

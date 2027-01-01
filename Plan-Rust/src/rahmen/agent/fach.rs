@@ -16,6 +16,7 @@ use crate::konto::massauftrag::{Packet, Review};
 mod bauphysik;
 mod zuordnung;
 mod entscheidung;
+mod mappe;
 mod karte;
 use crate::analyse::bauphysik::fachauftrag as physik;
 
@@ -25,6 +26,10 @@ const GRENZE_KARTE: usize = 60;
 /// Fachlicher Teil einer Karte. Er wird mit dem Gespräch gespeichert.
 #[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Fachkarte {
+    /// Ordnet die Karten des laufenden Gesprächs zu. Der ausführbare
+    /// Auftrag selbst bleibt ausschließlich im Arbeitsspeicher.
+    #[serde(default)]
+    nr: u64,
     pub(crate) name: String,
     pub(crate) titel: String,
     pub(crate) anlass: String,
@@ -44,6 +49,7 @@ pub(crate) struct Fachkarte {
 /// Geprüfter Vorschlag, der auf eine Entscheidung wartet.
 #[derive(Clone)]
 struct Offen {
+    nr: u64,
     fach: &'static Fachauftrag,
     auftrag: String,
     /// Vollständige Antwort des Agenten für eine erneute Prüfung.
@@ -84,6 +90,9 @@ pub(crate) struct Fachzustand {
     freigabe: Review,
     anfrage: Option<Anfrage>,
     offen: Option<Offen>,
+    weitere: Vec<Offen>,
+    zaehler: u64,
+    mappe: mappe::Fachmappe,
     letzte: Option<Letzte>,
     ctx: Context,
 }
@@ -97,9 +106,7 @@ impl Fachzustand {
     }
     /// Warum gerade kein neuer Auftrag möglich ist.
     pub(super) fn gesperrt(&self) -> Option<&'static str> {
-        if self.offen.is_some() {
-            Some("Bitte zuerst den offenen Vorschlag annehmen oder ablehnen.")
-        } else if self.arbeitet() {
+        if self.arbeitet() {
             Some("Ich arbeite noch am vorigen Fachauftrag. Du kannst ihn oben abbrechen.")
         } else {
             None
@@ -152,14 +159,16 @@ impl Panel {
     /// Schließt die offene Fachkarte und gibt sie zurück.
     fn fach_schliessen(&mut self, zustand: Zustand, stand: Option<[u64; 2]>) -> Option<Karte> {
         self.fach.rechnung = None;
-        self.fach.offen = None;
+        let nr = self.fach.offen.take()?.nr;
+        self.fach.offen = self.fach.weitere.pop();
+        self.fach.mappe.entfernen(nr);
         self.unten = true;
         let k = self
             .verlauf
             .iter_mut()
             .rev()
             .filter_map(|e| e.karte.as_mut())
-            .find(|k| k.zustand == Zustand::Offen && k.fach.is_some())?;
+            .find(|k| k.zustand == Zustand::Offen && k.fach.as_ref().is_some_and(|f| f.nr == nr))?;
         k.zustand = zustand;
         k.stand = stand;
         Some(k.clone())
@@ -167,8 +176,12 @@ impl Panel {
     /// Neues oder anderes Projekt: Laufende Anfragen enden, offene Fachkarten
     /// gelten nicht mehr.
     pub(crate) fn fach_zuruecksetzen(&mut self) {
-        while self.fach_schliessen(Zustand::Abgelehnt, None).is_some() {}
-        self.fach = Fachzustand::default();
+        for k in self.verlauf.iter_mut().filter_map(|e| e.karte.as_mut()) {
+            if k.zustand == Zustand::Offen && k.fach.is_some() {
+                k.zustand = Zustand::Abgelehnt;
+            }
+        }
+        self.fach = Default::default();
     }
 }
 
@@ -301,6 +314,7 @@ impl Plan {
     /// Holt fertige Antworten ab. Läuft in jedem Bild.
     pub(super) fn fach_beobachten(&mut self) {
         self.bauphysik_abholen();
+        self.fach_bild_abholen();
         let fertig = match &self.rahmen.agent.fach.lauf {
             Some(l) => l.holen().map(|r| (l.anfrage.clone(), r)),
             None => None,
@@ -401,6 +415,8 @@ impl Plan {
         let auftrag = auftrag.unwrap_or(&v.anlass).to_owned();
         let (zeilen, betroffen) = (&v.vorschau.aenderungen, &v.vorschau.betroffen);
         let mehr = zeilen.len().max(betroffen.len());
+        self.rahmen.agent.fach.zaehler += 1;
+        let nr = self.rahmen.agent.fach.zaehler;
         let karte = Karte {
             auftrag: auftrag.clone(),
             zeilen: zeilen.iter().take(GRENZE_KARTE).cloned().collect(),
@@ -420,6 +436,7 @@ impl Plan {
             },
             stand: None,
             fach: Some(Fachkarte {
+                nr,
                 name: fach.name.to_owned(),
                 titel: if it{"Fisica tecnica"}else{fach.titel}.to_owned(),
                 anlass: v.anlass,
@@ -431,8 +448,7 @@ impl Plan {
             }),
         };
         let a = &mut self.rahmen.agent;
-        // Es wartet immer höchstens ein Fachvorschlag.
-        a.fach_schliessen(Zustand::Abgelehnt, None);
+        a.unten = true;
         a.verlauf.push(Eintrag {
             rolle: Rolle::Agent,
             text: if it {
@@ -450,7 +466,11 @@ impl Plan {
             karte: Some(karte),
         });
         if !auskunft {
+            if let Some(bisher) = a.fach.offen.take() {
+                a.fach.weitere.push(bisher);
+            }
             a.fach.offen = Some(Offen {
+                nr,
                 fach,
                 auftrag,
                 antwort: antwort.to_owned(),
@@ -462,6 +482,7 @@ impl Plan {
                 },
                 vorschau: v.vorschau,
             });
+            self.fach_bild_start(nr);
         }
         Ok(())
     }

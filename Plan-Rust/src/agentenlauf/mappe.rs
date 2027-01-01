@@ -36,6 +36,7 @@ enum Aktion {
     Zeigen(usize, u32),
     Erneut(String),
     Vorlegen(String),
+    Gespraech,
     Umschalten,
     Schliessen,
     Befund(String),
@@ -184,6 +185,7 @@ impl Plan {
     }
 
     pub(crate) fn agentenmappe_ui(&mut self, c: &Context) {
+        if self.fachmappe_ui(c) {return;}
         let id = Id::new("Vorschlagsmappe");
         // Fragt den Weg vorab, damit die Anzeige das Konto nur lesen muss.
         let mut lauf = std::mem::take(&mut self.agentenlauf);
@@ -214,6 +216,9 @@ impl Plan {
                 });
             });
             ui.horizontal_wrapped(|ui| {
+                if (self.rahmen.agent.fach.hat_karten() || lauf.fenster.aktiv) && ui.button("Aus dem Gespräch").clicked() {
+                    aktion=Some(Aktion::Gespraech);
+                }
                 if aktuell || !lauf.an {ui.label(bold(lauf.statustext(true), 13.5));}
                 if let Some(l)=stand {
                     let manuell=l.eintraege.iter().filter(|e|e.entscheidung.is_some()).count();
@@ -311,6 +316,7 @@ impl Plan {
     fn mappe_aktion(&mut self, a: Aktion) -> R<()> {
         self.agentenlauf.fehler = None;
         match a {
+            Aktion::Gespraech => self.fachmappe_oeffnen(None),
             Aktion::Uebernehmen(s) => self.agenten_uebernehmen(&s)?,
             Aktion::Ablehnen(s) => s.iter().for_each(|s| self.agentenlauf.liste.ablehnen(s)),
             Aktion::Erneut(s) => {
