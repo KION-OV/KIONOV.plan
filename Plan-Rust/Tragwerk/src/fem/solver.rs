@@ -67,6 +67,8 @@ impl Teil {
 }
 #[derive(Clone, serde::Serialize)]
 pub struct Fall {
+    #[serde(skip)]
+    pub arbeit: Option<crate::lauf::Arbeit>,
     /// Nur bei einem abgeschlossenen zweiten Gebäudelauf verknüpft.
     /// Ausgang, Kontrolle, Differenz jeweils als Querkraft-RMS [kN/m],
     /// anschließend maximale räumliche Wegdifferenz je Ausgangsdreieck [mm].
@@ -708,10 +710,25 @@ fn linear(m: &Netz, gelenk: bool, stop: &AtomicBool, z: &Zustand) -> Ergebnis<La
             u[*id] = *x;
         }
         bindung.ausdehnen(m, &mut u);
+        let mut arbeit = crate::lauf::Arbeit::default();
+        for (i, &weg) in u.iter().enumerate() {
+            arbeit.aussen += weg * lasten[fall][i];
+            if let Some(k) = m.federn.get(&(i / 6)) {
+                arbeit.federn += k[i % 6] * weg * weg;
+            }
+        }
         for t in &teile {
             let mul = |row: &[f64]| row.iter().zip(&t.nr).map(|(v, j)| v * u[*j]).sum::<f64>();
+            let mut innen = 0.;
             for (i, nr) in t.nr.iter().enumerate() {
-                r[*nr] += mul(&t.k[i]);
+                let kraft = mul(&t.k[i]);
+                r[*nr] += kraft;
+                innen += kraft * u[*nr];
+            }
+            if t.lokal.is_some() {
+                arbeit.staebe += innen;
+            } else {
+                arbeit.schalen += innen;
             }
             if let Some(loc) = &t.lokal {
                 let q = stablast[enden.len()].get(fall);
@@ -733,6 +750,26 @@ fn linear(m: &Netz, gelenk: bool, stop: &AtomicBool, z: &Zustand) -> Ergebnis<La
                         m.orthotrop.get(id),
                         m.innenrotation,
                     ));
+                    if !m.orthotrop.contains_key(id) {
+                        let anteile = super::dreieck::arbeit(
+                            [i, j, k].map(|n| m.punkte[n]),
+                            basis,
+                            *d,
+                            material(id)?,
+                            *mitte.last().unwrap(),
+                            [i, j, k].map(|n| std::array::from_fn(|r| u[n * 6 + 3 + r])),
+                            m.innenrotation,
+                        );
+                        let gesamt = anteile.iter().sum::<f64>();
+                        if !gesamt.is_finite() || (gesamt - innen).abs() > 1e-7 * (1. + innen.abs())
+                        {
+                            return Err(format!("{id} · Schalenarbeit und Schnittgrößen bei {:?} m widersprechen sich. {innen} gegen {gesamt} kNm",m.punkte[i]));
+                        }
+                        let summe = arbeit.anteile.entry(id.clone()).or_default();
+                        for (a, x) in summe.iter_mut().zip(anteile) {
+                            *a += x;
+                        }
+                    }
                     schalen.push(
                         (0..3)
                             .map(|a| {
@@ -762,12 +799,30 @@ fn linear(m: &Netz, gelenk: bool, stop: &AtomicBool, z: &Zustand) -> Ergebnis<La
             }
         }
         let armkraefte = bindung.kraefte(m, &mut r);
+        // Separat am ursprünglichen, nicht reduzierten System prüfen.
+        for (a, v) in m.arme.iter().zip(&armkraefte) {
+            let winkel = std::array::from_fn(|j| u[6 * a.bezug + j + 3]);
+            let delta = kreuz(winkel, a.vektor);
+            let mut w = 0.;
+            for j in 0..6 {
+                let [x, y] = [a.ende, a.bezug].map(|i| u[6 * i + j]);
+                w += x * v.am_ende[j] + y * v.am_bezug[j];
+                if j < 3 {
+                    arbeit.kinematik_m = arbeit.kinematik_m.max((x - y - delta[j]).abs());
+                } else {
+                    arbeit.drehung_rad = arbeit.drehung_rad.max((x - y).abs());
+                }
+            }
+            arbeit.arme += w.abs();
+        }
         let mut polster = vec![0.; m.punkte.len()];
         for feld in &m.polster {
             for zelle in &feld.zellen {
                 let uz = zelle.knoten.map(|j| u[6 * j + 2]);
                 for (i, z) in zelle.knoten.into_iter().zip(zelle.k) {
-                    polster[i] += crate::polygon::dot(z, uz)
+                    let kraft = crate::polygon::dot(z, uz);
+                    polster[i] += kraft;
+                    arbeit.federn += kraft * u[6 * i + 2];
                 }
             }
         }
@@ -825,7 +880,30 @@ fn linear(m: &Netz, gelenk: bool, stop: &AtomicBool, z: &Zustand) -> Ergebnis<La
             .chunks_exact(6)
             .map(|q| [q[0] * 1000., q[1] * 1000., q[2] * 1000.])
             .collect();
+        // Für Iterationen und nachträglich überlagerte Fälle gilt diese
+        // direkte Auswertung nicht. Quadratische Energien nie linear addieren.
+        let arbeit = if m.iteration.is_none()
+            && m.verhalten.is_empty()
+            && m.kontakt.is_empty()
+            && z.normal.is_empty()
+        {
+            if !arbeit.rest().is_finite()
+                || arbeit.rest().abs() > 1e-7 * (1. + arbeit.aussen.abs())
+                || arbeit.arme > 1e-8 * (1. + arbeit.aussen.abs())
+                || arbeit.kinematik_m > 1e-9
+                || arbeit.drehung_rad > 1e-9
+            {
+                return Err(format!(
+                    "Fall {} · Diskrete Arbeit oder Starrarmkinematik widersprüchlich · {arbeit:?}",
+                    m.faelle.get(fall).map_or("Referenz", String::as_str)
+                ));
+            }
+            Some(arbeit)
+        } else {
+            None
+        };
         Ok(Fall {
+            arbeit,
             netzvergleich: None,
             schubfeld: None,
             schritte: vec![],

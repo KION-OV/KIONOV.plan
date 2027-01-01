@@ -25,7 +25,7 @@ pub(super) fn zonen(s: &System, m: &Netz) -> Vec<usize> {
         .difference(&m.verteilt)
         .copied()
         .collect::<BTreeSet<_>>();
-    for a in &m.arme {
+    for a in m.arme.iter().filter(|v| !m.linienenden.contains(&v.ende)) {
         punkt.extend([a.bezug, a.ende]);
     }
     let lasten = s
@@ -38,6 +38,12 @@ pub(super) fn zonen(s: &System, m: &Netz) -> Vec<usize> {
             punkt.insert(i);
         }
     }
+    let linie = m
+        .arme
+        .iter()
+        .filter(|v| m.linienenden.contains(&v.ende))
+        .flat_map(|v| [v.bezug, v.ende])
+        .collect::<BTreeSet<_>>();
     let verbindung = teile(m);
     let mut kanten = BTreeMap::new();
     for (q, _, id) in &m.schalen {
@@ -58,7 +64,7 @@ pub(super) fn zonen(s: &System, m: &Netz) -> Vec<usize> {
                 0
             } else if q
                 .iter()
-                .any(|&i| rand.contains(&(id, i)) || verbindung[i].len() > 1)
+                .any(|&i| linie.contains(&i) || rand.contains(&(id, i)) || verbindung[i].len() > 1)
             {
                 1
             } else {
@@ -94,6 +100,7 @@ fn naehte(m: &Netz) -> BTreeMap<(&str, &str), f64> {
 }
 
 pub(super) fn vergleichen(
+    s: &System,
     a: Sichtlauf<'_>,
     b: Sichtlauf<'_>,
     feld: &flaechen::Flächen,
@@ -108,6 +115,7 @@ pub(super) fn vergleichen(
     let arme = |m: &Netz| {
         m.arme
             .iter()
+            .filter(|v| !m.linienenden.contains(&v.ende))
             .map(|v| {
                 (
                     v.id.clone(),
@@ -137,6 +145,40 @@ pub(super) fn vergleichen(
                 .flat_map(|z| z.k.iter().flatten())
                 .sum::<f64>()
     };
+    // Arbeit bei starrer Einheitsverschiebung und erste Momente
+    // der Federverteilung. Gilt für Linienfedern und für beide
+    // Bettungsmatrizen, auch wenn ihre Knoten unterschiedlich sind.
+    let lager = |m: &Netz| {
+        let mut werte = [[0.; 4]; 6];
+        let mut addiere = |i: usize, j: usize, k: f64| {
+            werte[j][0] += k;
+            for d in 0..3 {
+                werte[j][d + 1] += k * m.punkte[i][d];
+            }
+        };
+        for &i in &m.lager {
+            if let Some(v) = m.federn.get(&i) {
+                for (j, &k) in v.iter().enumerate() {
+                    addiere(i, j, k);
+                }
+            }
+        }
+        for f in &m.polster {
+            for z in &f.zellen {
+                for (i, row) in z.knoten.into_iter().zip(&z.k) {
+                    addiere(i, 2, row.iter().sum());
+                }
+            }
+        }
+        werte
+    };
+    for (j, (x, y)) in lager(a.m).into_iter().zip(lager(b.m)).enumerate() {
+        if x.iter().zip(y).any(|(u, v)| {
+            !u.is_finite() || !v.is_finite() || (u - v).abs() > 1e-5 + 1e-9 * u.abs().max(v.abs())
+        }) {
+            return Err(format!("Lager · Richtung {} · Federsteifigkeit oder erste Momente verändern sich bei der Netzteilung. {x:?} gegen {y:?}.",j+1));
+        }
+    }
     let naht = |m: &Netz| teile(m).iter().filter(|v| v.len() > 1).count();
     let [vor, nach] = [a.m, b.m].map(naehte);
     if let Some((i, j)) = vor
@@ -148,7 +190,17 @@ pub(super) fn vergleichen(
             "{i} · {j} · Gemeinsame FE-Kante nur in einer Netzstufe. Kopplung prüfen."
         ));
     }
+    let mut verbund_m = Vec::new();
+    for l in &s.verbund {
+        verbund_m.push((
+            l.id.clone(),
+            l.ziel.clone(),
+            l.oben,
+            [l.laenge(a.m)?, l.laenge(b.m)?],
+        ));
+    }
     let mut v = crate::lauf::Netzabgleich {
+        verbund_m,
         naehte_m: vor
             .iter()
             .map(|(&(i, j), &l)| (i.into(), j.into(), [l, nach[&(i, j)]]))
@@ -157,8 +209,10 @@ pub(super) fn vergleichen(
         neu_xyz: [[0; 2]; 3],
         lager: [a.m.lager.len(), b.m.lager.len()],
         bettung_kn_m: [bettung(a.m), bettung(b.m)],
-        arme: b.m.arme.len(),
+        arme: b.m.arme.len() - b.m.linienenden.len(),
+        linienarme: [a.m.linienenden.len(), b.m.linienenden.len()],
         nahtpunkte: [naht(a.m), naht(b.m)],
+        arbeit: BTreeMap::new(),
         last_delta: [0.; 6],
         lager_delta: [0.; 6],
         rest: [0.; 2],
@@ -193,7 +247,10 @@ pub(super) fn vergleichen(
             z[j][1] += usize::from((u[j] - w[j]).abs() > grenzen.limit(u[j], w[j], "mm"));
         }
     };
-    for (x, y) in a.l.faelle.iter().zip(&b.l.faelle) {
+    for (name, (x, y)) in a.m.faelle.iter().zip(a.l.faelle.iter().zip(&b.l.faelle)) {
+        if let (Some(u), Some(w)) = (&x.arbeit, &y.arbeit) {
+            v.arbeit.insert(name.clone(), [u.clone(), w.clone()]);
+        }
         for &(i, j) in &gemeinsam {
             zaehlen(&mut v.gemeinsam_xyz, x.u[i], y.u[j]);
         }

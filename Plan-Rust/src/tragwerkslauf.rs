@@ -52,6 +52,8 @@ pub(crate) struct Netz {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Fall {
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arbeit: Option<lauf::Arbeit>,
     pub werte: BTreeMap<String, Bauteilwert>,
     pub wege_mm: Vec<[f64; 3]>,
     /// Komponenten in lokalen Achsen am Elementmittelpunkt.
@@ -59,6 +61,8 @@ pub(crate) struct Fall {
     pub verbindungen: Vec<(String, String, [f64; 3], [f64; 3], [f64; 6], [f64; 6])>,
     pub staebe: BTreeMap<String, Vec<[lauf::stab::Schnitt; 2]>>,
     pub auflager: Vec<([f64; 3], [f64; 6])>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub boden: BTreeMap<String, lauf::Sohldruck>,
     pub schub: BTreeMap<String, R<lauf::Schubvergleich>>,
     /// Lasten und Reaktionen, global jeweils Fx, Fy, Fz, Mx, My, Mz.
     pub resultierende: [[f64; 6]; 2],
@@ -225,6 +229,8 @@ fn mit_revision(
             _ => None,
         };
         Fall {
+            arbeit: zustand.arbeit.clone(),
+            boden: r.boden(i),
             schub: r.schub(i),
             resultierende: [zustand.last, zustand.reaktion],
             wege_mm: zustand.u.clone(),

@@ -355,6 +355,31 @@ pub(super) fn fachwerte(
         }
         kraefte("last".into(), &f.resultierende[0], false);
         kraefte("reaktion".into(), &f.resultierende[1], false);
+        if let Some(w) = &f.arbeit {
+            for (id, x) in &w.anteile {
+                for (key, v) in ["membran", "biegung", "querschub"].into_iter().zip(x) {
+                    aus.insert(
+                        format!("{fall}/{id}/energie/{key}"),
+                        (0.5 * v, "kNm".into()),
+                    );
+                }
+            }
+        }
+        for (id, b) in &f.boden {
+            for (key, v) in [
+                ("reaktion", b.kraft_kn),
+                ("zug", b.zug_kn),
+                ("knotenrest", b.rest_kn),
+            ] {
+                aus.insert(format!("{fall}/{id}/boden/{key}"), (v, "kN".into()));
+            }
+            for (i, key) in ["min", "max"].into_iter().enumerate() {
+                aus.insert(
+                    format!("{fall}/{id}/boden/{key}/{}", ort(&b.orte_m[i])),
+                    (b.druck_kpa[i], "kN/m²".into()),
+                );
+            }
+        }
         for (id, werte) in &f.schalen {
             for (q, v) in werte {
                 for (j, name) in ["Nx", "Ny", "Nxy", "Mx", "My", "Mxy", "Qx", "Qy"]

@@ -61,6 +61,8 @@ pub struct Netz {
     pub kontakt: std::collections::BTreeMap<(usize, usize), i8>,
     pub punkte: Vec<Punkt>,
     pub arme: Vec<super::Arm>,
+    /// Abhängige Knoten durchgehender Verbindungen, deren Anzahl mit dem Netz wächst.
+    pub(crate) linienenden: BTreeSet<usize>,
     pub staebe: Vec<Achse>,
     pub schalen: Vec<Feld>,
     pub segmentbasis: std::collections::BTreeMap<usize, [Punkt; 3]>,

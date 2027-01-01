@@ -115,6 +115,25 @@ impl Rechnung<'_> {
         {
             return Err("Kontrollnetz · Fehlende oder vertauschte Fälle.".into());
         }
+        // Gegensinnige Fehler zweier Lasten dürfen sich nicht in einer
+        // gleich gebliebenen Gebäudesumme aufheben. Je Eingabezeile
+        // einschließlich Eigengewicht Kräfte und Hebelarme vergleichen.
+        if id.is_empty() {
+            for (i, (x, y)) in m.eingabezeilen.iter().zip(&b.eingabezeilen).enumerate() {
+                if x.iter().zip(y).any(|(u, v)| {
+                    !u.is_finite()
+                        || !v.is_finite()
+                        || (u - v).abs() > 1e-5 + 1e-9 * u.abs().max(v.abs())
+                }) {
+                    let quelle = s
+                        .lasten
+                        .get(i)
+                        .map(|q| format!("{} · {} · {}", q.fall, q.id, q.quelle))
+                        .unwrap_or_else(|| "Erzeugte Last".into());
+                    return Err(format!("Kontrollnetz · {quelle} · Einzelne Kräfte oder Momente um den Ursprung ändern sich bei der Teilung. {x:.7?} gegen {y:.7?} in kN bzw. kNm."));
+                }
+            }
+        }
         let mut cases = Vec::new();
         for (k, name) in m.faelle.iter().enumerate() {
             abbrechen(self.stop)?;

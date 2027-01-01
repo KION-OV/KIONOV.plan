@@ -20,11 +20,64 @@ pub use vertiefung::{
     Netzstufe, Spitze, Vergleich,
 };
 
+/// Diskrete Arbeit am Endzustand des linearen Systems, kNm.
+/// Beim proportionalen Hochfahren sind alle Werte zu halbieren.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Arbeit {
+    pub aussen: f64,
+    pub staebe: f64,
+    pub schalen: f64,
+    /// Unabhängig aus den Schnittgrößen integrierte doppelte Energie
+    /// der isotropen Dreiecke je Bauteil. Membran, Biegung, Querschub.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub anteile: BTreeMap<String, [f64; 3]>,
+    pub federn: f64,
+    pub arme: f64,
+    pub kinematik_m: f64,
+    pub drehung_rad: f64,
+}
+impl Arbeit {
+    pub fn rest(&self) -> f64 {
+        self.staebe + self.schalen + self.federn - self.aussen
+    }
+}
 pub struct Rechnung {
     /// Prüfwert des bestätigten Systems samt Projektstand.
     pub stand: String,
     ergebnis: Ergebnis,
     weitere: Vec<&'static str>,
+}
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Sohldruck {
+    pub flaeche_m2: f64,
+    pub kraft_kn: f64,
+    pub druck_kpa: [f64; 2],
+    pub orte_m: [Punkt; 2],
+    pub zug_kn: f64,
+    pub rest_kn: f64,
+}
+impl Rechnung {
+    pub fn boden(&self, i: usize) -> BTreeMap<String, Sohldruck> {
+        self.ergebnis
+            .schnitte
+            .pads
+            .iter()
+            .filter_map(|p| {
+                let v = p.cases.get(i)?;
+                Some((
+                    p.pad.id.clone(),
+                    Sohldruck {
+                        flaeche_m2: p.area_m2,
+                        kraft_kn: v.at_centre[2],
+                        druck_kpa: [v.min_pressure_kpa, v.max_pressure_kpa],
+                        orte_m: [v.min_at_m, v.max_at_m],
+                        zug_kn: v.tension_kn,
+                        rest_kn: v.max_node_residual_kn,
+                    },
+                ))
+            })
+            .collect()
+    }
 }
 /// Die inneren Rotationen lösen zusätzlich die lokale Schubkontrolle aus.
 /// Q* ist ein eigener Gleichgewichtsausgleich. Er ersetzt kein rohes Q.
@@ -85,7 +138,10 @@ pub fn rechnen(s: &System, p: &Plan, stop: &AtomicBool) -> R<Rechnung> {
     // Ein reiner Toleranzsatz gehört zur Netzfolge. Echte Schnitte weiterhin melden.
     let schnitte = s.schnitte.as_ref().is_some_and(|x| {
         s.netzfolge.is_none() || !x.ebenen.is_empty() || !x.linien.is_empty() || !x.wege.is_empty()
-    }) || !s.auflagerflaechen.is_empty()
+    }) || s
+        .auflagerflaechen
+        .iter()
+        .any(|q| q.wirkung != Some(crate::polster::Wirkung::Nettoplatte))
         || (e.schnitte.shear_recovery.is_some() && !s.innenrotation);
     let weitere = [
         (e.beben.is_some(), "Erdbeben mit Ersatzkräften"),

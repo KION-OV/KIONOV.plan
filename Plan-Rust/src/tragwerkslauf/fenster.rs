@@ -545,6 +545,7 @@ fn annahmen(
                     });
                 }
                 ui.checkbox(&mut a.kontrollnetz, "Zweites Netz mit halber Kantenlänge rechnen");
+                ui.checkbox(&mut a.integriert,"Bettung über die Nettofläche integrieren").on_hover_text("Verknüpft die Setzungen der Dreiecksecken im Flächenintegral. Ohne Haken gelten die Knotenfedern des historischen Vergleichs. Beide Verfahren setzen Zugrückhaltung voraus.");
                 ui.checkbox(&mut a.innenrotation,"Dreiecksschalen mit inneren Rotationen").on_hover_text("Alternativer Elementansatz für isotrope Schalen. Gesamte Netzfolge damit neu rechnen.");
                 pruefwerte::netz(ui, a);
                 if let Some(fall) = &a.knickfall {
@@ -672,15 +673,91 @@ fn ergebnis(
                 ui.selectable_value(&mut f.fall, i, falltitel(&x.name));
             }
         });
+    let ausgeglichen = fall.resultierende[0]
+        .iter()
+        .zip(fall.resultierende[1])
+        .all(|(last, lager)| (last + lager).abs() < 1e-5);
+    ui.label(
+        txt(format!(
+            "Lasten {} kN · Auflager {} kN · {}",
+            komma(-fall.last, 1),
+            komma(fall.reaktion, 1),
+            if ausgeglichen {
+                "im Gleichgewicht"
+            } else {
+                "nicht im Gleichgewicht"
+            }
+        ))
+        .color(if ausgeglichen { GUT } else { RED }),
+    );
+    ui.separator();
+    ui.label(
+        txt(format!(
+            "Lineare Rechnung mit {} Knoten und {} Elementen. Momente in Elementmitte.",
+            e.knoten, e.elemente
+        ))
+        .color(SUB),
+    );
+    for (n, t) in [
+        (
+            e.ungeklaert.len(),
+            "Wände ohne belegte Tragangabe, Zuordnung nur nach Dicke",
+        ),
+        (e.ecklager.len(), "freie Wandenden mit angenommenem Lager"),
+    ] {
+        if n > 0 {
+            ui.label(txt(format!("{n} {t}")).color(WARNUNG));
+        }
+    }
+    for t in &e.begruenung {
+        ui.label(txt(format!("Zusätzlich zur Dachauflast · {t}")).color(SUB));
+    }
+    if !e.nicht_enthalten.is_empty() {
+        let namen = e.nicht_enthalten.join(", ");
+        ui.label(txt(format!("Nicht enthalten · {namen}")).color(WARNUNG));
+    }
+    if fall.arbeit.is_some() {
+        ui.collapsing("Verformungsenergie und Arbeitsbilanz",|ui| {
+    if let Some(w) = &fall.arbeit {
+        ui.small(format!("Energie im diskreten Modell · Stäbe {:.6}, Schalen {:.6}, Lager {:.6} kNm · Arbeitsrest {:.2e} kNm",0.5*w.staebe,0.5*w.schalen,0.5*w.federn,w.rest()));
+    }
+    if let Some(v) = fall.arbeit.as_ref().and_then(|w| w.anteile.get(&f.auswahl)) {
+        ui.small(format!(
+            "Gewählte Schale · Energie der Membran {:.6}, Biegung {:.6}, Querschub {:.6} kNm",
+            0.5 * v[0],
+            0.5 * v[1],
+            0.5 * v[2]
+        ));
+    }
+        });
+    }
+    for (id, b) in &fall.boden {
+        ui.small(format!(
+            "{id} · {:.3} m² · {:.4} kN · Druck {:.3} bis {:.3} kPa · Rest {:.2e} kN",
+            b.flaeche_m2, b.kraft_kn, b.druck_kpa[0], b.druck_kpa[1], b.rest_kn
+        ));
+        if b.zug_kn > 0. {
+            ui.colored_label(
+                WARNUNG,
+                format!(
+                    "{:.3} kN Zug im linearen Ansatz. Kontakt und Zugrückhaltung klären.",
+                    b.zug_kn
+                ),
+            );
+        }
+    }
     if let Some(k) = &e.konvergenz {
         ui.colored_label(
             if k.erreicht { GUT } else { WARNUNG },
             if k.erreicht {
-                "Netzfolge · Rechenziele erreicht"
+                "Netzfolge · geprüfte Feld- und Schnittziele erreicht. Stabilität separat prüfen."
             } else {
                 "Netzfolge · Konvergenz offen"
             },
         );
+    }
+    if !e.konvergenz.as_ref().is_some_and(|k| k.erreicht) {
+        ui.colored_label(WARNUNG,"Werte des Ausgangsnetzes. Lokale Kräfte, Wege und Spitzen sind nicht als netzunabhängig belegt.");
     }
     if let Some(v) = &fall.vergleich {
         ui.collapsing(format!("Kontrollnetz · {} Knoten · {} Schalen", v.knoten, v.schalen), |ui| {
@@ -771,20 +848,6 @@ fn ergebnis(
                 }
             });
     });
-    let ausgeglichen = (fall.last + fall.reaktion).abs() <= 1e-3 * fall.last.abs().max(1.);
-    ui.label(
-        txt(format!(
-            "Lasten {} kN · Auflager {} kN · {}",
-            komma(-fall.last, 1),
-            komma(fall.reaktion, 1),
-            if ausgeglichen {
-                "im Gleichgewicht"
-            } else {
-                "nicht im Gleichgewicht"
-            }
-        ))
-        .color(if ausgeglichen { GUT } else { RED }),
-    );
     let mut zeilen: Vec<(&String, &Bauteilwert)> = fall.werte.iter().collect();
     zeilen.sort_by(|a, b| {
         (*b.0 == f.auswahl)
@@ -848,31 +911,5 @@ fn ergebnis(
                 }
             }
         });
-    ui.separator();
-    ui.label(
-        txt(format!(
-            "Lineare Rechnung mit {} Knoten und {} Elementen. Momente in Elementmitte.",
-            e.knoten, e.elemente
-        ))
-        .color(SUB),
-    );
-    for (n, t) in [
-        (
-            e.ungeklaert.len(),
-            "Wände ohne belegte Tragangabe, Zuordnung nur nach Dicke",
-        ),
-        (e.ecklager.len(), "freie Wandenden mit angenommenem Lager"),
-    ] {
-        if n > 0 {
-            ui.label(txt(format!("{n} {t}")).color(WARNUNG));
-        }
-    }
-    for t in &e.begruenung {
-        ui.label(txt(format!("Zusätzlich zur Dachauflast: {t}")).color(SUB));
-    }
-    if !e.nicht_enthalten.is_empty() {
-        let namen = e.nicht_enthalten.join(", ");
-        ui.label(txt(format!("Nicht enthalten: {namen}")).color(WARNUNG));
-    }
     tat
 }

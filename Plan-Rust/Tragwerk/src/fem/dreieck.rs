@@ -80,6 +80,48 @@ impl Element {
         f
     }
 }
+/// Rückrechnung über die Nachgiebigkeit der isotropen Schale.
+/// Die Biegung der inneren Drehung hat im Mittel keine Mischenergie
+/// mit der konstanten Krümmung. Querschub ist affin, sein Quadrat
+/// wird an den drei Kantenmitten exakt integriert.
+pub(super) fn arbeit(
+    p: [Punkt; 3],
+    basis: [Punkt; 3],
+    d: f64,
+    mat: [f64; 2],
+    f: [f64; 8],
+    theta: [Punkt; 3],
+    innenrotation: bool,
+) -> [f64; 3] {
+    let e = Element::neu(p, basis, d, mat);
+    let [young, nu] = mat;
+    let eben = |j: usize| {
+        (f[j].powi(2) + f[j + 1].powi(2) - 2. * nu * f[j] * f[j + 1]
+            + 2. * (1. + nu) * f[j + 2].powi(2))
+            / (young * d)
+    };
+    let mut b = 12. * eben(3) / d.powi(2);
+    let mut curl = -theta
+        .into_iter()
+        .zip(e.grad)
+        .map(|(r, g)| dot(r, basis[0]) * g[0] + dot(r, basis[1]) * g[1])
+        .sum::<f64>();
+    if innenrotation {
+        b += innen::Innen::neu(&e, f).biegearbeit([f[6], f[7]]);
+        curl *= innen::UMLAUF;
+    }
+    let s = young * d * 5. / (12. * (1. + nu));
+    let mut q = 0.;
+    for i in 0..3 {
+        let abstand =
+            |j: usize| (e.xy[(i + 1) % 3][j] + e.xy[(i + 2) % 3][j] - 2. * e.xy[i][j]) / 6.;
+        let qx = f[6] - s * curl * abstand(1) / 2.;
+        let qy = f[7] + s * curl * abstand(0) / 2.;
+        q += (qx * qx + qy * qy) / (3. * s);
+    }
+    [eben(0), b, q].map(|x| x * e.area)
+}
+
 pub fn matrix(
     p: [Punkt; 3],
     basis: [Punkt; 3],

@@ -71,6 +71,8 @@ pub struct System {
     pub(crate) auflagerflaechen: Vec<crate::polster::Auflager>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub arme: Vec<crate::anschluss::Anschluss>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) verbund: Vec<crate::anschluss::linie::Linie>,
     pub lasten: Vec<Last>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raumlasten: Option<Box<crate::lastmanager::Buch>>,
@@ -778,7 +780,10 @@ impl System {
         } else {
             self.linear(p, &orte)?
         };
+        let anfang = m.arme.len();
         crate::ideal::dacharme(self, p, &mut m)?;
+        m.linienenden
+            .extend(m.arme[anfang..].iter().map(|a| a.ende));
         self.koppeln(&mut m, &orte)?;
         m.innenrotation = self.innenrotation;
         if m.innenrotation
@@ -1106,15 +1111,23 @@ impl System {
             anker.extend([*a, *b]);
             gemeinsam.push((kennung, *a, *b));
         }
+        for l in &self.verbund {
+            for (id, [a, b]) in [(&l.id, l.oben), (&l.ziel, l.unten)] {
+                anker.extend([a, b]);
+                gemeinsam.push((id, a, b));
+            }
+        }
         let mut linien = crate::schnitt::sammeln(&ringe, &gemeinsam, &mut anker)?;
+        crate::anschluss::linie::vorbereiten(self, &mut anker, &mut linien)?;
         crate::ideal::dachlinien(self, p, &mut anker, &mut linien)?;
         let mut vorab = crate::polygon::gemeinsam(&ringe, &mut anker, &linien, self.zielweite)?;
-        crate::netzpruefung::lokal::verdichten(
+        crate::netzpruefung::lokal::mit_verbund(
             &self.verdichtung,
             self.schnitte.as_ref(),
             &mut vorab,
             &mut anker,
             self.teilung,
+            &self.verbund,
         )?;
         for (t, a, b) in aktiv {
             let weights = anteile.entry(t.id.clone()).or_default();

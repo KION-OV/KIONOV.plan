@@ -81,6 +81,9 @@ pub(super) fn imperfektion(ui: &mut Ui, a: &mut Annahmen) {
 pub(crate) fn bericht(e: &Ergebnis) -> String {
     use std::fmt::Write;
     let mut text = format!("Tragwerk · {}\n{}\n", e.stand, HINWEIS);
+    if !e.konvergenz.as_ref().is_some_and(|k| k.erreicht) {
+        let _=writeln!(text,"Werte am Ausgangsnetz. Lokale Wege und Schnittgrößen sind nicht als netzunabhängig belegt. Stabilität separat prüfen.");
+    }
     for hinweis in e.nicht_enthalten.iter().chain(&e.ungeklaert) {
         let _ = writeln!(text, "{hinweis}");
     }
@@ -103,6 +106,15 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
             "{} · Last {:.6} kN · Auflager {:.6} kN",
             fall.name, fall.last, fall.reaktion
         );
+        for (id, b) in &fall.boden {
+            let _=writeln!(text,"{id} · {:.3} m² · vertikal {:.6} kN · min/max {:.4?} kPa bei {:.4?} m · Zug {:.4} kN · Knotenrest {:.2e} kN",b.flaeche_m2,b.kraft_kn,b.druck_kpa,b.orte_m,b.zug_kn,b.rest_kn);
+            if b.zug_kn > 0. {
+                let _ = writeln!(
+                    text,
+                    "Lineare Bettung unter Zug. Kontakt und Rückhaltung gesondert klären."
+                );
+            }
+        }
         if let Some(v) = &fall.vergleich {
             for w in &v.werte {
                 if w.teil_grob != w.teil_fein || w.ort_grob != w.ort_fein {
@@ -224,6 +236,30 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
                 v.kanten_m[0], v.kanten_m[1], v.kleinster_winkel_grad, v.formzahl_max
             );
             let a = &v.abgleich;
+            let _ = writeln!(
+                text,
+                "Zusätzliche Koppelstellen im durchgehenden Verbund · {:?}",
+                a.linienarme
+            );
+            for (id, ziel, orte, laengen) in &a.verbund_m {
+                let _ = writeln!(
+                    text,
+                    "{id} → {ziel} · Verbund bei {orte:.4?} m · Netzlängen {laengen:.5?} m"
+                );
+            }
+            if a.arbeit.len() != e.faelle.len() {
+                let _ = writeln!(text, "Arbeitsbilanz nicht für alle Fälle verfügbar.");
+            }
+            for (fall, [x, y]) in &a.arbeit {
+                let _=writeln!(text,"{fall} · Verformungsenergie {:.6} → {:.6} kNm · Rest der Arbeit {:.2e} kNm · starre Arme {:.2e} kNm, {:.2e} m, {:.2e} rad",0.5*x.aussen,0.5*y.aussen,y.rest(),y.arme,y.kinematik_m,y.drehung_rad);
+            }
+            for id in e.bilanz.keys() {
+                for (fall, [x, y]) in &a.arbeit {
+                    if let (Some(u), Some(v)) = (x.anteile.get(id), y.anteile.get(id)) {
+                        let _=writeln!(text,"{fall} · {id} · Energie in Membran, Biegung und Querschub in kNm · {:.6?} → {:.6?}",u.map(|q|q/2.),v.map(|q|q/2.));
+                    }
+                }
+            }
             let _=writeln!(text,"Wege X, Y, Z je [geprüft, über Ziel] · identische Knoten {:?} · neue Schalenknoten gegenüber interpoliertem Vorwert {:?}.",a.gemeinsam_xyz,a.neu_xyz);
             let _=writeln!(text,"Lagerknoten {:?} · vertikale Federsteifigkeit {:.4?} kN/m · Nahtknoten {:?} · {} unveränderte Arme. Max. Änderung Fx, Fy, Fz, Mx, My, Mz in kN bzw. kNm · Lasten {:?} · Reaktionen {:?} · Rest {:?}",a.lager,a.bettung_kn_m,a.nahtpunkte,a.arme,a.last_delta,a.lager_delta,a.rest);
             let laenge = a

@@ -124,6 +124,9 @@ fn gleiches_system(m: &Netz, neu: &Netz) -> R<()> {
                 .into(),
         );
     }
+    if m.eingabezeilen.len() != neu.eingabezeilen.len() {
+        return Err("Kontrollnetz · Anzahl der Lastansätze verändert.".into());
+    }
     if neu.faelle != m.faelle
         || neu.basisanzahl != m.basisanzahl
         || neu.regelstand != m.regelstand
