@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod ablage;
+pub(crate) mod kompakt;
 pub(crate) use ablage::Ablage;
 mod stand;
 #[cfg(test)]
@@ -35,7 +36,7 @@ pub(crate) const PROGRAMMVERSION: &str = concat!("KIONOV.plan ", env!("CARGO_PKG
 pub(crate) const EINHEITEN: &[&str] = &[
     "1", "m", "mm", "m²", "m³", "W/(m·K)", "m²K/W", "W/(m²K)", "W/K", "°C", "K", "Kh", "h", "h/d",
     "d", "min", "°", "kWh", "kg/m³", "mm²/s", "%", "Pa",
-    "kN", "kNm", "kN/m", "kN/m²", "kNm/m", "kN/m³", // Tragwerk
+    "kN", "kNm", "kN/m", "kN/m²", "kNm/m", "kN/m³", "rad", // Tragwerk
     // Elektro, Lüftung, Trinkwasser und Regenwasser
     "W", "VA", "V", "A", "m³/h", "1/h", "m/s", "l/h", "l/s", "l/(s·ha)", "Pa/m",
     "mm²", // ELT-05
