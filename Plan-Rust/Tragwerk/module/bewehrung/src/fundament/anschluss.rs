@@ -32,6 +32,7 @@ struct Beiwerte {
 #[derive(Clone, Debug, Serialize)]
 pub(super) struct Nachweis {
     pub h_kn: P,
+    pub paar: Option<Paar>,
     pub fuge: Option<Fuge>,
     pub zug: Vec<Zug>,
     pub eta_stanzen: Option<f64>,
@@ -687,6 +688,49 @@ impl Rechnung<'_> {
     }
 }
 
+/// Statische Aufteilung auf genau zwei symmetrische, gleich steife
+/// Lasteinleitungen. Die Richtung der Verbindung ist die Hebelachse.
+/// Keine Ableitung eines Torsionswiderstandes aus der Fugenreibung.
+#[derive(Clone, Debug, Serialize)]
+pub(super) struct Paar {
+    pub torsion_knm: f64,
+    pub hebel_mm: f64,
+    pub achse: &'static str,
+    pub kraefte_kn: [P; 2],
+    pub eta: f64,
+    pub quelle: String,
+}
+impl Drehpaar {
+    fn aufteilen(&self, c: P, h: P, t: f64) -> R<Paar> {
+        let i = usize::from(self.y);
+        pruefe(beleg(&self.beleg) && self.hebel_mm.is_finite() && self.hebel_mm>0. && self.hebel_mm<c[i]
+            && self.rd_kn.is_finite() && self.rd_kn>0.,
+            "Torsion · Hebel der beiden Lasteinleitungen innerhalb des Stützenfußes und belegte Tragkraft je Seite erforderlich.")?;
+        let kraft = t * 1000. / self.hebel_mm;
+        let kraefte_kn = [-1., 1.].map(|s| {
+            let mut k = h.map(|v| v / 2.);
+            k[1 - i] += if self.y { -s * kraft } else { s * kraft };
+            k
+        });
+        let eta = kraefte_kn
+            .iter()
+            .map(|k| k[0].hypot(k[1]) / self.rd_kn)
+            .fold(0., f64::max);
+        pruefe(
+            eta.is_finite() && kraft.is_finite(),
+            "Torsion · Lasteinleitung nicht auswertbar.",
+        )?;
+        Ok(Paar {
+            torsion_knm: t,
+            hebel_mm: self.hebel_mm,
+            achse: if self.y { "Y" } else { "X" },
+            kraefte_kn,
+            eta,
+            quelle: self.beleg.clone(),
+        })
+    }
+}
+
 /// Einziger Zugang. `wand` steht für den Streifen unter einer Wand.
 /// Ohne Horizontalkraft und Torsion geschieht nichts.
 pub(super) fn rechnen(
@@ -713,8 +757,35 @@ pub(super) fn rechnen(
             format!("{LASTABTRAG} · Torsion in der Fuge und im Fundament gesondert nachweisen."),
         );
     }
+    let h_kn = [l.aktion[0], l.aktion[1]];
+    let paar = if !wand && l.art == "ULS_STR" {
+        a.drehpaar
+            .as_ref()
+            .map(|v| v.aufteilen(f.c, h_kn, s.torsion_knm))
+            .transpose()?
+    } else {
+        None
+    };
+    if let Some(q) = &paar {
+        if q.eta > 1. {
+            anmerkung(
+                &mut e.fehler,
+                format!(
+                    "{} · Horizontale Lasteinleitung überschritten (η = {}).",
+                    l.name,
+                    z(q.eta)
+                ),
+            );
+        }
+    }
     if !schub {
-        return Ok(None);
+        return Ok(paar.map(|p| Nachweis {
+            h_kn,
+            paar: Some(p),
+            fuge: None,
+            zug: vec![],
+            eta_stanzen: None,
+        }));
     }
     let fehlt = a.fehlt(f, wand);
     for (ok, m) in [
@@ -782,7 +853,8 @@ pub(super) fn rechnen(
         );
     }
     Ok(Some(Nachweis {
-        h_kn: [l.aktion[0], l.aktion[1]],
+        h_kn,
+        paar,
         fuge,
         zug,
         eta_stanzen,

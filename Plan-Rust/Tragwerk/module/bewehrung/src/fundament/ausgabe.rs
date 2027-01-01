@@ -415,6 +415,9 @@ fn details(h: &mut String, l: &Last, q: &Fall, key: usize) {
 }
 fn waagrecht(h: &mut String, q: &anschluss::Nachweis) {
     titel(h, "Horizontalkraft am Fuß · 6.2.5, 8.4 und 6.2.2");
+    if let Some(p) = &q.paar {
+        let _=write!(h,"<p>T {} kNm · Abstand {} mm entlang {} · H/2 ± T/a · Kräfte X/Y an − und + in kN {} und {} · η {} · {}</p>",z(p.torsion_knm),z(p.hebel_mm),p.achse,werte(&p.kraefte_kn[0]),werte(&p.kraefte_kn[1]),z(p.eta),esc(&p.quelle));
+    }
     if let Some(f) = &q.fuge {
         let b = &f.einbindung;
         let _=write!(h,"<p>Hx / Hy {} kN · N {} kN · e {} mm · fcd {} MPa. Gedrückte Fläche {} mm² mit {} kN, Klemmkraft {} kN. μ {} · Obergrenze {} MPa.</p><p>VEd {} kN · VRdi {} kN · η {}. N und M in der Fuge {} · η {}.</p><p>Verankerung Zug / Druck {} mm · Mindestlängen {} mm · voll verankert ab {} mm bei fbd {} MPa.</p>",

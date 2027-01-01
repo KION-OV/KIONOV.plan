@@ -438,6 +438,22 @@ fn anschluss(ui: &mut Ui, f: &mut Fundament, sprung: &mut bool) {
         weg = ui.small_button("Anschluss entfernen").clicked();
     });
     text(ui, "Beleg zur Rauigkeit der Fuge", &mut a.beleg_fuge);
+    ui.collapsing("Torsion bei zwei symmetrischen Lasteinleitungen der Einzelstütze",|ui|{
+        let mut aktiv=a.drehpaar.is_some();
+        if ui.checkbox(&mut aktiv,"Zwei gleiche, gleich steife Anschlusspunkte im STR-Fall").changed(){
+            a.drehpaar=aktiv.then(Drehpaar::default);
+        }
+        let Some(p)=&mut a.drehpaar else{return};
+        ui.horizontal(|ui|{
+            ui.label("Verbindung der Punkte");
+            ui.selectable_value(&mut p.y,false,"X");
+            ui.selectable_value(&mut p.y,true,"Y");
+        });
+        zahl(ui,"Achsabstand der Punkte [mm]",&mut p.hebel_mm,1.);
+        zahl(ui,"Belegter Querwiderstand je Punkt [kN]",&mut p.rd_kn,0.1);
+        text(ui,"Quelle mit Geometrie, nationaler Ausgabe und Tragkraft für alle Richtungen unter den gleichzeitigen Normalkräften und Momenten",&mut p.beleg);
+        ui.small("Nur Aufteilung H/2 ± T/a quer zur Verbindung. Fuge, Beton und Boden unter Torsion gesondert nachweisen.");
+    });
     ui.horizontal_wrapped(|ui| {
         zahl(ui, "fck Stütze oder Wand MPa", &mut a.fck, 1.);
         zahl(ui, "Ø mm", &mut a.phi, 0.5);
@@ -495,6 +511,17 @@ fn anschluss(ui: &mut Ui, f: &mut Fundament, sprung: &mut bool) {
     }
 }
 fn horizontal(ui: &mut Ui, h: &super::anschluss::Nachweis) {
+    if let Some(p) = &h.paar {
+        ui.label(format!(
+            "T {} kNm · Abstand {} mm entlang {} · Kräfte (X/Y) an −/+ in kN {:.3?} · η {} · {}",
+            z(p.torsion_knm),
+            z(p.hebel_mm),
+            p.achse,
+            p.kraefte_kn,
+            z(p.eta),
+            p.quelle
+        ));
+    }
     if let Some(q) = &h.fuge {
         ui.label(format!(
             "Schubfuge · VEd {} / VRdi {} kN · η {} · N und M in der Fuge η {}",
@@ -538,7 +565,10 @@ fn zeichnen(ui: &mut Ui, f: &Fundament, e: &Ergebnis, l: &Fall) {
     for b in e.bewehrung.staebe.iter().filter(|s| s.pos <= 2) {
         let punkt = |p: Ort| ort(p[0], p[1]);
         p.line_segment(
-            [punkt(b.lokal_mm[0]), punkt(b.lokal_mm[b.lokal_mm.len() - 1])],
+            [
+                punkt(b.lokal_mm[0]),
+                punkt(b.lokal_mm[b.lokal_mm.len() - 1]),
+            ],
             Stroke::new(1.0_f32, if b.pos == 1 { TEAL } else { SUB }),
         );
     }

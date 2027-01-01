@@ -82,7 +82,15 @@ daten!(Fundament{
     #[serde(default,skip_serializing_if="Option::is_none")]
     anschluss:Option<Anschluss>,
 });
+daten!(Drehpaar {
+    hebel_mm: f64,
+    y: bool,
+    rd_kn: f64,
+    beleg: String
+});
 daten!(Anschluss {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    drehpaar:Option<Drehpaar>,
     // Kennungen weiterer Stützen oder Wände mit demselben Anschluss.
     bauteile: String,
     // Oberfläche nach 6.2.5 (2) und Beton über der Fuge.
