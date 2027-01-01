@@ -621,6 +621,10 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
     let vorher = t.p.book.rechenarchiv.clone();
     assert!(vorher.enthaelt(beleg::FACH));
     t.klick("Laufarchiv");
+    assert!(t.sieht("Fz in kN") && t.sieht("Rest"));
+    assert!(t.sieht("Nicht enthalten"));
+    t.klick("My");
+    assert!(t.sieht("My in kNm"));
     t.klick("Eingaben und Quellen");
     assert!(t.p.tragwerkslauf.reiter == Reiter::Archiv);
     assert!(t.p.book.rechenarchiv == vorher);
@@ -1327,6 +1331,20 @@ fn unterzug_und_stuetzen_im_gesamtmodell() -> R<()> {
     let e = lauf_in(&p, &linie)?;
     let g = e.faelle.iter().find(|f| f.name == "G").unwrap();
     let w = g.arbeit.as_ref().unwrap();
+    let fach = &e.protokoll.werte;
+    for (name, wert, einheit) in [
+        ("energie/staebe", 0.5 * w.staebe, "kNm"),
+        ("energie/schalen", 0.5 * w.schalen, "kNm"),
+        ("energie/federn", 0.5 * w.federn, "kNm"),
+        ("arbeit/rest", w.rest(), "kNm"),
+        ("arme/drehfehler", w.drehung_rad, "rad"),
+    ] {
+        assert_eq!(fach[&format!("G/{name}")], (wert, einheit.to_owned()));
+    }
+    assert_eq!(
+        fach[&format!("G/{grund}/boden/flaeche")],
+        (g.boden[&grund].flaeche_m2, "m²".into())
+    );
     let traeger = g
         .verbindungen
         .iter()

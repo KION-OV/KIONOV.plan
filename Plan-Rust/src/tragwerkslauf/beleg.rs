@@ -196,6 +196,14 @@ fn pruefwert(
         pruefsumme(&(faelle, bilanz, netz, k))
     )
 }
+/// Diese Angaben gehören zum damaligen Lauf. Aus einer später geänderten
+/// Geometrie lassen sie sich beim Öffnen des Archivs nicht rekonstruieren.
+pub(super) struct AnnahmenImLauf<'a> {
+    pub ausgeschlossen: &'a [String],
+    pub wanddicke: &'a [String],
+    pub ecklager: &'a [[f64; 3]],
+}
+
 pub(super) fn lauf(
     p: &Gebaeude,
     a: &Annahmen,
@@ -205,6 +213,7 @@ pub(super) fn lauf(
     bilanz: &BTreeMap<String, lauf::flaechen::Bilanz>,
     netz: &Netz,
     k: &Option<lauf::Konvergenz>,
+    annahmen: AnnahmenImLauf<'_>,
 ) -> R<Lauf> {
     let eingaben = eingaben(p, a, &quellen(p, book, doc));
     let methode = methode();
@@ -258,8 +267,36 @@ pub(super) fn lauf(
     // Der gemeinsame Rechenkern prüft alle Einheiten. Bei einem Fehler darf
     // kein Teil der Kräfte oder Momente stillschweigend im Archiv fehlen.
     l.werte.extend(fachwerte(faelle, bilanz));
-    if !k.as_ref().is_some_and(|k| k.erreicht) {
-        l.warnungen.push("Netzkonvergenz offen.".into())
+    match k {
+        None => l.warnungen.push("Netzfolge nicht gerechnet.".into()),
+        Some(k) if !k.erreicht => l
+            .warnungen
+            .push(format!("Netzkonvergenz offen. {}", k.ende)),
+        _ => {}
+    }
+    if !annahmen.ausgeschlossen.is_empty() {
+        l.warnungen.push(format!(
+            "Nicht enthalten · {}",
+            annahmen.ausgeschlossen.join(", ")
+        ));
+    }
+    if !annahmen.wanddicke.is_empty() {
+        l.warnungen.push(format!(
+            "Zuordnung nur nach Wanddicke · {}",
+            annahmen.wanddicke.join(", ")
+        ));
+    }
+    if !annahmen.ecklager.is_empty() {
+        l.warnungen.push(format!(
+            "Angenommene Ecklager in m · {:?}",
+            annahmen.ecklager
+        ));
+    }
+    for f in faelle {
+        if let Some(Err(e)) = &f.stabilitaet {
+            l.warnungen
+                .push(format!("{} · Stabilität offen · {e}", f.name));
+        }
     }
     l.id = l.kennung();
     l.pruefe()?;
@@ -362,6 +399,20 @@ pub(super) fn fachwerte(
         kraefte("last".into(), &f.resultierende[0], false);
         kraefte("reaktion".into(), &f.resultierende[1], false);
         if let Some(w) = &f.arbeit {
+            // Innere Energie bei proportionaler Belastung. Die Arbeitsbilanz
+            // dagegen verwendet denselben Endzustand wie der Löser.
+            for (key, v, u) in [
+                ("energie/staebe", 0.5 * w.staebe, "kNm"),
+                ("energie/schalen", 0.5 * w.schalen, "kNm"),
+                ("energie/federn", 0.5 * w.federn, "kNm"),
+                ("arbeit/aussen", w.aussen, "kNm"),
+                ("arbeit/arme", w.arme, "kNm"),
+                ("arbeit/rest", w.rest(), "kNm"),
+                ("arme/verschiebungsfehler", w.kinematik_m, "m"),
+                ("arme/drehfehler", w.drehung_rad, "rad"),
+            ] {
+                aus.insert(format!("{fall}/{key}"), (v, u.into()));
+            }
             for (id, x) in &w.anteile {
                 for (key, v) in ["membran", "biegung", "querschub"].into_iter().zip(x) {
                     aus.insert(
@@ -372,6 +423,10 @@ pub(super) fn fachwerte(
             }
         }
         for (id, b) in &f.boden {
+            aus.insert(
+                format!("{fall}/{id}/boden/flaeche"),
+                (b.flaeche_m2, "m²".into()),
+            );
             for (key, v) in [
                 ("reaktion", b.kraft_kn),
                 ("zug", b.zug_kn),

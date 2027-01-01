@@ -307,7 +307,21 @@ fn mit_revision(
             .or_default()
             .push(vec![*i, *j]);
     }
-    let protokoll = beleg::lauf(&p, a, book, doc, &faelle, &bilanz, &netz, &konvergenz)?;
+    let protokoll = beleg::lauf(
+        &p,
+        a,
+        book,
+        doc,
+        &faelle,
+        &bilanz,
+        &netz,
+        &konvergenz,
+        beleg::AnnahmenImLauf {
+            ausgeschlossen: &nicht_enthalten,
+            wanddicke: &t.ungeklaert,
+            ecklager: &t.ecklager,
+        },
+    )?;
     Ok(Ergebnis {
         netz,
         bilanz,

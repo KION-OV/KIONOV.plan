@@ -248,7 +248,51 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         }
     }
     p.traglauf_ablegen(true)?;
+    // Im Menü-Wohnhaus muss auch die native Projektdatei die Sohlwerte
+    // mit den Eingaben desselben Fundaments wieder zusammenführen.
+    let vorher = p.book.rechenarchiv.clone();
+    let datei = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("STR-14-BIM-20-{}.kplan", crate::ausgabe::uid()));
+    p.save_to(&datei, "kplan")?;
+    drop(p);
+    let mut p = Box::new(Plan::new(&eframe::egui::Context::default()));
+    p.request_path(datei.clone());
+    assert_eq!(
+        p.files.project_path(),
+        Some(datei.as_path()),
+        "{:?}",
+        p.notice
+    );
     p.traglauf_laden()?;
+    assert!(p.book.rechenarchiv == vorher);
+    {
+        let stand = crate::rechnung::Rechenstand::aus_projekt(&p.book, super::beleg::FACH)?;
+        assert_eq!(stand.archiv.len(), 1);
+        let lauf = &stand.archiv[0];
+        assert!(lauf.freigabe.is_none());
+        assert!(!lauf.eingaben.contains_key("tragwerk/annahmen#Bettung"));
+        let mut flaeche = 0.;
+        let mut reaktion = 0.;
+        for v in &p.book.volumes.footings.items {
+            let key = format!("fundament/{}", v.id);
+            let ks = &lauf.eingaben[&format!("{key}#Bettung")];
+            assert_eq!(ks.herkunft.objekt, key);
+            assert_eq!((ks.wert, ks.einheit.as_str()), (20_000., "kN/m³"));
+            let (a, u) = &lauf.werte[&format!("G/{key}/boden/flaeche")];
+            assert_eq!(u, "m²");
+            flaeche += a;
+            let (r, u) = &lauf.werte[&format!("G/{key}/boden/reaktion")];
+            assert_eq!(u, "kN");
+            reaktion += r;
+        }
+        assert!((flaeche - 32.266_f64).abs() < 1e-6);
+        assert!((reaktion + lauf.werte["G/last/Fz"].0).abs() < 1e-5);
+        println!(
+            "BIM-20 · sieben Sohlreaktionen aus {} · {reaktion:.6} kN",
+            datei.display()
+        );
+    }
     let mut b = p.book.clone();
     b.volumes.footings.items[0].depth += 0.01;
     p.try_commit_all(p.doc.clone(), b, false)?;
@@ -257,5 +301,6 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         .gueltig(p.tragwerkslauf_revision())
         .is_none());
     assert!(p.traglauf_laden().unwrap_err().contains(&id));
+    assert!(p.book.rechenarchiv == vorher);
     Ok(())
 }

@@ -3,7 +3,7 @@
 use super::{buerobild, hotelbild, referenzbild, stabmodellbild, umbaubild};
 use crate::app::Plan;
 
-pub(super) const NAMEN: [&str; 18] = [
+pub(super) const NAMEN: [&str; 19] = [
     "Wohnhaus-F13",
     "Wohnhaus-Detail",
     "Umbau-W42",
@@ -22,6 +22,7 @@ pub(super) const NAMEN: [&str; 18] = [
     "Buero-Aufzug-EG",
     "Buero-Aufzug-OG",
     "MFH-Aufzug-EG",
+    "Wohnhaus-Tragwerksarchiv",
 ];
 
 /// Für eine einzelne Sichtprüfung gezielt nur die benannte Aufnahme schreiben.
@@ -171,6 +172,13 @@ pub(super) fn screen(p: &mut Plan, ix: usize, breite: u32) {
                 .find(|s| s.angabe.aufzug.is_some()).expect("Aufzug im Büro").id;
             assert!(!p.analysis.schachtgeschoss(id, false), "Kein Untergeschoss im Büro");
             assert!(p.analysis.schachtgeschoss(id, true), "EG zum gleichen Schacht im 1. OG");
+        }
+        18 => {
+            super::technikbild::schliessen(p);
+            referenzbild::screen(p, 4);
+            p.single_plan();
+            p.rahmen.cae.daten = Some(false);
+            p.tragwerksarchiv_probe().expect("Laufarchiv des Referenzwohnhauses");
         }
         _ => return,
     }
