@@ -308,7 +308,14 @@ impl Plan {
         let mut sprung = None;
         let mut neu = None;
         let modal = crate::bereich::show(c, id, |ui| {
-            let w = crate::bereich::breite(c, 420.);
+            let breite = crate::bereich::arbeitsbreite(c, 420.);
+            let fenster = self.fenster_planfolge().is_some();
+            let geteilt = breite >= 980. && (fenster || !self.rahmen.agent.fach.mappe.auswahl.is_empty());
+            let w = if geteilt {
+                breite
+            } else {
+                crate::bereich::breite(c, 420.)
+            };
             ui.set_width(w);
             ui.horizontal_wrapped(|ui| {
                 ui.label(crate::bereich::titel(c, "Vorschlagsmappe · Gespräch"));
@@ -316,94 +323,121 @@ impl Plan {
                 zu = ui.button("Schließen").clicked();
             });
             ui.separator();
-            eframe::egui::ScrollArea::vertical()
-                .max_height(crate::bereich::hoehe(c, id, 120., 220.))
-                .show(ui, |ui| {
-                    ui.set_width((w - 20.).max(260.));
-                    if let Some(t) = self.fenster_panel(ui) {
-                        self.rahmen.agent.sagen(Rolle::Agent, t);
-                    }
-                    let z = &self.rahmen.agent.fach;
-                    let m = &z.mappe;
-                    let mut ids = m.auswahl.clone();
-                    let mut plaene = m.plaene;
-                    let mut alle = z.alle().collect::<Vec<_>>();
-                    alle.sort_by_key(|o| o.nr);
-                    for o in alle {
-                        ui.separator();
-                        if !folge::gemeinsam(o.fach) {
-                            ui.label(format!(
-                                "{} · getrennte Entscheidung über die Fachkarte im Gespräch",
-                                o.fach.titel
-                            ));
-                            continue;
-                        }
-                        let mut an = ids.contains(&o.nr);
-                        let aktuell = Stand::neu(self, o.fach).is_ok_and(|s| s == o.stand);
-                        ui.horizontal_wrapped(|ui| {
-                            if ui
-                                .checkbox(&mut an, format!("{} · {}", o.fach.titel, o.auftrag))
-                                .changed()
-                            {
-                                if an {
-                                    ids.insert(o.nr);
-                                } else {
-                                    ids.remove(&o.nr);
-                                }
+            let h = crate::bereich::hoehe(c, id, 90., 240.);
+            let links = if geteilt { (w * 0.42).clamp(420., 760.) } else { w };
+            ui.horizontal_top(|ui| {
+                ui.allocate_ui_with_layout(eframe::egui::vec2(links, h), Layout::top_down(Align::Min), |ui| {
+                    ui.set_width(links);
+                    ui.set_min_height(h);
+                    eframe::egui::ScrollArea::vertical()
+                        .id_salt("Aufträge")
+                        .max_height(h)
+                        .show(ui, |ui| {
+                            ui.set_width((links - 20.).max(260.));
+                            if let Some(t) = self.fenster_panel(ui) {
+                                self.rahmen.agent.sagen(Rolle::Agent, t);
                             }
-                            if !aktuell && !z.arbeitet() && ui.button("Neu prüfen").clicked() {
-                                neu = Some(o.nr);
-                            }
-                        });
-                    }
-                    if !ids.is_empty() {
-                        ui.checkbox(&mut plaene, "Betroffene Pläne vorbereiten");
-                        let gleich = ids == m.auswahl && plaene == m.plaene && m.stand == Some(marke(self));
-                        let mut bereit = false;
-                        match m.ergebnis.as_ref().filter(|_| gleich) {
-                            None => {
-                                ui.spinner();
-                                ui.label("Ich prüfe die Folge am Modell.");
-                            }
-                            Some(Err(e)) => {
-                                ui.colored_label(crate::app::RED, e);
-                            }
-                            Some(Ok(r)) => {
-                                bereit = r.folge.bereit();
-                                r.werte(ui);
+                            let z = &self.rahmen.agent.fach;
+                            let m = &z.mappe;
+                            let mut ids = m.auswahl.clone();
+                            let mut plaene = m.plaene;
+                            let mut alle = z.alle().collect::<Vec<_>>();
+                            alle.sort_by_key(|o| o.nr);
+                            for o in alle {
                                 ui.separator();
-                                r.folge.zeigen(ui);
-                                if ui.link(&r.kosten).clicked() {
-                                    sprung = Some(None);
+                                if !folge::gemeinsam(o.fach) {
+                                    ui.label(format!(
+                                        "{} · getrennte Entscheidung über die Fachkarte im Gespräch",
+                                        o.fach.titel
+                                    ));
+                                    continue;
                                 }
-                                for w in &r.wirkung {
-                                    if ui.link(&w.text).clicked() {
-                                        sprung = Some(Some(w.clone()));
+                                let mut an = ids.contains(&o.nr);
+                                let aktuell = Stand::neu(self, o.fach).is_ok_and(|s| s == o.stand);
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui
+                                        .checkbox(&mut an, format!("{} · {}", o.fach.titel, o.auftrag))
+                                        .changed()
+                                    {
+                                        if an {
+                                            ids.insert(o.nr);
+                                        } else {
+                                            ids.remove(&o.nr);
+                                        }
+                                    }
+                                    if !aktuell && !z.arbeitet() && ui.button("Neu prüfen").clicked() {
+                                        neu = Some(o.nr);
+                                    }
+                                });
+                            }
+                            if !ids.is_empty() {
+                                ui.checkbox(&mut plaene, "Betroffene Pläne vorbereiten");
+                                let gleich = ids == m.auswahl && plaene == m.plaene && m.stand == Some(marke(self));
+                                let mut bereit = false;
+                                match m.ergebnis.as_ref().filter(|_| gleich) {
+                                    None => {
+                                        ui.spinner();
+                                        ui.label("Ich prüfe die Folge am Modell.");
+                                    }
+                                    Some(Err(e)) => {
+                                        ui.colored_label(crate::app::RED, e);
+                                    }
+                                    Some(Ok(r)) => {
+                                        bereit = r.folge.bereit();
+                                        r.werte(ui);
+                                        ui.separator();
+                                        if geteilt && !fenster {
+                                            ui.label(&r.folge.befund);
+                                        } else {
+                                            r.folge.zeigen(ui);
+                                        }
+                                        if ui.link(&r.kosten).clicked() {
+                                            sprung = Some(None);
+                                        }
+                                        for w in &r.wirkung {
+                                            if ui.link(&w.text).clicked() {
+                                                sprung = Some(Some(w.clone()));
+                                            }
+                                        }
                                     }
                                 }
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui
+                                        .add_enabled(bereit && !z.arbeitet(), Button::new("Auswahl zusammen annehmen"))
+                                        .clicked()
+                                    {
+                                        entscheidung = Some(true);
+                                    }
+                                    if ui
+                                        .add_enabled(!z.arbeitet(), Button::new("Auswahl verwerfen"))
+                                        .clicked()
+                                    {
+                                        entscheidung = Some(false);
+                                    }
+                                });
                             }
-                        }
-                        ui.horizontal_wrapped(|ui| {
-                            if ui
-                                .add_enabled(bereit && !z.arbeitet(), Button::new("Auswahl zusammen annehmen"))
-                                .clicked()
-                            {
-                                entscheidung = Some(true);
-                            }
-                            if ui
-                                .add_enabled(!z.arbeitet(), Button::new("Auswahl verwerfen"))
-                                .clicked()
-                            {
-                                entscheidung = Some(false);
+                            if ids != m.auswahl || plaene != m.plaene || (!ids.is_empty() && m.stand.is_none()) {
+                                let m = &mut self.rahmen.agent.fach.mappe;
+                                (m.auswahl, m.plaene) = (ids, plaene);
+                                self.fach_prueflauf();
                             }
                         });
-                    }
-                    if ids != m.auswahl || plaene != m.plaene || (!ids.is_empty() && m.stand.is_none()) {
-                        let m = &mut self.rahmen.agent.fach.mappe;
-                        (m.auswahl, m.plaene) = (ids, plaene);
-                        self.fach_prueflauf();
-                    }
                 });
+                if geteilt {
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        ui.set_width((w - links - 36.).max(240.));
+                        let m = &self.rahmen.agent.fach.mappe;
+                        if let Some(f) = self.fenster_planfolge() {
+                            f.gross(ui, h);
+                        } else if m.stand == Some(marke(self)) {
+                            if let Some(Ok(r)) = &m.ergebnis {
+                                r.folge.gross(ui, h);
+                            }
+                        }
+                    });
+                }
+            });
         });
         if let Some(nr) = neu {
             if self.rahmen.agent.fach.aktivieren(nr) {

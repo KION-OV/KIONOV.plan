@@ -921,6 +921,13 @@ impl Plan {
         self.agentenlauf.fenster = g;
         Some(text)
     }
+    pub(crate) fn fenster_planfolge(&self) -> Option<&super::folge::Folge> {
+        let g = &self.agentenlauf.fenster;
+        if g.stand != Some(marke(self)) {
+            return None;
+        }
+        g.bild.as_ref()?.plan.as_ref()
+    }
     pub(crate) fn fenster_panel(&mut self, ui: &mut Ui) -> Option<String> {
         if !self.agentenlauf.fenster.aktiv {
             return None;
@@ -1033,6 +1040,14 @@ impl Gespraech {
                     ui.small(format!("W-{:02} · {}", d.alt.host, d.anschluesse));
                 }
             }
+            if p.agentenlauf.offen {
+                if let Some(n) = self.ausnahme.filter(|n| *n != 0) {
+                    ui.label(format!("F-{n:02} · Bad bleibt unverändert"));
+                }
+                if self.nur_folgen {
+                    ui.strong("Nur Vorschau · keine Übernahme");
+                }
+            }
             if !b.wirkung.is_empty() {
                 ui.collapsing("Weitere Auswirkungen", |ui| {
                     for w in &b.wirkung {
@@ -1052,7 +1067,9 @@ impl Gespraech {
             }
             if let Some(f) = &b.plan {
                 ui.small("Die Blätter gelten nur für die gewählte Fenstergruppe. Bei Einzelübernahme wird die Restgruppe neu geprüft.");
-                if p.agentenlauf.offen {
+                if p.agentenlauf.offen && crate::bereich::arbeitsbreite(ui.ctx(), 420.) >= 980. {
+                    ui.label(&f.befund);
+                } else if p.agentenlauf.offen {
                     f.zeigen(ui);
                 } else {
                     ui.collapsing("Planfolge", |ui| f.zeigen(ui));

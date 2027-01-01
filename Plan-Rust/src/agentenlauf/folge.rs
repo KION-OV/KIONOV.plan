@@ -304,6 +304,26 @@ impl Folge {
             ui.collapsing("Räumlicher Vergleich", |ui| r.zeigen(ui));
         }
     }
+    pub(crate) fn gross(&self, ui: &mut Ui, h: f32) {
+        let id = ui.id().with("ansicht_fach");
+        let mut drei = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+        if let Some(r) = &self.raum {
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut drei, false, "Planvergleich");
+                ui.selectable_value(&mut drei, true, "3D");
+            });
+            ui.data_mut(|d| d.insert_temp(id, drei));
+            if drei || self.bilder.is_empty() {
+                r.zeigen(ui);
+                return;
+            }
+        }
+        if self.bilder.is_empty() {
+            ui.label(&self.befund);
+            return;
+        }
+        bilder::vergleich(ui, &self.bilder, Some(h - 46.));
+    }
     pub(crate) fn bereit(&self) -> bool {
         !matches!(self.satz, Some(Err(_)))
     }
