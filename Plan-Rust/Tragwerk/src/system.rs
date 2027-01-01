@@ -75,6 +75,8 @@ pub struct System {
     pub(crate) verbund: Vec<crate::anschluss::linie::Linie>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) streifen: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) streifen_integral: bool,
     pub lasten: Vec<Last>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raumlasten: Option<Box<crate::lastmanager::Buch>>,

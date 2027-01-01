@@ -156,10 +156,26 @@ pub(super) fn vergleichen(
                 werte[j][d + 1] += k * m.punkte[i][d];
             }
         };
+        // Die vertikale Feder steht im reduzierten System am Master.
+        // Für das erste Moment gilt ihre tatsächliche Lage am Fundament.
+        let sohle = m
+            .sohlen
+            .values()
+            .flatten()
+            .map(|&(i, j, _)| (j, i))
+            .collect::<BTreeMap<_, _>>();
         for &i in &m.lager {
             if let Some(v) = m.federn.get(&i) {
                 for (j, &k) in v.iter().enumerate() {
-                    addiere(i, j, k);
+                    addiere(
+                        if j == 2 {
+                            sohle.get(&i).copied().unwrap_or(i)
+                        } else {
+                            i
+                        },
+                        j,
+                        k,
+                    );
                 }
             }
         }
@@ -200,6 +216,7 @@ pub(super) fn vergleichen(
         ));
     }
     let mut v = crate::lauf::Netzabgleich {
+        streifen: Vec::new(),
         verbund_m,
         naehte_m: vor
             .iter()

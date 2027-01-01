@@ -293,8 +293,8 @@ impl Plan {
         let feld = crate::bereich::feld(c);
         let breite = (feld.width() - 56.).clamp(300., 560.);
         let titel = match self.tragwerkslauf.reiter {
-            Reiter::Annahmen | Reiter::Pruefwerte | Reiter::Bilanz => Default::default(),
-            Reiter::Ergebnis => self.tragwerkslauf_titel(),
+            Reiter::Annahmen | Reiter::Bilanz => Default::default(),
+            Reiter::Pruefwerte | Reiter::Ergebnis => self.tragwerkslauf_titel(),
         };
         let vorgaben = if self.tragwerkslauf.reiter == Reiter::Bilanz {
             crate::agent::tragwerk::vorgaben(&self.doc, &self.book)
@@ -348,7 +348,7 @@ impl Plan {
                     }
                     Reiter::Ergebnis => tat = ergebnis(ui, f, revision, &titel, hoehe),
                     Reiter::Pruefwerte => {
-                        if let Some(id) = pruefwerte::zeigen(ui, f, revision, hoehe) {
+                        if let Some(id) = pruefwerte::zeigen(ui, f, revision, &titel, hoehe) {
                             f.reiter = Reiter::Bilanz;
                             tat = Some(Tat::Zeigen(id));
                         }
@@ -576,7 +576,7 @@ fn annahmen(
                     });
                 }
                 ui.checkbox(&mut a.kontrollnetz, "Zweites Netz mit halber Kantenlänge rechnen");
-                if !streifen || a.flaechen.values().any(|v|v.bettung>0.) {ui.checkbox(&mut a.integriert,"Bettung über die Nettofläche integrieren").on_hover_text("Verknüpft die Setzungen der Dreiecksecken im Flächenintegral. Ohne Haken gelten die Knotenfedern des historischen Vergleichs. Beide Verfahren setzen Zugrückhaltung voraus.");}
+                ui.checkbox(&mut a.integriert,"Bettung über Platten und Streifen integrieren").on_hover_text("Integriert die linearen Setzungen über Dreiecke und entlang der Streifen. Ohne Haken gelten die Knotenfedern aus den Einflussflächen. Beide Verfahren setzen Zugrückhaltung voraus.");
                 ui.checkbox(&mut a.innenrotation,"Dreiecksschalen mit inneren Rotationen").on_hover_text("Alternativer Elementansatz für isotrope Schalen. Gesamte Netzfolge damit neu rechnen.");
                 pruefwerte::netz(ui, a);
                 if let Some(fall) = &a.knickfall {
@@ -852,6 +852,9 @@ fn ergebnis(
             .max_height(155.)
             .show(ui, |ui| {
                 ui.small("Stab lokal · N, Qy, Qz in kN · T, My, Mz in kNm");
+                if e.annahmen.staebe.values().any(|v|v.sohle.is_some()){
+                    ui.small("Am Streifen sind das diskrete Elementendkräfte einschließlich der anteiligen Knotenreaktion. Bei integrierter Bettung zeigt die Netzfolge zusätzlich den Freischnitt mit verteilter Pressung.");
+                }
                 for (id, paare) in &fall.staebe {
                     if ui.link(titel.get(id).unwrap_or(id)).clicked() {
                         tat = Some(Tat::Zeigen(id.clone()))

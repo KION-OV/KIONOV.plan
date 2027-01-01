@@ -151,6 +151,287 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         fehler.contains(freie) && fehler.contains("Doppellagerung"),
         "{fehler}"
     );
+    // Identische Geometrie, Lasten, Teilungen und Grenzen. Zuerst
+    // nur die Bettung ändern, danach nur den Schalenansatz. Die stärkste
+    // Änderung der vertikalen Verbundkraft aus dem ersten Paar bleibt
+    // bei allen Gegenproben als physischer Messort erhalten.
+    let mut messort = None;
+    for (integriert, innen) in [(false, false), (true, false), (true, true)] {
+        let mut v = a.clone();
+        v.integriert = integriert;
+        v.innenrotation = innen;
+        v.kontrollnetz = true;
+        v.knickfall = Some("G".into());
+        v.folge = Some(Box::new(tragwerk::lauf::Netzauftrag {
+            paare: 2,
+            einheitlich: true,
+            begruendung: "Synthetische Prüfung der Streifengründung im BIM-20-Haus".into(),
+            grenzen: tragwerk::lauf::Grenzen {
+                relativ_prozent: 1.,
+                kraft_kn: 0.01,
+                moment_knm: 0.01,
+                weg_mm: 0.001,
+                kraft_kn_m: 0.01,
+                moment_knm_m: 0.01,
+                quelle: "Synthetische Prüfziele STR-03".into(),
+            },
+            ..Default::default()
+        }));
+        p.tragwerkslauf_starten(v, None)?;
+        p.tragwerkslauf_abwarten()?;
+        let e = p
+            .tragwerkslauf
+            .gueltig(p.tragwerkslauf_revision())
+            .ok_or("BIM-20 · Vergleich veraltet.")?;
+        assert_eq!(e.protokoll.methode.version, 2);
+        let reihe = e.konvergenz.as_ref().ok_or("Netzfolge fehlt.")?;
+        let fall = e.faelle.iter().find(|f| f.name == "G").unwrap();
+        let faktor = fall.stabilitaet.as_ref().unwrap();
+        println!(
+            "BIM-20 integriert={integriert} innen={innen} · {} Knoten · α {:?} · {} · G {:.8} kN",
+            e.knoten,
+            faktor.as_ref().map(|s| (s.faktor, s.ort_m)),
+            reihe.ende,
+            fall.last
+        );
+        assert!(super::fenster::pruefwerte::bericht(e).contains("Sohlpressung"));
+        let mut vorher = e.knoten;
+        for (index, stufe) in reihe.stufen.iter().enumerate() {
+            let z = &stufe.abgleich;
+            let alpha = stufe.stabilitaet.as_ref().unwrap();
+            println!("{} Knoten · {} Elemente · Feld {}/{} · {} offen · uz {:?} · Linien {:?} · α {:?} · MAC {:?}",stufe.knoten,stufe.elemente,stufe.feldueberschreitungen,stufe.feldpruefungen,stufe.unentschieden,z.gemeinsam_xyz[2],z.linienarme,alpha.as_ref().map(|s|(s.faktor,s.ort_m)),stufe.mac.first());
+            println!(
+                "Offene Stellen {:?} · Kanten {:?} · Winkel {:.4} · Arbeit G {:?} · Rest {:?}",
+                stufe.offene,
+                stufe.kanten_m,
+                stufe.kleinster_winkel_grad,
+                z.arbeit["G"]
+                    .each_ref()
+                    .map(|w| (w.staebe, w.schalen, w.federn, w.rest())),
+                z.rest
+            );
+            for x in stufe.spitzen.iter().take(3) {
+                println!(
+                    "{} · {} · {} bei {:.5?} m · {:.8} → {:.8} {} · Grenze {:.8} · {:?}",
+                    x.fall,
+                    x.teil,
+                    x.groesse,
+                    x.ort_m,
+                    x.vorher,
+                    x.nachher,
+                    x.einheit,
+                    x.grenze,
+                    x.merkmale
+                );
+            }
+            assert!(
+                stufe.durchgehend_feiner
+                    && stufe.knoten > vorher
+                    && z.linienarme[1] > z.linienarme[0]
+            );
+            vorher = stufe.knoten;
+            assert!(z.bettung_kn_m.iter().all(|v| (v - 645_320.).abs() < 1e-5));
+            assert!(z
+                .last_delta
+                .iter()
+                .chain(&z.lager_delta)
+                .all(|v| v.abs() < 1e-5));
+            assert!(z.arbeit["G"].iter().all(|w| w.rest().abs() < 1e-6));
+            let kontakt = |x: &&tragwerk::lauf::streifen::Messung| x.bereich.is_some();
+            if index > 0 {
+                let alt = &reihe.stufen[index - 1].abgleich.streifen;
+                let mittel = alt.iter().filter(kontakt).collect::<Vec<_>>();
+                assert_eq!(mittel.len(), z.streifen.iter().filter(kontakt).count());
+                for (u, v) in mittel.into_iter().zip(z.streifen.iter().filter(kontakt)) {
+                    assert_eq!(
+                        (&u.teil, &u.fall, &u.groesse, u.ort_m, u.bereich),
+                        (&v.teil, &v.fall, &v.groesse, v.ort_m, v.bereich)
+                    );
+                    assert_eq!(u.werte[1], v.werte[0]);
+                }
+            }
+            for f in &e.faelle {
+                for key in f.boden.keys() {
+                    let alle = z
+                        .streifen
+                        .iter()
+                        .filter(|x| &x.teil == key && x.fall == f.name)
+                        .collect::<Vec<_>>();
+                    if matches!(f.name.as_str(), "G" | "Q") {
+                        let v = p
+                            .book
+                            .volumes
+                            .footings
+                            .items
+                            .iter()
+                            .find(|q| format!("fundament/{}", q.id) == *key)
+                            .unwrap();
+                        let g = if f.name == "G" {
+                            25. * v.width * v.depth * v.length()
+                        } else {
+                            0.
+                        };
+                        let druck = alle
+                            .iter()
+                            .copied()
+                            .filter(|x| x.groesse == "Sohlpressung")
+                            .collect::<Vec<_>>();
+                        // Die Folge steht schon in Achsrichtung, auch bei schrägen Streifen.
+                        for r in 0..2 {
+                            let anschluss = alle
+                                .iter()
+                                .filter(|x| x.groesse == "Verbund · Fz")
+                                .map(|x| x.werte[r])
+                                .sum::<f64>();
+                            let sohle = druck
+                                .windows(2)
+                                .map(|w| {
+                                    let (a, b) = (w[0], w[1]);
+                                    let l =
+                                        (b.ort_m[0] - a.ort_m[0]).hypot(b.ort_m[1] - a.ort_m[1]);
+                                    l * v.width * (a.werte[r] + b.werte[r]) * 0.5
+                                })
+                                .sum::<f64>();
+                            assert!(
+                                (anschluss + sohle - g).abs() < 1e-5,
+                                "{key} · Anschluss {anschluss}, Sohle {sohle}, Eigenlast {g}"
+                            );
+                        }
+                    }
+                    for art in [
+                        "Setzung",
+                        "Sohlpressung",
+                        "Ende A · Qz",
+                        "Ende B · Qz",
+                        "Verbund · Fz",
+                    ] {
+                        assert!(
+                            alle.iter().any(|x| x.groesse == art),
+                            "{key} · {} · {art} fehlt",
+                            f.name
+                        );
+                    }
+                }
+            }
+            for art in [
+                "Setzung",
+                "Sohlpressung",
+                "Verbund · Fz",
+                "Stabverbund · Fz",
+            ] {
+                let alle = z.streifen.iter().filter(|x| x.groesse == art);
+                let n = alle.clone().count();
+                println!(
+                    "Alle Fälle · {art} · {}/{n} über Ziel",
+                    alle.filter(|x| x.ueber()).count()
+                );
+            }
+            for art in [
+                "Setzung",
+                "Sohlpressung",
+                "Verbund · Fz",
+                "Stabverbund · Fz",
+                "Stabverbund · My",
+                "Verbund · Mx",
+                "Verbund · My",
+                "Ende A · Qz",
+                "Ende B · Qz",
+            ] {
+                let werte = z
+                    .streifen
+                    .iter()
+                    .filter(|x| x.fall == "G" && x.groesse == art)
+                    .collect::<Vec<_>>();
+                let delta = |v: &tragwerk::lauf::streifen::Messung| (v.werte[1] - v.werte[0]).abs();
+                let x = werte
+                    .iter()
+                    .max_by(|a, b| delta(a).total_cmp(&delta(b)))
+                    .unwrap();
+                if art == "Verbund · Fz" {
+                    let ort = messort.get_or_insert_with(|| (x.teil.clone(), x.ort_m, x.bereich));
+                    let name = p
+                        .book
+                        .volumes
+                        .footings
+                        .items
+                        .iter()
+                        .find(|f| format!("fundament/{}", f.id) == ort.0)
+                        .unwrap();
+                    for pruefung in [
+                        "Verbund · Fz",
+                        "Stabverbund · Fz",
+                        "Verbund · My",
+                        "Stabverbund · My",
+                    ] {
+                        let m = z
+                            .streifen
+                            .iter()
+                            .find(|q| {
+                                q.teil == ort.0
+                                    && q.ort_m == ort.1
+                                    && q.bereich == ort.2
+                                    && q.fall == "G"
+                                    && q.groesse == pruefung
+                            })
+                            .ok_or("Messort im Verbund verloren.")?;
+                        println!("Fest · {} bei {:.5?} m · {pruefung} · {:.6?} {} · Δ {:.6} · Grenze {:.6}",name.label,m.ort_m,m.werte,m.einheit,delta(m),m.grenze);
+                    }
+                }
+                let nr = p
+                    .book
+                    .volumes
+                    .footings
+                    .items
+                    .iter()
+                    .find(|v| format!("fundament/{}", v.id) == x.teil)
+                    .unwrap();
+                println!("G · {art} · {}/{} über Ziel · {} bei {:.5?} m · {:.8?} {} · Δ {:.8} · Grenze {:.8}",werte.iter().filter(|v|v.ueber()).count(),werte.len(),nr.label,x.ort_m,x.werte,x.einheit,delta(x),x.grenze);
+            }
+            if integriert {
+                let mut n = 0;
+                for x in z
+                    .streifen
+                    .iter()
+                    .filter(|x| x.groesse.starts_with("Freischnitt") && x.groesse.ends_with("Qz"))
+                {
+                    if z.streifen.iter().any(|q| {
+                        q.teil == x.teil
+                            && q.bereich.is_some()
+                            && q.ort_m
+                                .iter()
+                                .zip(x.ort_m)
+                                .all(|(a, b)| (a - b).abs() < 1e-8)
+                    }) {
+                        continue;
+                    }
+                    assert!(x.werte.iter().all(|v| v.abs() < 1e-5), "{x:?}");
+                    n += 1;
+                }
+                assert_eq!(n, 6 * e.faelle.len());
+                println!("{n} freie Enden über alle Fälle mit linear verteilter Bettung im Gleichgewicht.");
+            }
+            assert!(
+                !reihe.erreicht
+                    || (stufe.ueberschritten == 0
+                        && stufe.feldueberschreitungen == 0
+                        && stufe.unentschieden == 0
+                        && stufe.offene.is_empty()
+                        && z.streifen.iter().all(|v| !v.ueber()))
+            );
+            assert!(
+                alpha.is_ok()
+                    && stufe
+                        .mac
+                        .first()
+                        .and_then(|v| v.first())
+                        .is_some_and(Option::is_some),
+                "Stabilität oder Modenzuordnung fehlt · {:?}",
+                alpha.as_ref().err()
+            );
+        }
+        assert_eq!(reihe.stufen.len(), 2, "{}", reihe.ende);
+        assert!(faktor.is_ok());
+    }
     p.tragwerkslauf_starten(a, None)?;
     p.tragwerkslauf_abwarten()?;
     let e = p
