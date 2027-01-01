@@ -2,6 +2,8 @@
 
 Die folgenden Hinweise enthalten auch frühere lokale Windows-Pakete und deren Prüfausgaben. Für diesen Quellstand gelten die [Startbefehle im Repository](../README.md).
 
+Für einen gespeicherten Gebäudelauf wählst du **Tragwerk → Probelauf → Ergebnis → Lauf im Projekt speichern**. Über **Für Bemessung vorbereiten …** kannst du Bauteile, Lasten und offene Annahmen vor der Übernahme prüfen. Das [Laufarchiv](Test/RECH-01/Rechenstand.md) zeigt frühere Ergebnisse. Beachte die [Grenzen der Netzprüfung](Test/STR-14/Gesamtmodell.md) und die [offenen Nachweise in Deutschland und Österreich](Test/STR-18/Fachpruefung-DE-AT.md).
+
 **[0.10.0 aus dem Repository starten](../README.md)** · [Sechs Bildpaare direkt vergleichen](Test/REN-02/Vergleich.html) · [Anleitung](Test/REN-02/Rendern.md)
 
 In 0.10.0 kannst du eine [Handskizze](Test/ENT-03/Skizzen.md) als bearbeitbaren Entwurf übernehmen, die [Bauphysik am Modell](Test/Bauphysik/Arbeitsplatz.md) prüfen und einen [Kollisionstreffer](Test/KOD-05/Kollisionen.md) direkt im Geschoss aufrufen.

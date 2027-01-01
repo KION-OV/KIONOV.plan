@@ -100,7 +100,7 @@ Neue Deckenausschnitte bei identischer Außenkontur und unveränderten alten Aus
 
 Der abschließende gezielte Lauf für `tragwerk` bestand 102 Tests in 40,61 Sekunden. Die frühere Suche war allein für den Plattenfall nach mehr als 30 Minuten abgebrochen worden. Im abschließenden Lauf verweigerte das Fachbuch die Übernahme für P-01 in DE und AT und ließ den Stand unverändert. Die Ausnutzung der Ausgangsbewehrung beim Querkraftvergleich ist getrennt von der Ausnutzung einer verworfenen Suchvariante zu lesen. Auch der Fall mit veraltetem Lastansatz ist geprüft. Er endet vor der ersten Rechnung mit dem Hinweis auf die nötige neue Bestätigung.
 
-Die Prüfungen umfassen Fachmodule und die Vorschau im Nachweisplan. Der zusätzliche Eingabeweg für Abbruchtage, Standzeiten und Eigengewicht im PLAN-Hauptprogramm sowie die dortigen Agentenaufträge wurden in diesem Zweig nicht als Programm gebaut oder ausgeführt. Die Prüfung von `tragwerksumbau::` im Hauptprogramm steht für die Integration aus. Die fachliche Freigabe und unabhängige Prüfung der nationalen Ansätze bleiben offen.
+Die Prüfungen umfassen Fachmodule und die Vorschau im Nachweisplan. Nach der Zusammenführung bestanden im PLAN-Hauptprogramm zusätzlich alle zwölf Prüfungen unter `tragwerksumbau::`. Dazu gehören die Eingaben für Abbruchtage, Standzeiten und Eigengewicht sowie die Vorschau vor der Annahme eines Auftrags des KI-Agenten. Die fachliche Freigabe und unabhängige Prüfung der nationalen Ansätze bleiben offen.
 
 ### Eigene Nachprüfung der Koordination zum Trägeraustausch
 

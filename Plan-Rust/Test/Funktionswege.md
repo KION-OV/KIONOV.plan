@@ -1,5 +1,17 @@
 # Bedien- und Rechenwege in PLAN
 
+## Gemeinsamer Stand am 1. Januar 2027
+
+Im [Wohnhaus mit Anbau](STR-14/Gesamtmodell.md) tragen Bodenplatte, Anbaudach und beide Hauptdachflächen zusammen mit den Stäben und sieben Streifenfundamenten. Die früheren Werte vom 30. Dezember beziehen sich auf das damalige Vergleichsmodell. Die örtlichen Kräfte des erweiterten Hauses erfüllen die gewählten Ziele bei der Netzverfeinerung weiterhin nicht.
+
+Nach dem Zusammenführen bestanden 30 ausgewählte Prüfungen im selben PLAN-Testprogramm.
+
+- 13 Prüfungen zum [Gesamtmodell und Rechenstand](RECH-01/Rechenstand.md) einschließlich Übernahme des Systems, [Speicherung mehrerer Belege](RECH-01/Kompakte-Ablage.md), Wiederöffnen und Rücknahme.
+- 12 Prüfungen zu [Umbau und temporärer Abfangung](STR-09/Umbauzustaende.md) einschließlich der Vorschau für Eigengewicht und Abbruchtag. Die [Ländergrenzen der Bemessung](STR-18/Fachpruefung-DE-AT.md) bleiben separat ausgewiesen.
+- 5 Prüfungen zu Rückfragen, Auswahl, Fensteränderungen, Fachrollen und dem [Büroumbau mit Planfolge](KI-15-16/Bericht.md). Diese Prüfungen nutzen vorbereitete Eingaben. Die freie Zuordnung mit dem lokalen Sprachmodell ist der [nächste Schritt](KI-15-16/Wiedereinstieg.md).
+
+## Ausgangsstand vor der Zusammenführung
+
 Ausgangsstand der [Roadmap](../Roadmap.md) war f2905c4b mit 313 Paketzeilen. 81 waren erledigt, 187 in Prüfung, ENT-01 aktiv und 44 geplant. Die folgende Auswahl verfolgt die priorisierten Wege im Code. Die Zahlen beziehen sich auf den Ausgangsstand. Den aktuellen Status zeigt die [Roadmap](../Roadmap.html).
 
 | Reihenfolge | Ausgangslücke und Umsetzung | Abnahme und Grenzen |
