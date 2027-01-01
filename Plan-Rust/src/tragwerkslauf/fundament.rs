@@ -152,14 +152,21 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         "{fehler}"
     );
     // Identische Geometrie, Lasten, Teilungen und Grenzen. Zuerst
-    // nur die Bettung ändern, danach nur den Schalenansatz. Die stärkste
+    // die Bettung ändern, dann beide Schalenansätze auf beiden Rastern. Die stärkste
     // Änderung der vertikalen Verbundkraft aus dem ersten Paar bleibt
     // bei allen Gegenproben als physischer Messort erhalten.
     let mut messort = None;
-    for (integriert, innen) in [(false, false), (true, false), (true, true)] {
+    for (integriert, innen, raster) in [
+        (false, false, false),
+        (true, false, false),
+        (true, true, false),
+        (true, false, true),
+        (true, true, true),
+    ] {
         let mut v = a.clone();
         v.integriert = integriert;
         v.innenrotation = innen;
+        v.achsraster = raster;
         v.kontrollnetz = true;
         v.knickfall = Some("G".into());
         v.folge = Some(Box::new(tragwerk::lauf::Netzauftrag {
@@ -177,18 +184,23 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
             },
             ..Default::default()
         }));
+        let beginn = std::time::Instant::now();
         p.tragwerkslauf_starten(v, None)?;
         p.tragwerkslauf_abwarten()?;
         let e = p
             .tragwerkslauf
             .gueltig(p.tragwerkslauf_revision())
             .ok_or("BIM-20 · Vergleich veraltet.")?;
-        assert_eq!(e.protokoll.methode.version, 2);
+        assert_eq!(e.protokoll.methode.version, 3);
+        println!(
+            "Zeit Haus mit Netzfolge und Stabilität {:.3} s",
+            beginn.elapsed().as_secs_f64()
+        );
         let reihe = e.konvergenz.as_ref().ok_or("Netzfolge fehlt.")?;
         let fall = e.faelle.iter().find(|f| f.name == "G").unwrap();
         let faktor = fall.stabilitaet.as_ref().unwrap();
         println!(
-            "BIM-20 integriert={integriert} innen={innen} · {} Knoten · α {:?} · {} · G {:.8} kN",
+            "BIM-20 integriert={integriert} innen={innen} raster={raster} · {} Knoten · α {:?} · {} · G {:.8} kN",
             e.knoten,
             faktor.as_ref().map(|s| (s.faktor, s.ort_m)),
             reihe.ende,
@@ -198,6 +210,52 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         let mut vorher = e.knoten;
         for (index, stufe) in reihe.stufen.iter().enumerate() {
             let z = &stufe.abgleich;
+            let fest = &reihe.stufen[0].messorte;
+            assert_eq!(fest.len(), stufe.messorte.len());
+            assert!(fest.iter().any(|q| q.zone == 2));
+            for (anfang, q) in fest.iter().zip(&stufe.messorte) {
+                assert_eq!(
+                    (
+                        &anfang.teil,
+                        &anfang.fall,
+                        &anfang.groesse,
+                        anfang.ort_m,
+                        anfang.achsen
+                    ),
+                    (&q.teil, &q.fall, &q.groesse, q.ort_m, q.achsen)
+                );
+                if index == 1 {
+                    assert_eq!(anfang.werte.unwrap()[1], q.werte.unwrap()[0]);
+                }
+                println!(
+                    "Feldort {} · {} · {} · {} bei {:.6?} · {:.6?} · Sprung {:.6?} · Grenze {:.6}",
+                    q.zone, q.fall, q.teil, q.groesse, q.ort_m, q.werte, q.sprung, q.grenze
+                );
+            }
+            for (i, zone) in stufe.zonen.iter().enumerate() {
+                for keys in [
+                    &["Nx", "Ny", "Nxy"][..],
+                    &["Mx", "My", "Mxy"][..],
+                    &["Qx", "Qy"][..],
+                    &["Q*x", "Q*y"][..],
+                ] {
+                    let sum = keys
+                        .iter()
+                        .filter_map(|&key| zone.get(key))
+                        .fold([0_usize; 3], |a, b| [a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
+                    let wechsel = keys
+                        .iter()
+                        .filter_map(|&key| stufe.wechsel[i].get(key))
+                        .sum::<usize>();
+                    assert!(wechsel <= sum[1]);
+                    if sum[0] > 0 {
+                        println!(
+                            "Zone {i} {} · geprüft/über/offen {sum:?} · Wechsel {wechsel}",
+                            keys[0]
+                        );
+                    }
+                }
+            }
             let alpha = stufe.stabilitaet.as_ref().unwrap();
             println!("{} Knoten · {} Elemente · Feld {}/{} · {} offen · uz {:?} · Linien {:?} · α {:?} · MAC {:?}",stufe.knoten,stufe.elemente,stufe.feldueberschreitungen,stufe.feldpruefungen,stufe.unentschieden,z.gemeinsam_xyz[2],z.linienarme,alpha.as_ref().map(|s|(s.faktor,s.ort_m)),stufe.mac.first());
             println!(

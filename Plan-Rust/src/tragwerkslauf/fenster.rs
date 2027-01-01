@@ -616,12 +616,15 @@ fn annahmen(
                 let mut aktiv=a.zielweite.is_some();
                 if ui.checkbox(&mut aktiv,"Ausgangsnetz mit Zielweite aufbauen").on_hover_text("Unterteilt lange Ränder und gemeinsame Anschlüsse vor der Netzteilung. Die Zielweite ist kein Grenzwert für einzelne Kanten.").changed() {
                     a.zielweite=aktiv.then_some(3.);
+                    if !aktiv {a.achsraster=false;}
                 }
                 if let Some(h)=&mut a.zielweite {
                     ui.horizontal(|ui|{
                         ui.label("Zielweite in m");
                         ui.add(DragValue::new(h).range(0.001..=500.).speed(0.05));
                     });
+                    ui.checkbox(&mut a.achsraster,"Innenreihen entlang der ersten Konturkante ausrichten").on_hover_text("Alternative zu versetzten Reihen. Freie Diagonalen gleicher Rechtecke zeigen in dieselbe Richtung. Öffnungen, Anschlüsse und Randpunkte bleiben maßgebend. Gilt für alle Netzstufen.");
+
                 }
                 ui.checkbox(&mut a.kontrollnetz, "Zweites Netz mit halber Kantenlänge rechnen");
                 ui.checkbox(&mut a.integriert,"Bettung über Platten und Streifen integrieren").on_hover_text("Integriert die linearen Setzungen über Dreiecke und entlang der Streifen. Ohne Haken gelten die Knotenfedern aus den Einflussflächen. Beide Verfahren setzen Zugrückhaltung voraus.");

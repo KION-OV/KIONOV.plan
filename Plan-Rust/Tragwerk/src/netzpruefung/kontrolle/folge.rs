@@ -419,6 +419,8 @@ impl Folge {
                     mac: vec![],
                     abgleich: s.abgleich.clone(),
                     zonen: s.fields.zonen.clone(),
+                    wechsel: s.fields.wechsel.clone(),
+                    messorte: s.fields.messorte.clone(),
                     felder,
                     alle_felder: s.fields.stored_all,
                     durchgehend_feiner: !s.coverage.is_empty()
@@ -459,7 +461,9 @@ impl Folge {
         stop: &AtomicBool,
     ) -> R<Vec<feld::Fund>> {
         let grenzen = ziel.limits.as_ref().ok_or("Numerische Ziele fehlen.")?;
-        let (fields, marks) = feld::auswerten(s, vor, neu, feld, grenzen, stop)?;
+        let orte = self.steps.first().map(|q| q.fields.messorte.as_slice());
+        let (fields, marks) =
+            feld::auswerten(s, vor, neu, feld, &self.request, orte, grenzen, stop)?;
         let joints = messung::auswerten(vor, neu, grenzen)?;
         let mut abgleich = abgleich::vergleichen(s, vor, neu, feld, grenzen)?;
         abgleich.streifen = streifen::messen(vor, neu, grenzen, &mut self.streifenraster, stop)?;
@@ -475,6 +479,10 @@ impl Folge {
             && ziel.coverage.values().all(ziel::Deckung::voll)
             && fields.exceeded == 0
             && fields.uncertain == 0
+            && fields
+                .messorte
+                .iter()
+                .all(|p| p.werte.is_some_and(|[x, y]| (x - y).abs() <= p.grenze))
             && joints.complete
             && joints.direct_exceeded == 0
             && joints.warnings.is_empty()

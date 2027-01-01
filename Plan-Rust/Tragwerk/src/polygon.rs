@@ -321,7 +321,13 @@ fn form(t: [usize; 3], xy: &[XY]) -> f64 {
     }
     dist(a, b).max(dist(b, c)).max(dist(c, a)).powi(2) / twice
 }
-fn drehen(tris: &mut [[usize; 3]], xy: &[XY], fest: &BTreeSet<(usize, usize)>, alle: bool) {
+fn drehen(
+    tris: &mut [[usize; 3]],
+    xy: &[XY],
+    fest: &BTreeSet<(usize, usize)>,
+    alle: bool,
+    raster: bool,
+) {
     if !alle && tris.iter().all(|&t| form(t, xy) <= 60.) {
         return;
     }
@@ -347,7 +353,24 @@ fn drehen(tris: &mut [[usize; 3]], xy: &[XY], fest: &BTreeSet<(usize, usize)>, a
                 let (a, b) = ([w, u, z], [w, z, v]);
                 let vorher = form(t, xy).max(form(tris[k], xy));
                 let nachher = form(a, xy).max(form(b, xy));
-                if nachher < vorher * (1. - 1e-9) {
+                // Bei gleichwertigen Diagonalen eines lokalen Rechtecks
+                // immer dieselbe Richtung verwenden. Ein Wechsel an jedem
+                // zweiten Feld erzeugt alternierende Schubzwänge. Der Tausch
+                // darf die schlechteste Formzahl nie erhöhen.
+                let gleich = raster && nachher <= vorher && {
+                    let richtung =
+                        |a: usize, b: usize| (xy[b][0] - xy[a][0]) * (xy[b][1] - xy[a][1]);
+                    let parallel = |a: usize, b: usize, d: usize| (xy[a][d] - xy[b][d]).abs() < EPS;
+                    richtung(u, v) < 0.
+                        && richtung(w, z) > 0.
+                        && (0..2).any(|d| {
+                            parallel(u, w, d)
+                                && parallel(v, z, d)
+                                && parallel(u, z, 1 - d)
+                                && parallel(v, w, 1 - d)
+                        })
+                };
+                if nachher < vorher * (1. - 1e-9) || gleich {
                     tris[i] = a;
                     tris[k] = b;
                     benutzt.extend([i, k]);
@@ -424,6 +447,7 @@ fn innenpunkte(
     punkte: &mut Vec<Punkt>,
     [o, x, y]: [Punkt; 3],
     h: f64,
+    raster: bool,
 ) -> R<()> {
     let grenze = |i: usize| {
         ringe[0]
@@ -434,7 +458,7 @@ fn innenpunkte(
             })
     };
     let ([x0, x1], [y0, y1]) = (grenze(0), grenze(1));
-    let dy = h * 3f64.sqrt() / 2.;
+    let dy = if raster { h } else { h * 3f64.sqrt() / 2. };
     if (x1 - x0) * (y1 - y0) / (h * dy) > 18000.
         || (y1 - y0) / dy > 30000.
         || (x1 - x0) / h > 30000.
@@ -446,14 +470,21 @@ fn innenpunkte(
         .flat_map(|r| kanten(r))
         .chain(zwang.iter().copied())
         .collect();
-    let n = ((y1 - y0) / dy).round().max(1.) as usize;
-    let m = ((x1 - x0) / h).round().max(1.) as usize;
+    let anzahl = |q: f64| {
+        if raster {
+            (q - 1e-8).ceil().max(1.) as usize
+        } else {
+            q.round().max(1.) as usize
+        }
+    };
+    let n = anzahl((y1 - y0) / dy);
+    let m = anzahl((x1 - x0) / h);
     let dx = (x1 - x0) / m as f64;
     let dy = (y1 - y0) / n as f64;
     for j in 1..n {
         let yp = y0 + j as f64 * dy;
         for i in 0..m {
-            let xp = x0 + (i as f64 + if j % 2 == 1 { 0.5 } else { 0. }) * dx;
+            let xp = x0 + (i as f64 + if !raster && j % 2 == 1 { 0.5 } else { 0. }) * dx;
             let q = [xp, yp];
             if !drin(&ringe[0], q)
                 || ringe[1..].iter().any(|r| drin(r, q))
@@ -480,6 +511,18 @@ pub fn gemeinsam<'a>(
     linien: &[[Punkt; 2]],
     zielweite: Option<f64>,
 ) -> R<BTreeMap<&'a String, Rand>> {
+    vernetzen(ringe, anker, linien, zielweite, false)
+}
+pub(crate) fn vernetzen<'a>(
+    ringe: &BTreeMap<&'a String, Vec<Vec<Punkt>>>,
+    anker: &mut Vec<Punkt>,
+    linien: &[[Punkt; 2]],
+    zielweite: Option<f64>,
+    raster: bool,
+) -> R<BTreeMap<&'a String, Rand>> {
+    if raster && zielweite.is_none() {
+        return Err("Für achsparallele Innenpunkte eine Zielweite angeben.".into());
+    }
     if let Some(h) = zielweite.filter(|_| !ringe.is_empty()) {
         randpunkte(ringe, linien, anker, h)?;
     }
@@ -489,7 +532,7 @@ pub fn gemeinsam<'a>(
         let mut meldung = String::new();
         for (&id, ring) in ringe {
             let vorher = weiter.len();
-            match Rand::versuch(ring, anker, linien, &mut weiter, zielweite) {
+            match Rand::versuch(ring, anker, linien, &mut weiter, zielweite, raster) {
                 Ok(r) => {
                     bereit.insert(id, r);
                 }
@@ -523,7 +566,7 @@ pub fn gemeinsam<'a>(
 
 impl Rand {
     pub fn neu(ringe: &[Vec<Punkt>], anker: &[Punkt], linien: &[[Punkt; 2]]) -> R<Self> {
-        Self::versuch(ringe, anker, linien, &mut vec![], None)
+        Self::versuch(ringe, anker, linien, &mut vec![], None, false)
     }
     fn versuch(
         ringe: &[Vec<Punkt>],
@@ -531,6 +574,7 @@ impl Rand {
         linien: &[[Punkt; 2]],
         weiter: &mut Vec<Punkt>,
         zielweite: Option<f64>,
+        raster: bool,
     ) -> R<Self> {
         let rand = &ringe[0];
         let o = rand[0];
@@ -619,7 +663,7 @@ impl Rand {
                 .filter(|[a, b]| abstand(*a) <= EPS && abstand(*b) <= EPS)
                 .map(|&[a, b]| (proj(a), proj(b)))
                 .collect();
-            innenpunkte(&umrisse, &zuege, &mut xy, &mut punkte, [o, x, y], h)?;
+            innenpunkte(&umrisse, &zuege, &mut xy, &mut punkte, [o, x, y], h, raster)?;
         }
         // Earcut darf kollineare Randpunkte entfernen. Auch diese wieder einfügen.
         for i in 0..xy.len() {
@@ -642,7 +686,7 @@ impl Rand {
                 }
             }
         }
-        drehen(&mut dreiecke, &xy, &fest, zielweite.is_some());
+        drehen(&mut dreiecke, &xy, &fest, zielweite.is_some(), raster);
         let mut eng = None;
         let mut sum = 0.;
         for t in &dreiecke {

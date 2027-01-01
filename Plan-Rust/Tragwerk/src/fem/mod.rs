@@ -1,5 +1,7 @@
 //! Gemeinsame lineare FEM für Fachmodelle und P27. Keine Bemessung.
 mod arm;
+#[cfg(test)]
+mod mischprobe;
 pub(crate) mod biegelinie;
 pub use arm::Arm;
 mod dreieck;

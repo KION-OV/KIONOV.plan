@@ -81,9 +81,52 @@ pub(super) fn imperfektion(ui: &mut Ui, a: &mut Annahmen) {
     }
 }
 
+fn feldpunkt(x: &tragwerk::lauf::Feldpunkt) -> String {
+    let ort = ["Einleitung", "Rand oder Naht", "Innenfeld"]
+        .get(x.zone)
+        .copied()
+        .unwrap_or("Lage offen");
+    let paar = match x.werte {
+        None => "Ort auf einer Kante oder Zuordnung mehrdeutig · offen".to_owned(),
+        Some([a, b]) => format!(
+            "{a:.5} → {b:.5} {} · Grenze {:.5}{}{}",
+            x.einheit,
+            x.grenze,
+            if a * b < 0. {
+                " · Vorzeichenwechsel"
+            } else {
+                ""
+            },
+            if (b - a).abs() > x.grenze {
+                " · über Ziel"
+            } else {
+                " · im Ziel"
+            }
+        ),
+    };
+    let [a, b] = x
+        .sprung
+        .map(|v| v.map_or_else(|| "offen".into(), |h| format!("{h:.5}")));
+    format!(
+        "{ort} · {} bei {:.5?} m · {paar} · Kantensprung {a} → {b} {}",
+        x.groesse, x.ort_m, x.einheit
+    )
+}
+
 pub(crate) fn bericht(e: &Ergebnis) -> String {
     use std::fmt::Write;
     let mut text = format!("Tragwerk · {}\n{}\n", e.stand, HINWEIS);
+    if let Some(h) = e.annahmen.zielweite {
+        let _ = writeln!(
+            text,
+            "Zielweite {h:.4} m · {}",
+            if e.annahmen.achsraster {
+                "Gleichgerichtete Innenreihen an der ersten Konturkante"
+            } else {
+                "Versetzte Innenreihen"
+            }
+        );
+    }
     if !e.konvergenz.as_ref().is_some_and(|k| k.erreicht) {
         let _=writeln!(text,"Werte am Ausgangsnetz. Lokale Wege und Schnittgrößen sind nicht als netzunabhängig belegt. Stabilität separat prüfen.");
     }
@@ -343,13 +386,14 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
                     let _ = writeln!(text, "{i} · {j} · Kopplung prüfen · {:.9?} m", l);
                 }
             }
-            for (art, zone) in [
+            for (nr, (art, zone)) in [
                 "Einleitung oder Punktlager",
                 "Naht oder Rand",
                 "Übriges Feld",
             ]
             .iter()
             .zip(&v.zonen)
+            .enumerate()
             {
                 let anzahl = zone.values().map(|n| n[0]).sum::<usize>();
                 let ueber = zone.values().map(|n| n[1]).sum::<usize>();
@@ -358,6 +402,31 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
                     text,
                     "{art} · {ueber} von {anzahl} über Ziel, {offen} unentschieden"
                 );
+                for (gruppe, namen) in [
+                    ("Membran", &["Nx", "Ny", "Nxy"][..]),
+                    ("Biegung", &["Mx", "My", "Mxy"][..]),
+                    ("Querkraft", &["Qx", "Qy"][..]),
+                    ("Querkraftausgleich", &["Q*x", "Q*y"][..]),
+                ] {
+                    let mut sum = [0_usize; 4];
+                    for &key in namen {
+                        if let Some(q) = zone.get(key) {
+                            for l in 0..3 {
+                                sum[l] += q[l];
+                            }
+                            sum[3] += v.wechsel[nr].get(key).copied().unwrap_or(0);
+                        }
+                    }
+                    if sum[0] > 0 && !v.wechsel[nr].is_empty() {
+                        let _=writeln!(text,"{gruppe} · {} von {} über Ziel, davon {} mit Gegenzeichen am maßgebenden Prüfpunkt, {} unentschieden.",sum[1],sum[0],sum[3],sum[2]);
+                    }
+                }
+            }
+            if !v.messorte.is_empty() {
+                let _=writeln!(text,"Feste Messorte · Größte absolute Änderung je Kraftgruppe und Lage an den Zellenschwerpunkten des ersten Paars. Die Lage bleibt auf dieses Paar bezogen. Kantensprung ist die größte Differenz an einer Kantenmitte zum Nachbarelement desselben Teils in gleichen Achsen. Er dient der Diagnose.");
+                for x in &v.messorte {
+                    let _ = writeln!(text, "{} · {} · {}", x.teil, x.fall, feldpunkt(x));
+                }
             }
             if !v.alle_felder {
                 let _ = writeln!(text, "Nur der maßgebende Fall ist einzeln gespeichert.");
@@ -411,6 +480,9 @@ pub(super) fn zeigen(
             if let Some(k)=&e.konvergenz{
                 for (i,v) in k.stufen.iter().enumerate(){
                     ui.collapsing(format!("Netzpaar {} · örtliche Abweichungen für {}",i+1,e.faelle[f.fall].name),|ui|{
+                        for x in v.messorte.iter().filter(|x|x.fall==e.faelle[f.fall].name) {
+                            if ui.selectable_label(f.auswahl==x.teil,format!("{} · {}",titel.get(&x.teil).unwrap_or(&x.teil),feldpunkt(x))).on_hover_text(format!("{} · Lokale Achsen {:.5?} · Zum Bauteil wechseln",x.teil,x.achsen)).clicked(){auswahl=Some(x.teil.clone());}
+                        }
                         for id in e.faelle[f.fall].boden.keys().filter(|id|e.annahmen.staebe.contains_key(*id)){
                             let werte=v.abgleich.streifen.iter().filter(|x|&x.teil==id && x.fall==e.faelle[f.fall].name).collect::<Vec<_>>();
                             ui.push_id((i,id),|ui|{

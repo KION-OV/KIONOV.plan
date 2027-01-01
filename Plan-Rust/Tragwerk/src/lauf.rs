@@ -17,8 +17,8 @@ pub mod stab;
 pub mod streifen;
 mod vertiefung;
 pub use vertiefung::{
-    knickvergleich, Feldabweichung, Grenzen, Imperfektion, Konvergenz, Netzabgleich, Netzauftrag,
-    Netzstufe, Spitze, Vergleich,
+    knickvergleich, Feldabweichung, Feldpunkt, Grenzen, Imperfektion, Konvergenz, Netzabgleich,
+    Netzauftrag, Netzstufe, Spitze, Vergleich,
 };
 
 /// Diskrete Arbeit am Endzustand des linearen Systems, kNm.
@@ -336,4 +336,10 @@ impl Rechnung {
 /// Die historische STRUCT-Rechnung behält den bisherigen Elementansatz.
 pub fn innere_rotationen(s: &mut System, aktiv: bool) {
     s.innenrotation = aktiv;
+}
+
+/// Gleichgerichtete Innenreihen entlang der ersten Konturkante.
+/// Zwangslinien und gemeinsame Randanker bleiben unverändert.
+pub fn achsraster(s: &mut System, aktiv: bool) {
+    s.achsraster = aktiv;
 }
