@@ -73,4 +73,30 @@ for (const [lage, achse, soll] of [["Ecke", 0, [13, 15.5, 8.5]], ["T-Stoß", 2, 
     ["Fläche [m²]", "∫x dA [m³]", "∫y dA [m³]"].forEach((titel, i) =>
         pruefe(lage + " · " + titel, summe[i], soll[i]));
 }
+// Gauß-Integration über die 13 Einheitsquadrate der L-Sohle.
+// Pro Quadrat zwei Stützstellen je Achse, auch für die ersten
+// Momente der linearen Pressung exakt.
+let kraft = 0, mx = 0, my = 0, pMin = Infinity, pMax = -Infinity;
+const rand = 1 / Math.sqrt(12);
+const druck = (x, y) => 100 + 2 * x - 3 * y;
+for (let x = -0.5; x < 4; x++)
+    for (let y = -0.5; y < 3; y++) {
+        if (!(x > 0 && y < 1 || x < 1 && y > 0)) continue;
+        for (const i of [-1, 1])
+            for (const j of [-1, 1]) {
+                const u = x + i * rand, v = y + j * rand;
+                const f = druck(u, v) / 4;
+                kraft += f;
+                mx -= f * v;
+                my += f * u;
+                const ecke = druck(x + i / 2, y + j / 2);
+                pMin = Math.min(ecke, pMin);
+                pMax = Math.max(ecke, pMax);
+            }
+    }
+pruefe("L-Sohle · N [kN]", kraft, 1305.5);
+pruefe("L-Sohle · Mx im Ursprung [kNm]", mx, -788.5);
+pruefe("L-Sohle · My im Ursprung [kNm]", my, 1550 + 2 * 133 / 3 + 0.75);
+pruefe("L-Sohle · pmin [kPa]", pMin, 89);
+pruefe("L-Sohle · pmax [kPa]", pMax, 111);
 console.log(anzahl + " Kontrollwerte stimmen. Die Rust-Tests sind gesondert auszuführen.");
