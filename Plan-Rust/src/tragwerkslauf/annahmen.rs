@@ -31,19 +31,6 @@ impl Land {
     }
 }
 
-// Projektkopien und Rücknahme teilen das unveränderliche Ergebnis.
-// Auf der Platte bleibt es ein normales Feld der vorhandenen Tragangaben.
-mod ablage {
-    use super::super::Ergebnis;
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-    use std::sync::Arc;
-    pub fn serialize<S: Serializer>(e: &Option<Arc<Ergebnis>>, s: S) -> Result<S::Ok, S::Error> {
-        e.as_deref().serialize(s)
-    }
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Arc<Ergebnis>>, D::Error> {
-        Option::<Ergebnis>::deserialize(d).map(|v| v.map(Arc::new))
-    }
-}
 /// Alle Eingaben, die nicht aus dem Modell stammen. Null heißt „fehlt“.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,8 +39,8 @@ pub(crate) struct Annahmen {
     pub flaechen: BTreeMap<String, tragwerk::lauf::flaechen::Eingabe>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub staebe: BTreeMap<String, tragwerk::lauf::stab::Eingabe>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "ablage")]
-    pub ergebnis: Option<std::sync::Arc<super::Ergebnis>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ergebnis: Option<super::speicher::Gespeichert>,
     pub quelle: String,
     pub pruefer: String,
     pub material: String,

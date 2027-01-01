@@ -255,13 +255,8 @@ pub(super) fn lauf(
         }
     }
     for f in faelle {
-        for (q, u) in netz.punkte.iter().zip(&f.wege_mm) {
-            for (achse, wert) in ["ux", "uy", "uz"].into_iter().zip(u) {
-                l.werte.insert(
-                    format!("{}/knoten/{},{},{}/{achse}", f.name, q[0], q[1], q[2]),
-                    (*wert, "mm".into()),
-                );
-            }
+        for (key, wert, einheit) in knotenwerte_v1(netz, f) {
+            l.werte.insert(key, (wert, einheit.into()));
         }
         for (id, w) in &f.werte {
             l.werte.insert(
@@ -374,6 +369,49 @@ impl Ergebnis {
     }
 }
 
+// Diese Namen, Koordinaten und Einheiten bilden die Nachschlageordnung v1
+// der gespeicherten Gebäudeläufe. Der Projektbeleg bleibt vollständig.
+// Im aktiven Ergebnis stehen dieselben Zahlen bereits im Netz und in den
+// Schalenfeldern. Beim Lesen wird nur die Tabelle aufgebaut, nie neu gerechnet.
+pub(super) fn knotenwerte_v1<'a>(
+    netz: &'a Netz,
+    f: &'a Fall,
+) -> impl Iterator<Item = (String, f64, &'static str)> + 'a {
+    netz.punkte.iter().zip(&f.wege_mm).flat_map(move |(q, u)| {
+        ["ux", "uy", "uz"]
+            .into_iter()
+            .zip(u)
+            .map(move |(achse, wert)| {
+                (
+                    format!("{}/knoten/{},{},{}/{achse}", f.name, q[0], q[1], q[2]),
+                    *wert,
+                    "mm",
+                )
+            })
+    })
+}
+
+pub(super) fn schalenwerte_v1(f: &Fall) -> impl Iterator<Item = (String, f64, &'static str)> + '_ {
+    f.schalen.iter().flat_map(move |(id, werte)| {
+        werte.iter().flat_map(move |(q, v)| {
+            ["Nx", "Ny", "Nxy", "Mx", "My", "Mxy", "Qx", "Qy"]
+                .into_iter()
+                .enumerate()
+                .map(move |(j, name)| {
+                    (
+                        format!("{}/{id}/{},{},{}/{name}", f.name, q[0], q[1], q[2]),
+                        v[j],
+                        if (3..=5).contains(&j) {
+                            "kNm/m"
+                        } else {
+                            "kN/m"
+                        },
+                    )
+                })
+        })
+    })
+}
+
 /// Keine Knoten- oder Elementnummern als Schlüssel. An Stabstößen haben
 /// die beiden Schnittufer an derselben Koordinate unterschiedliche Werte.
 pub(super) fn fachwerte(
@@ -468,26 +506,8 @@ pub(super) fn fachwerte(
                 );
             }
         }
-        for (id, werte) in &f.schalen {
-            for (q, v) in werte {
-                for (j, name) in ["Nx", "Ny", "Nxy", "Mx", "My", "Mxy", "Qx", "Qy"]
-                    .into_iter()
-                    .enumerate()
-                {
-                    aus.insert(
-                        format!("{fall}/{id}/{}/{name}", ort(q)),
-                        (
-                            v[j],
-                            if (3..=5).contains(&j) {
-                                "kNm/m"
-                            } else {
-                                "kN/m"
-                            }
-                            .into(),
-                        ),
-                    );
-                }
-            }
+        for (key, wert, einheit) in schalenwerte_v1(f) {
+            aus.insert(key, (wert, einheit.into()));
         }
     }
     aus

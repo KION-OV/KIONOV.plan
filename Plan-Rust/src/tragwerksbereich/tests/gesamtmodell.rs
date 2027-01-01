@@ -37,6 +37,7 @@ fn gebaeudelauf_ins_tragwerk() -> R<()> {
         t.texte()
     );
     assert!(t.sieht("7 Streifenfundamente") && t.sieht("Netzkonvergenz"));
+    assert!(t.sieht("Synthetischer Prüfstand"));
     assert!(t.p.book.tragwerksstand.stand.is_none());
     t.klick("Übernehmen");
     assert!(t.p.book.tragwerksstand.stand.is_some(), "{:?}", t.texte());
@@ -46,6 +47,8 @@ fn gebaeudelauf_ins_tragwerk() -> R<()> {
     assert_eq!(v["entwurf"]["aus_plan_lauf"]["id"], id);
     assert_eq!(s["bestaetigt"], "");
     assert_eq!(s["pruefer"], "");
+    assert_eq!(s["norm"]["probe"], true);
+    assert_eq!(s["norm"]["country"], "DE");
     assert!(t.p.book.tragwerksstand.freigaben().is_empty());
     let teile = s["teile"].as_array().unwrap();
     for key in streifen.iter().chain(&freie) {

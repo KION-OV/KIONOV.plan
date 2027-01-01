@@ -19,6 +19,7 @@ mod beleg;
 mod fenster;
 mod fundament;
 mod modell;
+mod speicher;
 #[cfg(test)]
 pub(crate) mod tests;
 pub(crate) mod uebergabe; // STR-13: Referenzhaus auch für den Tragwerksstand

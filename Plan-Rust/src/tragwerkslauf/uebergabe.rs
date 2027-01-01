@@ -112,6 +112,12 @@ pub(crate) fn entwurf(doc: &Doc, book: &Book) -> R<Import> {
             fall.staebe.len(), fall.schalen.len(), fall.boden.values().filter(|b|!b.streifen.is_empty()).count(), e.faelle.len()),
         "Du übernimmst Geometrie, Material, Lasten, Verbindungen und Auflager. Im Tragwerk das System prüfen, bestätigen und neu rechnen. Ergebnisse und Freigaben bleiben beim bisherigen Lauf.".into()
     ];
+    if let Some(n) = t.system.norm.as_ref().filter(|n| n.probe) {
+        hinweise.push(format!(
+            "{} · {} · Synthetischer Prüfstand. Vor der Bemessung die Einwirkungen, Kombinationen und ihre Geltung im Projekt prüfen.",
+            n.country, n.region
+        ));
+    }
     if !e.ungeklaert.is_empty() {
         hinweise.push(format!(
             "Bei {} Wänden ist die Tragfunktion aus der Dicke abgeleitet. Bitte einzeln prüfen.",

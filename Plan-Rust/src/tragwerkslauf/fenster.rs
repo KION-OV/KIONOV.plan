@@ -168,7 +168,7 @@ impl Plan {
             e.protokoll.archivieren(&mut b, super::beleg::FACH)?;
             // Der äußere Eingabesatz liegt bereits im Projekt.
             e.annahmen = Default::default();
-            a.ergebnis = Some(Arc::new(e));
+            a.ergebnis = Some(super::speicher::Gespeichert::neu(e)?);
         } else {
             a.ergebnis = None;
         }
@@ -185,7 +185,8 @@ impl Plan {
         let ergebnis = a.ergebnis.take();
         self.tragwerkslauf.ergebnis = None;
         self.tragwerkslauf.annahmen = a.clone();
-        if let Some(mut e) = ergebnis {
+        if let Some(gesichert) = ergebnis {
+            let mut e = gesichert.aktiv();
             let (_, stand) = self.tragbild()?;
             let p = super::modell::lesen(&self.doc, &self.book, &a, &AtomicBool::new(false))?;
             e.pruefen(&p, &a, &super::beleg::quellen(&p, &self.book, &self.doc))?;
