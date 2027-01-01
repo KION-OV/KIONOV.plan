@@ -109,6 +109,31 @@ fn gebaeudelauf_ins_tragwerk() -> R<()> {
     let wieder: Value = serde_json::from_slice(&p.tragwerk_bereitstellen(&c)?.stand()?).unwrap();
     assert_eq!(&wieder["entwurf"]["system"], s);
     assert!(p.book.rechenarchiv == archiv && p.book.tragwerksstand.freigaben().is_empty());
+    // Zurück in den Plan. Solange der Facharbeitsplatz offen ist, geht
+    // Strg+Z absichtlich an dessen eigenen Änderungsverlauf (STR-12).
+    p.tragwerk.open = false;
+    let integriert = p.book.tragannahmen.as_ref().unwrap().integriert;
+    // Bei Streifen ist die Art der Bettung selbst eine Recheneingabe. Die
+    // Geometrie bleibt beim Wechsel identisch, der bisherige Ansatz veraltet.
+    let mut anders = p.book.clone();
+    let a = anders.tragannahmen.as_mut().unwrap();
+    a.integriert = !integriert;
+    p.try_commit_all(p.doc.clone(), anders, false)?;
+    assert_ne!(p.book.tragannahmen.as_ref().unwrap().integriert, integriert);
+    let vergleich = p.tragwerksstand_vergleichen(&AtomicBool::new(false))?;
+    assert!(!vergleich.modell_gleich);
+    assert!(p.tragwerk_lauf_vorschau().is_err());
+    assert!(p.book.rechenarchiv == archiv);
+    p.history(false);
+    assert_eq!(p.book.tragannahmen.as_ref().unwrap().integriert, integriert);
+    assert!(
+        p.tragwerksstand_vergleichen(&AtomicBool::new(false))?
+            .modell_gleich
+    );
+    assert_eq!(
+        p.book.tragwerksstand.stand.as_ref().unwrap().pruefwert(),
+        vorher
+    );
     let mut neu = p.book.clone();
     neu.volumes.footings.items[0].depth += 0.01;
     p.try_commit_all(p.doc.clone(), neu, false)?;
