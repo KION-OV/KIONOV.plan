@@ -42,8 +42,45 @@ fn umbau() -> Box<Plan> {
     traeger.ausfuehren(&mut p).unwrap();
     p
 }
+#[test]
+fn str09_getrennte_standzeiten_und_eigenlast() {
+    let mut a = angabe(2.);
+    a.bautage = Some([2, 4]);
+    a.eigengewicht = Some(Eigengewicht { kn_m: 0.7, beleg: String::new() });
+    assert!(a.pruefe(1).is_err());
+    a.eigengewicht.as_mut().unwrap().beleg = "Aufstellung AB-01".into();
+    a.pruefe(1).unwrap();
+    let mut b = angabe(3.);
+    b.bautage = Some([6, 8]);
+    let v = [Abfangung { id: 1, angabe: a }, Abfangung { id: 2, angabe: b }];
+    assert_eq!(auswertung::abschnitte(&v, &Default::default()), vec![Some([2, 4]), Some([5, 5]), Some([6, 8])]);
+}
+
+#[test]
+fn str09_abbruchtag_streng_an_bestandswand() {
+    let mut p = umbau();
+    let b = crate::phasen::lastabtrag::bestand(&p.doc, &p.book).unwrap().unwrap();
+    let wand = b.reste.keys().next().unwrap().clone();
+    assert!(Auftrag::Abbruchtag { wand: wand.clone(), tag: 0 }.ausfuehren(&mut p).is_err());
+    assert!(Auftrag::Abbruchtag { wand: "fremd".into(), tag: 2 }.ausfuehren(&mut p).is_err());
+    Auftrag::Abbruchtag { wand: wand.clone(), tag: 4 }.ausfuehren(&mut p).unwrap();
+    assert_eq!(p.book.abfangungen.abbruch[&wand].tag, 4);
+    let st = auswertung::auswerten(&p.umbaumodell(), None, &AtomicBool::new(false)).unwrap().unwrap();
+    assert!(st.meldungen.iter().any(|m| m.text.contains("Bautage 4–4")));
+    Auftrag::TerminLoeschen { wand }.ausfuehren(&mut p).unwrap();
+    assert!(p.book.abfangungen.is_empty());
+}
+
 fn angabe(y: f64) -> Angabe {
-    Angabe { ebene: 0, a: pt(8.5, y), b: pt(11.5, y), abstand: None, tragkraft: None, bautage: None }
+    Angabe {
+        ebene: 0,
+        a: pt(8.5, y),
+        b: pt(11.5, y),
+        abstand: None,
+        tragkraft: None,
+        eigengewicht: None,
+        bautage: None,
+    }
 }
 fn abfangen(p: &mut Plan, y: f64) {
     Auftrag::Setzen { angabe: angabe(y) }.ausfuehren(p).unwrap();
@@ -220,6 +257,31 @@ fn agent_nutzt_dieselbe_operation() {
     assert!((f.vorschau)(&p, ohne).is_err());
 }
 
+#[test]
+fn str09_agent_zeigt_abbruchtag_und_eigenlast_vor_der_annahme() {
+    let mut p = umbau();
+    let f = fachauftraege::finde("abfangung").unwrap();
+    let b = crate::phasen::lastabtrag::bestand(&p.doc, &p.book).unwrap().unwrap();
+    let wand = b.reste.keys().next().unwrap();
+    let termin = serde_json::json!({"vorgang":"abbruchtag","wand":wand,"tag":3}).to_string();
+    let v = (f.vorschau)(&p, &termin).unwrap();
+    assert_eq!(v.aenderungen.len(), 1);
+    assert!(p.book.abfangungen.is_empty());
+    (f.ausfuehren)(&mut p, &termin).unwrap();
+    assert_eq!(p.book.abfangungen.abbruch[wand].tag, 3);
+    let mut a = angabe(4.4);
+    a.eigengewicht = Some(Eigengewicht { kn_m: 1.25, beleg: "Montageblatt A".into() });
+    a.bautage = Some([2, 4]);
+    let x = serde_json::to_string(&Auftrag::Setzen { angabe: a.clone() }).unwrap();
+    assert_eq!((f.vorschau)(&p, &x).unwrap().aenderungen.len(), 1);
+    assert!(p.book.abfangungen.liste.is_empty());
+    (f.ausfuehren)(&mut p, &x).unwrap();
+    assert_eq!(p.book.abfangungen.liste[0].angabe, a);
+    let dat = serde_json::to_vec(&p.book).unwrap();
+    assert_eq!(serde_json::from_slice::<Book>(&dat).unwrap().abfangungen, p.book.abfangungen);
+    let frei = serde_json::json!({"vorgang":"abbruchtag","wand":wand,"tag":3,"freigabe":true}).to_string();
+    assert!((f.vorschau)(&p, &frei).is_err());
+}
 #[test]
 fn zu_schwache_stuetzen_werden_genannt() {
     let mut p = umbau();

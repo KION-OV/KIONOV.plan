@@ -20,6 +20,7 @@ pub(crate) struct Editor {
     stand: Option<([u64; 2], Ergebnis)>,
     lauf: Option<([u64; 2], Receiver<Ergebnis>, Abbruch)>,
     fehler: String,
+    tage: std::collections::BTreeMap<String, u32>,
 }
 impl Drop for Editor {
     fn drop(&mut self) {
@@ -164,6 +165,29 @@ impl Plan {
                 tat = Some(Tat::Bearbeiten(None, leer(self.book.index())));
             }
         });
+        let termine = &self.book.abfangungen.abbruch;
+        if let Some((_, Ok(Some(a)))) = &e.stand {
+            for wand in &a.waende {
+                ui.push_id(("abbruchtag", wand), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(format!("{wand} · Abbruch ab Bautag"));
+                        let tag = e.tage.entry(wand.clone()).or_insert_with(|| termine.get(wand).map_or(1, |t| t.tag));
+                        ui.add(DragValue::new(tag).range(1..=10_000));
+                        if ui.button("Tag zuordnen").clicked() {
+                            tat = Some(Tat::Auftrag(Auftrag::Abbruchtag { wand: wand.clone(), tag: *tag }));
+                        }
+                    })
+                });
+            }
+        }
+        for (wand, t) in termine {
+            ui.horizontal(|ui| {
+                ui.label(format!("{wand} · zugeordnet ab Bautag {}", t.tag));
+                if ui.button("Termin entfernen").clicked() {
+                    tat = Some(Tat::Auftrag(Auftrag::TerminLoeschen { wand: wand.clone() }));
+                }
+            });
+        }
         for x in &self.book.abfangungen.liste {
             ui.horizontal(|ui| {
                 ui.label(bold(kennung(x.id), 13.));
@@ -216,7 +240,15 @@ const ROT: Color32 = Color32::from_rgb(176, 32, 37);
 const ORANGE: Color32 = Color32::from_rgb(178, 84, 0);
 
 fn leer(ebene: usize) -> Angabe {
-    Angabe { ebene, a: Pt::new(0., 0.), b: Pt::new(1., 0.), abstand: None, tragkraft: None, bautage: None }
+    Angabe {
+        ebene,
+        a: Pt::new(0., 0.),
+        b: Pt::new(1., 0.),
+        abstand: None,
+        tragkraft: None,
+        eigengewicht: None,
+        bautage: None,
+    }
 }
 fn beschreibung(a: &Angabe, b: &crate::detail::Book) -> String {
     let mut t = format!("{} · {} m lang", b.level_name(a.ebene), zahl(a.laenge(), 2));
@@ -225,6 +257,9 @@ fn beschreibung(a: &Angabe, b: &crate::detail::Book) -> String {
     }
     if let Some(k) = &a.tragkraft {
         t += &format!(" · je {} kN", zahl(k.kn, 0));
+    }
+    if let Some(g) = &a.eigengewicht {
+        t += &format!(" · {} kN/m aus {}", zahl(g.kn_m, 3), g.beleg);
     }
     if let Some([von, bis]) = a.bautage {
         t += &format!(" · Bautag {von} bis {bis}");
@@ -310,6 +345,15 @@ fn formular(ui: &mut Ui, id: Option<u32>, a: &mut Angabe, b: &crate::detail::Boo
         if let Some(t) = &mut a.tragkraft {
             ui.add(DragValue::new(&mut t.kn).speed(0.5).suffix(" kN"));
             ui.add(TextEdit::singleline(&mut t.beleg).hint_text("Quelle, etwa Datenblatt").desired_width(240.));
+        }
+        ui.end_row();
+        let mut an = a.eigengewicht.is_some();
+        if ui.checkbox(&mut an, "Eigengewicht einschließlich Stützen").changed() {
+            a.eigengewicht = an.then(|| super::Eigengewicht { kn_m: 0., beleg: String::new() });
+        }
+        if let Some(g) = &mut a.eigengewicht {
+            ui.add(DragValue::new(&mut g.kn_m).speed(0.01).suffix(" kN/m"));
+            ui.add(TextEdit::singleline(&mut g.beleg).hint_text("Quelle der Linienlast").desired_width(240.));
         }
         ui.end_row();
         let mut an = a.bautage.is_some();
