@@ -522,7 +522,8 @@ fn plan_struct_rebar() {
             .iter()
             .any(|m| m.contains("Gleichgewicht nicht") || m.contains("Kräftegleichgewicht nicht")));
         println!("{land} · {} Elemente · {} Datensätze · {} Stäbe · {:.3} kg · {} offen · {} Überschreitungen", f.netz.len(),f.lasten.len(),e.plan.staebe.len(),e.plan.kg,e.offen.len(),e.nachweis.fehler.len());
-        let mut falsch: serde_json::Value = serde_json::from_slice(&data).unwrap();
+        let bericht: serde_json::Value = serde_json::from_slice(&data).unwrap();
+        let mut falsch = bericht.clone();
         falsch["results"][2]["mitte"][0][3] = serde_json::json!(900.);
         assert!(import::lesen(&serde_json::to_vec(&falsch).unwrap(), &p).is_err());
         let stand = crate::entwurf::Stand {
@@ -558,11 +559,63 @@ fn plan_struct_rebar() {
                 .map(|z| (z.raster, z.kg, z.fehler.len(), z.unvollstaendig))
                 .collect::<Vec<_>>()
         );
+        // Unabhängig vom Stationslauf. Im linearen Schubfeld liegt das
+        // Maximum der Norm an einer Ecke. Aus zwei Eckabweichungen
+        // folgt die dritte über den Mittelwert im Schwerpunkt.
+        let mut mitte = 0_f64;
+        let mut spitze = (0_f64, 0, 0);
+        for l in f.lasten.iter().filter(|l| l.art == "ULS_STR") {
+            let [x, y] = [l.werte[6], l.werte[7]];
+            mitte = mitte.max(x.hypot(y));
+            assert!(l.werte[..3].iter().all(|n| n.abs() < 1e-6));
+            let [a, b] = **l.feld.as_ref().unwrap();
+            let ecken = [[a[3], a[4]], [b[3], b[4]], [-a[3] - b[3], -a[4] - b[4]]];
+            for (j, [dx, dy]) in ecken.into_iter().enumerate() {
+                let wert = (x + dx).hypot(y + dy);
+                if wert > spitze.0 {
+                    spitze = (wert, l.element, j);
+                }
+            }
+        }
+        let k = bericht["faces"][spitze.1][0][spitze.2].as_u64().unwrap() as usize;
+        let punkt = &bericht["pointsM"][k];
+        let (x, y) = (punkt[0].as_f64().unwrap(), punkt[1].as_f64().unwrap());
+        println!(
+            "{land} · VEd Mitte maximal {mitte:.6} kN/m · Ecke {spitze:?} · K{k} ({x},{y}) · {:?}",
+            e.nachweis.schubspitze()
+        );
+        assert!((x == 0. || x == 5.) && (y == 0. || y == 4.));
+        assert!(spitze.0 > mitte && e.nachweis.schub_ueber);
+        // Prüfdaten C30/37, d = 199 bzw. 187 mm. Maßgebend ist
+        // die geringste Bewehrungsquote aller vier Lagen.
+        let vergleich = |raster: [Option<f64>; 4], eta: f64| {
+            let rho = (0..4)
+                .map(|i| 36. * std::f64::consts::PI / (raster[i].unwrap() * [199., 187.][i % 2]))
+                .fold(0.02, f64::min);
+            let crdc = if land == "DE" { 0.1 } else { 0.12 };
+            let vrd = 187. * (0.035 * 240_f64.sqrt()).max(2. * crdc * (3000. * rho).cbrt());
+            assert!(mitte < vrd && vrd < spitze.0);
+            assert!(
+                (eta - spitze.0 / vrd).abs() < 1e-8,
+                "{land} · η {eta} · Spitze {} · Widerstand {vrd}",
+                spitze.0
+            );
+        };
+        vergleich(e.plan.abstand_mm, e.nachweis.schubspitze().unwrap().0);
+        assert!(!v.ergebnisse.is_empty());
+        for q in &v.ergebnisse {
+            vergleich(q.tatsaechlich, q.schub.as_ref().unwrap().0);
+            assert!(q.fehler.iter().any(|t| t.contains("Querkraft über")));
+        }
+        // Nur den Schrägriss verbessern. Die nachfolgenden Geometrie-
+        // und Exportprüfungen müssen den Schubfehler erhalten.
         let beste = v
             .ergebnisse
             .iter()
-            .find(|q| q.unvollstaendig == 0 && q.fehler.is_empty())
-            .unwrap();
+            .find(|q| {
+                q.unvollstaendig == 0 && q.fehler.iter().all(|t| t.contains("Querkraft über"))
+            })
+            .expect("Variante ohne zusätzliche Fehler neben der belegten Querkraftüberschreitung");
         f.rastergrenze = Some(beste.raster);
         assert!(f.rechnen().is_err());
         f.bestaetigt = f.stand();
@@ -603,7 +656,16 @@ fn plan_struct_rebar() {
             crate::entwurf::lesen(&pfad.join("Bewehrung.json"), &p).unwrap(),
             mit_deckung
         );
-        assert!(verbessert.nachweis.fehler.is_empty());
+        for q in [&verbessert, &geprueft] {
+            assert!(q.nachweis.schub_ueber);
+            assert!(!q.nachweis.fehler.is_empty());
+            assert!(q
+                .nachweis
+                .fehler
+                .iter()
+                .all(|t| t.contains("Querkraft über")));
+            vergleich(q.plan.abstand_mm, q.nachweis.schubspitze().unwrap().0);
+        }
         assert_eq!(verbessert.plan.abstand_mm, beste.tatsaechlich);
         assert!(gleich(verbessert.plan.kg, beste.kg) && beste.kg > e.plan.kg);
         let ziel = dir.join("Teilung");

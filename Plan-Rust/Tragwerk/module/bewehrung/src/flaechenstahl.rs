@@ -408,6 +408,25 @@ pub(crate) fn vorbemessen(
     auswerten(v, h, land, region, faelle, raster, true)
 }
 impl Ergebnis {
+    /// Der Bezugsort muss beim Variantenvergleich erhalten bleiben.
+    /// Die Elementmitte ist kein Ersatz für das Maximum im Dreieck.
+    pub(crate) fn schubspitze(&self) -> Option<(f64, String)> {
+        let s = self.spitzen.get("GZT · Querkraft ohne Schubstahl")?;
+        let ort = match s.baryzentrisch {
+            None => "konstant".to_owned(),
+            Some(b) => match b.iter().position(|&x| x == 1.) {
+                Some(i) => format!("Dreiecksecke {}", i + 1),
+                None => format!("baryzentrisch {:.4}/{:.4}/{:.4}", b[0], b[1], b[2]),
+            },
+        };
+        Some((
+            s.ausnutzung,
+            format!(
+                "Querkraft ohne Schubstahl · {} · Element {} · {ort} · η {:.6} · {}",
+                s.eingang.fall, s.eingang.element, s.ausnutzung, s.hinweis
+            ),
+        ))
+    }
     pub(crate) fn massgebend(&self) -> impl Iterator<Item = (&str, f64, &Last)> {
         self.spitzen
             .iter()

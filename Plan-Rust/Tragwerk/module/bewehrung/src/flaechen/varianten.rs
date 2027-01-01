@@ -15,6 +15,7 @@ pub(super) struct Zeile {
     pub fehler: Vec<String>,
     pub offen: usize,
     pub unvollstaendig: usize,
+    pub schub: Option<(f64, String)>,
     pub tatsaechlich: [Option<f64>; 4],
 }
 pub(super) struct Vergleich {
@@ -95,7 +96,12 @@ pub(super) fn suchen(
         if q.je_element.len() != neu.netz.len().max(1) || q.vorhanden.contains(&None) {
             unvollstaendig = unvollstaendig.max(1);
         }
+        let schub = q.schubspitze();
         let mut fehler = q.fehler;
+        if schub.as_ref().is_some_and(|(eta, _)| *eta > 1.) && !q.schub_ueber {
+            unvollstaendig += 1;
+            hinweise.push(format!("{raster:?} · Querkraftvergleich überschritten. Verankerung und örtliche Lasteinleitung klären."));
+        }
         if !q.offen.is_empty()
             && q.offen.iter().any(|v| {
                 v.contains("Gleichgewicht nicht") || v.contains("Kräftegleichgewicht nicht")
@@ -140,6 +146,7 @@ pub(super) fn suchen(
             fehler,
             offen: anzahl,
             unvollstaendig,
+            schub,
             tatsaechlich: plan.abstand_mm,
         });
     }
@@ -222,10 +229,18 @@ impl Sicht {
                                     ui.strong(format!("{:.2} kg ({:+.2} kg) · {} Stäbe",row.kg,row.kg-e.plan.kg,row.staebe));
                                     ui.label(format!("{} Fehler · {} Hinweise",row.fehler.len(),row.offen));
                                     if row.unvollstaendig>0{ui.colored_label(ui.visuals().warn_fg_color,"unvollständig");}
-                                    if ui.add_enabled(row.unvollstaendig==0,egui::Button::new("Als Eingabe wählen")).clicked(){ziel=Some(row.raster);}
+                                    if ui.add_enabled(row.unvollstaendig==0 && row.fehler.is_empty(),egui::Button::new("Als Eingabe wählen")).clicked(){ziel=Some(row.raster);}
                                 });
                                 let werte=row.tatsaechlich.iter().map(|q|q.map(|s|format!("{s:.2}")).unwrap_or_else(||"offen".into())).collect::<Vec<_>>().join(" / ");
                                 ui.label(format!("Teilung {:.1?} mm · ausgeführt {werte} mm",row.raster));
+                                if let Some((eta,text))=&row.schub {
+                                    if *eta>1. {
+                                        ui.colored_label(ui.visuals().error_fg_color,text);
+                                        ui.label("Die engere Teilung genügt nicht. Auflagerfläche, örtliche Lasteinleitung und Schubbewehrung prüfen.");
+                                    } else {
+                                        ui.label(text);
+                                    }
+                                }
                                 if !row.fehler.is_empty(){ui.collapsing("Überschreitungen",|ui|for t in &row.fehler{ui.label(t);});}
                                 ui.separator();
                             });
