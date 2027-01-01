@@ -175,7 +175,10 @@ fn fehlt(g: &Grundlage, st: &Stelle) -> Vec<String> {
             ArtFall::Geo => {
                 match q.boden {
                     Boden::Offen => nenne(false, "Widerstand des Baugrunds"),
-                    Boden::Gutachten => nenne(da(q.rd), "Bemessungswiderstand aus dem Gutachten"),
+                    Boden::Gutachten => {
+                        nenne(da(q.rd), "Bemessungswiderstand aus dem Gutachten");
+                        nenne(q.bereich.is_some(), "Geltungsbereich des Bodenwiderstands");
+                    }
                     Boden::AnhangD => {
                         nenne(
                             da(q.phi) && da(q.wichte),
@@ -208,6 +211,40 @@ fn entfalten(f: &Fundament, m: &Netz) -> R<Vec<Fall>> {
     let mut aus = vec![];
     for q in &f.faelle {
         if q.bezug != Bezug::Lauf {
+            aus.push(q.clone());
+            continue;
+        }
+        // Eine externe Setzung gehört genau zu ihrem Lastfall. Die
+        // übrigen Fälle derselben Situation brauchen eigene Vergleichswerte.
+        if q.umfeld.is_some() {
+            let gleich = |p: &&Fall| {
+                p.bezug == Bezug::Lauf
+                    && p.art == q.art
+                    && p.situation.trim() == q.situation.trim()
+                    && p.umfeld.is_some()
+            };
+            let mut aktuell = false;
+            for d in m.design.iter().filter(|d| d.kind == q.art.klasse()) {
+                aktuell |= d.case == q.fall;
+                if f.faelle
+                    .iter()
+                    .filter(gleich)
+                    .filter(|p| p.fall == d.case)
+                    .count()
+                    != 1
+                {
+                    return Err(format!(
+                        "{} · Nachbarsetzung für {} genau einmal zuordnen.",
+                        q.situation, d.case
+                    ));
+                }
+            }
+            if !aktuell {
+                return Err(format!(
+                    "{} · Lastfall der Nachbarsetzung fehlt im Lauf.",
+                    q.name
+                ));
+            }
             aus.push(q.clone());
             continue;
         }
@@ -719,7 +756,7 @@ fn quellen(
         "Grundstücksgrenze und Nachbarfundamente prüft erst der Lagevergleich aller Vorschläge".into(),
     ];
     if f.faelle.iter().any(|f| f.boden == Boden::Gutachten) {
-        q.push("Bemessungswiderstand aus dem Gutachten für alle Fundamentmaße gleich angesetzt. Gültigkeit für Breite und Einbindetiefe im Gutachten prüfen".into());
+        q.push("Bruttowiderstand nur im eingegebenen Geltungsbereich des Gutachtens für Sohlenmaße, Einbindetiefe und Lastneigung".into());
     }
     if f.faelle.iter().any(|f| f.bezug == Bezug::Basis) {
         q.push(

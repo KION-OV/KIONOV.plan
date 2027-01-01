@@ -73,38 +73,12 @@ pub(super) fn bodenplatte(a: &Auftrag, teil: &Körper) -> R<Vorschlag> {
         s.wert(q["pressureRatio"].as_f64(), fall, "Sohldruck");
         s.wert(q["settlementRatio"].as_f64(), fall, "Setzung");
     }
-    let wahl = a
-        .stand
-        .bewehrung
-        .as_ref()
-        .and_then(|b| b.daten.lagen_waehlen(&teil.id, a.run));
-    match wahl {
-        None => v.offen.push(
-            "Bodenplatte · Flächenbewehrung mit Beton, Betonstahl und Deckung ist nicht angelegt."
-                .into(),
-        ),
-        Some(Err(e)) => v.offen.push(format!("Bodenplatte · Bewehrung · {e}")),
-        Some(Ok(w)) => {
-            for (name, d, t) in w.lagen {
-                v.angaben.push(angabe(
-                    &format!("Bewehrung {}", name.to_lowercase()),
-                    None,
-                    format!("Ø {d} / {t}"),
-                    "mm",
-                    false,
-                ));
-            }
-            v.geprueft += w.versuche;
-            if mm(teil.b) != format!("{:.0}", w.dicke_mm) {
-                v.offen.push(
-                    "Bodenplatte · Dicke der Flächenbewehrung weicht vom Tragwerk ab.".into(),
-                );
-            }
-            anfuegen(&mut v.offen, w.offen);
-            s.wert(Some(w.ausnutzung), &w.massgebend, "Flächenbewehrung");
-            v.quellen
-                .push("Bewehrung aus der vorhandenen Lagenwahl der Flächenbewehrung".into());
-        }
+    // Die Lagen werden ausschließlich im Betonfach (34) gewählt und
+    // übernommen. Die Bettung liefert dazu nur Druck und Setzung (40).
+    match a.stand.bewehrung.as_ref().and_then(|b| b.daten.flaechenlauf(&teil.id)) {
+        Some(run) if run==a.run => v.quellen.push("Flächenbewehrung · Getrennter Vorschlag 34 für dieselbe Bodenplatte und denselben Lauf.".into()),
+        Some(_) => v.offen.push("Bodenplatte · Flächenbewehrung an den neuen Lauf binden.".into()),
+        None => v.offen.push("Bodenplatte · Flächenbewehrung mit Beton, Betonstahl und Deckung ist nicht angelegt.".into()),
     }
     s.setzen(&mut v);
     Ok(v)

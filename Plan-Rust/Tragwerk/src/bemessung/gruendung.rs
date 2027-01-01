@@ -40,6 +40,11 @@ pub(crate) fn suchen(a: &Auftrag, teil: &Körper) -> R<Option<Vorschlag>> {
     let Some(stelle) = stelle::Stelle::finden(a, teil) else {
         return Ok(None);
     };
+    if stelle.knoten.is_empty() {
+        let mut v=Vorschlag::offen(teil,FLACHGRUENDUNG,"Alle Lagerreaktionen sind bereits benachbarten Streifen zugeordnet. Gemeinsamen Gründungskörper prüfen.");
+        v.offen.extend(stelle.offen);
+        return Ok(Some(v));
+    }
     if let Some(e) = &a.stand.pfahlgruppe {
         if let Some(g) = e.gruppen.iter().find(|g| stelle.trifft(&g.knoten)) {
             return Ok(Some(weitere::pfaehle(a, teil, e, g)));

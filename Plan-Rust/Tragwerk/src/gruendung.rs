@@ -9,7 +9,9 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 mod sicht;
 mod sohle;
+mod umfeld;
 pub use sicht::Sicht;
+pub use umfeld::{Geltung, Umfeld};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -117,6 +119,10 @@ pub struct Fall {
     pub s_limit: f64,
     pub neigung_limit: f64,
     pub kontakt_min: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bereich: Option<Geltung>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub umfeld: Option<Umfeld>,
 }
 fn positiv(x: f64) -> bool {
     x.is_finite() && x > 0.
@@ -482,6 +488,8 @@ impl Fundament {
             Value::Null
         };
         let n = z - kraft[2];
+        out["uplift"] =
+            json!({"separatingKN":(-n).max(0.),"noCompression":n<=0.,"upliftProof":false});
         out["edgeMarginKNm"] = json!([
             n * self.bx / 2. - kraft[4],
             n * self.bx / 2. + kraft[4],
@@ -497,6 +505,10 @@ impl Fundament {
         };
         let kontakt = sohle::kontakt(self.bx, self.by, w.n, w.ex_m, w.ey_m)?;
         out["contact"] = json!(kontakt);
+        out["contact"]["unloadedAreaM2"] = json!((a - kontakt.flaeche_m2).max(0.));
+        out["loadPath"] = json!({"baseXYKN":[kraft[0],kraft[1]],"baseMzKNm":kraft[5],
+            "pressureCentreMomentKNm":w.ex_m*kraft[1]-w.ey_m*kraft[0],"residualKNm":w.resttorsion_knm,
+            "equation":"T = Mz - ex Hy + ey Hx"});
         out["design"] = json!(w);
         let mut offen = Vec::<String>::new();
         if w.grosse_ausmitte {
@@ -533,7 +545,18 @@ impl Fundament {
                     offen.push("Gleitwiderstand überschritten".into())
                 }
             }
-            match sohle::tragfaehigkeit(f, mass, surcharge) {
+            let widerstand = if f.boden == Boden::Gutachten {
+                f.bereich
+                    .as_ref()
+                    .ok_or_else(|| {
+                        "Geltungsbereich für den Bodenwiderstand aus dem Gutachten fehlt."
+                            .to_string()
+                    })
+                    .and_then(|b| b.pruefen(self, mass))
+            } else {
+                Ok(())
+            };
+            match widerstand.and_then(|_| sohle::tragfaehigkeit(f, mass, surcharge)) {
                 Ok((rd, details)) => {
                     out["bearing"] = json!({"calculation":details,"RdKN":rd*mass.flaeche_m2,"ratio":druck/rd,"exceeded":druck>rd});
                     if druck > rd {
@@ -550,7 +573,7 @@ impl Fundament {
         } else {
             if !positiv(f.kontakt_min) || f.kontakt_min > 1. {
                 offen.push("Erforderlichen Druckflächenanteil angeben".into())
-            } else if kontakt.anteil + 1e-9 < f.kontakt_min {
+            } else if kontakt.anteil < f.kontakt_min {
                 offen.push("Geforderte Kontaktfläche unterschritten".into())
             }
             if !positiv(f.ks)
@@ -581,9 +604,16 @@ impl Fundament {
         let mut fehlend = BTreeSet::from(["ULS_GEO", "ULS_EQU", "SLS_CHAR", "SLS_QP"]);
         let mut huelle: BTreeMap<String, (String, f64)> = BTreeMap::new();
         for f in &self.faelle {
-            let r = self
+            let mut r = self
                 .rechnen(f, s, fem)
                 .unwrap_or_else(|x| json!({"name":f.name,"kind":f.art.klasse(),"block":x}));
+            if let Some(u) = &f.umfeld {
+                if let Err(x) = u.anwenden(self, e, run, f, &mut r) {
+                    if r["block"].is_null() {
+                        r["block"] = json!(x);
+                    }
+                }
+            }
             if r["block"].is_null() && r["open"].as_array().is_some_and(|x| x.is_empty()) {
                 fehlend.remove(f.art.klasse());
             } else {
@@ -595,6 +625,8 @@ impl Fundament {
                 ("Kippen", &r["equilibrium"]["governing"]),
                 ("Setzung", &r["settlement"]["ratio"][0]),
                 ("Verdrehung", &r["settlement"]["ratio"][1]),
+                ("Gesamtsetzung", &r["interaction"]["ratio"][0]),
+                ("Setzungsdifferenz", &r["interaction"]["ratio"][1]),
             ] {
                 if let Some(q) = wert.as_f64() {
                     let key = format!("{} · {name}", f.art.klasse());
@@ -714,6 +746,86 @@ mod tests {
         a.art = ArtFall::Equ;
         a.aktion[2] = 300.;
         assert!(f.rechnen(&a, &System::default(), None).unwrap()["block"].is_string());
+    }
+    #[test]
+    fn str08_de_teilkontakt_torsion_und_gutachtengrenze() {
+        let mut f = daten();
+        let mut q = situation();
+        // 488 + 96 + 76 - 60 = 600 kN, ex=1 m, Hy=10 kN, T=25-10 kNm.
+        q.aktion = [0., 10., -488., 0., 600., 25.];
+        q.boden = Boden::Gutachten;
+        q.rd = 150.;
+        f.faelle = vec![q.clone()];
+        let e = Eingabe {
+            land: "DE".into(),
+            region: "Bayern".into(),
+            ausgabe: "DIN EN 1997-1/NA:2010-12 + DIN 1054:2021-04".into(),
+            geltung: "Softwaretest".into(),
+            fundamente: vec![f.clone()],
+        };
+        let r = f.auswerten(&e, &System::default(), "R", None).unwrap();
+        assert!(r["cases"][0]["bearing"].is_null());
+        f.faelle[0].bereich = Some(Geltung {
+            quelle: "Test, nur 2 × 4 m".into(),
+            breite: [2.; 2],
+            laenge: [4.; 2],
+            tiefe: [1.; 2],
+            neigung: 0.02,
+        });
+        let r = f.auswerten(&e, &System::default(), "R", None).unwrap();
+        let q = &r["cases"][0];
+        nah(q["bearing"]["ratio"].as_f64().unwrap(), 1.);
+        nah(q["contact"]["unloadedAreaM2"].as_f64().unwrap(), 2.);
+        nah(q["loadPath"]["residualKNm"].as_f64().unwrap(), 15.);
+        assert!(q["open"].to_string().contains("Resttorsion"));
+        f.bx = 4.001;
+        let r = f.auswerten(&e, &System::default(), "R", None).unwrap();
+        assert!(r["cases"][0]["bearing"].is_null());
+    }
+    #[test]
+    fn str08_at_setzung_mit_nachbareinfluss_und_laufwechsel() {
+        let mut f = daten();
+        let mut q = situation();
+        q.art = ArtFall::Quasi;
+        q.ks = 10000.;
+        q.kontakt_min = 1.;
+        q.neigung_limit = 0.005;
+        q.s_limit = 10.;
+        q.umfeld = Some(Umfeld {
+            quelle: "Synthetische Bodenrechnung SLS".into(),
+            nachbar: "F2".into(),
+            zusatz: 2.1,
+            vergleich: 3.,
+            grenze: 3.,
+            ..Default::default()
+        });
+        f.faelle = vec![q];
+        let e = Eingabe {
+            land: "AT".into(),
+            region: "Tirol".into(),
+            ausgabe: "ÖNORM B 1997-1-1:2021-06-01 + ÖNORM B 1997-1-2:2021-08-15".into(),
+            geltung: "Prüfannahme".into(),
+            fundamente: vec![f.clone()],
+        };
+        let bezug = f.umfeldbezug(&e, "R", &f.faelle[0]);
+        f.faelle[0].umfeld.as_mut().unwrap().bezug = bezug;
+        let r = f.auswerten(&e, &System::default(), "R", None).unwrap();
+        // 312/8/10000 m + 2,1 mm = 6 mm, Differenz genau 3 mm.
+        let u = &r["cases"][0]["interaction"];
+        nah(u["totalMaxMm"].as_f64().unwrap(), 6.);
+        nah(u["ratio"][1].as_f64().unwrap(), 1.);
+        let alt = f.auswerten(&e, &System::default(), "R2", None).unwrap();
+        assert!(alt["cases"][0]["block"].is_string());
+        f.faelle[0].aktion[2] = -230.;
+        let alt = f.auswerten(&e, &System::default(), "R", None).unwrap();
+        assert!(alt["cases"][0]["block"].is_string());
+        f.faelle[0].aktion[2] = 300.;
+        let ab = f.auswerten(&e, &System::default(), "R", None).unwrap();
+        nah(
+            ab["cases"][0]["uplift"]["separatingKN"].as_f64().unwrap(),
+            188.,
+        );
+        assert!(ab["cases"][0]["contact"].is_null());
     }
     #[test]
     fn gruppe_und_transport() {

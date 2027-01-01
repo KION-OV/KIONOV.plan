@@ -464,6 +464,9 @@ fn summe_der_fundamentlasten_gleich_auflagersumme() {
     assert!(!b.is_empty());
     for x in &b {
         nah(x.fundamente_kn, x.auflager_kn);
+        for (f, l) in x.sohlen_xy_mz.into_iter().zip(x.lager_xy_mz) {
+            nah(f, l);
+        }
         assert!(x.ohne.is_empty() && x.mehrfach.is_empty());
     }
     // 1,35 · 1000 + 1,5 · 500 = 2100 kN.
@@ -474,6 +477,28 @@ fn summe_der_fundamentlasten_gleich_auflagersumme() {
     assert!(halb.iter().any(|x| x.auflager_kn - x.fundamente_kn > 100.));
     let doppelt = bilanz(&a, &[v[0].clone(), v[0].clone(), v[1].clone()]);
     assert!(doppelt.iter().all(|x| x.mehrfach.len() == 1));
+    // Zwei seitliche Halter mit entgegengesetzten Lasten. Die Summe
+    // der Kräfte allein könnte die fehlende Zuordnung nicht erkennen.
+    let mut m = a.netz.clone();
+    let l = &mut p.lauf;
+    let i = m.punkte.len();
+    m.punkte.extend([[0., 0., 4.], [4., 0., 4.]]);
+    m.lager.extend([i, i + 1]);
+    for fall in &mut l.faelle {
+        fall.lager
+            .extend([[1., 0., 0., 0., 0., 0.], [-1., 0., 0., 0., 0., 0.]]);
+    }
+    let seitlich = bilanz(
+        &Auftrag {
+            netz: &m,
+            lauf: l,
+            stand: &p.stand,
+            run: &p.run,
+        },
+        &v,
+    );
+    assert!(!seitlich.is_empty());
+    assert!(seitlich.iter().all(|x| x.seitlich == [i, i + 1]));
 }
 
 #[test]
