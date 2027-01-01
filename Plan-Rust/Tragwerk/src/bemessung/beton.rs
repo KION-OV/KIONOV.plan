@@ -145,11 +145,16 @@ fn lotrecht(m: &Netz, t: &Körper) -> bool {
 
 /// Decken, und Wände mit Flächenbewehrung statt Wandangabe.
 fn flaeche(a: &Auftrag, t: &Körper, nr: usize) -> R<Vorschlag> {
-    let feld = a
-        .stand
-        .bewehrung
-        .as_ref()
-        .and_then(|b| b.daten.flaeche_suchen(&t.id, a.run));
+    let mut brandbericht = Brand::default();
+    let feld = a.stand.bewehrung.as_ref().and_then(|b| {
+        b.daten.flaeche_mit_brand(&t.id, a.run, |lage| {
+            brandbericht = deckenbrand::berechnen(a, t, lage)?;
+            match brandbericht.fehler.first() {
+                Some(x) => Err(x.clone()),
+                None => Ok(()),
+            }
+        })
+    });
     let Some(feld) = feld else {
         return Ok(Vorschlag::offen(
             t,
@@ -175,6 +180,9 @@ fn flaeche(a: &Auftrag, t: &Körper, nr: usize) -> R<Vorschlag> {
     let Some(n) = &w.nachher else {
         let beste = w.ausnutzung.zip(w.massgebend);
         let mut v = erfolglos(t, FLAECHE, w.geprueft, beste, w.gruende);
+        v.quellen.extend(w.quellen);
+        v.quellen.extend(brandbericht.grenzen);
+        v.offen.extend(brandbericht.offen);
         v.offen.extend(w.offen);
         return Ok(v);
     };
@@ -199,16 +207,8 @@ fn flaeche(a: &Auftrag, t: &Körper, nr: usize) -> R<Vorschlag> {
         quellen.push(NEULAUF.into());
     }
     let mut offen = w.offen;
-    let brandteile = a
-        .stand
-        .betonbrand
-        .as_ref()
-        .is_some_and(|e| e.teile.iter().any(|b| b.objekt == t.id));
-    if brandteile || brandpflicht(a, t) {
-        offen.push("Brandnachweis der Fläche mit der gewählten Bewehrung führen.".into());
-    } else {
-        quellen.push(grenze(OHNE_BRAND));
-    }
+    offen.extend(brandbericht.offen);
+    quellen.extend(brandbericht.grenzen);
     Ok(Vorschlag {
         bauteil: t.id.clone(),
         nachweis: FLAECHE,
@@ -222,6 +222,7 @@ fn flaeche(a: &Auftrag, t: &Körper, nr: usize) -> R<Vorschlag> {
     })
 }
 
+pub(super) mod deckenbrand;
 const OHNE_BRAND: &str =
     "Brand ist nicht geprüft. Für dieses Bauteil liegt weder eine Brandangabe noch eine Prüfpflicht vor.";
 

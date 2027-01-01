@@ -413,6 +413,13 @@ impl Zeile {
                 if v["failureCount"].as_u64().unwrap_or(0) > 0 {
                     z.offen = true;
                 }
+                let d=&v["punching"];
+                z.melden(&d["fehler"],"Durchstanzen");
+                z.melden(&d["offen"],"Stützdetails");
+                if let Some(q)=d["spitze"].as_array().filter(|q|q.len()==3){
+                    let fall=text(&q[1]);
+                    z.direkt(&q[0],fall,(fall!="Hülle STR").then_some(m),text(&q[2]));
+                }
                 z.melden(&v["fieldFailures"], "Feldprüfungen");
                 z.melden(&v["missingDemand"], "Stahlbedarf offen");
                 for p in array(&v["peaks"]) {

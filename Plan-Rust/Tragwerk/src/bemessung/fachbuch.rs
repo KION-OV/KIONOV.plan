@@ -1,7 +1,7 @@
 //! STR-18 · Geprüfte Eingaben in den Fachstand eintragen. Jeder Vorschlag
 //! ersetzt nur die Einträge seines Bauteils. Bestätigungen und Zusagen einer
 //! Person entstehen hier nie.
-use super::Vorschlag;
+use super::{beton::FLAECHE, Vorschlag};
 use crate::{entwurf::Stand, system::R};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -62,7 +62,7 @@ felder! {
 const BINDUNG: [&str; 3] = ["stand", "bestaetigt", "bindung"];
 /// Zusagen einer Person als Ja oder Nein. Texte gleichen Namens sind Belege
 /// und bleiben erhalten.
-const ZUSAGEN: [&str; 39] = [
+const ZUSAGEN: [&str; 40] = [
     "bestaetigt",
     "regeln",
     "regelabgleich",
@@ -102,6 +102,7 @@ const ZUSAGEN: [&str; 39] = [
     "entkoppelt",
     "steifer_steg",
     "steif_bestaetigt",
+    "direkt",
 ];
 
 pub(crate) fn titel(nr: usize) -> &'static str {
@@ -119,7 +120,7 @@ pub(crate) fn titel(nr: usize) -> &'static str {
 }
 /// Lässt sich die Eingabe dieses Nachweises hier übernehmen?
 pub(crate) fn bekannt(nr: usize) -> bool {
-    form(nr).is_some()
+    nr == FLAECHE || form(nr).is_some()
 }
 /// Tritt der neue Vorschlag ganz an die Stelle des alten? Bei Anschlüssen nur,
 /// wenn er alle alten nennt, denn die Annahme ergänzt sie einzeln.
@@ -245,6 +246,13 @@ fn normal(form: Form, v: &Vorschlag) -> R<Value> {
 #[derive(Default)]
 pub(super) struct Fachbuch {
     felder: BTreeMap<usize, Value>,
+    flaechen: BTreeMap<String, Value>,
+}
+fn flaechen(s: &Stand) -> R<&bewehrung::Stand> {
+    s.bewehrung
+        .as_ref()
+        .map(|a| &a.daten)
+        .ok_or_else(|| "Bewehrungsakte fehlt.".into())
 }
 impl Fachbuch {
     fn feld(&mut self, s: &Stand, nr: usize) -> R<&mut Value> {
@@ -256,6 +264,10 @@ impl Fachbuch {
     }
     /// Steht genau diese Eingabe schon im Fachstand?
     pub fn enthaelt(&mut self, s: &Stand, v: &Vorschlag) -> R<bool> {
+        if v.nachweis == FLAECHE {
+            return Ok(flaechen(s)?.lagenauftrag(&v.bauteil, &v.eingabe, None)?
+                && !super::beton::deckenbrand::geaendert(s, &v.bauteil, &v.eingabe)?);
+        }
         let Some(form) = form(v.nachweis) else {
             return Ok(false);
         };
@@ -274,6 +286,12 @@ impl Fachbuch {
     }
     /// Lässt sich die Eingabe übernehmen? Der gesammelte Stand bleibt gleich.
     pub fn pruefen(&mut self, s: &Stand, v: &Vorschlag) -> R<()> {
+        if v.nachweis == FLAECHE {
+            if !v.annehmbar() {
+                return Err("Flächenvorschlag ist offen oder überschritten.".into());
+            }
+            flaechen(s)?.lagenauftrag(&v.bauteil, &v.eingabe, Some(&s.system.bestaetigt))?;
+        }
         if let Some(form) = form(v.nachweis) {
             neue(form, self.feld(s, v.nachweis)?, v)?;
         }
@@ -282,6 +300,14 @@ impl Fachbuch {
     /// `false`, wenn der Nachweis hier keinen Platz hat. Dann bleiben seine
     /// Angaben Handarbeit. Bei einem Fehler ändert sich nichts.
     pub fn eintragen(&mut self, s: &Stand, v: &Vorschlag) -> R<bool> {
+        if v.nachweis == FLAECHE {
+            if !v.annehmbar() || self.flaechen.contains_key(&v.bauteil) {
+                return Err("Flächenvorschlag offen oder doppelt.".into());
+            }
+            flaechen(s)?.lagenauftrag(&v.bauteil, &v.eingabe, None)?;
+            self.flaechen.insert(v.bauteil.clone(), v.eingabe.clone());
+            return Ok(true);
+        }
         const KAPUTT: &str = "Fachstand nicht lesbar.";
         let Some(form) = form(v.nachweis) else {
             return Ok(false);
@@ -308,6 +334,14 @@ impl Fachbuch {
         Ok(true)
     }
     pub fn schreiben(self, s: &mut Stand) -> R<()> {
+        if !self.flaechen.is_empty() {
+            let akte =
+                std::sync::Arc::make_mut(s.bewehrung.as_mut().ok_or("Bewehrungsakte fehlt.")?);
+            for (id, v) in self.flaechen {
+                akte.daten.lagen_eintragen(&id, &v)?;
+                super::beton::deckenbrand::uebernehmen(&mut s.betonbrand, &id, &v)?;
+            }
+        }
         for (nr, v) in self.felder {
             schreiben(s, nr, v).map_err(|e| format!("{} · {e}", titel(nr)))?;
         }
@@ -375,4 +409,51 @@ fn kopf(ziel: &Value, neu: &Value, feld: &str, leer: Value, name: &str) -> R<Opt
         ));
     }
     Ok(None)
+}
+
+#[test]
+#[ignore = "Erst schale_mit_oeffnung und plan_struct_rebar im selben Ordner ausführen"]
+fn str18_platte_am_ecklager_bis_ins_fachbuch() {
+    use crate::{entwurf, module::Eisen, plan::Plan};
+    use std::{
+        path::Path,
+        sync::{atomic::AtomicBool, Arc},
+    };
+    let root = std::env::var_os("REBAR_PLATTE_ORDNER").unwrap();
+    for land in ["DE", "AT"] {
+        let dir = Path::new(&root).join(land);
+        let p = Plan::oeffnen(&dir.join("Platte.kplan"), &AtomicBool::new(false)).unwrap();
+        let mut s = entwurf::lesen(&dir.join("Tragwerk.json"), &p).unwrap();
+        let akte = Eisen::anlegen(&p, &s, Some(&dir.join("Bewehrung.json"))).unwrap();
+        assert_eq!(
+            akte.daten.flaechenlauf("P-01"),
+            Some(s.system.bestaetigt.as_str())
+        );
+        s.bewehrung = Some(Arc::new(akte));
+        let e = crate::arbeit::vollstaendig(&p, &s).unwrap();
+        let a = super::Auftrag {
+            stand: &s,
+            run: &s.system.bestaetigt,
+            netz: &e.m,
+            lauf: &e.l,
+        };
+        let t = s.system.teile.iter().find(|t| t.id == "P-01").unwrap();
+        let v = super::beton::suchen(&a, t).unwrap().expect("Betonplatte");
+        println!(
+            "{land} · {} · {:?} · {:?} · {:?}",
+            v.bauteil, v.ausnutzung, v.quellen, v.offen
+        );
+        assert_eq!(v.nachweis, FLAECHE);
+        assert_eq!(v.bauteil, "P-01");
+        assert!(v.quellen.iter().any(|q| q.contains("Ausgangslage")
+            && q.contains("Dreiecksecke")
+            && q.contains("Querkraft")));
+        assert!(!v.annehmbar() && !v.offen.is_empty());
+        let mut buch = Fachbuch::default();
+        assert!(buch.pruefen(&s, &v).is_err());
+        assert!(buch.eintragen(&s, &v).is_err());
+        let mut kopie = s.clone();
+        buch.schreiben(&mut kopie).unwrap();
+        assert_eq!(s, kopie);
+    }
 }
