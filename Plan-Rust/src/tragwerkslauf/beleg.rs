@@ -281,9 +281,20 @@ pub(super) fn lauf(
         ));
     }
     if !annahmen.wanddicke.is_empty() {
+        // Die damalige Bezeichnung bleibt auch lesbar, wenn das Bauteil
+        // inzwischen umbenannt oder aus dem Modell entfernt wurde.
+        let titel = crate::tragangaben::bauteile(doc, book)
+            .into_iter()
+            .map(|t| (t.key, format!("{} ({})", t.titel, book.level_name(t.ebene))))
+            .collect::<BTreeMap<_, _>>();
+        let waende = annahmen
+            .wanddicke
+            .iter()
+            .map(|id| titel.get(id).unwrap_or(id).as_str())
+            .collect::<Vec<_>>();
         l.warnungen.push(format!(
             "Zuordnung nur nach Wanddicke · {}",
-            annahmen.wanddicke.join(", ")
+            waende.join(", ")
         ));
     }
     if !annahmen.ecklager.is_empty() {

@@ -623,6 +623,18 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
     t.klick("Laufarchiv");
     assert!(t.sieht("Fz in kN") && t.sieht("Rest"));
     assert!(t.sieht("Nicht enthalten"));
+    let sichtbar = t.texte();
+    let e =
+        t.p.tragwerkslauf
+            .gueltig(t.p.tragwerkslauf_revision())
+            .unwrap();
+    for fall in &e.faelle {
+        assert!(
+            sichtbar.iter().any(|(s, _)| s == &fall.name),
+            "Lastfall {} verdeckt",
+            fall.name
+        );
+    }
     t.klick("My");
     assert!(t.sieht("My in kNm"));
     t.klick("Eingaben und Quellen");

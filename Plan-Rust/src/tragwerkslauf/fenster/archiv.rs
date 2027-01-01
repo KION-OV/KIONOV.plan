@@ -74,7 +74,7 @@ fn titel(i: usize, l: &Lauf) -> String {
 
 /// Im Archiv zählen die Resultierenden des gespeicherten Laufs. Eine neue
 /// Modellrechnung oder die Summe gerundeter Tabellenwerte wäre hier falsch.
-fn lastbilanz(ui: &mut Ui, l: &Lauf, faelle: &[String], achse: &mut usize, hoehe: f32) {
+fn lastbilanz(ui: &mut Ui, l: &Lauf, faelle: &[String], achse: &mut usize, unten: f32) {
     if faelle.is_empty() {
         ui.label("Dieser Beleg enthält keine Lastbilanz.");
         return;
@@ -87,35 +87,66 @@ fn lastbilanz(ui: &mut Ui, l: &Lauf, faelle: &[String], achse: &mut usize, hoehe
     });
     let name = achsen[*achse];
     let einheit = if *achse < 3 { "kN" } else { "kNm" };
-    ui.small(format!(
-        "{name} in {einheit} · globale Achsen · Momente um den Ursprung"
-    ));
+    ui.label(
+        super::txt(format!(
+            "{name} in {einheit} · {} Lastfälle · globale Achsen · Momente um den Ursprung",
+            faelle.len()
+        ))
+        .color(super::SUB),
+    );
+    // Die Anfangshöhe des Fensters begrenzt die Tabelle sonst auch auf einem
+    // großen Bildschirm. Nur ganze Zeilen vorsehen, den Rest lokal rollen.
+    let zeile = 22.;
+    let max_zeilen = ((unten - ui.cursor().min.y) / (zeile + 2.)).floor().max(3.);
+    let hoch = (zeile + 2.) * max_zeilen.min(faelle.len() as f32 + 1.);
+    let gesamt = (ui.available_width() - 15.).max(382.);
     ScrollArea::both()
         .id_salt(("tragwerk.archiv.bilanz", &l.id))
-        .max_height((hoehe - 275.).max(ZEILE * 3.))
+        .max_height(hoch)
+        .min_scrolled_height(hoch)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            let spalte = ((ui.available_width() - 112.) / 3.).clamp(92., 150.);
-            let zelle = |ui: &mut Ui, text: &str, detail: &str| {
-                ui.allocate_ui_with_layout(
-                    vec2(spalte, ZEILE),
-                    Layout::right_to_left(Align::Center),
-                    |ui| {
-                        ui.add(Label::new(text).truncate()).on_hover_text(detail);
-                    },
-                );
+            ui.spacing_mut().interact_size.y = zeile;
+            let spalte = ((gesamt - 148.) / 3.).max(82.).floor();
+            let zelle = |ui: &mut Ui, text: &str, detail: &str, links: bool, kopf: bool| {
+                let breite = if links {
+                    gesamt - 24. - 3. * spalte
+                } else {
+                    spalte
+                };
+                let lage = if links {
+                    Layout::left_to_right(Align::Center)
+                } else {
+                    Layout::right_to_left(Align::Center)
+                };
+                ui.allocate_ui_with_layout(vec2(breite, zeile), lage, |ui| {
+                    ui.set_min_size(vec2(breite, zeile));
+                    let text = if kopf {
+                        super::bold(text, 13.).color(super::SUB)
+                    } else {
+                        RichText::new(text)
+                    };
+                    ui.add(Label::new(text).truncate()).on_hover_text(detail);
+                });
             };
             Grid::new("tragwerk.archiv.summen")
                 .striped(true)
-                .spacing([6., 1.])
+                .min_row_height(zeile)
+                .spacing([8., 2.])
                 .show(ui, |ui| {
-                    ui.label("Lastfall");
-                    zelle(ui, "Last", "Summe der aufgebrachten Lasten");
-                    zelle(ui, "Auflager", "Summe der Auflagerreaktionen");
-                    zelle(ui, "Rest", "Last und Auflager mit Vorzeichen addiert");
+                    zelle(ui, "Lastfall", "Lastfall oder Kombination", true, true);
+                    zelle(ui, "Last", "Summe der aufgebrachten Lasten", false, true);
+                    zelle(ui, "Auflager", "Summe der Auflagerreaktionen", false, true);
+                    zelle(
+                        ui,
+                        "Rest",
+                        "Last und Auflager mit Vorzeichen addiert",
+                        false,
+                        true,
+                    );
                     ui.end_row();
                     for fall in faelle {
-                        ui.label(fall).on_hover_text(falltitel(fall));
+                        zelle(ui, fall, &falltitel(fall), true, false);
                         let lese = |art: &str| {
                             let (v, u) = l.werte.get(&format!("{fall}/{art}/{name}"))?;
                             (u == einheit).then_some(*v)
@@ -134,9 +165,17 @@ fn lastbilanz(ui: &mut Ui, l: &Lauf, faelle: &[String], achse: &mut usize, hoehe
                                     ui,
                                     &text.replace('.', ","),
                                     &format!("{v} {einheit}").replace('.', ","),
+                                    false,
+                                    false,
                                 );
                             } else {
-                                zelle(ui, "–", "Wert fehlt oder Einheit stimmt nicht überein");
+                                zelle(
+                                    ui,
+                                    "–",
+                                    "Wert fehlt oder Einheit stimmt nicht überein",
+                                    false,
+                                    false,
+                                );
                             }
                         }
                         ui.end_row();
@@ -173,6 +212,7 @@ pub(super) fn zeigen(
         }
     };
     let vorher = a.index;
+    let unten = ui.cursor().min.y + hoehe;
     ComboBox::from_id_salt("tragwerk.archiv.lauf")
         .selected_text(titel(a.index, &laeufe[a.index]))
         .width(ui.available_width())
@@ -195,8 +235,17 @@ pub(super) fn zeigen(
         .iter()
         .filter(|h| h.as_str() != super::HINWEIS && !h.starts_with("Fachwerte in "));
     for hinweis in hinweise.clone().take(2) {
-        ui.add(Label::new(RichText::new(hinweis).color(WARNUNG)).truncate())
-            .on_hover_text(hinweis);
+        let kurz = hinweis
+            .strip_prefix("Zuordnung nur nach Wanddicke · ")
+            .map(|liste| {
+                let n = liste.split(", ").count();
+                let wort = if n == 1 { "Wand" } else { "Wände" };
+                format!("{n} {wort} · Tragfunktion nur aus der Wanddicke abgeleitet")
+            });
+        ui.add(
+            Label::new(RichText::new(kurz.as_deref().unwrap_or(hinweis)).color(WARNUNG)).truncate(),
+        )
+        .on_hover_text(hinweis);
     }
     let anzahl = hinweise.count();
     let mut details = "Methode, Modellstand und Prüfwerte".to_owned();
@@ -254,7 +303,7 @@ pub(super) fn zeigen(
                 .filter_map(|id| id.strip_suffix("/reaktion/Fz").map(str::to_owned))
                 .collect();
         }
-        lastbilanz(ui, l, &a.treffer, &mut a.achse, hoehe);
+        lastbilanz(ui, l, &a.treffer, &mut a.achse, unten);
         return;
     }
     if ui
@@ -292,9 +341,11 @@ pub(super) fn zeigen(
         "{} Einträge · Für den vollständigen Beleg auf eine Zeile zeigen.",
         a.treffer.len()
     ));
+    let hoch = (unten - ui.cursor().min.y).max(ZEILE * 3.).min(820.);
     let mut liste = ScrollArea::vertical()
         .id_salt("tragwerk.archiv.werte")
-        .max_height((hoehe - 275.).max(ZEILE * 3.))
+        .min_scrolled_height(hoch)
+        .max_height(hoch)
         .auto_shrink([false, true]);
     if filtern {
         liste = liste.vertical_scroll_offset(0.);

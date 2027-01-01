@@ -302,5 +302,7 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         .is_none());
     assert!(p.traglauf_laden().unwrap_err().contains(&id));
     assert!(p.book.rechenarchiv == vorher);
+    drop(p);
+    std::fs::remove_file(datei).map_err(|e| e.to_string())?;
     Ok(())
 }
