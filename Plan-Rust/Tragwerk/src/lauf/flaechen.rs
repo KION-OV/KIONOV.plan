@@ -136,22 +136,46 @@ impl Eingabe {
     }
 }
 
-pub(super) fn lot(k: &Körper, [x, y]: [f64; 2]) -> R<Punkt> {
-    let ring = crate::polygon::ringe(k)?.remove(0);
-    let a = ring[0];
+/// Lot auf die unbeschränkte Bauteilebene. Die Lage im eigentlichen
+/// Polygon und die Kantenkette sind zusätzlich im Netz zu prüfen.
+pub fn projektion(ring: &[Punkt], [x, y]: [f64; 2]) -> Option<Punkt> {
+    let a = *ring.first()?;
     for w in ring[1..].windows(2) {
         let n = kreuz(minus(w[0], a), minus(w[1], a));
         if n[2].abs() > 1e-10 {
             let z = a[2] - ((x - a[0]) * n[0] + (y - a[1]) * n[1]) / n[2];
             if [x, y, z].iter().all(|v| v.is_finite() && v.abs() <= 1e5) {
-                return Ok([x, y, z]);
+                return Some([x, y, z]);
             }
         }
     }
-    Err(format!(
-        "{} · Lot auf die Anschlussfläche nicht bestimmbar.",
-        k.id
-    ))
+    None
+}
+pub(super) fn lot(k: &Körper, xy: [f64; 2]) -> R<Punkt> {
+    projektion(&crate::polygon::ringe(k)?[0], xy)
+        .ok_or_else(|| format!("{} · Lot auf die Anschlussfläche nicht bestimmbar.", k.id))
+}
+
+/// Bei einer lotrechten Wand ist der obere Abschluss die Anschlusskante.
+/// Die Netzprüfung verlangt einen tatsächlichen Knoten auf dem Bauteil.
+fn auflager(k: &Körper, xy: [f64; 2]) -> R<Punkt> {
+    let ring = crate::polygon::ringe(k)?.remove(0);
+    if let Some(q) = projektion(&ring, xy) {
+        return Ok(q);
+    }
+    let z = ring.iter().map(|q| q[2]).fold(f64::NEG_INFINITY, f64::max);
+    let ort = [xy[0], xy[1], z];
+    if ring
+        .iter()
+        .zip(ring.iter().cycle().skip(1))
+        .any(|(&a, &b)| {
+            norm(minus(a, ort)) < 1e-8 || crate::polygon::parameter(a, b, ort).is_some()
+        })
+    {
+        Ok(ort)
+    } else {
+        Err(format!("{} · Kein Wandkopf bei {ort:.4?} m.", k.id))
+    }
 }
 
 // Schwerpunkt ebener, auch konkaver Schalen. Löcher unabhängig vom Umlaufsinn abziehen.
@@ -245,7 +269,7 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
                     id: t.token.clone(),
                     ziel: d.ziel.clone(),
                     oben: [lot(k, a)?, lot(k, b)?],
-                    unten: [lot(ziel, a)?, lot(ziel, b)?],
+                    unten: [auflager(ziel, a)?, auflager(ziel, b)?],
                 });
             }
             for &xy in &d.arme {
@@ -253,7 +277,7 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
                     id: t.token.clone(),
                     ziel: d.ziel.clone(),
                     stelle: Stelle::Global(lot(k, xy)?),
-                    bezug: Stelle::Global(lot(ziel, xy)?),
+                    bezug: Stelle::Global(auflager(ziel, xy)?),
                 });
             }
         } else {

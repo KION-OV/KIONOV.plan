@@ -8,6 +8,7 @@ pub(super) fn lesen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -> 
     b.tragannahmen = None;
     let bild = crate::modellkern::tragwerksabbild(doc, &b)?;
     let mut p = Gebaeude::lesen(&bild, stop)?;
+    super::fundament::lesen(&mut p, doc, book)?;
     // Objektkennung und geometrische Seite statt der Importreihenfolge.
     let mut keys = std::collections::BTreeSet::new();
     for t in &mut p.teile {
@@ -127,6 +128,42 @@ pub(super) fn probe(p: &Gebaeude, historisch: bool) -> Annahmen {
                         .filter(|&&q| im_ring(&t.fach.kontur, q))
                         .map(|q| [q[0], q[1]])
                         .collect();
+                    if d.arme.is_empty()
+                        && !t.fach.kontur.iter().any(|&q| im_ring(&ziel.fach.kontur, q))
+                    {
+                        // Synthetischer Anschluss des frei auskragenden
+                        // Dachs an eine durchlaufende waagrechte Wandkante.
+                        if let Some((w, linie)) = p
+                            .teile
+                            .iter()
+                            .filter(|w| {
+                                w.art == "Wand"
+                                    && w.geschoss == t.geschoss
+                                    && w.dicke >= a.trennwand_unter
+                            })
+                            .filter_map(|w| {
+                                let xy = [w.a, w.b].map(|q| [q.x, q.y]);
+                                let [x, y] = xy;
+                                if xy
+                                    .iter()
+                                    .any(|&[a, b]| !im_ring(&t.fach.kontur, [a, b, 0.]))
+                                {
+                                    return None;
+                                }
+                                let z = |v| {
+                                    tragwerk::lauf::flaechen::projektion(&t.fach.kontur, v)
+                                        .map(|p| p[2])
+                                };
+                                ((z(x)? - z(y)?).abs() < 1e-8).then_some((w, xy))
+                            })
+                            .max_by(|a, b| a.0.laenge().total_cmp(&b.0.laenge()))
+                        {
+                            d.verbund.push(linie);
+                            d.ziel = w.token.clone();
+                            d.g = a.dach;
+                            d.quelle="Synthetische Prüfannahme · Dach als Kragplatte am starren Wandkopf. Auflast je m² geneigter Fläche, da hier keine Geschossplatte angesetzt ist. Anschluss und Lasten gesondert klären.".into();
+                        }
+                    }
                 } else {
                     d.versatz_z = ziel.fach.kontur[0][2] - z;
                     if p.geschosse
@@ -143,6 +180,9 @@ pub(super) fn probe(p: &Gebaeude, historisch: bool) -> Annahmen {
             }
         }
         a.flaechen.insert(t.token.clone(), d);
+    }
+    if !historisch {
+        super::fundament::probe(p, &mut a);
     }
     a
 }

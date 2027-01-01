@@ -15,7 +15,10 @@ use tragwerk::{
 };
 
 fn stab(t: &Bauteil) -> bool {
-    matches!(t.art.as_str(), "Stütze" | "Träger" | "Dachstab")
+    matches!(
+        t.art.as_str(),
+        "Stütze" | "Träger" | "Dachstab" | tragwerk::lauf::streifen::ART
+    )
 }
 fn zahlen(ui: &mut Ui, name: &str, v: &mut [f64]) {
     ui.horizontal_wrapped(|ui| {
@@ -127,7 +130,7 @@ fn flaeche(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut Eingabe) {
         }
         ui.label("Monolithische Naht oder starre Verbinder zur Fläche");
         ziel(ui, p, &t.token, &mut d.ziel, true);
-        ui.small("Alle deckungsgleichen Knoten sind starr verbunden. Zusätzliche Arme verlaufen lotrecht.");
+        ui.small("Alle deckungsgleichen Knoten sind starr verbunden. Zusätzliche Arme verlaufen lotrecht zur Fläche oder an den oberen Wandrand.");
         let mut weg = None;
         for (i, q) in d.arme.iter_mut().enumerate() {
             ui.horizontal_wrapped(|ui| {
@@ -180,6 +183,43 @@ fn achse(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut stab::Eingabe) {
         zahlen(ui, "Breite und Höhe in m", &mut d.dachquerschnitt);
     }
     ui.small(format!("Achse {:.3?} m", t.fach.linie));
+    if t.art == tragwerk::lauf::streifen::ART {
+        ui.small(format!(
+            "Rechteckstab · Breite {:.3} m · Höhe {:.3} m · Länge {:.3} m · Bezug {}",
+            t.dicke,
+            t.hoehe,
+            t.laenge(),
+            t.bezug.as_deref().unwrap_or("offen")
+        ));
+        ui.small("Sohle über volle Breite und Länge, vertikale Federn aus halben Nachbarfeldern. Starre lotrechte Arme zur Platte. Keine zweite Plattenbettung.");
+        ui.colored_label(
+            WARNUNG,
+            "Linearer Zug und Druck. Keine Prüfung von Abheben, Bodenwiderstand oder Querbiegung.",
+        );
+        if d.sohle.is_none() && ui.button("Verbund mit der Bezugsplatte anlegen").clicked() {
+            match tragwerk::lauf::streifen::kontakt(p, t) {
+                Ok(kontakt) => d.sohle = Some(tragwerk::lauf::streifen::Ansatz { kontakt, ks: 0. }),
+                Err(e) => {
+                    ui.colored_label(WARNUNG, e);
+                }
+            }
+        }
+        if let Some(b) = &mut d.sohle {
+            feld(ui, "Bettung in MN/m³", &mut b.ks);
+            zahlen(ui, "Verbund von/bis · Anteil der Achslänge", &mut b.kontakt);
+            if ui.button("Überdeckung neu ermitteln").clicked() {
+                match tragwerk::lauf::streifen::kontakt(p, t) {
+                    Ok(kontakt) => b.kontakt = kontakt,
+                    Err(e) => {
+                        ui.colored_label(WARNUNG, e);
+                    }
+                }
+            }
+        }
+        zahlen(ui, "G zusätzlich X Y Z in kN/m", &mut d.g);
+        zahlen(ui, "Q X Y Z in kN/m", &mut d.q);
+        return;
+    }
     zahlen(ui, "Versatz X Y Z in m", &mut d.versatz);
     zahlen(ui, "G zusätzlich X Y Z in kN/m", &mut d.g);
     zahlen(ui, "Q X Y Z in kN/m", &mut d.q);
@@ -554,6 +594,23 @@ pub(super) fn zeigen(
                         e.faelle[f.fall].name, w.weg_mm, w.ort
                     ));
                 }
+                if let Some(b)=e.faelle.get(f.fall).and_then(|v|v.boden.get(&t.token)){
+                    ui.label(format!("Sohle {:.3} m² · {:.4} kN · Pressung {:.4?} kPa bei {:.3?} m",b.flaeche_m2,b.kraft_kn,b.druck_kpa,b.orte_m));
+                    if !b.streifen.is_empty() {
+                        ui.collapsing("Lastweg von der Platte zur Sohle",|ui|{
+                            let mut last=0.;
+                            for (_,ziel,ende,_,kraft,_) in e.faelle[f.fall].verbindungen.iter().filter(|v|v.0==t.token){
+                                last+=kraft[2];
+                                ui.label(format!("{ziel} → Stab bei {ende:.3?} m · Fz {:.4} kN",kraft[2]));
+                            }
+                            ui.label(format!("Anschlüsse zusammen {last:.4} kN · mit Bettung {:.4} kN vor Eigengewicht und Streckenlasten",last+b.kraft_kn));
+                            for (q,a,r,d) in &b.streifen{
+                                ui.label(format!("{q:.3?} m · {a:.4} m² · {r:.4} kN · {d:.4} kPa"));
+                            }
+                        });
+                    }
+                    if b.zug_kn>0. {ui.colored_label(WARNUNG,format!("{:.3} kN Zug · Abheben prüfen.",b.zug_kn));}
+                }
                 if let Some(basis) = e.netz.achsen.get(&t.token) {
                     ui.small(format!(
                         "Lokale Achsen X, Y, Z in Modellkoordinaten · {basis:.4?}"
@@ -675,6 +732,9 @@ pub(super) fn zeigen(
                     } else {
                         let mut d = f.annahmen.staebe.get(&t.token).cloned().unwrap_or_default();
                         let alt = d.clone();
+                        if t.art==tragwerk::lauf::streifen::ART && ui.button("Geometrie im Gründungsplan bearbeiten").clicked(){
+                            tat=Some(Tat::Gruendung(t.token.clone()));
+                        }
                         achse(ui, p, t, &mut d);
                         if alt != d {
                             f.annahmen.staebe.insert(t.token.clone(), d);

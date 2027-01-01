@@ -73,6 +73,8 @@ pub struct System {
     pub arme: Vec<crate::anschluss::Anschluss>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) verbund: Vec<crate::anschluss::linie::Linie>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) streifen: BTreeMap<String, f64>,
     pub lasten: Vec<Last>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raumlasten: Option<Box<crate::lastmanager::Buch>>,
@@ -785,6 +787,7 @@ impl System {
         m.linienenden
             .extend(m.arme[anfang..].iter().map(|a| a.ende));
         self.koppeln(&mut m, &orte)?;
+        crate::lauf::streifen::einsetzen(self, &mut m)?;
         m.innenrotation = self.innenrotation;
         if m.innenrotation
             && (m.schalen.is_empty()

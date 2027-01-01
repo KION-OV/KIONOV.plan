@@ -353,9 +353,9 @@ impl Modell {
         Ok(())
     }
     fn arme(&mut self, m: &Netz, f: &Fall) -> R<()> {
-        for (arm, kraft) in m.arme.iter().zip(&f.armkraefte) {
+        for (arm, (ende,_)) in m.arme.iter().zip(m.anschlusskraefte(f)) {
             let r = arm.vektor;
-            let v = [kraft.am_ende[0], kraft.am_ende[1], kraft.am_ende[2]];
+            let v = [ende[0], ende[1], ende[2]];
             self.daten.arm_ende_kn.push(v);
             let d = [0, 1, 2].map(|j| self.k.abbildung[6 * arm.bezug + 3 + j].clone());
             // Zweite Variation der Exzentrizität einer starren Bindung.

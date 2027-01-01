@@ -128,8 +128,12 @@ impl Annahmen {
             imperfektion: None,
         }
     }
-    /// Was vor der Rechnung noch fehlt.
+    /// Die Projektprüfung hat nur den Eingabesatz. Vor jeder Berechnung
+    /// entscheidet zusätzlich die tatsächliche Bezugsplatte im Modell.
     pub fn luecken(&self) -> Vec<&'static str> {
+        self.offene_werte(self.staebe.values().any(|d| d.sohle.is_some()))
+    }
+    pub(super) fn offene_werte(&self, streifen: bool) -> Vec<&'static str> {
         let mut aus = Vec::new();
         for (text, name) in [
             (&self.quelle, "Quelle der Annahmen"),
@@ -153,11 +157,13 @@ impl Annahmen {
             (self.treppe_g, "Treppe, ständig"),
             (self.treppe_q, "Treppe, Nutzung"),
             (self.oeffnung, "Fenster und Türen"),
-            (self.bettung, "Bettung"),
         ] {
             if !(wert.is_finite() && wert > 0.) {
                 aus.push(name);
             }
+        }
+        if !(self.bettung.is_finite() && (self.bettung > 0. || streifen && self.bettung == 0.)) {
+            aus.push("Bettung");
         }
         if self.zielweite.is_some_and(|h| !(0.001..=500.).contains(&h)) {
             aus.push("Zielweite von 0,001 bis 500 m");
@@ -189,7 +195,8 @@ pub(super) struct Tragwerk {
 }
 
 pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwerk> {
-    let luecken = a.luecken();
+    let auf_streifen = super::fundament::unter_grundplatte(p);
+    let luecken = a.offene_werte(auf_streifen);
     if !luecken.is_empty() {
         return Err(format!("Es fehlen noch: {}.", luecken.join(", ")));
     }
@@ -217,7 +224,7 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
         .iter_mut()
         .find(|t| t.id == boden.platte)
         .ok_or("Die unterste Platte fehlt.")?;
-    grund.bettung = Some(Bettung {
+    grund.bettung = (!auf_streifen).then_some(Bettung {
         ks: a.bettung,
         nur_druck: false,
         quelle: a.quelle.clone(),
@@ -249,8 +256,13 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
             tragwerk::lauf::knickvergleich(&mut s, f)?;
         }
     }
+    let lager = if auf_streifen {
+        "Bettung der Streifen unter der untersten Platte ohne parallele Flächenbettung"
+    } else {
+        "Flächenbettung unter der untersten Platte"
+    };
     s.annahmen = format!(
-        "{} Monolithische Anschlüsse, Flächenbettung unter der untersten Platte, waagrechte Führung an zwei Ecken. Treppen ohne Steifigkeit. Volle Belegung aller Geschosse zugleich.",
+        "{} Monolithische Anschlüsse, {lager}, waagrechte Führung an zwei Ecken. Treppen ohne Steifigkeit. Volle Belegung aller Geschosse zugleich.",
         a.quelle
     );
     if let Some(fall) = &a.knickfall {
@@ -354,7 +366,7 @@ fn zuordnen(
                 .ansatz(t, beleg)
                 .map_err(|e| format!("{} · {} · {e}", t.token, t.titel()));
         }
-        "Stütze" | "Träger" | "Dachstab" => {
+        "Stütze" | "Träger" | "Dachstab" | tragwerk::lauf::streifen::ART => {
             let d = a.staebe.get(&t.token).ok_or_else(|| {
                 format!(
                     "{} · {} · In der Bilanz Stabanschlüsse und Material festlegen.",
@@ -538,11 +550,18 @@ impl Annahmen {
                 _ => return None,
             }
             &mut d.quelle
-        } else if matches!(t.art.as_str(), "Stütze" | "Träger" | "Dachstab") {
+        } else if matches!(
+            t.art.as_str(),
+            "Stütze" | "Träger" | "Dachstab" | tragwerk::lauf::streifen::ART
+        ) {
             let d = neu.staebe.entry(t.token.clone()).or_default();
             match &v.angabe {
                 Angabe::Material(m) if d.material.is_empty() => d.material = m.clone(),
-                Angabe::Gelenkig(g) if d.quelle.is_empty() && d.gelenke == [false; 2] => {
+                Angabe::Gelenkig(g)
+                    if t.art != tragwerk::lauf::streifen::ART
+                        && d.quelle.is_empty()
+                        && d.gelenke == [false; 2] =>
+                {
                     d.gelenke = [*g; 2]
                 }
                 _ => return None,

@@ -164,6 +164,17 @@ pub(crate) fn bauteile(doc: &Doc, book: &Book) -> Vec<Bauteil> {
             );
         }
     }
+    for v in &book.volumes.footings.items {
+        if let Ok(d) = v.base.resolve(book) {
+            neu(
+                format!("fundament/{}", v.id),
+                format!("{} {}", v.form.name(), v.label),
+                d.level,
+                v.center(),
+                Ziel::Ort,
+            );
+        }
+    }
     // BIM-36: Mit einer Sparrenlage kommt jeder Stab einzeln dazu.
     for d in daecher(book) {
         let ebene = (0..ebenen).find(|i| book.identity.part("storey", *i) == d.level);

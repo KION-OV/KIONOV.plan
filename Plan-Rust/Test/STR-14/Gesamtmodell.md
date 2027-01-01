@@ -2,7 +2,18 @@
 
 **Synthetische Softwareprüfung. Kein Netzpaar erfüllt alle Ziele. Keine Bemessung oder Freigabe.**
 
-## Wohnhaus mit Anbau
+## PLAN-Befehl „Referenzwohnhaus“ (BIM-20)
+
+Über „Tragwerk · Probelauf“ die Prüfannahmen einsetzen. SF 01–04 stützen die Kellerplatte, SF 05–07 die Anbauplatte. Gebettete Rechteckstäbe mit 20 MN/m³, starrer Verbund auf der überdeckten Achse, elastische Überstände. Keine Bettung der beiden Platten. Das Pultdach kragt in der Probe vom östlichen Wandkopf aus. Zielweite 1,5 m vor der Teilung wegen des schmalen Stegs am Treppenloch.
+
+| Knoten | Arme im Haus | Last G / Bodenreaktion in kN | Sohldruck in G in kPa |
+|---:|---:|---:|---:|
+| 725 | 54 | −7.967,276 / +7.967,276 | 138,16 bis 355,63 |
+| 2.744 | 96 | −7.967,276 / +7.967,276 | 136,52 bis 355,78 |
+
+49,64 × 0,65 = 32,266 m² Sohle. Eigengewicht 32,266 × 0,50 × 25 = 403,325 kN. Je Streifen gilt in G und Q die Bilanz aus Anschlusskraft, Bodenreaktion und Eigengewicht. Alle zwölf Lastfälle behalten ihre Kräfte und Momente bis 10⁻⁵ kN bzw. kNm. Fehlender Ansatz und doppelte Bettung sperren. Nach Ablegen und Laden macht 1 cm geänderte Höhe das Ergebnis ungültig. Lineare Federn können Zug übertragen. Abheben, Bodenwiderstand und Querbiegung sind ungeprüft.
+
+## Wohnhaus aus der STRUCT-Prüfdatei
 
 „Tragwerk · Probelauf“ mit synthetischen Prüfannahmen, „Bilanz und 3D“. Die vier freien Schalen sind enthalten. Die Bodenplatte bringt 24 × 8 = 192 kN in G und 48 kN in Q ein. Auflast auf Flachdach und oberer Geschossplatte, Eigengewicht der beiden Dachhälften über sechs starre Arme. G gesamt 6.671,207 kN, zwölf Fälle. Der zusätzliche Unterzug im Mischversuch bringt 22,5 kN in G und 12 kN in Q ein.
 
@@ -26,4 +37,4 @@ Dachplatte 24 × 6,5 = 156 kN, Unterzüge 12 × 3,75 = 45 kN. Die Stützenköpfe
 
 Bei durchgehendem Verbund tragen zehn Anschlüsse 156 kN. Die Stützen- und Lagersummen bleiben gleich. Gegenproben im Kern umfassen die 4-mm-Sinusplatte mit 1,232 % Wegfehler bei Teilung 20 bzw. 0,865 % mit innerer Rotation sowie NAFEMS LE5 mit −108,493 MPa im Ufermittel gegenüber −108 MPa. Die Einzelufer weichen stärker ab.
 
-36 PLAN-Prüfungen einschließlich STR-13 sowie 23 Kernprüfungen bestanden. Separat reproduziert `Tragwerk/tests/plan_netz.rs` den historischen Stand 141 → 535 → 1.672 mit 119.706 und 410.616 Überschreitungen und einem unentschiedenen Vergleich.
+37 PLAN-Prüfungen einschließlich STR-13 sowie 23 Kernprüfungen bestanden. Separat reproduziert `Tragwerk/tests/plan_netz.rs` den historischen Stand 141 → 535 → 1.672 mit 119.706 und 410.616 Überschreitungen und einem unentschiedenen Vergleich.

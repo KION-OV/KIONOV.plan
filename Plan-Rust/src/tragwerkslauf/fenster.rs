@@ -66,6 +66,7 @@ enum Tat {
     Rechnen,
     Abbrechen,
     Zeigen(String),
+    Gruendung(String),
 }
 
 impl Fenster {
@@ -228,11 +229,11 @@ impl Plan {
             super::Start::Pruefmodell => super::modell::probe(self.tragbild()?.0.as_ref(), false),
         };
         let nummer = self.revision.current();
-        let luecken = a.luecken();
+        let (p, revision) = self.tragbild()?;
+        let luecken = a.offene_werte(super::fundament::unter_grundplatte(&p));
         if !luecken.is_empty() {
             return Err(format!("Es fehlen noch: {}.", luecken.join(", ")));
         }
-        let (p, revision) = self.tragbild()?;
         if let Some((id, grund)) = bilanz::offen(&p, &self.book, &a) {
             self.tragwerkslauf.auswahl = id;
             self.tragwerkslauf.reiter = Reiter::Bilanz;
@@ -336,7 +337,14 @@ impl Plan {
                         }
                     },
                     Reiter::Annahmen => {
-                        tat = annahmen(ui, f, hoehe, self.book.tragannahmen.as_ref())
+                        tat = annahmen(
+                            ui,
+                            f,
+                            hoehe,
+                            self.book.tragannahmen.as_ref(),
+                            bild.as_ref()
+                                .is_ok_and(|(p, _)| super::fundament::unter_grundplatte(p)),
+                        )
                     }
                     Reiter::Ergebnis => tat = ergebnis(ui, f, revision, &titel, hoehe),
                     Reiter::Pruefwerte => {
@@ -374,6 +382,24 @@ impl Plan {
             Some(Tat::Abbrechen) => {
                 self.tragwerkslauf.lauf = None;
                 self.tragwerkslauf.fehler = Some("Die Rechnung ist abgebrochen.".into());
+            }
+            Some(Tat::Gruendung(key)) => {
+                if let Err(e) = self.tragangabe_zeigen(&key) {
+                    self.note(e, true);
+                } else {
+                    self.sel = self
+                        .book
+                        .volumes
+                        .footings
+                        .items
+                        .iter()
+                        .find(|q| format!("fundament/{}", q.id) == key)
+                        .and_then(|q| q.tie.as_ref().map(|t| t.number));
+                    self.open_footing("");
+                    if self.footing.open {
+                        self.tragwerkslauf.offen = false;
+                    }
+                }
             }
             Some(Tat::Zeigen(key)) => {
                 let objekt = bild
@@ -436,9 +462,10 @@ fn annahmen(
     f: &mut Fenster,
     hoehe: f32,
     gespeichert: Option<&Annahmen>,
+    streifen: bool,
 ) -> Option<Tat> {
     let mut tat = None;
-    let luecken = f.annahmen.luecken();
+    let luecken = f.annahmen.offene_werte(streifen);
     let laeuft = f.laeuft();
     ScrollArea::vertical()
         .id_salt("tragwerkslauf.annahmen")
@@ -462,7 +489,7 @@ fn annahmen(
             ui.add_enabled_ui(!laeuft, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let anders = gespeichert != Some(&f.annahmen);
-                    if ui.add_enabled(anders && luecken.is_empty(), Button::new("Im Projekt ablegen")).clicked() {
+                    if ui.add_enabled(anders && luecken.is_empty() && f.annahmen.luecken().is_empty(), Button::new("Im Projekt ablegen")).clicked() {
                         tat = Some(Tat::Ablegen);
                     }
                     if gespeichert.is_some() {
@@ -509,7 +536,11 @@ fn annahmen(
                     .on_hover_text("Sonst kommt die wassergesättigte Eigenlast des Gründachs auf der Dachplatte dazu.");
                 ui.label(bold("Boden, Kombinationen und Netz", 13.));
                 Grid::new("tl.boden").num_columns(3).show(ui, |ui| {
-                    zahl(ui, "Bettung", "MN/m³", &mut a.bettung, 0.5);
+                    if streifen {
+                        ui.label(txt("Streifenfundamente"));
+                        ui.label("Bettung je Streifen unter Bilanz und 3D. Keine zusätzliche Bettung der Grundplatte.");
+                        ui.end_row();
+                    } else { zahl(ui, "Bettung", "MN/m³", &mut a.bettung, 0.5); }
                     ui.label(txt("Land"));
                     ui.horizontal(|ui| {
                         for (l, name) in [(Land::De, "Deutschland"), (Land::At, "Österreich")] {
@@ -545,7 +576,7 @@ fn annahmen(
                     });
                 }
                 ui.checkbox(&mut a.kontrollnetz, "Zweites Netz mit halber Kantenlänge rechnen");
-                ui.checkbox(&mut a.integriert,"Bettung über die Nettofläche integrieren").on_hover_text("Verknüpft die Setzungen der Dreiecksecken im Flächenintegral. Ohne Haken gelten die Knotenfedern des historischen Vergleichs. Beide Verfahren setzen Zugrückhaltung voraus.");
+                if !streifen || a.flaechen.values().any(|v|v.bettung>0.) {ui.checkbox(&mut a.integriert,"Bettung über die Nettofläche integrieren").on_hover_text("Verknüpft die Setzungen der Dreiecksecken im Flächenintegral. Ohne Haken gelten die Knotenfedern des historischen Vergleichs. Beide Verfahren setzen Zugrückhaltung voraus.");}
                 ui.checkbox(&mut a.innenrotation,"Dreiecksschalen mit inneren Rotationen").on_hover_text("Alternativer Elementansatz für isotrope Schalen. Gesamte Netzfolge damit neu rechnen.");
                 pruefwerte::netz(ui, a);
                 if let Some(fall) = &a.knickfall {
