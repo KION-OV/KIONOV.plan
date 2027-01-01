@@ -185,7 +185,41 @@ impl Differenz {
             }
         }
     }
-    fn grenze(&mut self, a: Poly, b: Poly, abs: f64, rel: f64, gebiet: Koord, stufe: usize) {
+    // max(|a|,|b|) = (|a-b| + |a+b|)/2. Für beide Richtungen
+    // ein gemeinsames t ∈ [-1,1] für die ganze Bernstein-Hülle
+    // suchen. t(a+b) ist überall eine untere Schranke für |a+b|.
+    fn huelle(a: Poly, b: Poly, abs: f64, rel: f64) -> bool {
+        if !(0. ..=2.).contains(&rel) {
+            return false;
+        }
+        [-1., 1.].into_iter().all(|s| {
+            let (mut unten, mut oben) = (-1_f64, 1_f64);
+            for (&x, y) in a.iter().zip(b) {
+                let d = s * (1. - 0.5 * rel) * (x - y) - abs;
+                let r = 0.5 * rel * (x + y);
+                // Bei Rundungsunsicherheit keinen Nachweis ableiten.
+                let z = d + 64. * f64::EPSILON * (x.abs() + y.abs() + abs);
+                if r > 0. {
+                    unten = unten.max(z / r);
+                } else if r < 0. {
+                    oben = oben.min(z / r);
+                } else if z > 0. {
+                    return false;
+                }
+            }
+            unten <= oben
+        })
+    }
+    fn grenze(
+        &mut self,
+        a: Poly,
+        b: Poly,
+        abs: f64,
+        rel: f64,
+        gebiet: Koord,
+        stufe: usize,
+        quadratisch: bool,
+    ) {
         if self.ratio > 1. {
             return;
         }
@@ -212,7 +246,36 @@ impl Differenz {
         if self.ratio > 1. {
             return;
         }
+        if quadratisch && Self::huelle(a, b, abs, rel) {
+            return;
+        }
         if stufe == 0 {
+            if quadratisch {
+                // Schmale Überschreitungen bei Gegenzeichen finden.
+                // Ein gefundener Punkt kann nur ein Verfehlen belegen.
+                // Ohne gesicherte Hülle bleibt das Dreieck sonst offen.
+                for i in 0..3 {
+                    let j = (i + 1) % 3;
+                    let vor = a[i] + b[i];
+                    if vor.signum() == (a[j] + b[j]).signum() {
+                        continue;
+                    }
+                    let (mut l, mut r) = (ECKEN[i], ECKEN[j]);
+                    for _ in 0..40 {
+                        let n = mitte(l, r);
+                        let (x, y) = (wert(a, n), wert(b, n));
+                        self.wert(in_welt(n, gebiet), x, y, abs, rel);
+                        if self.ratio > 1. {
+                            return;
+                        }
+                        if vor.signum() == (x + y).signum() {
+                            l = n;
+                        } else {
+                            r = n;
+                        }
+                    }
+                }
+            }
             self.unsicher = true;
             return;
         }
@@ -229,6 +292,7 @@ impl Differenz {
                 rel,
                 t.map(|n| in_welt(n, gebiet)),
                 stufe - 1,
+                quadratisch,
             );
         }
     }
@@ -243,7 +307,11 @@ impl Differenz {
         }
         if gebogen {
             d.spitzen(a, b, abs, rel);
-            d.grenze(a, b, abs, rel, ECKEN, 2);
+            d.grenze(a, b, abs, rel, ECKEN, 2, false);
+            if d.unsicher && d.ratio <= 1. {
+                d.unsicher = false;
+                d.grenze(a, b, abs, rel, ECKEN, 5, true);
+            }
         } else {
             // Affin: max(|a|,|b|) wechselt nur an a=b und a=-b.
             // Bei a=b verschwindet die Differenz. In jedem Teilpolygon
@@ -380,7 +448,7 @@ impl Teil {
             for i in 0..3 {
                 hinweis.wert(ECKEN[i], a[i], b[i], abs, rel);
             }
-            hinweis.grenze(a, b, abs, rel, ECKEN, 2);
+            hinweis.grenze(a, b, abs, rel, ECKEN, 2, false);
             hinweis.unsicher &= hinweis.ratio <= 1.;
             hinweis
         } else {
@@ -596,6 +664,14 @@ mod tests {
         let linear = |x: f64, y: f64| [x, y, x, (x + y) / 2., (x + y) / 2., x];
         let r = Differenz::messen(linear(-3., 97.), linear(-3.011, 96.989), 0.01, 0.01, false);
         assert!(r.ratio > 1. && !r.unsicher && (r.krit[1] - 0.030055).abs() < 1e-10);
+        // a=x²−0,03 und b=a+δ. Das Minimum des Nenners liegt
+        // bei a=−b, also exakt bei 0,01 + 0,005δ.
+        let a = [-0.03, 0.97, -0.03, -0.03, -0.03, -0.03];
+        let probe = |d| Differenz::messen(a, a.map(|v| v + d), 0.01, 0.01, true);
+        let gut = probe(0.01004);
+        let rot = probe(0.01006);
+        assert!(gut.ratio <= 1. && !gut.unsicher, "{gut:?}");
+        assert!(rot.ratio > 1. && !rot.unsicher, "{rot:?}");
         let ok = Differenz::messen([0.; 6], v, 1.05, 0., true);
         assert!(!ok.unsicher && ok.ratio < 1., "{ok:?}");
     }

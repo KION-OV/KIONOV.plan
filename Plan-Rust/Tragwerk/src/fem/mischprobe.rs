@@ -102,6 +102,7 @@ fn probe(n: usize, innen: bool, raster: bool) -> Result<[f64; 6], String> {
     let mut schnitt = [0.; 3];
     let mut lokal = None;
     let mut quadrat = [0.; 3];
+    let mut untergrenze = 0.;
     let mut breite = 0.;
     let mut fl = 0.;
     for (i, (k, _, _)) in m.schalen.iter().enumerate() {
@@ -110,6 +111,19 @@ fn probe(n: usize, innen: bool, raster: bool) -> Result<[f64; 6], String> {
         let b = m.punkte[k[1]];
         let c = m.punkte[k[2]];
         let area = norm(kreuz(abzug(b, a), abzug(c, a))) / 2.;
+        // Qx = A + C y kann die Steigung dQx/dx = q nicht
+        // abbilden. Die Bestapproximation ist eine lineare Regression
+        // von x auf y über die Dreiecksfläche. Selbst unabhängig je
+        // Element frei wählbare A und C können nicht besser sein.
+        let kov = |i: usize, j: usize| {
+            let differenz = |p: Punkt, k: usize| p[k] - (a[k] + b[k] + c[k]) / 3.;
+            [a, b, c]
+                .into_iter()
+                .map(|p| differenz(p, i) * differenz(p, j))
+                .sum::<f64>()
+                / 12.
+        };
+        untergrenze += area * Q.powi(2) * (kov(0, 0) - kov(0, 1).powi(2) / kov(1, 1));
         let feld = |p| {
             let r = v.bei(p);
             [r[0], r[3], r[6]]
@@ -152,10 +166,12 @@ fn probe(n: usize, innen: bool, raster: bool) -> Result<[f64; 6], String> {
         fl += area;
     }
     let rms = quadrat.map(|v| (v / fl).sqrt());
+    let grenze = (untergrenze / fl).sqrt();
+    assert!(grenze > 0. && rms[2] + 1e-10 >= grenze);
     let lokal = lokal.unwrap();
     let dw = -f.u[spitze][2] - tip;
     assert!((breite - B).abs() < 1e-9 && (fl - L * B).abs() < 1e-9 && rms[0] < 1e-6);
-    println!("n={n} innen={innen} raster={raster} dW={dw:.6} Schnitt {schnitt:.5?} lokal {lokal:.5?} RMS {rms:.5?}");
+    println!("n={n} innen={innen} raster={raster} dW={dw:.6} Schnitt {schnitt:.5?} lokal {lokal:.5?} RMS {rms:.5?} Qx-Untergrenze {grenze:.6}");
     Ok([
         dw.abs(),
         rms[1],
