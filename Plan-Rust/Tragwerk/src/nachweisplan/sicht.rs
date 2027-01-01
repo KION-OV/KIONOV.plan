@@ -228,6 +228,17 @@ impl Sicht {
     pub(crate) fn fundamente_melden(&mut self, im_modell: std::collections::BTreeSet<String>) {
         self.bemessung.im_modell = im_modell;
     }
+    pub(crate) fn fachauftrag(
+        &mut self,
+        ctx: &Context,
+        p: &Plan,
+        s: &Stand,
+        e: &Ergebnis,
+        wahl: Option<&str>,
+        text: &str,
+    ) -> Result<(), String> {
+        self.bemessung.fachauftrag(ctx, p, s, e, wahl, text)
+    }
     pub(crate) fn bemessen(
         &mut self,
         p: &Plan,
