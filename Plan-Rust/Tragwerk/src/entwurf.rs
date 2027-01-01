@@ -14,6 +14,10 @@ pub(crate) const LIMIT: u64 = 192 * 1024 * 1024;
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Stand {
+    /// Herkunft des bewusst übernommenen Gesamtmodells. Die Bestätigung
+    /// des Systems und die Fachfreigaben sind davon unabhängig.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) aus_plan_lauf: Option<crate::sicherung::Planlauf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bewehrung: Option<std::sync::Arc<crate::module::Akte<bewehrung::Stand>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

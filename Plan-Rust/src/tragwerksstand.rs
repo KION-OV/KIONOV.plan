@@ -184,12 +184,53 @@ impl Tragwerksstand {
 /// Prüfwert des offenen Modells, soweit es den gesicherten Stand betrifft.
 /// Der Stand selbst, Freigaben, Gespräche und Maßketten gehen nicht ein.
 pub(crate) fn modellwert(doc: &Doc, book: &Book, s: &Fassung) -> R<String> {
-    let bild = crate::modellkern::tragwerksabbild(doc, book)?;
-    sicherung::modellwert(&bild, &s.umfang, &AtomicBool::new(false))
+    let m = arbeitsmodell(doc, book, 0, &AtomicBool::new(false))?;
+    if let Some(grund) = m.abweichung {
+        return Err(grund);
+    }
+    Ok(m.modell.modellwert(&s.umfang))
 }
-/// Hält den Prüfwert, bis sich das Projekt ändert.
+
+/// Genau ein Modell für Arbeitsbereich, Freigabe und Bewehrung im Werkplan.
+/// Der übliche STRUCT-Import behält seine eigenen Teilkennungen.
+pub(crate) struct Arbeitsmodell {
+    pub modell: ::tragwerk::Gelesen,
+    pub digest: String,
+    pub abweichung: Option<String>,
+}
+
+pub(crate) fn arbeitsmodell(
+    doc: &Doc,
+    book: &Book,
+    nummer: u64,
+    stop: &AtomicBool,
+) -> R<Arbeitsmodell> {
+    if let Some(q) = book
+        .tragwerksstand
+        .stand
+        .as_ref()
+        .and_then(|s| s.umfang.aus_plan_lauf.as_ref())
+    {
+        let (modell, digest, abweichung) =
+            crate::tragwerkslauf::uebergabe::arbeitsmodell(doc, book, q, nummer, stop)?;
+        return Ok(Arbeitsmodell {
+            modell,
+            digest,
+            abweichung,
+        });
+    }
+    let mut bild = crate::modellkern::tragwerksabbild(doc, book)?;
+    bild.nummer = nummer;
+    Ok(Arbeitsmodell {
+        modell: ::tragwerk::Arbeitsplatz::lesen(&bild, stop)?,
+        digest: bild.digest,
+        abweichung: None,
+    })
+}
+/// Der Vergleich braucht eine Modellkopie erst beim Öffnen. Auch Projekte
+/// mit einem großen Fachstand vergrößern so den Fensterzustand nicht.
 #[derive(Default)]
-pub(crate) struct Modellpruefung(Option<(Doc, Book, R<String>)>);
+pub(crate) struct Modellpruefung(Option<Box<(Doc, Book, R<String>)>>);
 impl Modellpruefung {
     pub fn wert(&mut self, doc: &Doc, book: &Book) -> R<&str> {
         if !self.0.as_ref().is_some_and(|v| v.0 == *doc && v.1 == *book) {
@@ -197,9 +238,9 @@ impl Modellpruefung {
                 Some(s) => modellwert(doc, book, s),
                 None => Err("Im Projekt liegt noch kein Tragwerksstand.".into()),
             };
-            self.0 = Some((doc.clone(), book.clone(), w));
+            self.0 = Some(Box::new((doc.clone(), book.clone(), w)));
         }
-        let (_, _, w) = self.0.as_ref().expect("gerade gesetzt");
+        let (_, _, w) = self.0.as_deref().expect("gerade gesetzt");
         w.as_deref().map_err(Clone::clone)
     }
 }
@@ -208,6 +249,7 @@ impl Modellpruefung {
 #[derive(Debug)]
 pub(crate) struct Einlesen {
     pub import: Import,
+    aus_lauf: bool,
     grundlage: (String, Option<Arc<str>>),
 }
 fn grundlage(book: &Book, digest: &str) -> (String, Option<Arc<str>>) {
@@ -243,21 +285,70 @@ impl Plan {
             .stand
             .as_ref()
             .ok_or("Im Projekt liegt noch kein Tragwerksstand.")?;
-        let bild = crate::modellkern::tragwerksabbild(&self.doc, &self.book)?;
-        sicherung::vergleichen(s.daten(), &bild, stop)
+        let m = arbeitsmodell(&self.doc, &self.book, 0, stop)?;
+        let mut a = m.modell.vergleichen(s.daten())?;
+        if let Some(grund) = m.abweichung {
+            a.modell_gleich = false;
+            a.hinweise.insert(0, grund);
+        }
+        Ok(a)
+    }
+    pub(crate) fn tragwerk_lauf_vorschau(&self) -> R<Einlesen> {
+        if self.proposal.is_some() || self.job.is_some() {
+            return Err(VORSCHLAG.into());
+        }
+        if self.tragwerk.eingaben() {
+            return Err(
+                "Zuerst die offenen Eingaben im Tragwerk ins Projekt übernehmen oder zurücknehmen."
+                    .into(),
+            );
+        }
+        let import = crate::tragwerkslauf::uebergabe::entwurf(&self.doc, &self.book)?;
+        let stand = format!("{}/{}", self.revision.epoch(), self.revision.current());
+        Ok(Einlesen {
+            import,
+            aus_lauf: true,
+            grundlage: grundlage(&self.book, &stand),
+        })
     }
     /// Liest einen vorhandenen Entwurf und zeigt, was übernommen würde.
     pub(crate) fn tragwerk_entwurf_lesen(&self, datei: &[u8], stop: &AtomicBool) -> R<Einlesen> {
         let bild = crate::modellkern::tragwerksabbild(&self.doc, &self.book)?;
         let vorhanden = self.book.tragwerksstand.stand.as_ref();
-        let import = sicherung::importieren(datei, &bild, vorhanden.map(Fassung::daten), stop)?;
+        let import = sicherung::importieren_mit_modell(
+            datei,
+            &bild,
+            vorhanden.map(Fassung::daten),
+            stop,
+            || {
+                if !vorhanden.is_some_and(|s| s.umfang.aus_plan_lauf.is_some()) {
+                    return Ok(None);
+                }
+                let m = arbeitsmodell(&self.doc, &self.book, 0, stop)?;
+                if let Some(grund) = m.abweichung {
+                    return Err(grund);
+                }
+                Ok(Some(m.modell))
+            },
+        )?;
         Ok(Einlesen {
             import,
+            aus_lauf: false,
             grundlage: grundlage(&self.book, &bild.digest),
         })
     }
     /// Übernimmt genau die gezeigte Vorschau als einen Schritt.
     pub(crate) fn tragwerk_uebernehmen(&mut self, v: Einlesen) -> R<bool> {
+        if v.aus_lauf {
+            // Auch Projektarchiv und fachliche Quellen können sich unabhängig
+            // vom Zeichnungsverlauf ändern. Die alte Vorschau nie umdeuten.
+            let neu = self.tragwerk_lauf_vorschau()?;
+            let daten = v.import.uebernehmen();
+            if neu.grundlage != v.grundlage || neu.import.uebernehmen() != daten {
+                return Err("Die Grundlage der Vorschau hat sich geändert. Bitte den Gebäudelauf erneut prüfen.".into());
+            }
+            return self.tragwerksstand_sichern(daten);
+        }
         let bild = crate::modellkern::tragwerksabbild(&self.doc, &self.book)?;
         if grundlage(&self.book, &bild.digest) != v.grundlage {
             return Err(

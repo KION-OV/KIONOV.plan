@@ -39,7 +39,7 @@ pub(super) fn eingaben(s: &Stand) -> BTreeMap<usize, Value> {
         holzanschluss, betonbrand, betontraeger, kaltprofil, betonwand, stabwerk, vorspannung,
         stuetzenfuss, blech, holzdetails, holzdecke, holztafel, brettsperrholz, system,
         // Über den Prüfwert des Gesamtsystems in jedem Fach enthalten.
-        gebaeude: _, auftrag: _,
+        gebaeude: _, auftrag: _, aus_plan_lauf: _,
         // Annahmen, Archiv, Ansichten, Vergleichswerte und Texte ohne Einfluss auf Nachweise.
         bemessung: _,
         facharchiv: _, raumansichten: _, ansichtsplaene: _, referenzen: _, vorfassungen: _,

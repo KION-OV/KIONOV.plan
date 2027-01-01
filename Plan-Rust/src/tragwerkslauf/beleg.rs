@@ -183,6 +183,11 @@ fn regel(a: &Annahmen) -> Regelversion {
     }
 }
 
+pub(super) fn eingabestand(p: &Gebaeude, a: &Annahmen, book: &Book, doc: &Doc) -> String {
+    let werte = eingaben(p, a, &quellen(p, book, doc));
+    Lauf::hash_eingaben(&methode(), &regel(a), &werte)
+}
+
 // Neben den einzelnen Werten im Projektarchiv umfasst der Prüfwert auch
 // Lager, Schnittgrößen, örtliche Netzvergleiche und Ausschlüsse.
 fn pruefwert(
@@ -292,8 +297,12 @@ pub(super) fn lauf(
             .iter()
             .map(|id| titel.get(id).unwrap_or(id).as_str())
             .collect::<Vec<_>>();
+        // Aus Namen oder frei gewählten Geschossbezeichnungen lässt sich
+        // die Anzahl nicht zuverlässig ableiten. Sie können Kommata enthalten.
+        let n = waende.len();
+        let wort = if n == 1 { "Wand" } else { "Wände" };
         l.warnungen.push(format!(
-            "Zuordnung nur nach Wanddicke · {}",
+            "{n} {wort} · Tragfunktion nur aus der Wanddicke abgeleitet\n{}",
             waende.join(", ")
         ));
     }

@@ -30,6 +30,7 @@ type R<T> = Result<T, String>;
 struct Stand {
     revision: u64,
     digest: String,
+    abweichung: Option<String>,
 }
 struct Eingang {
     stand: Stand,
@@ -93,7 +94,7 @@ impl Bereich {
         }
     }
     fn veraltet(&self, revision: u64) -> bool {
-        self.stand.as_ref().is_some_and(|s| s.revision != revision)
+        self.stand.as_ref().is_some_and(|s| s.revision != revision || s.abweichung.is_some())
     }
     fn abholen(&mut self) {
         let Some(l) = &self.lauf else { return };
@@ -180,16 +181,16 @@ impl Bereich {
 }
 
 fn lesen(doc: &Doc, book: &Book, revision: u64, nummer: u64, stop: &AtomicBool) -> R<Eingang> {
-    let mut bild = crate::modellkern::tragwerksabbild(doc, book)?;
+    let m = crate::tragwerksstand::arbeitsmodell(doc, book, nummer, stop)?;
     if stop.load(Ordering::Relaxed) {
         return Err("Das Einlesen ist abgebrochen.".into());
     }
-    bild.nummer = nummer;
     Ok(Eingang {
-        modell: Arbeitsplatz::lesen(&bild, stop)?,
+        modell: m.modell,
         stand: Stand {
             revision,
-            digest: bild.digest,
+            digest: m.digest,
+            abweichung: m.abweichung,
         },
         fassung: book.tragwerksstand.stand.clone(),
         waende: crate::tragangaben::bauteile(doc, book).into_iter().filter_map(|t| {
@@ -215,6 +216,17 @@ impl Plan {
         self.tragwerk.material = false;
         self.tragwerk.open = true;
         true
+    }
+
+    pub(crate) fn tragwerk_lauf_zeigen(&mut self) -> R<()> {
+        let v = self.tragwerk_lauf_vorschau()?;
+        if !self.tragwerk_oeffnen() {
+            return Err("Bitte zuerst den Grundrissauftrag abschließen.".into());
+        }
+        self.tragwerk.ansicht = Ansicht::mit_lauf(v);
+        self.tragwerk.projektstand = true;
+        self.tragwerkslauf.offen = false;
+        Ok(())
     }
     /// Kennung des gewählten Bauteils, in PLAN und im Tragwerk dieselbe.
     fn tragwerk_auswahl(&self) -> Option<String> {
@@ -593,6 +605,14 @@ impl Plan {
                         ui.spinner();
                         ui.label(txt("Das Modell wird eingelesen …"));
                         stop = ui.button("Abbrechen").clicked();
+                    } else if let Some(grund) = self.tragwerk.stand.as_ref()
+                        .filter(|s| s.revision == self.revision.current())
+                        .and_then(|s| s.abweichung.as_ref())
+                    {
+                        ui.label(txt(grund).color(WARNUNG));
+                        if ui.button("Tragwerksstand prüfen …").clicked() {
+                            self.tragwerk.projektstand = true;
+                        }
                     } else if veraltet {
                         lesen = ui.button("Neu einlesen").clicked();
                         if self.tragwerk.material {

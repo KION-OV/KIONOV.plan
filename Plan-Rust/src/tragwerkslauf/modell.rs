@@ -4,9 +4,20 @@ use super::{annahmen::im_ring, *};
 use tragwerk::lauf::flaechen::{Eingabe, Funktion};
 
 pub(super) fn lesen(doc: &Doc, book: &Book, a: &Annahmen, stop: &AtomicBool) -> R<Gebaeude> {
+    mit_nummer(doc, book, a, 0, stop)
+}
+
+pub(super) fn mit_nummer(
+    doc: &Doc,
+    book: &Book,
+    a: &Annahmen,
+    nummer: u64,
+    stop: &AtomicBool,
+) -> R<Gebaeude> {
     let mut b = book.clone();
     b.tragannahmen = None;
-    let bild = crate::modellkern::tragwerksabbild(doc, &b)?;
+    let mut bild = crate::modellkern::tragwerksabbild(doc, &b)?;
+    bild.nummer = nummer;
     let mut p = Gebaeude::lesen(&bild, stop)?;
     super::fundament::lesen(&mut p, doc, book)?;
     // Objektkennung und geometrische Seite statt der Importreihenfolge.

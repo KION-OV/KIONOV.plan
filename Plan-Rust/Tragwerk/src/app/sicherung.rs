@@ -29,7 +29,7 @@ mod faecher;
 #[cfg(test)]
 mod tests;
 pub use abgleich::{Abgleich, Bauteillage, Fachlage, Lage};
-pub use einlesen::{importieren, Import};
+pub use einlesen::{aus_gesamtmodell, importieren, importieren_mit_modell, Import};
 pub(super) use fachauszug::bewehrung;
 pub use fachauszug::{fachauszug, Anschluss, Fachauszug}; // PLN-06
 pub use faecher::Fachstand;
@@ -117,6 +117,8 @@ impl Grundlage {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Umfang {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aus_plan_lauf: Option<Planlauf>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub raeume: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -162,6 +164,7 @@ impl Umfang {
             faecher::kennungen(&rest, &zeichen, &mut belegt);
         }
         Self {
+            aus_plan_lauf: s.aus_plan_lauf.clone(),
             raeume: s.system.raumlasten.is_some(),
             zeichnungen: belegt.into_iter().collect(),
         }
@@ -231,10 +234,42 @@ pub(crate) fn lastansatz(daten: &[u8]) -> Result<Option<crate::lastansatz::Einga
 }
 /// Vorschau des Abgleichs. Weder Stand noch Modell ändern sich.
 pub fn vergleichen(daten: &[u8], bild: &Abbild, stop: &AtomicBool) -> Result<Abgleich, String> {
-    let (alt, s) = lesen(daten)?;
-    let mut neu = Plan::lesen(bild, stop)?;
-    zugehoerig(&alt, &neu)?;
-    abgleich::fortschreiben(&alt, &s, &mut neu).map(|(_, a)| a)
+    Arbeitsplatz::lesen(bild, stop)?.vergleichen(daten)
+}
+
+/// Bezeichnet den Ausgangslauf im gemeinsamen Archiv. Die Eingaben bleiben
+/// nach der Übernahme im Tragwerk bearbeitbar. Ergebnisse und persönliche
+/// Freigaben werden nie aus dem Gebäudelauf in diesen Stand kopiert.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Planlauf {
+    pub id: String,
+    pub eingaben: String,
+}
+
+impl Gelesen {
+    /// Dasselbe PLAN-Modell einschließlich der von PLAN ergänzten
+    /// Streifenfundamente, Dachstäbe und stabilen Teilflächenkennungen.
+    pub fn gesamtmodell(p: Plan) -> R<Self> {
+        if !p.aus_plan() || p.bild.is_none() {
+            return Err("Für das Gesamtmodell wird das geöffnete PLAN-Projekt benötigt.".into());
+        }
+        Ok(Self(p))
+    }
+
+    pub fn modellwert(&self, umfang: &Umfang) -> String {
+        umfang.wert(&self.0)
+    }
+
+    pub fn vergleichen(mut self, daten: &[u8]) -> R<Abgleich> {
+        let (alt, s) = lesen(daten)?;
+        zugehoerig(&alt, &self.0)?;
+        abgleich::fortschreiben(&alt, &s, &mut self.0).map(|(_, a)| a)
+    }
+
+    pub fn fachauszug(&self, daten: &[u8]) -> R<Fachauszug> {
+        fachauszug::am_modell(daten, &self.0)
+    }
 }
 
 fn lesen(daten: &[u8]) -> R<(Plan, Stand)> {

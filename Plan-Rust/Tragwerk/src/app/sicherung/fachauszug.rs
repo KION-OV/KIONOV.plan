@@ -76,11 +76,14 @@ pub(in crate::app) fn bewehrung(p: &Plan, s: &Stand) -> R<Option<Bewehrung>> {
 
 /// Liest die Fachangaben von `daten` für das Modell `bild`.
 pub fn fachauszug(daten: &[u8], bild: &Abbild, stop: &AtomicBool) -> Result<Fachauszug, String> {
+    am_modell(daten, &Plan::lesen(bild, stop)?)
+}
+
+pub(super) fn am_modell(daten: &[u8], neu: &Plan) -> R<Fachauszug> {
     let (mut p, s) = lesen(daten)?;
-    let neu = Plan::lesen(bild, stop)?;
-    zugehoerig(&p, &neu)?;
+    zugehoerig(&p, neu)?;
     let umfang = Umfang::aus(&s, &p);
-    if umfang.wert(&p) != umfang.wert(&neu) {
+    if umfang.wert(&p) != umfang.wert(neu) {
         return Ok(Fachauszug {
             veraltet: Some(
                 "Das Modell hat sich seit dem Tragwerksstand geändert. Tragwerk abgleichen und Bewehrung neu zuordnen."

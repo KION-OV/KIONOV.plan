@@ -235,17 +235,14 @@ pub(super) fn zeigen(
         .iter()
         .filter(|h| h.as_str() != super::HINWEIS && !h.starts_with("Fachwerte in "));
     for hinweis in hinweise.clone().take(2) {
-        let kurz = hinweis
-            .strip_prefix("Zuordnung nur nach Wanddicke · ")
-            .map(|liste| {
-                let n = liste.split(", ").count();
-                let wort = if n == 1 { "Wand" } else { "Wände" };
-                format!("{n} {wort} · Tragfunktion nur aus der Wanddicke abgeleitet")
-            });
-        ui.add(
-            Label::new(RichText::new(kurz.as_deref().unwrap_or(hinweis)).color(WARNUNG)).truncate(),
-        )
-        .on_hover_text(hinweis);
+        let kurz = if hinweis.starts_with("Zuordnung nur nach Wanddicke · ") {
+            // Frühere Belege enthalten eine unstrukturierte Liste.
+            "Tragfunktion einzelner Wände nur aus der Wanddicke abgeleitet"
+        } else {
+            hinweis.lines().next().unwrap_or(hinweis)
+        };
+        ui.add(Label::new(RichText::new(kurz).color(WARNUNG)).truncate())
+            .on_hover_text(hinweis);
     }
     let anzahl = hinweise.count();
     let mut details = "Methode, Modellstand und Prüfwerte".to_owned();

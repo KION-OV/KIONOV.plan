@@ -7,6 +7,9 @@ use crate::{
 };
 use std::sync::Arc;
 
+mod gesamtmodell;
+pub use gesamtmodell::aus_gesamtmodell;
+
 /// Ergebnis der Vorprüfung. Erst [`Import::uebernehmen`] gibt den Stand frei.
 #[derive(Clone, Debug)]
 pub struct Import {
@@ -67,13 +70,30 @@ pub fn importieren(
     vorhanden: Option<&[u8]>,
     stop: &AtomicBool,
 ) -> Result<Import, String> {
+    importieren_mit_modell(datei, bild, vorhanden, stop, || Ok(None))
+}
+
+/// Ein einzelner REBAR- oder TIMBER-Entwurf gehört zum vorhandenen
+/// System. Für einen vollständigen externen STRUCT-Entwurf gelten dagegen
+/// weiterhin dessen ursprüngliche Kennungen.
+pub fn importieren_mit_modell(
+    datei: &[u8],
+    bild: &Abbild,
+    vorhanden: Option<&[u8]>,
+    stop: &AtomicBool,
+    fachmodell: impl FnOnce() -> R<Option<Gelesen>>,
+) -> Result<Import, String> {
     if datei.len() as u64 > entwurf::LIMIT {
         return Err("Der Fachentwurf ist größer als 192 MiB.".into());
     }
     let kopf: Kopf = serde_json::from_slice(datei)
         .map_err(|e| format!("Kein Entwurf aus STRUCT, REBAR oder TIMBER. {e}"))?;
     let art = module::herkunft(&kopf.format, &kopf.modul)?;
-    let mut p = Plan::lesen(bild, stop)?;
+    let fach = if art.is_some() { fachmodell()? } else { None };
+    let mut p = match fach {
+        Some(g) => g.0,
+        None => Plan::lesen(bild, stop)?,
+    };
     if kopf.quelle.beispiel || kopf.quelle.projekt_id != p.bezug.projekt_id {
         return Err(
             "Der Entwurf gehört zu einem anderen Projekt. Es wurde nichts übernommen.".into(),

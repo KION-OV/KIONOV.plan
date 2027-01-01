@@ -3,7 +3,7 @@
 //! Das Lesen prüft das ganze Modell gegen den Stand. Fenster und Planbuch
 //! fragen oft, deshalb bleiben die letzten Ergebnisse im Speicher.
 use crate::{detail::Book, kern::Doc};
-use ::tragwerk::sicherung::{fachauszug, Fachauszug};
+use ::tragwerk::sicherung::Fachauszug;
 use std::{cell::RefCell, rc::Rc, sync::atomic::AtomicBool};
 
 #[derive(Default)]
@@ -46,9 +46,11 @@ pub(crate) fn lesen(doc: &Doc, book: &Book) -> Rc<Lesung> {
     if let Some(l) = da {
         return l;
     }
-    let gelesen = crate::modellkern::tragwerksabbild(doc, book)
-        .map_err(|e| e.to_string())
-        .and_then(|bild| fachauszug(stand.daten(), &bild, &AtomicBool::new(false)));
+    let gelesen = crate::tragwerksstand::arbeitsmodell(doc, book, 0, &AtomicBool::new(false))
+        .and_then(|m| match m.abweichung {
+            Some(grund) => Ok(Fachauszug { veraltet: Some(grund), ..Default::default() }),
+            None => m.modell.fachauszug(stand.daten()),
+        });
     let l = Rc::new(match gelesen {
         Ok(a) => Lesung { auszug: Some(a), fehler: None },
         Err(e) => Lesung { auszug: None, fehler: Some(e) },

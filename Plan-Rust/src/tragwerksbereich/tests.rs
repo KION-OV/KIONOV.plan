@@ -53,7 +53,8 @@ impl Tisch {
             let Shape::Text(t) = &s.shape else {
                 return None;
             };
-            let r = Rect::from_min_size(t.pos, t.galley.size());
+            // Der Textanker kann auch die rechte Kante der Beschriftung sein.
+            let r = t.galley.rect.translate(t.pos.to_vec2());
             s.clip_rect
                 .expand(1.)
                 .contains_rect(r)
@@ -253,6 +254,8 @@ fn stand(t: &Tisch) -> Value {
 fn entwurf(t: &Tisch) -> Value {
     stand(t)["entwurf"].take()
 }
+
+mod gesamtmodell;
 /// Teile im Tragwerk, die es im Plan nicht gibt.
 fn eigene_teile(t: &Tisch) -> usize {
     let v = stand(t);

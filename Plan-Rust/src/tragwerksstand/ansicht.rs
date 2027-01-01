@@ -15,6 +15,7 @@ pub(crate) struct Ansicht {
     modell: Modellpruefung,
     formular: Option<Formular>,
     einlesen: Option<Einlesen>,
+    system_ersetzen: bool,
     meldung: Option<(String, bool)>,
 }
 fn feld(ui: &mut Ui, name: &str, wert: &mut String, hinweis: &str) {
@@ -28,6 +29,12 @@ fn feld(ui: &mut Ui, name: &str, wert: &mut String, hinweis: &str) {
     ui.end_row();
 }
 impl Ansicht {
+    pub(crate) fn mit_lauf(v: Einlesen) -> Self {
+        Self {
+            einlesen: Some(v),
+            ..Default::default()
+        }
+    }
     /// Zeigt die Vorschau eines gewählten Entwurfs. Übernommen ist er noch nicht.
     pub fn datei(&mut self, p: &Plan, datei: &[u8]) {
         match p.tragwerk_entwurf_lesen(datei, &AtomicBool::new(false)) {
@@ -51,8 +58,24 @@ impl Ansicht {
         if self.formular.is_some() {
             return self.eingabe(ui, p);
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(bold("Tragwerksstand", 17.));
+            if p.book
+                .tragannahmen
+                .as_ref()
+                .is_some_and(|a| a.ergebnis.is_some())
+                && ui
+                    .button("Gesamtmodell prüfen …")
+                    .on_hover_text(
+                        "Den gespeicherten Gebäudelauf als bearbeitbares System vorbereiten.",
+                    )
+                    .clicked()
+            {
+                match p.tragwerk_lauf_vorschau() {
+                    Ok(v) => *self = Self::mit_lauf(v),
+                    Err(e) => self.meldung = Some((e, true)),
+                }
+            }
             if ui.button("Entwurf einlesen …").clicked() {
                 let wahl = rfd::FileDialog::new()
                     .add_filter("Entwurf aus STRUCT, REBAR oder TIMBER", &["json"])
@@ -74,10 +97,19 @@ impl Ansicht {
             Some(s) => {
                 let aktuell = modell.as_deref() == Ok(s.modell.as_str());
                 ui.label(format!("Fassung {} · {}", s.nummer, s.revision));
+                if let Some(q) = &s.umfang.aus_plan_lauf {
+                    ui.label(format!(
+                        "Grundlage · Gebäudelauf {}",
+                        q.id.get(..10).unwrap_or(&q.id)
+                    ))
+                    .on_hover_text(&q.id);
+                }
                 if !aktuell {
                     ui.colored_label(
                         WARNUNG,
-                        "Das Modell hat sich geändert. Die Nachweise sind veraltet.",
+                        modell.as_ref().err().map(String::as_str).unwrap_or(
+                            "Das Modell hat sich geändert. Die Nachweise sind veraltet.",
+                        ),
                     );
                 }
                 for f in &s.faecher {
@@ -234,8 +266,13 @@ impl Ansicht {
             return;
         };
         let (i, a) = (&v.import, &v.import.abgleich);
-        ui.label(bold(format!("{} einlesen", i.art), 17.));
-        ui.label(format!("Stand der Datei · {}", i.revision));
+        if v.aus_lauf {
+            ui.label(bold("Gesamtmodell im Tragwerk vorbereiten", 17.));
+            ui.label(format!("Gebäudelauf · {}", i.revision));
+        } else {
+            ui.label(bold(format!("{} einlesen", i.art), 17.));
+            ui.label(format!("Stand der Datei · {}", i.revision));
+        }
         for t in &i.ersetzt {
             ui.colored_label(WARNUNG, format!("Ersetzt · {t}"));
         }
@@ -244,13 +281,20 @@ impl Ansicht {
                 ui.label(format!("{} · {}", l.titel(), a.anzahl(l)));
             }
         });
-        for h in &a.hinweise {
-            ui.label(txt(h));
+        let ersetzt = v.aus_lauf && !i.ersetzt.is_empty();
+        if ersetzt {
+            ui.checkbox(
+                &mut self.system_ersetzen,
+                "Bisheriges System ersetzen und Facheingaben zur Prüfung behalten",
+            );
         }
         ScrollArea::vertical()
             .id_salt("tragwerk-einlesen")
             .max_height((ui.available_height() - 48.).max(120.))
             .show(ui, |ui| {
+                for h in &a.hinweise {
+                    ui.label(txt(h));
+                }
                 for f in &a.faecher {
                     ui.label(format!("{} · {}", f.gruppe, f.name));
                     ui.label(txt(format!("{} · {}", f.lage.titel(), f.grund)));
@@ -261,11 +305,23 @@ impl Ansicht {
                 }
             });
         ui.horizontal(|ui| {
-            if ui.button("Übernehmen").clicked() {
+            if ui
+                .add_enabled(!ersetzt || self.system_ersetzen, Button::new("Übernehmen"))
+                .clicked()
+            {
+                let lauf = v.aus_lauf;
                 let r = p.tragwerk_uebernehmen(v).map(drop);
-                self.melden(r, "Entwurf übernommen. Im Plan mit Strg+Z zurücknehmen.");
+                self.system_ersetzen = false;
+                let ok = if lauf {
+                    "System übernommen. Im Tragwerk prüfen, bestätigen und neu rechnen."
+                } else {
+                    "Entwurf übernommen. Im Plan mit Strg+Z zurücknehmen."
+                };
+                self.melden(r, ok);
             } else if !ui.button("Abbrechen").clicked() {
                 self.einlesen = Some(v);
+            } else {
+                self.system_ersetzen = false;
             }
         });
     }

@@ -65,6 +65,7 @@ enum Tat {
     Geometrie,
     Probe(bool),
     Sichern,
+    Bemessung,
     Entfernen,
     Rechnen,
     Abbrechen,
@@ -382,7 +383,15 @@ impl Plan {
                                 .is_ok_and(|(p, _)| super::fundament::unter_grundplatte(p)),
                         )
                     }
-                    Reiter::Ergebnis => tat = ergebnis(ui, f, revision, &titel, hoehe),
+                    Reiter::Ergebnis => {
+                        let gespeichert = self
+                            .book
+                            .tragannahmen
+                            .as_ref()
+                            .and_then(|a| a.ergebnis.as_ref())
+                            .map(|e| e.protokoll.id.as_str());
+                        tat = ergebnis(ui, f, revision, &titel, hoehe, gespeichert);
+                    }
                     Reiter::Pruefwerte => {
                         if let Some(id) = pruefwerte::zeigen(ui, f, revision, hoehe) {
                             f.reiter = Reiter::Bilanz;
@@ -406,6 +415,7 @@ impl Plan {
             Some(Tat::Geometrie) => self.tragwerkslauf.fehler = self.traggeometrie().err(),
             Some(Tat::Laden) => self.tragwerkslauf.fehler = self.traglauf_laden().err(),
             Some(Tat::Sichern) => self.tragwerkslauf.fehler = self.traglauf_ablegen(true).err(),
+            Some(Tat::Bemessung) => self.tragwerkslauf.fehler = self.tragwerk_lauf_zeigen().err(),
             Some(Tat::Ablegen) => self.tragwerkslauf.fehler = self.traglauf_ablegen(false).err(),
             Some(Tat::Entfernen) => {
                 let mut b = self.book.clone();
@@ -663,6 +673,7 @@ fn ergebnis(
     revision: Stand,
     titel: &std::collections::HashMap<String, String>,
     hoehe: f32,
+    gespeichert: Option<&str>,
 ) -> Option<Tat> {
     let mut tat = None;
     let Some(e) = f.gueltig(revision).cloned() else {
@@ -728,9 +739,22 @@ fn ergebnis(
         }
         return tat;
     };
-    if ui.button("Lauf im Projekt speichern").clicked() {
-        tat = Some(Tat::Sichern)
-    }
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("Lauf im Projekt speichern").clicked() {
+            tat = Some(Tat::Sichern)
+        }
+        if ui
+            .add_enabled(
+                gespeichert == Some(e.protokoll.id.as_str()),
+                Button::new("Für Bemessung vorbereiten …"),
+            )
+            .on_disabled_hover_text("Zuerst diesen Lauf im Projekt speichern.")
+            .on_hover_text("Im Tragwerk die Systemeingaben prüfen. Der Lauf ist keine Freigabe.")
+            .clicked()
+        {
+            tat = Some(Tat::Bemessung)
+        }
+    });
     if let Some(fehler) = &f.fehler {
         ui.colored_label(RED, fehler);
     }

@@ -20,7 +20,8 @@ mod fenster;
 mod fundament;
 mod modell;
 #[cfg(test)]
-pub(crate) mod tests; // STR-13: Referenzhaus auch für den Tragwerksstand
+pub(crate) mod tests;
+pub(crate) mod uebergabe; // STR-13: Referenzhaus auch für den Tragwerksstand
 
 pub(crate) use annahmen::{Annahmen, Land};
 pub(crate) use fenster::Fenster;
@@ -139,27 +140,7 @@ fn mit_revision(
             nicht_enthalten.push(v.titel);
         }
     }
-    // BIM-23: Eigenlast der Begrünung auf der Dachplatte. Eine fehlende
-    // Dachauflast bleibt eine Lücke.
-    let gruen = crate::gruendach::dachlast(book);
-    let mut mit = a.clone();
-    let mut begruenung = Vec::new();
-    let mut offen = gruen.fehlt;
-    offen.extend(crate::vorbau::lasten(doc, book)); // BIM-38
-    if !a.dach_mit_gruen {
-        offen.extend(gruen.offen);
-        if a.dach > 0. {
-            mit.dach += gruen.flaechenlast;
-            begruenung = gruen.enthalten;
-        }
-    }
-    if !offen.is_empty() {
-        return Err(format!(
-            "Lastzuordnung am Bauteil klären · {}",
-            offen.join(" · ")
-        ));
-    }
-    let t = annahmen::ableiten(&p, &mit, &book.tragangaben)?;
+    let (t, begruenung) = uebergabe::system(doc, book, &p, a)?;
     let r = lauf::rechnen(&t.system, &p, stop)?;
     if a.kontrollnetz
         && r.faelle()

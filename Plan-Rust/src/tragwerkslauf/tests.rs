@@ -508,7 +508,9 @@ impl Tisch {
             let Shape::Text(t) = &s.shape else {
                 return None;
             };
-            let r = Rect::from_min_size(t.pos, t.galley.size());
+            // Bei rechtsbündigen Tabellenzellen liegt der Text links vom
+            // Ankerpunkt. Den gesamten gesetzten Text auf Sichtbarkeit prüfen.
+            let r = t.galley.rect.translate(t.pos.to_vec2());
             s.clip_rect
                 .expand(1.)
                 .contains_rect(r)
@@ -621,7 +623,8 @@ fn bedienung_vom_befehl_bis_zum_bauteil() {
     let vorher = t.p.book.rechenarchiv.clone();
     assert!(vorher.enthaelt(beleg::FACH));
     t.klick("Laufarchiv");
-    assert!(t.sieht("Fz in kN") && t.sieht("Rest"));
+    assert!(t.sieht("Fz in kN"));
+    assert!(t.sieht("Rest"), "Spalte Rest fehlt · {:?}", t.texte());
     assert!(t.sieht("Nicht enthalten"));
     let sichtbar = t.texte();
     let e =
