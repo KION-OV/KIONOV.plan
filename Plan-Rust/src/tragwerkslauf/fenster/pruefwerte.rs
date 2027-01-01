@@ -29,6 +29,9 @@ pub(super) fn netz(ui: &mut Ui, a: &mut Annahmen) {
     );
     let Some(q) = &mut a.folge else { return };
     ui.small("Zulässige Änderung je Vergleich = absoluter Wert + relativer Anteil am größeren Betrag. Zwei vollständig geprüfte Netzpaare in Folge erforderlich.");
+    if a.staebe.values().any(|d| d.sohle.is_some()) {
+        ui.small("Streifen · Setzung und Pressung an denselben Sohlpunkten. Für kPa gilt nur der relative Anteil. Anschlusskräfte werden auf die festen Abschnitte des ersten Netzes bezogen.");
+    }
     ui.checkbox(
         &mut q.einheitlich,
         "Alle Netzstufen im ganzen Gebäude verfeinern",
@@ -99,6 +102,17 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
     );
     for (id, b) in &e.bilanz {
         let _=writeln!(text,"{id} · {} · {:?} · {} · {:.3} m² · {:.3} m · Ziel {} · Anschlüsse {:.4?} m · Kräfte und Momente um den Ursprung {:.4?} kN, kNm",b.titel,b.funktion,b.quelle,b.flaeche,b.dicke,b.ziel,b.knoten,b.lasten);
+    }
+    if e.annahmen.staebe.values().any(|v| v.sohle.is_some()) {
+        let _ = writeln!(
+            text,
+            "Sohlbettung · {}",
+            if e.annahmen.integriert {
+                "Linear integrierte Setzungen über die Streifenlänge. Die örtliche Pressung folgt aus der Setzung."
+            } else {
+                "Knotenfedern aus halben Nachbarfeldern."
+            }
+        );
     }
     for (id, v) in &e.annahmen.staebe {
         if let Some(b) = &v.sohle {
@@ -241,6 +255,53 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
                 v.kanten_m[0], v.kanten_m[1], v.kleinster_winkel_grad, v.formzahl_max
             );
             let a = &v.abgleich;
+            if !a.streifen.is_empty() {
+                let _=writeln!(text,"Streifen · {} von {} über Ziel. Sohlpressung nur relativ, Setzung positiv nach unten. Globale Verbundkräfte bis zu den benachbarten Stationen des Ausgangsnetzes. Verbund mit linearer Gewichtung, Stabverbund mit kubischer Biegelinie und zugehöriger Drehung. Endkräfte des diskreten Stabs lokal am positiven Ufer. Der zusätzliche Freischnitt zieht den äquivalenten Knotenanteil der linear verteilten Sohlpressung ab.",a.streifen.iter().filter(|x|x.ueber()).count(),a.streifen.len());
+                let mut spitzen = std::collections::BTreeMap::new();
+                for x in &a.streifen {
+                    let d = (x.werte[1] - x.werte[0]).abs() - x.grenze;
+                    let typ: &str = if x.groesse.starts_with("Stabverbund") {
+                        if x.einheit == "kN" {
+                            "Stabkraft"
+                        } else {
+                            "Stabmoment"
+                        }
+                    } else if x.bereich.is_some() {
+                        if x.einheit == "kN" {
+                            "Kraft"
+                        } else {
+                            "Moment"
+                        }
+                    } else if x.groesse.starts_with("Ende") {
+                        if x.einheit == "kN" {
+                            "Endkraft"
+                        } else {
+                            "Endmoment"
+                        }
+                    } else {
+                        &x.groesse
+                    };
+                    let alt = spitzen.entry((&x.teil, typ)).or_insert((d, x));
+                    if d > alt.0 {
+                        *alt = (d, x);
+                    }
+                }
+                for (_, (_, x)) in spitzen {
+                    let _ = writeln!(
+                        text,
+                        "{} · {} · {} bei {:.5?} m · {:.6} → {:.6} {} · Grenze {:.6} · {}",
+                        x.teil,
+                        x.fall,
+                        x.groesse,
+                        x.ort_m,
+                        x.werte[0],
+                        x.werte[1],
+                        x.einheit,
+                        x.grenze,
+                        if x.ueber() { "über Ziel" } else { "im Ziel" }
+                    );
+                }
+            }
             let _ = writeln!(
                 text,
                 "Zusätzliche Koppelstellen im durchgehenden Verbund · {:?}",
@@ -321,6 +382,7 @@ pub(super) fn zeigen(
     ui: &mut Ui,
     f: &Fenster,
     revision: super::Stand,
+    titel: &std::collections::HashMap<String, String>,
     hoehe: f32,
 ) -> Option<String> {
     let Some(e) = f.gueltig(revision) else {
@@ -349,6 +411,24 @@ pub(super) fn zeigen(
             if let Some(k)=&e.konvergenz{
                 for (i,v) in k.stufen.iter().enumerate(){
                     ui.collapsing(format!("Netzpaar {} · örtliche Abweichungen für {}",i+1,e.faelle[f.fall].name),|ui|{
+                        for id in e.faelle[f.fall].boden.keys().filter(|id|e.annahmen.staebe.contains_key(*id)){
+                            let werte=v.abgleich.streifen.iter().filter(|x|&x.teil==id && x.fall==e.faelle[f.fall].name).collect::<Vec<_>>();
+                            ui.push_id((i,id),|ui|{
+                                let name=titel.get(id).unwrap_or(id);
+                                if werte.is_empty(){
+                                    ui.colored_label(WARNUNG,format!("{name} · Streifenprüfung fehlt."));
+                                    return;
+                                }
+                                ui.collapsing(format!("{name} · {} von {} über Ziel",werte.iter().filter(|x|x.ueber()).count(),werte.len()),|ui|{
+                                    ui.small("Sohle mit Setzung positiv nach unten und Pressung nur relativ. Verbund gewichtet Kräfte und Momente linear im festen Bereich. Stabverbund berücksichtigt zusätzlich die Arbeit der Momente an der Neigung der kubischen Biegelinie. Ende zeigt die diskrete Schnittkraft, Freischnitt berücksichtigt die Verteilung der Sohlpressung.");
+                                    if ui.link(format!("{id} im Modell zeigen")).clicked(){auswahl=Some(id.clone());}
+                                    for x in werte {
+                                        let bereich=x.bereich.map(|r|format!(" · Bereich {:.4?} m",r)).unwrap_or_default();
+                                        if ui.selectable_label(f.auswahl==x.teil,format!("{} · {} bei {:.4?} m · {:.6} → {:.6} {} · Grenze {:.6}",if x.ueber(){"über Ziel"}else{"im Ziel"},x.groesse,x.ort_m,x.werte[0],x.werte[1],x.einheit,x.grenze)).on_hover_text(format!("{id}{bereich} · Änderung {:.6} {} · Zum Bauteil wechseln",(x.werte[1]-x.werte[0]).abs(),x.einheit)).clicked(){auswahl=Some(x.teil.clone());}
+                                    }
+                                });
+                            });
+                        }
                         for x in v.felder.iter().filter(|x|x.fall==e.faelle[f.fall].name){
                             if ui.selectable_label(f.auswahl==x.teil,format!("{} · {} · {} Überschreitungen, {} unentschieden · {:.4?} m · {:.5} → {:.5} {} · Grenze {:.5}",x.teil,x.groesse,x.ueberschritten,x.unentschieden,x.ort_m,x.vorher,x.nachher,x.einheit,x.grenze)).on_hover_text(format!("Über die gesamte Bauteilfläche · RMS vorher {:.6}, nachher {:.6}, örtliche Differenz als RMS {:.6} {}. Zum Bauteil wechseln.",x.rms[0],x.rms[1],x.rms[2],x.einheit)).clicked(){
                                 auswahl=Some(x.teil.clone());

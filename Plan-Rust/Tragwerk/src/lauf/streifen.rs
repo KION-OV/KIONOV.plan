@@ -10,6 +10,26 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Identischer räumlicher Bezug beider Netze. Bei Anschlussresultierenden
+/// beschreibt der Bereich den Träger der stückweise linearen Prüffunktion.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Messung {
+    pub teil: String,
+    pub fall: String,
+    pub ort_m: Punkt,
+    pub groesse: String,
+    pub einheit: String,
+    pub werte: [f64; 2],
+    pub grenze: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bereich: Option<[Punkt; 2]>,
+}
+impl Messung {
+    pub fn ueber(&self) -> bool {
+        (self.werte[1] - self.werte[0]).abs() > self.grenze
+    }
+}
+
 pub const ART: &str = "Streifenfundament";
 impl Plan {
     pub fn streifen(
@@ -190,6 +210,7 @@ pub(crate) fn einsetzen(s: &System, m: &mut Netz) -> R<()> {
                 "{id} · Tragender Fundamentstab und Bettungsmodul fehlen."
             ));
         }
+        let mut reduktion = BTreeMap::new();
         for (i, a) in flaeche {
             let j = if let Some(v) = bezug.get(&i) {
                 if &v.id != id
@@ -220,6 +241,13 @@ pub(crate) fn einsetzen(s: &System, m: &mut Netz) -> R<()> {
             m.fix.entry(j).or_default();
             m.federn.entry(j).or_default()[2] = 1000. * ks * a;
             m.sohlen.entry(id.clone()).or_default().push((i, j, a));
+            reduktion.insert(i, j);
+        }
+        if s.streifen_integral {
+            for &(a, b, breite, _, _) in m.staebe.iter().filter(|v| &v.4 == id) {
+                let c = 1000. * ks * breite * norm(minus(m.punkte[a], m.punkte[b])) / 6.;
+                m.sohlmatrix.push((reduktion[&a], reduktion[&b], c));
+            }
         }
     }
     Ok(())
@@ -258,7 +286,7 @@ impl Netz {
     }
 }
 
-pub(super) fn druck(
+pub(crate) fn druck(
     m: &Netz,
     f: &crate::fem::Fall,
     werte: &mut BTreeMap<String, super::Sohldruck>,
@@ -269,6 +297,14 @@ pub(super) fn druck(
         .enumerate()
         .map(|(i, &n)| (n, i))
         .collect::<BTreeMap<_, _>>();
+    let mut zusatz = vec![0.; m.punkte.len()];
+    for &(i, j, c) in &m.sohlmatrix {
+        // Unabhängig vom Lösungsweg als Integral der linearen Pressung
+        // gegen die Ansatzfunktion jeder Ecke zurückrechnen.
+        let delta = c * (f.u[j][2] - f.u[i][2]) * 0.001;
+        zusatz[i] += delta;
+        zusatz[j] -= delta;
+    }
     for (id, knoten) in &m.sohlen {
         let mut b = super::Sohldruck {
             streifen: Vec::new(),
@@ -282,7 +318,9 @@ pub(super) fn druck(
         let tiefe = m.staebe.iter().find(|v| &v.4 == id).unwrap().3 / 2.;
         for &(i, j, a) in knoten {
             let r = f.lager[idx[&j]][2];
-            let p = r / a;
+            // Bei konsistenter Bettung ist R/A ein gewichtetes Mittel.
+            // Die örtliche Pressung kommt aus der örtlichen Setzung.
+            let p = -m.federn[&j][2] * f.u[i][2] * 0.001 / a;
             let ort = minus(m.punkte[i], [0., 0., tiefe]);
             for k in 0..2 {
                 if if k == 0 {
@@ -297,10 +335,30 @@ pub(super) fn druck(
             b.streifen.push((ort, a, r, p));
             b.flaeche_m2 += a;
             b.kraft_kn += r;
-            b.zug_kn += (-r).max(0.);
-            b.rest_kn = b
-                .rest_kn
-                .max((r + m.federn[&j][2] * f.u[i][2] * 0.001).abs());
+            if m.sohlmatrix.is_empty() {
+                b.zug_kn += (-r).max(0.);
+            }
+            b.rest_kn = b.rest_kn.max((r - p * a + zusatz[j]).abs());
+        }
+        if !m.sohlmatrix.is_empty() {
+            // Tatsächlichen Zuganteil der stückweise linearen Pressung
+            // integrieren, auch bei Vorzeichenwechsel im Teilintervall.
+            let druck = knoten
+                .iter()
+                .zip(&b.streifen)
+                .map(|(&(i, _, _), v)| (i, v.3))
+                .collect::<BTreeMap<_, _>>();
+            for &(i, j, breite, _, _) in m.staebe.iter().filter(|v| &v.4 == id) {
+                let (p, q) = (druck[&i], druck[&j]);
+                let zug = if p.max(q) <= 0. {
+                    -(p + q) / 2.
+                } else if p.min(q) < 0. {
+                    p.min(q).powi(2) / (2. * (p - q).abs())
+                } else {
+                    0.
+                };
+                b.zug_kn += zug * breite * norm(minus(m.punkte[i], m.punkte[j]));
+            }
         }
         werte.insert(id.clone(), b);
     }

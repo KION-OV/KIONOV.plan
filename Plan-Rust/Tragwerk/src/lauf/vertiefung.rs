@@ -96,6 +96,8 @@ pub struct Netzstufe {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Netzabgleich {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub streifen: Vec<super::streifen::Messung>,
     /// Je globaler Achse [Anzahl, Überschreitungen]. Knoten werden pro
     /// Lastfall genau einmal gezählt, auch an einer gemeinsamen Kante.
     pub gemeinsam_xyz: [[usize; 2]; 3],

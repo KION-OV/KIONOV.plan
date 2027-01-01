@@ -191,7 +191,7 @@ fn achse(ui: &mut Ui, p: &Modell, t: &Bauteil, d: &mut stab::Eingabe) {
             t.laenge(),
             t.bezug.as_deref().unwrap_or("offen")
         ));
-        ui.small("Sohle über volle Breite und Länge, vertikale Federn aus halben Nachbarfeldern. Starre lotrechte Arme zur Platte. Keine zweite Plattenbettung.");
+        ui.small("Sohle über volle Breite und Länge, vertikale Federn gemäß der gewählten Integration unter Annahmen. Starre lotrechte Arme zur Platte. Keine zweite Plattenbettung.");
         ui.colored_label(
             WARNUNG,
             "Linearer Zug und Druck. Keine Prüfung von Abheben, Bodenwiderstand oder Querbiegung.",

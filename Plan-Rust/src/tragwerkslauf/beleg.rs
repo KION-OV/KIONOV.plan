@@ -151,9 +151,6 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
     let mut allgemein = a.clone();
     if streifen {
         allgemein.bettung = 0.;
-        if !a.flaechen.values().any(|v| v.bettung > 0.) {
-            allgemein.integriert = false;
-        }
     }
     allgemein.ergebnis = None;
     allgemein.flaechen.clear();
@@ -170,10 +167,14 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
     );
     e
 }
-fn methode() -> Methode {
+fn methode(a: &Annahmen) -> Methode {
+    // Für bisherige Modelle bleibt der belegte Stand erhalten. Erst die
+    // integrierte Streifenbettung bzw. der örtliche Vergleich der Streifen
+    // erfordert die neue Auswertung einschließlich ihrer Messwerte.
+    let neu = (a.integriert || a.folge.is_some()) && a.staebe.values().any(|v| v.sohle.is_some());
     Methode {
         name: "PLAN · lineare FEM mit Stäben und Schalen".into(),
-        version: 1,
+        version: if neu { 2 } else { 1 },
     }
 }
 fn regel(a: &Annahmen) -> Regelversion {
@@ -185,7 +186,7 @@ fn regel(a: &Annahmen) -> Regelversion {
 
 pub(super) fn eingabestand(p: &Gebaeude, a: &Annahmen, book: &Book, doc: &Doc) -> String {
     let werte = eingaben(p, a, &quellen(p, book, doc));
-    Lauf::hash_eingaben(&methode(), &regel(a), &werte)
+    Lauf::hash_eingaben(&methode(a), &regel(a), &werte)
 }
 
 // Neben den einzelnen Werten im Projektarchiv umfasst der Prüfwert auch
@@ -221,7 +222,7 @@ pub(super) fn lauf(
     annahmen: AnnahmenImLauf<'_>,
 ) -> R<Lauf> {
     let eingaben = eingaben(p, a, &quellen(p, book, doc));
-    let methode = methode();
+    let methode = methode(a);
     let regel = regel(a);
     let mut l = Lauf {
         id: String::new(),
@@ -329,7 +330,7 @@ impl Ergebnis {
         if l.fachmodell
             .as_ref()
             .is_none_or(|v| v.objekt != p.bezug.projekt_id)
-            || l.methode != methode()
+            || l.methode != methode(a)
             || l.regel != regel(a)
             || l.freigabe.is_some()
         {

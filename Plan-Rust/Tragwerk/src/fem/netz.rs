@@ -65,6 +65,9 @@ pub struct Netz {
     pub(crate) linienenden: BTreeSet<usize>,
     /// Stabknoten, vertikaler Freiheitsgrad am Bezug, Einflussfläche in m².
     pub(crate) sohlen: std::collections::BTreeMap<String, Vec<(usize, usize, f64)>>,
+    /// Differenz der linearen Bettungsmatrix zur Zeilensumme.
+    /// (Freiheitsgrad A, B, k_s b L / 6) in kN/m.
+    pub(crate) sohlmatrix: Vec<(usize, usize, f64)>,
     pub staebe: Vec<Achse>,
     pub schalen: Vec<Feld>,
     pub segmentbasis: std::collections::BTreeMap<usize, [Punkt; 3]>,

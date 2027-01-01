@@ -11,6 +11,7 @@ mod feld;
 mod marken;
 mod messung;
 mod sicht;
+mod streifen;
 pub(crate) use sicht::eingabe;
 #[cfg(test)]
 mod tests;
@@ -137,6 +138,8 @@ impl Raster {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Folge {
+    #[serde(skip)]
+    streifenraster: BTreeMap<String, Vec<Punkt>>,
     schema: &'static str,
     run: String,
     method: &'static str,
@@ -293,7 +296,7 @@ impl Auftrag {
         if aktuell.stand(p) != netz {
             return Err("Das Basisnetz der automatischen Folge ist veraltet.".into());
         }
-        let mut folge=Folge{
+        let mut folge=Folge{streifenraster:BTreeMap::new(),
             schema:"kionov.adaptive-mesh/1",run:run.into(),request:self.clone(),initial:Raster::aus(s),
             method:"Alle Lastfälle und Kombinationen je unverändertem Gebäude. Vergleiche zwischen benachbarten Netzen. Zwei unmittelbar aufeinanderfolgende, vollständig feiner belegte Vergleiche für das gewählte Ziel. Keine Extrapolation oder Bemessungsfreigabe.",
             cases:modell.m.faelle.clone(),steps:vec![],target_met:false,whole_verified:false,termination:String::new(),design_approved:false,
@@ -458,9 +461,14 @@ impl Folge {
         let grenzen = ziel.limits.as_ref().ok_or("Numerische Ziele fehlen.")?;
         let (fields, marks) = feld::auswerten(s, vor, neu, feld, grenzen, stop)?;
         let joints = messung::auswerten(vor, neu, grenzen)?;
+        let mut abgleich = abgleich::vergleichen(s, vor, neu, feld, grenzen)?;
+        abgleich.streifen = streifen::messen(vor, neu, grenzen, &mut self.streifenraster, stop)?;
+        let ueber = abgleich.streifen.iter().filter(|v| v.ueber()).count();
+        let anzahl = abgleich.streifen.len();
         let last = self.steps.last();
         let locally_consistent = joints.complete && !joints.rooms.is_empty();
         let complete = ziel.comparisons > 0
+            && ueber == 0
             && ziel.exceeded == 0
             && ziel.offen.is_empty()
             && !ziel.coverage.is_empty()
@@ -502,7 +510,6 @@ impl Folge {
         if loads.len() != self.cases.len() {
             return Err("Die Netzfolge enthält unvollständige Lastfälle.".into());
         }
-        let abgleich = abgleich::vergleichen(s, vor, neu, feld, grenzen)?;
         let mut schritt = Schritt {
             abgleich,
             number: self.steps.len() + 1,
@@ -520,8 +527,8 @@ impl Folge {
             settings: Raster::aus(s),
             size: Modell::neu(neu.m, s.teilung, s.zielweite),
             loads,
-            comparisons: ziel.comparisons,
-            exceeded: ziel.exceeded,
+            comparisons: ziel.comparisons + anzahl,
+            exceeded: ziel.exceeded + ueber,
             open: ziel.offen.clone(),
             coverage: ziel.coverage.clone(),
             member_values: ziel.members.clone(),

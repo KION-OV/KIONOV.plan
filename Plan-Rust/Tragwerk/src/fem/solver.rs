@@ -379,6 +379,15 @@ fn assemblieren(
             });
         }
     }
+    // ∫ks b NᵀN dx = c [[2,1],[1,2]]. Die Zeilensummen 3c sind
+    // bereits in m.federn enthalten. Nur die Differenz ergänzen.
+    for &(i, j, c) in &m.sohlmatrix {
+        reduziert.push(Teil {
+            nr: vec![6 * i + 2, 6 * j + 2],
+            k: Rc::new(vec![vec![-c, c], vec![c, -c]]),
+            lokal: None,
+        });
+    }
     for a in &m.arme {
         gekoppelt[a.bezug] = true;
         gekoppelt[a.ende] = true;
@@ -837,6 +846,12 @@ fn linear(m: &Netz, gelenk: bool, stop: &AtomicBool, z: &Zustand) -> Ergebnis<La
             arbeit.arme += w.abs();
         }
         let mut polster = vec![0.; m.punkte.len()];
+        for &(i, j, c) in &m.sohlmatrix {
+            let d = u[6 * j + 2] - u[6 * i + 2];
+            polster[i] += c * d;
+            polster[j] -= c * d;
+            arbeit.federn -= c * d * d;
+        }
         for feld in &m.polster {
             for zelle in &feld.zellen {
                 let uz = zelle.knoten.map(|j| u[6 * j + 2]);

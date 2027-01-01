@@ -394,6 +394,7 @@ pub fn bilanz(
 /// Diagonale summierten Knotenfedern. Die vorhandene Integration für
 /// Auflagerflächen führt K, Reaktionen und Druckbilanz gemeinsam.
 pub fn netto_bettung(s: &mut System) -> R<()> {
+    s.streifen_integral = !s.streifen.is_empty();
     use crate::polster::{Auflager, Wirkung};
     let mut neu = vec![];
     for t in &s.teile {
