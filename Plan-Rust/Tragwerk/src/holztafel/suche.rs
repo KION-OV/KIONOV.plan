@@ -141,8 +141,19 @@ pub(crate) fn suchen(
         let bisher = z.geprueft;
         z = lauf(breitere(e, w, run));
         z.geprueft += bisher;
-        if let Some((_, u)) = &mut z.fund {
-            u.offen.insert("Breitere Randrippen verschieben die Achse der Endverankerung. Widerstand und Steifigkeit der Verankerung für die neue Breite belegen.".into());
+        if let Some((neu, u)) = &mut z.fund {
+            for t in &neu.tafeln {
+                if let Some(g) = t.ankerbereich.as_ref().filter(|g| g.gilt(t.rand_mm)) {
+                    quellen.push(format!(
+                        "{} · Endanker bei {} mm Randrippenbreite · {}",
+                        t.name,
+                        zahl(t.rand_mm),
+                        g.beleg
+                    ));
+                } else {
+                    u.offen.insert("Breitere Randrippen verschieben die Achse der Endverankerung. Widerstand und Steifigkeit der Verankerung für die neue Breite belegen.".into());
+                }
+            }
             quellen.push(KVH_QUELLE.into());
         }
     }
@@ -214,6 +225,16 @@ mod proben {
         stand
     }
 
+    #[test]
+    fn str07_ankerbereich_beide_grenzen_und_beleg() {
+        let mut b = Ankerbereich {
+            breite_mm: [80., 120.],
+            beleg: "Versuch A".into(),
+        };
+        assert!(b.gilt(80.) && b.gilt(120.) && !b.gilt(120.01));
+        b.beleg.clear();
+        assert!(!b.gilt(100.));
+    }
     #[test]
     fn groesster_ausreichender_abstand() {
         let (_, p) = basis();

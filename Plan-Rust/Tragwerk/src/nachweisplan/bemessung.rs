@@ -145,9 +145,12 @@ impl Bemessung {
     /// Ergebnis nur für genau den Stand, für den gerechnet wurde. Nach dem
     /// Zurücknehmen einer Annahme gilt es wieder.
     pub fn gueltig(&self, s: &Stand, run: &str, basis: &str) -> Option<&Bericht> {
-        self.bericht
-            .as_ref()
-            .filter(|b| b.run == run && b.basis == basis && s.system.bestaetigt == run)
+        self.bericht.as_ref().filter(|b| {
+            b.run == run
+                && b.basis == basis
+                && b.pruefplan == crate::system::hash(&s.pruefplan)
+                && s.system.bestaetigt == run
+        })
     }
     #[cfg(test)]
     pub fn laeuft(&self) -> bool {
@@ -164,6 +167,42 @@ impl Bemessung {
         self.vorschau = None;
         let rechnung = (e.m.clone(), e.l.clone());
         self.laufend = Some(Laufend::starten(p, s, rechnung, self.faecher(), fertig));
+    }
+    pub(super) fn fachauftrag(
+        &mut self,
+        ctx: &Context,
+        p: &Plan,
+        s: &Stand,
+        e: &Ergebnis,
+        wahl: Option<&str>,
+        text: &str,
+    ) -> R<()> {
+        self.abholen();
+        let run = s.system.stand(p);
+        if run.is_empty() || run != s.system.bestaetigt {
+            return Err("Das bestätigte System fehlt.".into());
+        }
+        let basis = crate::nachweisplan::basis(s, &run);
+        match text {
+            "/bemessung starten" if self.laufend.is_some() => return Err("Die Bemessung läuft bereits.".into()),
+            "/bemessung starten" => {
+                let ctx = ctx.clone();
+                self.starten(p, s, e, move || ctx.request_repaint());
+            }
+            "/bemessung anzeigen" => (),
+            "/bemessung vorschau" => {
+                let id = wahl.ok_or("Ein Bauteil für die Vorschau auswählen.")?;
+                if self.laufend.is_some() || self.gueltig(s, &run, &basis).is_none() {
+                    return Err("Für die Vorschau fehlt ein aktueller Bemessungslauf.".into());
+                }
+                self.vorschau(p, s, &basis, BTreeSet::from([id.to_owned()]));
+                if self.vorschau.is_none() {
+                    return Err(self.meldung.clone());
+                }
+            }
+            _ => return Err("Lokal sind starten, anzeigen und Vorschau möglich. Die Übernahme erfolgt im Nachweisplan.".into()),
+        }
+        Ok(())
     }
     fn abholen(&mut self) {
         let Some(r) = self.laufend.as_ref().and_then(Laufend::abholen) else {
@@ -689,6 +728,33 @@ mod tests {
         x.klick("Zum maßgebenden Fall");
         assert!(matches!(x.ziel, Some(Ziel::Fall(0))));
 
+        x.sicht
+            .fachauftrag(
+                &x.ctx,
+                &x.p,
+                &x.s,
+                &x.e,
+                Some("ST-01"),
+                "/bemessung vorschau",
+            )
+            .unwrap();
+        assert!(x.hat("Vorschau · 1 Bauteil"));
+        assert_eq!(x.s, original);
+        x.s.pruefplan.entry("ST-01".into()).or_default();
+        assert!(!x.hat("Vorschläge annehmen"));
+        assert!(x.sicht.bemessung.vorschau.is_none());
+        assert!(x
+            .sicht
+            .fachauftrag(
+                &x.ctx,
+                &x.p,
+                &x.s,
+                &x.e,
+                Some("ST-01"),
+                "/bemessung vorschau"
+            )
+            .is_err());
+        x.s = original.clone();
         // Gesammelt auswählen, ansehen und schließen ändert nichts.
         x.klick("Alle Vorschläge auswählen (1)");
         x.klick("Auswahl prüfen (1)");

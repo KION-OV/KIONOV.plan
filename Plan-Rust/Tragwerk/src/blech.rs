@@ -54,6 +54,8 @@ pub struct Eingabe {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Traeger {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    alternative: Option<suche::Alternative>,
     ausgabe: Ausgabe,
     geltung: String,
     national: String,

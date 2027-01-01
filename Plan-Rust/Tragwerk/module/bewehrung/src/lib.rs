@@ -59,7 +59,7 @@ pub use editor::{Bereich, Sicht};
 pub use entwurf::{lesen, lokal, speichern};
 pub use durchstanzen::ueberschlag as durchstanzueberschlag; // LIVE-05
 pub use flaechenstahl::ueberschlag; // LIVE-02
-pub use flaechen::{Flaechensatz, Flaechenwahl};
+pub use flaechen::{Brandlage, Flaechensatz, Flaechenwahl};
 pub use angaben::{Angaben, Koerper}; // PLN-06
 pub use schnittstelle::Bewehrung;
 

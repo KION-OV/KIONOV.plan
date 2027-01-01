@@ -130,6 +130,7 @@ fn beispiel(de: bool) -> (Plan, Stand) {
         blech: b.clone(),
     };
     let mut v = Traeger {
+        alternative: None,
         ausgabe: if de { Ausgabe::DE2017 } else { Ausgabe::AT2020 },
         geltung: PROBE.into(),
         national: PROBE.into(),
@@ -177,6 +178,26 @@ fn lastfall(r: &Ergebnis) -> &Kombination {
         .iter()
         .find(|k| k.faktoren["G"] > 1.)
         .unwrap()
+}
+
+#[test]
+fn str07_steifen_nur_fuer_belegtes_zielprofil() {
+    let (_, stand) = beispiel(true);
+    let mut v = stand.blech.as_ref().unwrap().traeger[ID].clone();
+    let t = &stand.system.teile[0];
+    let mut neu = t.clone();
+    neu.h += 0.1;
+    v.alternative = Some(suche::Alternative {
+        profil: "Test".into(),
+        quelle: "Detailzeichnung 1".into(),
+        ..Default::default()
+    });
+    let key = v.profilbezug(t, &neu, "R");
+    v.alternative.as_mut().unwrap().bezug = key;
+    assert!(v.beleg(t, &neu, "R").is_some());
+    assert!(v.beleg(t, &neu, "R2").is_none());
+    v.naht.steife_mm += 0.1;
+    assert!(v.beleg(t, &neu, "R").is_none());
 }
 
 #[test]

@@ -430,6 +430,23 @@ fn tafel(ui: &mut Ui, t: &mut Tafel, at: bool) {
             t.enden[0] = t.enden[1].clone()
         }
     });
+    let mut aktiv = t.ankerbereich.is_some();
+    if ui
+        .checkbox(&mut aktiv, "Endanker für weitere Randrippenbreiten belegt")
+        .changed()
+    {
+        t.ankerbereich = aktiv.then(Ankerbereich::default);
+    }
+    if let Some(b) = &mut t.ankerbereich {
+        ui.label("Gleiche Widerstände und Steifigkeiten beider Endanker bei verschobenen Achsen");
+        zahl(ui, "Breite von [mm]", &mut b.breite_mm[0], 0.5);
+        zahl(ui, "Breite bis [mm]", &mut b.breite_mm[1], 0.5);
+        text(
+            ui,
+            "Beleg für beide Enden einschließlich Randabständen",
+            &mut b.beleg,
+        );
+    }
     ui.collapsing("Schubwinkel und Kopfübergang", |ui| {
         zahl(
             ui,

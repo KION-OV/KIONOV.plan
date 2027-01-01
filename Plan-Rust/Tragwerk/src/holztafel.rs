@@ -19,8 +19,8 @@ mod modell;
 mod netz;
 #[cfg(test)]
 mod pruefung;
-pub(crate) mod suche;
 mod sicht;
+pub(crate) mod suche;
 mod widerstand;
 pub use sicht::Sicht;
 type Fem<'a> = Option<(&'a Netz, &'a Lauf)>;
@@ -207,8 +207,22 @@ struct Tafel {
     durchgehend: bool,
     beleg: String,
     enden: [Ende; 2],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ankerbereich: Option<Ankerbereich>,
     winkel: Winkel,
     kopf_rd_kn: f64,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ankerbereich {
+    breite_mm: [f64; 2],
+    beleg: String,
+}
+impl Ankerbereich {
+    fn gilt(&self, b: f64) -> bool {
+        let [a, z] = self.breite_mm;
+        pos(a) && pos(z) && (a..=z).contains(&b) && beleg(&self.beleg)
+    }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

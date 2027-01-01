@@ -19,9 +19,10 @@ mod bild;
 mod gebrauch;
 mod lauf;
 mod netz;
-pub(crate) mod suche;
 mod sicht;
+pub(crate) mod suche;
 mod tragwerk;
+mod zusatz;
 pub use sicht::Sicht;
 #[cfg(test)]
 mod pruefung;
@@ -111,6 +112,8 @@ struct Platte {
     /// Prüfwert nicht enthalten. Bisherige Stände bleiben dadurch gültig.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     auflager: Vec<auflager::Pressung>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    zusatz: Option<zusatz::Nachweise>,
     stand: String,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

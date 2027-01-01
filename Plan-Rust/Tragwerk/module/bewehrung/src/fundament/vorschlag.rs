@@ -337,6 +337,13 @@ impl Vorlage {
                 "Anschlussbewehrung".into(),
             );
         }
+        if let Some(x) = &h.paar {
+            p.wert(
+                &q.name,
+                x.eta,
+                "Symmetrische Lasteinleitungen am Stützenfuß".into(),
+            );
+        }
         if let Some(x) = h.eta_stanzen {
             p.wert(&q.name, x, "Durchstanzen mit Horizontalkraft".into());
         }

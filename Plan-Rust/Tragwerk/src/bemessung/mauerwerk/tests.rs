@@ -120,6 +120,7 @@ fn teilflaechenpressung_kann_massgebend_sein() {
     w.lagerfrei = false;
     w.lager.push(Auflager {
         name: "A1".into(),
+        sturz: None,
         fall,
         beleg: "Synthetisches Auflager".into(),
         x: 1.25,

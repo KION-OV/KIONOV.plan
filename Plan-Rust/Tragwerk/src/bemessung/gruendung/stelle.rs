@@ -62,18 +62,19 @@ fn senkrecht(m: &Netz, i: usize) -> bool {
 }
 /// Lagerknoten mit senkrechter Halterung, die nicht zu einer Bettung gehören.
 pub(super) fn lagerknoten(s: &System, m: &Netz) -> BTreeSet<usize> {
+    ohne_bettung(s, m)
+        .into_iter()
+        .filter(|i| senkrecht(m, *i))
+        .collect()
+}
+pub(super) fn ohne_bettung(s: &System, m: &Netz) -> BTreeSet<usize> {
     let gebettet: BTreeSet<&str> = s
         .teile
         .iter()
         .filter(|t| t.bettung.is_some())
         .map(|t| t.id.as_str())
         .collect();
-    let mut k: BTreeSet<usize> = m
-        .lager
-        .iter()
-        .copied()
-        .filter(|i| senkrecht(m, *i))
-        .collect();
+    let mut k: BTreeSet<usize> = m.lager.iter().copied().collect();
     for (ids, _, id) in &m.schalen {
         if gebettet.contains(id.as_str()) {
             for i in ids {
@@ -120,26 +121,54 @@ impl Stelle {
     pub fn finden(a: &Auftrag, t: &Körper) -> Option<Self> {
         let art = form(t)?;
         let m = a.netz;
-        // Der erste Eintrag in der Bauteilliste erhält den gemeinsamen Knoten.
-        let mut belegt = BTreeSet::new();
+        // Eindeutige Eigentümerschaft auch bei anderer Reihenfolge im Modell.
+        let mut gemeinsam = vec![];
+        let mut belegt = BTreeSet::<usize>::new();
         let mut am_fuss = BTreeSet::new();
-        for (id, k) in fussknoten(&a.stand.system, m) {
+        let alle = fussknoten(&a.stand.system, m);
+        if let Some((_, k)) = alle.iter().find(|(id, _)| *id == t.id) {
+            am_fuss = k.clone();
+        }
+        for (id, k) in alle {
             if id == t.id {
-                am_fuss = k;
-                break;
+                continue;
             }
-            belegt.extend(k);
+            if id < t.id.as_str() {
+                belegt.extend(&k);
+            }
+            if art == Form::Wand {
+                let Some(nachbar) = a
+                    .stand
+                    .system
+                    .teile
+                    .iter()
+                    .find(|n| n.id == id && form(n) == Some(Form::Wand))
+                else {
+                    continue;
+                };
+                for &i in am_fuss.intersection(&k) {
+                    let am_ende =
+                        |w: &Körper| w.eckpunkte().iter().any(|&p| gleich(p, m.punkte[i]));
+                    let typ = match (am_ende(t), am_ende(nachbar)) {
+                        (true, true) => "Eck- oder Endstoß",
+                        (false, false) => "Kreuzung",
+                        _ => "T-Stoß",
+                    };
+                    let traeger = id.min(t.id.as_str());
+                    gemeinsam.push(format!("{typ} mit {id} bei K{i} · Reaktion nur bei {traeger}. Gemeinsame Druckfläche, Längsbiegung und Anschlussbewehrung nachweisen."));
+                }
+            }
         }
         let knoten: BTreeMap<usize, Punkt> = am_fuss
             .difference(&belegt)
             .map(|&i| (i, m.punkte[i]))
             .collect();
-        if knoten.is_empty() {
+        if knoten.is_empty() && gemeinsam.is_empty() {
             return None;
         }
         let vergeben = am_fuss.len() - knoten.len();
         let ecken = t.eckpunkte();
-        let mut offen = vec![];
+        let mut offen = gemeinsam;
         if art == Form::Stuetze {
             let achsen = t.stabachsen(minus(*ecken.last()?, ecken[0]));
             if t.stahlprofil.is_some() || t.kaltprofil.is_some() {

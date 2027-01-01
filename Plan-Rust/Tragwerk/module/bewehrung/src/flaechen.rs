@@ -25,7 +25,7 @@ mod sicht;
 mod tests;
 mod varianten;
 pub use ausgabe::export;
-pub use bauteilsuche::{Flaechensatz, Flaechenwahl};
+pub use bauteilsuche::{Brandlage, Flaechensatz, Flaechenwahl};
 pub use sicht::Sicht;
 type R<T> = Result<T, String>;
 type Punkt = [f64; 2];
@@ -777,7 +777,23 @@ impl Feld {
             {
                 return Err("Das Durchstanzmodell gilt ohne Membrankräfte. Diese Fläche benötigt einen gesonderten Nachweis.".into());
             }
-            let d = crate::durchstanzen::rechnen(v, &k.kontext())?;
+            let mut d = crate::durchstanzen::rechnen(v, &k.kontext())?;
+            if !d.schenkel.is_empty() {
+                let mut staebe: Vec<_> =
+                    plan.staebe.iter().map(|s| (s.a, s.b, s.d, s.pos)).collect();
+                let mut ergaenzen = |punkte: &[Ort], phi: f64, pos: usize| {
+                    for p in punkte.windows(2) {
+                        staebe.push(([p[0][0], p[0][1]], [p[1][0], p[1][1]], phi, pos));
+                    }
+                };
+                for s in randstahl.iter().flat_map(|x| &x.staebe) {
+                    ergaenzen(&s.lokal_mm, s.d, s.pos);
+                }
+                for s in plattenschub.iter().flat_map(|x| &x.staebe) {
+                    ergaenzen(&s.lokal_mm, s.d, s.pos);
+                }
+                d.kollisionen(&staebe);
+            }
             offen.extend(d.offen.iter().cloned());
             Some(d)
         } else {

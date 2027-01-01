@@ -40,6 +40,7 @@ pub(crate) struct Deckenbild {
 }
 pub(crate) struct Auswertung {
     pub vergleich: Vergleich,
+    pub waende: Vec<String>,
     pub decken: Vec<Deckenbild>,
     pub meldungen: Vec<Meldung>,
     pub offen: Vec<String>,
@@ -78,6 +79,22 @@ pub(crate) fn auswerten(
     vergleichen(m, &lesen(m, stop)?, &eingaben::sammeln(m), speicher, stop)
 }
 
+// Standzeiten sind einschließlich des letzten Tages definiert. Auch eine
+// Lücke zwischen zwei Standzeiten ist ein eigener Lastzustand.
+pub(super) fn abschnitte(liste: &[super::Abfangung], termine: &BTreeMap<String, u32>) -> Vec<Option<[u32; 2]>> {
+    let mut grenzen: std::collections::BTreeSet<_> =
+        liste.iter().filter_map(|a| a.angabe.bautage).flat_map(|[von, bis]| [von, bis + 1]).collect();
+    grenzen.extend(termine.values().copied());
+    if let Some(&letzter) = termine.values().max() {
+        if grenzen.last() == Some(&letzter) {
+            grenzen.insert(letzter + 1);
+        }
+    }
+    if grenzen.is_empty() {
+        return vec![None];
+    }
+    grenzen.iter().zip(grenzen.iter().skip(1)).map(|(&a, &b)| Some([a, b - 1])).collect()
+}
 fn vergleichen(
     m: &Modellstand,
     plan: &Plan,
@@ -94,33 +111,112 @@ fn vergleichen(
     if !b.vollstaendig {
         ersatz_entfernen(&mut vorher, b.reste.keys());
     }
-    let abfangungen = m.book.abfangungen.liste.iter().map(|a| umbau::Abfangung {
-        kennung: kennung(a.id),
-        geschoss: a.angabe.ebene,
-        linie: [[a.angabe.a.x, a.angabe.a.y], [a.angabe.b.x, a.angabe.b.y]],
-    });
-    let u = Umbau {
-        vorher: (&vorher, &ea.vorgaben),
-        nachher: (plan, &e.vorgaben),
-        reste: b.reste.clone(),
-        abfangungen: abfangungen.collect(),
-    };
-    let Some(v) = umbau::vergleichen(&u, speicher, stop)? else {
-        return Ok(None);
-    };
+    let liste = &m.book.abfangungen.liste;
+    m.book.abfangungen.pruefe(m.book.house.as_ref().map_or(1, |h| h.levels.len()))?;
+    let mut bild: Option<Vergleich> = None;
+    let mut meldungen = vec![];
+    let mut werte = vec![];
+    let mut offen = vec![];
+    let mut angezeigt = String::new();
+    let durchbrueche: std::collections::BTreeSet<usize> = b
+        .durchbrueche
+        .iter()
+        .filter(|(_, id)| e.vorgaben.tragend.contains(&crate::tragangaben::wand(&m.book, *id)))
+        .map(|(geschoss, _)| *geschoss)
+        .collect();
+    let mut termine = BTreeMap::new();
+    for (wand, termin) in &m.book.abfangungen.abbruch {
+        if b.reste.get(wand) == Some(&termin.reste) {
+            termine.insert(wand.clone(), termin.tag);
+        } else {
+            offen.push(format!("{wand} · Abbruchgeometrie geändert. Bautag neu zuordnen oder entfernen."));
+        }
+    }
+    for wand in b.reste.keys().filter(|w| !termine.contains_key(*w)) {
+        offen.push(format!("{wand} · Ohne Abbruchtag fehlt dieser Wandabschnitt in jedem Bauzustand."));
+    }
+    for zeit in abschnitte(liste, &termine) {
+        let aktiv = liste.iter().filter(|a| match (zeit, a.angabe.bautage) {
+            (None, None) => true,
+            (Some([tag, _]), Some([von, bis])) => (von..=bis).contains(&tag),
+            _ => false,
+        });
+        let abfangungen = aktiv.map(|a| umbau::Abfangung {
+            kennung: kennung(a.id),
+            eigengewicht_kn_m: a.angabe.eigengewicht.as_ref().map(|g| g.kn_m),
+            geschoss: a.angabe.ebene,
+            linie: [[a.angabe.a.x, a.angabe.a.y], [a.angabe.b.x, a.angabe.b.y]],
+        });
+        let u = Umbau {
+            vorher: (&vorher, &ea.vorgaben),
+            nachher: (plan, &e.vorgaben),
+            reste: b
+                .reste
+                .iter()
+                .filter(|(w, _)| termine.get(*w).is_none_or(|tag| zeit.is_some_and(|[von, _]| von >= *tag)))
+                .map(|(w, r)| (w.clone(), r.clone()))
+                .collect(),
+            abfangungen: abfangungen.collect(),
+        };
+        let Some(v) = umbau::mit_durchbruechen(&u, speicher, stop, &durchbrueche)? else {
+            if stop.load(std::sync::atomic::Ordering::Relaxed) {
+                return Ok(None);
+            }
+            if u.reste.is_empty() && u.abfangungen.is_empty() {
+                continue;
+            }
+            return Err("Bauabschnitt nicht auswertbar. Abbruch und Abfangungen prüfen.".into());
+        };
+        let t = Texte { m, e, alt: &ea, v: &v };
+        let tag = zeit.map_or_else(String::new, |[a, b]| format!("Bautage {a}–{b} · "));
+        for mut h in t.meldungen(speicher.is_some()) {
+            h.text = format!("{tag}{}", h.text);
+            meldungen.push(h);
+        }
+        for mut w in t.werte() {
+            w.name = format!("{tag}{}", w.name);
+            werte.push(w);
+        }
+        for st in &v.staende {
+            for d in &st.ergebnis.decken {
+                if v.geschosse.contains(&d.geschoss) {
+                    if let Some(grund) = &d.offen {
+                        offen.push(format!("{tag}{} · {} · {grund}", d.token, zustandsname(st.zustand)));
+                    }
+                }
+            }
+        }
+        for h in t.offen() {
+            if !offen.contains(&h) {
+                offen.push(h);
+            }
+        }
+        let rang = |x: &Vergleich| (x.luecken.len(), x.staende[1].auslastung.unwrap_or(0.), x.staende[1].spannweite);
+        if bild.as_ref().is_none_or(|x| rang(&v) > rang(x)) {
+            angezeigt = tag;
+            bild = Some(v);
+        }
+    }
+    let Some(v) = bild else { return Ok(None) };
+    if !angezeigt.is_empty() {
+        meldungen.insert(0,Meldung {stufe: Stufe::Info, text: format!("{angezeigt}Die Deckenansicht zeigt den Abschnitt mit den meisten Auflagerlücken, bei Gleichstand nach Auslastung und Spannweite."), rat: None, ort: None});
+        if liste.iter().any(|a| a.angabe.bautage.is_none()) {
+            offen.push("Abfangungen ohne Standzeit sind in den datierten Abschnitten nicht angesetzt. Standzeiten und Eigengewicht vollständig zuordnen.".into());
+        }
+    }
+    let waende = b.reste.keys().cloned().collect();
     let t = Texte { m, e, alt: &ea, v: &v };
-    let mut offen = t.offen();
     if !b.vollstaendig {
         offen.push("Zum Bestand fehlt der Stand in der Umbauakte. Bekannt sind nur Wände und Öffnungen, Decken und Aufbauten gelten wie heute.".into());
     }
-    let durchbruch = b.durchbrueche.iter().any(|(_, id)| {
-        e.vorgaben.tragend.contains(&crate::tragangaben::wand(&m.book, *id))
-    });
-    if durchbruch {
-        offen.push("Neue Durchbrüche in tragenden Wänden: Sturz und Abfangung sind nicht gerechnet.".into());
+    offen.extend(v.eingriffe.iter().cloned());
+    for (g, id) in &b.durchbrueche {
+        if durchbrueche.contains(g) && e.vorgaben.tragend.contains(&crate::tragangaben::wand(&m.book, *id)) {
+            offen.push(format!("Neue Durchbrüche in tragenden Wänden · {} · Wand {id}. Das Linienlager im Überschlag enthält die Öffnung nicht. Sturz, Lastumlagerung und Abfangung separat nachweisen.",m.book.level_name(*g)));
+        }
     }
-    let (decken, meldungen, werte) = (t.decken(), t.meldungen(speicher.is_some()), t.werte());
-    Ok(Some(Auswertung { decken, meldungen, offen, werte, vergleich: v }))
+    let decken = t.decken();
+    Ok(Some(Auswertung { decken, meldungen, offen, werte, vergleich: v, waende }))
 }
 /// Ohne vollständigen Bestand ist unklar, seit wann ein Träger da ist. Liegt er
 /// in der Achse einer veränderten Wand, ersetzt er sie und zählt erst danach.
@@ -161,6 +257,7 @@ pub(super) fn vorschlag(m: &Modellstand) -> R<Vec<Angabe>> {
             b: rund(s[1]),
             abstand: None,
             tragkraft: None,
+            eigengewicht: None,
             bautage: None,
         })
     });
@@ -375,6 +472,12 @@ impl Texte<'_> {
             if e.angabe.tragkraft.is_none() {
                 fehlt.push("Tragkraft je Stütze mit Quelle");
             }
+            if e.angabe.eigengewicht.is_none() {
+                fehlt.push("Eigengewicht mit Quelle");
+            }
+            if e.angabe.bautage.is_none() {
+                fehlt.push("Standzeit");
+            }
             if !fehlt.is_empty() {
                 o.push(format!("Abfangung {}: {} fehlt.", kennung(e.id), fehlt.join(" und ")));
             }
@@ -383,7 +486,7 @@ impl Texte<'_> {
             o.push("Die Aufstandsfläche der Abfangung im untersten Geschoss ist nicht geprüft.".into());
         }
         if !self.v.luecken.is_empty() || !self.v.abfangungen.is_empty() {
-            o.push("Der Umbau ist als ein Schritt gerechnet, ohne Zwischenstände. Aussteifung und Eigengewicht der Abfangung fehlen.".into());
+            o.push("Die Bauabschnitte berücksichtigen nur Wandabbruch und Standzeiten. Änderungen der Stäbe, Einbau des endgültigen Ersatzes und horizontale Aussteifung gesondert prüfen.".into());
         }
         o
     }

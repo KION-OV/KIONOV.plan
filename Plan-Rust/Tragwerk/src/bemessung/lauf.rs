@@ -102,6 +102,7 @@ pub(crate) enum Ausgang {
 pub(crate) struct Bericht {
     /// Fachstand, für den das Ergebnis gilt.
     pub basis: String,
+    pub pruefplan: String,
     pub run: String,
     pub durchlaeufe: usize,
     pub ausgang: Ausgang,
@@ -126,6 +127,7 @@ impl Bericht {
                 "Nach {n} ändern sich noch Maße an {}. Der Lauf endet hier. Maße prüfen und den Lauf wiederholen.",
                 ids.iter().cloned().collect::<Vec<_>>().join(", ")
             ),
+            Ausgang::Rechenfehler(x) if self.durchlaeufe==0 => format!("Bemessung vor dem ersten Durchlauf angehalten. {x}"),
             Ausgang::Rechenfehler(x) => format!(
                 "Mit den vorgeschlagenen Maßen ließ sich das Gebäude noch nicht rechnen. {x} Die Vorschläge gelten für den bestätigten Lauf und sind nach der Annahme neu zu prüfen."
             ),
@@ -307,23 +309,57 @@ fn fundamentlage(teile: &mut Teile) {
     }
 }
 /// Vergleicht die Lasten an den Fundamentsohlen mit den Auflagerkräften.
-/// Eine Abweichung ist ein Hinweis, die Fundamente bleiben annehmbar.
-fn fundamentbilanz(a: &Auftrag, teile: &Teile) -> Vec<String> {
+/// Unvollständige Lastpfade sperren die Übernahme der beteiligten Fundamente.
+fn fundamentbilanz(a: &Auftrag, teile: &mut Teile) -> Vec<String> {
     let v: Vec<_> = teile
         .values()
         .flatten()
         .map(|e| e.vorschlag.clone())
         .collect();
     let kn = |x: f64| format!("{x:.1}").replace('.', ",");
-    let b = lage::bilanz(a, &v);
-    let Some(x) = b.iter().max_by(|a, b| {
-        let d = |b: &lage::Bilanz| (b.auflager_kn - b.fundamente_kn).abs();
-        d(a).total_cmp(&d(b))
-    }) else {
-        return vec![];
-    };
+    let mut paare = vec![];
+    let b = lage::mit_stoessen(a, &v, &mut paare);
+    if !paare.is_empty() {
+        let mut eintraege: Vec<_> = teile.values_mut().flatten().collect();
+        for (i, j, text) in paare {
+            for index in [i, j] {
+                let e = &mut eintraege[index];
+                e.vorschlag.quellen.push(text.clone());
+                if !e
+                    .vorschlag
+                    .offen
+                    .iter()
+                    .any(|q| q.contains("Gemeinsames Fundament"))
+                {
+                    e.sperren("Gemeinsames Fundament nachweisen.".into());
+                }
+            }
+        }
+    }
     let mut aus = vec![];
-    if (x.auflager_kn - x.fundamente_kn).abs() > 0.001 * x.auflager_kn.abs().max(1.) {
+    if !v.iter().any(|q| q.nachweis == 9 && !q.angaben.is_empty()) {
+        return aus;
+    }
+    let vorhanden: BTreeSet<_> = b.iter().map(|q| q.fall.as_str()).collect();
+    let fehlt: Vec<_> = a
+        .netz
+        .design
+        .iter()
+        .filter(|q| {
+            matches!(q.kind, "ULS_STR" | "SLS_CHAR" | "SLS_QP" | "ULS_EQU")
+                && !vorhanden.contains(q.case.as_str())
+        })
+        .collect();
+    if let Some(q) = fehlt.first() {
+        aus.push(format!("Gründung · Lastpfad für {} Kombinationen ab {} nicht vollständig bilanziert. Jede Lagerreaktion genau einmal zuordnen.",fehlt.len(),q.case));
+    }
+    let relativ =
+        |q: &lage::Bilanz| (q.auflager_kn - q.fundamente_kn).abs() / q.auflager_kn.abs().max(1.);
+    if let Some(x) = b
+        .iter()
+        .max_by(|a, b| relativ(a).total_cmp(&relativ(b)))
+        .filter(|x| !relativ(x).is_finite() || relativ(x) > 0.001)
+    {
         aus.push(format!(
             "Gründung · {} · Auflagerkräfte {} kN, Fundamente {} kN.",
             x.fall,
@@ -331,15 +367,153 @@ fn fundamentbilanz(a: &Auftrag, teile: &Teile) -> Vec<String> {
             kn(x.fundamente_kn)
         ));
     }
-    for (n, text) in [
-        (x.ohne.len(), "ohne vorgeschlagenes Fundament"),
-        (x.mehrfach.len(), "unter mehreren Fundamenten"),
-    ] {
-        if n > 0 {
-            aus.push(format!("Gründung · {n} Lagerknoten {text}."));
+    for (i, titel) in ["Hx [kN]", "Hy [kN]", "Mz um den Ursprung [kNm]"]
+        .iter()
+        .enumerate()
+    {
+        let abweichung = |q: &lage::Bilanz| {
+            (q.lager_xy_mz[i] - q.sohlen_xy_mz[i]).abs() / q.lager_xy_mz[i].abs().max(1.)
+        };
+        if let Some(q) = b
+            .iter()
+            .max_by(|a, b| abweichung(a).total_cmp(&abweichung(b)))
+            .filter(|q| !abweichung(q).is_finite() || abweichung(q) > 0.001)
+        {
+            aus.push(format!(
+                "Gründung · {} · {titel} · Lager {:.5}, Sohlen {:.5}. Lastpfad abgleichen.",
+                q.fall, q.lager_xy_mz[i], q.sohlen_xy_mz[i]
+            ));
+        }
+    }
+    if let Some(x) = b.iter().find(|q| !q.seitlich.is_empty()) {
+        aus.push(format!("Gründung · {} · Seitliche Lager {:?} mit H oder Mz ohne vertikale Halterung. Weiterleitung bis zur Gründung separat nachweisen.",x.fall,x.seitlich));
+    }
+    if let Some(x) = b.first() {
+        for (knoten, text) in [
+            (&x.ohne, "ohne vorgeschlagenes Fundament"),
+            (&x.mehrfach, "unter mehreren Fundamenten"),
+        ] {
+            if !knoten.is_empty() {
+                aus.push(format!("Gründung · Lagerknoten {knoten:?} {text}."));
+            }
+        }
+    }
+    if !aus.is_empty() {
+        for e in teile
+            .values_mut()
+            .flatten()
+            .filter(|e| e.vorschlag.nachweis == 9)
+        {
+            for hinweis in &aus {
+                e.sperren(hinweis.clone());
+            }
         }
     }
     aus
+}
+// Die Fachmodule behandeln reguläre STR-Fälle. Eine Erdbeben- oder
+// Ermüdungskombination darf dabei nicht als mitgeprüft erscheinen.
+fn einwirkungen(a: &Auftrag) -> Vec<String> {
+    let s = &a.stand.system;
+    let mut gründe = vec![];
+    if let Some(l) = &s.lastansatz {
+        gründe.extend(
+            l.ungeklaert()
+                .iter()
+                .map(|o| format!("Lastansatz · {} · {}", o.kennung, o.text)),
+        );
+    }
+    if let Some(n) = &s.norm {
+        let wind = crate::lastmodelle::wetter::gebaeude::vorlage(true);
+        let mut gedeckt = BTreeSet::new();
+        for d in a.netz.design.iter().filter(|d| d.kind == "ULS_STR") {
+            for (name, k) in &d.factors {
+                if k.is_finite() && *k != 0. {
+                    gedeckt.insert(name);
+                }
+            }
+        }
+        for (name, q) in &n.aktionen {
+            if q.gruppe != wind && !q.nutzlast {
+                continue;
+            }
+            let art = if q.gruppe == wind { "Wind" } else { "Nutzlast" };
+            if q.quelle.trim().is_empty() || q.kategorie.trim().is_empty() {
+                gründe.push(format!(
+                    "{art} · {name} · Kategorie und Quelle der Einwirkung ergänzen."
+                ));
+            }
+            if !gedeckt.contains(name) {
+                gründe.push(format!(
+                    "{art} · {name} · Keine reguläre STR-Kombination mit wirksamem Faktor."
+                ));
+            }
+        }
+    }
+    for (art, bezeichnung) in [("ULS_SEIS", "Erdbeben"), ("ULS_FAT", "Ermüdung")] {
+        let faelle: Vec<_> = a.netz.design.iter().filter(|d| d.kind == art).collect();
+        if let Some(d) = faelle.first() {
+            gründe.push(format!("{bezeichnung} · {} Kombinationen ab {}. Der reguläre STR-Nachweis deckt {art} nicht ab. Getrennte Bemessung erforderlich.",faelle.len(),d.case));
+        } else if art == "ULS_SEIS" && s.ersatzbeben.is_some() {
+            gründe.push("Erdbebenansatz vorhanden. Erdbebenfälle fehlen im Lauf.".into());
+        }
+    }
+    gründe
+}
+#[test]
+fn str04_wind_nutzung_und_beben_getrennt() {
+    use crate::norm::{Aktion, Ansatz, Fall};
+    let mut s = Stand::default();
+    let mut n = Ansatz::default();
+    n.aktionen.insert(
+        "W1".into(),
+        Aktion {
+            gruppe: crate::lastmodelle::wetter::gebaeude::vorlage(true).into(),
+            quelle: "Standort".into(),
+            kategorie: "Wind".into(),
+            ..Default::default()
+        },
+    );
+    n.aktionen.insert(
+        "Q".into(),
+        Aktion {
+            nutzlast: true,
+            quelle: "Raumbuch".into(),
+            kategorie: "A".into(),
+            ..Default::default()
+        },
+    );
+    s.system.norm = Some(n);
+    let mut netz = Netz::default();
+    let lauf = Lauf {
+        faelle: vec![],
+        anzahl: 0,
+    };
+    let pruefen = |netz: &Netz| {
+        einwirkungen(&Auftrag {
+            stand: &s,
+            run: "Test",
+            netz,
+            lauf: &lauf,
+        })
+    };
+    let mut d = Fall {
+        case: "K1".into(),
+        kind: "ULS_STR",
+        leading: None,
+        factors: [("Q".into(), 1.), ("W1".into(), 0.)].into(),
+        formel: "Test",
+    };
+    netz.design.push(d.clone());
+    let offen = pruefen(&netz);
+    assert_eq!(offen.len(), 1);
+    assert!(offen[0].contains("W1"));
+    netz.design[0].factors.insert("W1".into(), 1.);
+    assert!(pruefen(&netz).is_empty());
+    d.kind = "ULS_SEIS";
+    d.case = "E1".into();
+    netz.design.push(d);
+    assert!(pruefen(&netz)[0].contains("E1"));
 }
 /// Ein Durchgang. Jedes tragende Bauteil bekommt mindestens einen Eintrag.
 pub(super) fn suchen(
@@ -349,6 +523,7 @@ pub(super) fn suchen(
     fort: &Fortschritt,
     stop: &AtomicBool,
 ) -> R<Teile> {
+    let fehlend = einwirkungen(a);
     let tragend: Vec<_> = a
         .stand
         .system
@@ -394,7 +569,23 @@ pub(super) fn suchen(
                     "Kein Fach ist zuständig. Baustoff, Querschnitt und Lage im Modell prüfen.",
                 ));
             }
+            if t.bettung.is_some()
+                && !v
+                    .iter()
+                    .any(|e| e.vorschlag.nachweis == super::beton::FLAECHE)
+            {
+                for e in v.iter_mut().filter(|e| e.vorschlag.nachweis == 40) {
+                    e.sperren(
+                        "Für die Bodenplatte fehlt die zugehörige Flächenbemessung (34).".into(),
+                    );
+                }
+            }
             widerspruch(&mut v);
+            for e in &mut v {
+                for grund in &fehlend {
+                    e.sperren(grund.clone());
+                }
+            }
         }
         teile.entry(t.id.clone()).or_default().extend(v);
     }
@@ -548,6 +739,38 @@ pub(super) fn schleife(
     }
     let basis = crate::nachweisplan::basis(start, &run);
     let mut verlauf = annahme::verlauf(start);
+    // Vor der Flächenerneuerung prüfen. Ein veralteter Ausgangsstand
+    // darf auch bei leeren Kombinationen nicht als Ruhezustand enden.
+    if let Some(a) = &start.system.lastansatz {
+        if a.zustand(&start.system, p) != crate::lastansatz::Zustand::Bestaetigt {
+            let grund = a
+                .pruefen(&start.system, p)
+                .err()
+                .unwrap_or_else(|| "Lastansatz des Ausgangsstands zuerst bestätigen.".into());
+            let teile = start
+                .system
+                .teile
+                .iter()
+                .filter(|t| t.rolle == Rolle::Tragend)
+                .map(|t| {
+                    (
+                        t.id.clone(),
+                        vec![Eintrag::offen(t, None, 0, grund.clone())],
+                    )
+                })
+                .collect();
+            return Ok(Bericht {
+                basis,
+                pruefplan: crate::system::hash(&start.pruefplan),
+                run,
+                durchlaeufe: 0,
+                ausgang: Ausgang::Rechenfehler(grund),
+                teile,
+                hinweise: vec![],
+                verlauf,
+            });
+        }
+    }
     let mut s = start.clone();
     let mut anfang = Anfang::new();
     let mut geaendert: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -650,7 +873,7 @@ pub(super) fn schleife(
             netz: &m,
             lauf: &l,
         };
-        fundamentbilanz(&a, &teile)
+        fundamentbilanz(&a, &mut teile)
     };
     for (id, v) in teile.iter_mut().filter(|(_, v)| frei(v)) {
         if let Some(mut alt) = stapel.remove(id) {
@@ -661,6 +884,7 @@ pub(super) fn schleife(
     zurueckfuehren(start, &mut teile, &anfang, &geaendert);
     Ok(Bericht {
         basis,
+        pruefplan: crate::system::hash(&start.pruefplan),
         run,
         durchlaeufe: nr,
         ausgang,
@@ -696,7 +920,10 @@ impl Laufend {
             let mut rechnen =
                 |s: &mut Stand| crate::arbeit::bemessungslauf(&p, s, &flag, &mut hinweise);
             let r = schleife(&p, &s, faecher, rechnung, &mut rechnen, &f, &flag);
-            let _ = tx.send(r.map(|b| Bericht { hinweise, ..b }));
+            let _ = tx.send(r.map(|mut b| {
+                b.hinweise.extend(hinweise);
+                b
+            }));
             fertig();
         });
         Self {

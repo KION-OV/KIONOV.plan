@@ -221,6 +221,11 @@ fn sperren_bei_der_annahme() {
     // Ein gesperrtes Bauteil verhindert die ganze Sammelannahme.
     assert!(annehmen(&p, &s, &b, &ids(&["S-1", "S-5"])).is_err());
     assert!(annehmen(&p, &s, &b, &ids(&["S-1"])).is_ok());
+    // Nachträglich verlangte Fachnachweise veralten auch einen sonst
+    // identischen Bericht. Die Modellnummer alleine reicht hier nicht.
+    s.pruefplan.entry("S-1".into()).or_default();
+    assert!(annehmen(&p, &s, &b, &ids(&["S-1"])).is_err());
+    s.pruefplan.clear();
     s.system.teile[1].h = 0.4;
     assert!(annehmen(&p, &s, &b, &ids(&["S-1"])).is_err());
     bestaetigen(&p, &mut s);
@@ -626,6 +631,13 @@ fn lastansatz_folgt_der_deckendicke_nur_in_der_kopie() {
         &stop,
     )
     .unwrap();
+    assert_eq!(x.durchlaeufe, 0);
+    assert!(!x.teile.is_empty());
+    assert!(x
+        .teile
+        .values()
+        .flatten()
+        .all(|e| e.lage == Lage::Offen && !e.vorschlag.annehmbar()));
     assert!(matches!(x.ausgang, Ausgang::Rechenfehler(t) if t.contains("bestätigen")));
 }
 

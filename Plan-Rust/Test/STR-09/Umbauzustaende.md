@@ -1,5 +1,7 @@
 # STR-09 · Umbauzustände
 
+> Ergänzung vom 1. Januar 2027 · Für die neuen Rechenwege, Eingaben und verbleibenden Grenzen gilt die [Fachprüfung DE und AT](../STR-18/Fachpruefung-DE-AT.md). Der folgende Bericht dokumentiert den bisherigen Stand.
+
 Stand 29. Dezember 2026 · Status: in Prüfung. Die Tests sind im gemeinsamen Lauf des Blocks bestanden, die Prüfbilder noch nicht aufgenommen.
 
 ## Was das Paket leistet

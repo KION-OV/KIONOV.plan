@@ -206,6 +206,13 @@ impl Vorlage<'_> {
             }
             for a in r["bearings"].as_array().into_iter().flatten() {
                 let name = a["name"].as_str().unwrap_or("–");
+                if let Some(x) = a["lintel"]["utilization"].as_f64() {
+                    b.merke(
+                        x,
+                        a["case"].as_str().unwrap_or("–"),
+                        &format!("Sturz · {name}"),
+                    );
+                }
                 if let Some(x) = a["utilization"].as_f64() {
                     b.merke(
                         x,

@@ -162,6 +162,30 @@ fn last(ui: &mut Ui, f: &mut Fall, s: &System, fem: Fem, ueberdeckt: bool) {
                     zahl(ui, "qRd brutto [kPa]", &mut f.rd);
                 }
             });
+            if f.boden == Boden::Gutachten {
+                ui.label("Gültigkeitsbereich des Gutachtens für die volle Sohle");
+                if f.bereich.is_none() && ui.button("Geltungsbereich angeben").clicked() {
+                    f.bereich = Some(Default::default());
+                }
+                if let Some(g) = f.bereich.as_mut() {
+                    feld(ui, "Abschnitt und Randbedingungen", &mut g.quelle);
+                    for (t, w) in [
+                        ("Kürzere Seite", &mut g.breite),
+                        ("Längere Seite", &mut g.laenge),
+                        ("Einbindetiefe", &mut g.tiefe),
+                    ] {
+                        ui.horizontal_wrapped(|ui| {
+                            zahl(ui, &format!("{t} von [m]"), &mut w[0]);
+                            zahl(ui, "bis [m]", &mut w[1]);
+                        });
+                    }
+                    zahl(
+                        ui,
+                        "H/N höchstens (0 nur ohne Horizontalkraft)",
+                        &mut g.neigung,
+                    );
+                }
+            }
             if f.boden == Boden::AnhangD {
                 ui.label("Nur bei bestätigter Anwendbarkeit für ebenes Gelände und raue Sohle. Kennwerte im gewählten Sicherheitskonzept eingeben.");
                 ui.horizontal_wrapped(|ui| {
@@ -247,7 +271,34 @@ fn ergebnis(ui: &mut Ui, f: &Fundament, r: &Value, fall: usize) {
             ui.colored_label(crate::design::WARNUNG, x.as_str().unwrap_or_default());
         }
     }
+    if let Some(z) = q["uplift"]["separatingKN"]
+        .as_f64()
+        .filter(|_| q["uplift"]["noCompression"] == true)
+    {
+        ui.label(format!(
+            "Kein Druckkontakt · resultierender Zug {z:.3} kN · Auftrieb und Halterung offen."
+        ));
+    }
     if let Some(w) = q["design"].as_object() {
+        let l = &q["loadPath"];
+        ui.label(format!(
+            "Sohle · Hx {:.3} kN · Hy {:.3} kN · Mz {:.3} kNm · Resttorsion {:.3} kNm",
+            nr(&l["baseXYKN"][0]),
+            nr(&l["baseXYKN"][1]),
+            nr(&l["baseMzKNm"]),
+            nr(&l["residualKNm"])
+        ));
+        if let Some(a) = q["contact"]["unloadedAreaM2"].as_f64() {
+            ui.label(format!("Druckfreie Fläche {a:.4} m²"));
+        }
+        if let Some(a) = q["interaction"]["totalMaxMm"].as_f64() {
+            ui.label(format!(
+                "Mit Nachbareinfluss · maximal {a:.3} mm · Differenz {:.3} mm · η {:.3} / {:.3}",
+                nr(&q["interaction"]["differenceMm"]),
+                nr(&q["interaction"]["ratio"][0]),
+                nr(&q["interaction"]["ratio"][1])
+            ));
+        }
         ui.label(format!(
             "N {:.3} kN · H {:.3} kN · ex {:.4} m · ey {:.4} m · A′ {:.4} m²",
             nr(&w["n"]),
@@ -456,6 +507,46 @@ impl Sicht {
         ui.push_id((self.wahl, self.fall), |ui| {
             last(ui, &mut f.faelle[self.fall], s, fem, f.tiefe > f.dicke)
         });
+        let index = self.fall;
+        if f.faelle[index].art.gzg() {
+            let fall = &mut f.faelle[index];
+            let mut aktiv = fall.umfeld.is_some();
+            if ui
+                .checkbox(
+                    &mut aktiv,
+                    "Zusätzliche gleichmäßige Setzung aus externem Bodenmodell",
+                )
+                .changed()
+            {
+                fall.umfeld = aktiv.then(Umfeld::default);
+            }
+            if let Some(u) = &mut fall.umfeld {
+                ui.label("Nur zusätzliche gleichmäßige Verschiebung. Eigenanteil nicht doppelt ansetzen. Bezug jeweils Sohlenmitte, positiv abwärts.");
+                feld(ui, "Nachbarfundament und Referenzpunkt", &mut u.nachbar);
+                feld(ui, "Modell, Rechenstand und Lastfall", &mut u.quelle);
+                zahl(ui, "Zusatzsetzung hier [mm]", &mut u.zusatz);
+                zahl(ui, "Gesamtsetzung am Nachbarpunkt [mm]", &mut u.vergleich);
+                zahl(ui, "Zulässige Differenz [mm]", &mut u.grenze);
+            }
+        }
+        let f = &e.fundamente[self.wahl];
+        if f.faelle[index].umfeld.is_some() {
+            let bezug = f.umfeldbezug(e, run, &f.faelle[index]);
+            if f.faelle[index]
+                .umfeld
+                .as_ref()
+                .is_some_and(|u| u.bezug != bezug)
+                && !leer(run)
+                && s.bestaetigt == run
+                && ui
+                    .button("Nachbarwerte an diese Geometrie und diesen Lastfall binden")
+                    .clicked()
+            {
+                if let Some(u) = &mut e.fundamente[self.wahl].faelle[index].umfeld {
+                    u.bezug = bezug;
+                }
+            }
+        }
         let f = &e.fundamente[self.wahl];
         let key = f.schluessel(e, run);
         match f.auswerten(e, s, run, fem) {

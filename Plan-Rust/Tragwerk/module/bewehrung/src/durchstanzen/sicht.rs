@@ -1,11 +1,11 @@
 use super::*;
-fn zahl(ui: &mut egui::Ui, t: &str, x: &mut f64) {
+pub(super) fn zahl(ui: &mut egui::Ui, t: &str, x: &mut f64) {
     crate::anzeige::gruppe(ui, t, 90., |ui| {
         ui.label(t);
         ui.add(egui::DragValue::new(x).speed(0.05).max_decimals(6));
     });
 }
-fn explizit(ui: &mut egui::Ui, t: &str, x: &mut Option<f64>) {
+pub(super) fn explizit(ui: &mut egui::Ui, t: &str, x: &mut Option<f64>) {
     let mut aktiv = x.is_some();
     ui.horizontal_wrapped(|ui| {
         if ui.checkbox(&mut aktiv, t).changed() {
@@ -18,7 +18,7 @@ fn explizit(ui: &mut egui::Ui, t: &str, x: &mut Option<f64>) {
         }
     });
 }
-fn text(ui: &mut egui::Ui, t: &str, x: &mut String) {
+pub(super) fn text(ui: &mut egui::Ui, t: &str, x: &mut String) {
     ui.label(t);
     ui.text_edit_singleline(x);
 }
@@ -132,6 +132,7 @@ if ui.button("Reihe entfernen").clicked(){raus=Some(j)}
 });}
 if let Some(j)=raus{s.reihen.remove(j);}
 if ui.button("Reihe ergänzen").clicked(){s.reihen.push(Reihe::default());}
+details::zeigen(ui,s,k);
 if ui.button("Diese Stütze entfernen").clicked(){weg=Some(i);}
 });
     }

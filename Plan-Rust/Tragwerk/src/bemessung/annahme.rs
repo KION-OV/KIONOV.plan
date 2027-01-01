@@ -437,7 +437,10 @@ pub(crate) struct Folge {
 pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<String>) -> R<Folge> {
     p.aktuell()?;
     let run = s.system.stand(p);
-    if s.system.bestaetigt != run || b.run != run || b.basis != crate::nachweisplan::basis(s, &run)
+    if b.pruefplan != crate::system::hash(&s.pruefplan)
+        || s.system.bestaetigt != run
+        || b.run != run
+        || b.basis != crate::nachweisplan::basis(s, &run)
     {
         return Err(
             "Modell oder Fachstand haben sich seit dem Lauf geändert. Bemessungslauf wiederholen."
@@ -511,6 +514,9 @@ pub(crate) fn annehmen(p: &Plan, s: &Stand, b: &Bericht, auswahl: &BTreeSet<Stri
             let mut von_hand = vec![];
             if buch.eintragen(s, v)? {
                 f.fach.push(format!("{id} · {titel}"));
+                if v.nachweis == super::beton::FLAECHE {
+                    f.hinweise.push(format!("{id} · Vier Bewehrungslagen übernehmen. Nach dem Gebäudelauf die Fläche neu zuordnen, prüfen und bestätigen. Netz und Schnittgrößen bleiben bis dahin beim bisherigen Stand."));
+                }
                 if crate::nachweisplan::zuordnen(&mut neu.pruefplan, &s.system, id, v.nachweis) {
                     f.hinweise.push(format!(
                         "{id} · {titel} wird Hauptnachweis im Nachweisplan."

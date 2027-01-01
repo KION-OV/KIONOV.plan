@@ -2,13 +2,13 @@
 use super::*;
 use eframe::egui::{self, DragValue, Ui};
 
-fn zahl(ui: &mut Ui, name: &str, x: &mut f64, schritt: f64) {
+pub(super) fn zahl(ui: &mut Ui, name: &str, x: &mut f64, schritt: f64) {
     ::bewehrung::gruppe(ui, name, 90., |ui| {
         ui.label(name);
         ui.add(DragValue::new(x).speed(schritt).max_decimals(6));
     });
 }
-fn text(ui: &mut Ui, name: &str, x: &mut String) {
+pub(super) fn text(ui: &mut Ui, name: &str, x: &mut String) {
     ui.label(name);
     ui.add(
         egui::TextEdit::singleline(x)
@@ -769,6 +769,9 @@ impl Sicht {
             ui.small("Aufbau im Gesamtmodell. Änderungen an Schichten und Achsen erfordern einen neuen Systemlauf.");
         }
         ui.push_id(("clt-daten", id), |ui| bemessung(ui, p, de));
+        ui.push_id(("clt-zusatz", id), |ui| {
+            zusatz::zeigen(ui, p, id, run, &e.land, &e.region)
+        });
         let oeffnen = std::mem::take(&mut self.zur_pressung);
         let lauf = fem.filter(|_| bereit && s.bestaetigt == run && !run.is_empty());
         let bereich = egui::CollapsingHeader::new("Auflagerpressung")
@@ -847,6 +850,11 @@ impl Sicht {
             }
         };
         ui.separator();
+        if let Some(werte) = r["supplementaryRatios"].as_object() {
+            for (name, x) in werte {
+                ui.label(format!("{name} · η {:.3}", f(x)));
+            }
+        }
         let eta = f(&r["eta"]);
         let c = if eta > 1. {
             ui.visuals().error_fg_color

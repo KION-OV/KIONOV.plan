@@ -343,7 +343,6 @@ fn stab(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
         v.offen
             .push("Der Nachweisplan verlangt den Blechträgernachweis. Angaben dazu fehlen.".into());
     }
-    let jetzt = reihe.jetzt.clone();
     let auswahl = kleinster(
         reihe.profile,
         |k: &Walzform| k.name.clone(),
@@ -354,11 +353,21 @@ fn stab(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
                 b.dazu(x.pruefen(&neu)?);
             }
             if let Some(x) = blech {
-                if k.name == jetzt {
-                    let liste = [(t.id.clone(), e.clone())].into();
+                let liste = [(t.id.clone(), e.clone())].into();
+                if gleiches_profil(t, &neu) {
                     b.dazu(blech::suche::pruefen(
                         x, &liste, &s.system, t, a.run, a.netz, a.lauf,
                     )?);
+                } else if let Some(beleg) = x.traeger[&t.id].beleg(t, &neu, a.run) {
+                    let p = probelauf(a, &neu)?;
+                    let stab = stahlbau::suche::Vorlage::neu(
+                        &e, &p.system, &neu, a.run, &p.netz, &p.lauf,
+                    )?;
+                    b.dazu(stab.pruefen(&neu)?.1);
+                    b.dazu(blech::suche::pruefen(
+                        x, &liste, &p.system, &neu, a.run, &p.netz, &p.lauf,
+                    )?);
+                    b.grenzen.insert(format!("Profil {} · Steifen, Lastplatten und Nähte mit neuer Steifigkeit und bisherigen Lasten im Probelauf geprüft. {}",k.name,beleg));
                 } else {
                     b.offen.insert("Quersteifen, Lastplatten und Nähte des Blechträgers für das neue Profil festlegen und nachweisen.".into());
                 }
@@ -377,6 +386,18 @@ fn stab(a: &Auftrag, t: &Körper) -> R<Vorschlag> {
     let neu = k.einsetzen(t);
     v.angaben = profilangaben((&reihe.jetzt, t), (&k.name, &neu));
     v.eingabe = eingabe_neu;
+    if k.name != reihe.jetzt || !eingabe.gilt(a.run, &t.id) {
+        if verlangt(a, t, FUSS)
+            || s.stuetzenfuss
+                .as_ref()
+                .is_some_and(|e| e.stuetzen.contains_key(&t.id))
+        {
+            v.quellen.push("Folgeprüfung am neuen Stand · Fußplatte, Kontakt, Anker und Nähte nach Profilbestätigung neu bemessen.".into());
+        }
+        if verlangt(a, t, ANSCHLUSS) {
+            v.quellen.push("Folgeprüfung am neuen Stand · Anschlussbleche, Schrauben und Schweißnähte mit dem bestätigten Profil nachweisen.".into());
+        }
+    }
     if k.name != reihe.jetzt || !v.offen.is_empty() || !eingabe.gilt(a.run, &t.id) {
         return Ok(v);
     }
@@ -475,10 +496,20 @@ fn anschluesse(a: &Auftrag, t: &Körper, mut stab: Vorschlag) -> R<Vorschlag> {
     Ok(stab)
 }
 fn geprueft(stab: &mut Vorschlag, was: &str, v: Vorschlag) {
-    stab.quellen.push(format!(
-        "{was} · unverändert ausreichend, Ausnutzung {}.",
-        mm(v.ausnutzung.unwrap_or_default())
-    ));
+    let Some(eta) = v.ausnutzung.filter(|x| x.is_finite() && *x >= 0.) else {
+        stab.offen
+            .push(format!("{was} · Belastbare Ausnutzung fehlt."));
+        return;
+    };
+    stab.quellen
+        .push(format!("{was} · Unveränderte Ausführung · η {:.3}", eta));
+    stab.quellen.extend(v.quellen);
+    if stab.ausnutzung.is_none_or(|x| eta > x) {
+        stab.ausnutzung = Some(eta);
+        stab.massgebend = v
+            .massgebend
+            .map(|(fall, ort)| (fall, format!("{was} · {ort}")));
+    }
     stab.geprueft += v.geprueft;
 }
 

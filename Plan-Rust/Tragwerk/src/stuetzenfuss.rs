@@ -58,6 +58,8 @@ pub struct Fuss {
     beton: Beton,
     bestandsplan: String,
     steifigkeit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variante: Option<suche::Variante>,
     montage: String,
     // Nachweis der starren Platte nach EN 1992-4, 6.2.1, samt Abstützeffekten.
     steif_bestaetigt: bool,

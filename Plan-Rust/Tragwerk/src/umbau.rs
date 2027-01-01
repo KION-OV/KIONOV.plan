@@ -41,6 +41,7 @@ pub enum Zustand {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Abfangung {
     pub kennung: String,
+    pub eigengewicht_kn_m: Option<f64>,
     pub geschoss: usize,
     pub linie: [P2; 2],
 }
@@ -105,6 +106,7 @@ pub struct Vergleich {
     /// Geschosse, in denen sich das Tragwerk ändert.
     pub geschosse: BTreeSet<usize>,
     pub unguenstig: Zustand,
+    pub eingriffe: Vec<String>,
 }
 
 /// Kennung ohne die Nummer des Wandstücks.
@@ -127,23 +129,47 @@ pub fn auflagerkraefte(d: &Decke) -> BTreeMap<String, P2> {
 
 /// Rechnet alle drei Zustände. Ohne Speicher bleibt es bei Auflagern und
 /// Spannweiten. `Ok(None)` heißt abgebrochen oder ohne Eingriff ins Tragwerk.
-pub fn vergleichen(
+pub fn vergleichen(u: &Umbau, speicher: Option<&Speicher>, stop: &AtomicBool) -> Result<Option<Vergleich>, String> {
+    mit_durchbruechen(u, speicher, stop, &BTreeSet::new())
+}
+
+pub fn mit_durchbruechen(
     u: &Umbau,
     speicher: Option<&Speicher>,
     stop: &AtomicBool,
+    durchbrueche: &BTreeSet<usize>,
 ) -> Result<Option<Vergleich>, String> {
     let (mut plan, mut v) = (u.vorher.0.clone(), u.vorher.1.clone());
     // Vorher und während sind gleich geteilt, damit jede Strecke für sich zählt.
     let mut fort = zerlegen(&mut plan, &mut v, &u.reste);
     fort.extend(entfallene_staebe(&plan, u.nachher.0));
     let neu = neue_staebe(&plan, u.nachher.0);
-    if fort.is_empty() && neu.is_empty() && u.abfangungen.is_empty() {
+    let (mut bau, mut vb) = (plan.clone(), v.clone());
+    let mut eingriffe = vec![];
+    let mut betroffen = durchbrueche.clone();
+    for decke in &mut bau.teile {
+        let Some(i) = u.nachher.0.index(&decke.token) else { continue };
+        let ziel = &u.nachher.0.teile[i];
+        let alt = &decke.fach.aussparungen;
+        let neue = &ziel.fach.aussparungen;
+        if alt == neue || !matches!(decke.art.as_str(), "Decke" | "Dach") {
+            continue;
+        }
+        let g = if decke.art == "Dach" { decke.geschoss } else { decke.geschoss.saturating_sub(1) };
+        betroffen.insert(g);
+        if decke.fach.kontur == ziel.fach.kontur && alt.iter().all(|ring| neue.contains(ring)) {
+            eingriffe.push(format!("{} · {} neue Deckenausschnitte im Bauzustand angesetzt. Wechsel, Randbewehrung, Deckenscheibe und temporäre Sicherung prüfen.",decke.token,neue.len()-alt.len()));
+            decke.fach.aussparungen.clone_from(neue);
+        } else {
+            eingriffe.push(format!("{} · Kontur, Lage oder Schließung eines Deckenausschnitts geändert. Im Bauzustand ist nur der Bestand berücksichtigt. Zwischengeometrie separat rechnen.",decke.token));
+        }
+    }
+    if fort.is_empty() && neu.is_empty() && u.abfangungen.is_empty() && betroffen.is_empty() {
         return Ok(None);
     }
-    let (mut bau, mut vb) = (plan.clone(), v.clone());
     bau.teile.retain(|t| !fort.iter().any(|f| f.token == t.token));
     for a in &u.abfangungen {
-        abfangen(&mut bau, &mut vb, a);
+        abfangen(&mut bau, &mut vb, a)?;
     }
     let lauf = |p: &Plan, v: &Vorgaben| match speicher {
         Some(s) => ueberschlag::rechnen(p, v, s, stop),
@@ -158,6 +184,7 @@ pub fn vergleichen(
         .filter(|f| f.art != "Wand" || v.tragend.contains(&f.token))
         .map(|f| f.geschoss)
         .chain(neu)
+        .chain(betroffen)
         .chain(u.abfangungen.iter().map(|a| a.geschoss))
         .collect();
     let bestand: BTreeSet<&str> = plan.teile.iter().map(|t| t.token.as_str()).collect();
@@ -207,14 +234,7 @@ pub fn vergleichen(
         stand(Zustand::Nachher, nachher),
     ];
     let unguenstig = unguenstigster(&staende, !luecken.is_empty());
-    Ok(Some(Vergleich {
-        staende,
-        luecken,
-        abfangungen,
-        bestandsbeton,
-        geschosse,
-        unguenstig,
-    }))
+    Ok(Some(Vergleich { staende, luecken, abfangungen, bestandsbeton, geschosse, unguenstig, eingriffe }))
 }
 
 /// Fehlende Auflager zuerst, dann die Auslastung, dann die Spannweite. Bei
@@ -356,12 +376,18 @@ fn neue_staebe(vorher: &Plan, nachher: &Plan) -> Vec<usize> {
         .map(|t| t.geschoss)
         .collect()
 }
-fn abfangen(p: &mut Plan, v: &mut Vorgaben, a: &Abfangung) {
+fn abfangen(p: &mut Plan, v: &mut Vorgaben, a: &Abfangung) -> Result<(), String> {
     let token = format!("{ABFANGUNG}{}", a.kennung);
     let ende = |q: P2| Pt { x: q[0], y: q[1] };
     v.tragend.insert(token.clone());
-    // Das Eigengewicht der Abfangung ist nicht angegeben und bleibt offen.
-    v.wandgewicht.insert(token.clone(), 0.);
+    let hoehe = p.geschosse.get(a.geschoss).ok_or("Geschoss der Abfangung fehlt.")?.licht;
+    // Das Wandmodell multipliziert die Flächenlast mit der lichten Höhe.
+    let g = match a.eigengewicht_kn_m {
+        None => 0.,
+        Some(g) if g.is_finite() && g > 0. && hoehe.is_finite() && hoehe > 0. && (g / hoehe).is_finite() => g / hoehe,
+        _ => return Err(format!("{} · Eigengewicht oder lichte Höhe ungültig.", a.kennung)),
+    };
+    v.wandgewicht.insert(token.clone(), g);
     p.teile.push(Bauteil {
         token,
         fach: Default::default(),
@@ -370,9 +396,10 @@ fn abfangen(p: &mut Plan, v: &mut Vorgaben, a: &Abfangung) {
         a: ende(a.linie[0]),
         b: ende(a.linie[1]),
         dicke: 0.1,
-        hoehe: p.geschosse.get(a.geschoss).map_or(2.5, |g| g.licht),
+        hoehe,
         bezug: None,
     });
+    Ok(())
 }
 
 /// Decke oder Dach über einem Geschoss.

@@ -34,6 +34,12 @@ pub(crate) struct Tragkraft {
     pub kn: f64,
     pub beleg: String,
 }
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Eigengewicht {
+    pub kn_m: f64,
+    pub beleg: String,
+}
 /// Alles, was sich an einer Abfangung einstellen lässt. Maße in m.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +52,8 @@ pub(crate) struct Angabe {
     pub abstand: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tragkraft: Option<Tragkraft>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eigengewicht: Option<Eigengewicht>,
     /// Erster und letzter Bautag, an dem die Abfangung steht.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bautage: Option<[u32; 2]>,
@@ -76,6 +84,17 @@ impl Angabe {
                 return Err("Zur Tragkraft die Quelle angeben, etwa das Datenblatt der Stütze.".into());
             }
         }
+        if let Some(g) = &self.eigengewicht {
+            if !g.kn_m.is_finite()
+                || g.kn_m <= 0.
+                || !(g.kn_m * self.laenge()).is_finite()
+                || g.beleg.trim().is_empty()
+                || g.beleg.chars().count() > 160
+                || g.beleg.chars().any(char::is_control)
+            {
+                return Err("Positives Eigengewicht in kN/m mit Quelle für die Abfangung angeben.".into());
+            }
+        }
         if self.bautage.is_some_and(|[von, bis]| von == 0 || von > bis || bis > 10_000) {
             return Err("Der erste Bautag liegt vor dem letzten, gezählt wird ab 1.".into());
         }
@@ -99,20 +118,39 @@ fn nummer(kennung: &str) -> R<u32> {
         .ok_or_else(|| format!("Die Abfangung „{kennung}“ gibt es nicht."))
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Termin {
+    pub tag: u32,
+    pub reste: Vec<[[f64; 2]; 2]>,
+}
 /// Alle Abfangungen des Projekts.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Abfangungen {
     #[serde(default)]
     pub liste: Vec<Abfangung>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub abbruch: std::collections::BTreeMap<String, Termin>,
 }
 impl Abfangungen {
     pub fn is_empty(&self) -> bool {
-        self.liste.is_empty()
+        self.liste.is_empty() && self.abbruch.is_empty()
     }
     pub fn pruefe(&self, ebenen: usize) -> R<()> {
         if self.liste.len() > HOECHSTENS {
             return Err(format!("Höchstens {HOECHSTENS} Abfangungen je Projekt."));
+        }
+        for (wand, termin) in &self.abbruch {
+            if wand.trim().is_empty()
+                || !(1..=10_000).contains(&termin.tag)
+                || !termin.reste.iter().flatten().flatten().all(|x| x.is_finite())
+            {
+                return Err(
+                    "Für jede Bestandswand eine gültige Kennung, Geometrie und einen Bautag von 1 bis 10 000 angeben."
+                        .into(),
+                );
+            }
         }
         let mut ids = std::collections::BTreeSet::new();
         for a in &self.liste {
@@ -147,9 +185,23 @@ impl Abfangungen {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "vorgang", deny_unknown_fields)]
 pub(crate) enum Auftrag {
-    Setzen { angabe: Angabe },
-    Aendern { abfangung: String, angabe: Angabe },
-    Entfernen { abfangung: String },
+    Setzen {
+        angabe: Angabe,
+    },
+    Aendern {
+        abfangung: String,
+        angabe: Angabe,
+    },
+    Entfernen {
+        abfangung: String,
+    },
+    Abbruchtag {
+        wand: String,
+        tag: u32,
+    },
+    TerminLoeschen {
+        wand: String,
+    },
     /// Setzt an jeder Stelle ohne Ersatz die fehlenden Abfangungen.
     Vorschlagen {},
 }
@@ -172,6 +224,16 @@ impl Auftrag {
             Self::Entfernen { abfangung } => {
                 let i = stelle(&neu, abfangung)?;
                 format!("Abfangung {} entfernt", kennung(neu.liste.remove(i).id))
+            }
+            Self::Abbruchtag { wand, tag } => {
+                let b = crate::phasen::lastabtrag::bestand(&m.doc, &m.book)?.ok_or("Bestand fehlt.")?;
+                let reste = b.reste.get(wand).ok_or("Diese Bestandswand ist nicht zum Abbruch vorgesehen.")?;
+                neu.abbruch.insert(wand.clone(), Termin { tag: *tag, reste: reste.clone() });
+                format!("Abbruch {wand} ab Bautag {tag}")
+            }
+            Self::TerminLoeschen { wand } => {
+                neu.abbruch.remove(wand).ok_or("Kein Abbruchtag für diese Wand gespeichert.")?;
+                format!("Abbruchtag von {wand} entfernt")
             }
             Self::Vorschlagen {} => {
                 let vorschlag = auswertung::vorschlag(m)?;

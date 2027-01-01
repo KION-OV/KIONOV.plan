@@ -28,6 +28,12 @@ pub(crate) struct Loesung {
     pub eingabe: Value,
 }
 impl Eingabe {
+    pub(crate) fn hat_brandvergleich(&self, id: &str) -> bool {
+        self.platten
+            .get(id)
+            .and_then(|p| p.zusatz.as_ref())
+            .is_some_and(|z| z.brand.is_some())
+    }
     /// Bindet eine Arbeitskopie an den Lauf. `false`, wenn die Eingabe dafür
     /// nicht bestätigt war.
     pub(crate) fn zeichnen(&mut self, id: &str, run: &str) -> bool {
@@ -106,6 +112,9 @@ pub(crate) fn suchen(
         .map(|x| (x.0, x.1.iter().map(|&d| u32::from(d)).sum::<u32>()))
         .collect::<Vec<_>>();
     reihe.sort_by_key(|x| x.1);
+    if p.zusatz.is_some() {
+        reihe.retain(|(slug, _)| bisher == Some(*slug));
+    }
     let z = erster(reihe, WEITERE, |(slug, _)| {
         if bisher == Some(slug) {
             return Ok(vorhanden.clone());
@@ -129,9 +138,11 @@ pub(crate) fn suchen(
     let mut quellen = vec![
         format!("https://www.klhdesigner.at/de/dataplus/klh-{slug}"),
         ETA.to_string(),
-        "Hinweis · Schwingungen und Brand der Platte sind nicht Teil dieses Nachweises."
-            .to_string(),
+        "Schwingung und Brand · Nur eingetragene Vergleiche aus der externen Fachrechnung. Keine eigene Modal- oder Abbrandrechnung.".to_string(),
     ];
+    if let Some(z) = &p.zusatz {
+        quellen.push(format!("{} · {} · {}", z.fall, z.quelle, z.norm));
+    }
     if bisher != Some(slug) {
         quellen.push("Hinweis · Produktbeleg und Bezeichnung für den neuen Typ aktualisieren, Aufbau ins System übernehmen und bestätigen.".into());
     }

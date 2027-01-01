@@ -1482,6 +1482,23 @@ impl Platz {
         if wahl.is_some_and(|id| s.teile.iter().any(|t| t.gesperrt && t.id == id)) {
             return Err("Die Auswahl ist für den KI-Agenten gesperrt. Für diese Anfrage die Sperre am Bauteil lösen oder die Auswahl wechseln.".into());
         }
+        let text = self.frage.trim().to_lowercase();
+        if text.starts_with("/bemessung") {
+            if self.vorschlag.is_some() {
+                return Err("Zuerst den offenen Systemvorschlag prüfen oder verwerfen.".into());
+            }
+            let e = self
+                .fertig
+                .as_ref()
+                .filter(|(k, _)| *k == key && stand.system.bestaetigt == key)
+                .map(|(_, e)| e)
+                .ok_or("Zuerst das aktuelle System bestätigen und rechnen.")?;
+            self.pruefplan.fachauftrag(ctx, p, stand, e, wahl, &text)?;
+            self.frage.clear();
+            self.meldung.clear();
+            self.seite = 39;
+            return Ok(());
+        }
         let regeln = if self.vorschlag.is_none() {
             let mut v = s.clone();
             v.regeln(p);
@@ -1590,7 +1607,22 @@ impl Platz {
             });
         }
         if self.ki.is_none() {
-            if ui
+            let mut lokal = None;
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Lokale Bemessung");
+                for aktion in ["starten", "anzeigen", "Vorschau"] {
+                    if ui.small_button(aktion).on_hover_text("Lokaler Auftrag an den KI-Agenten. Die Vorschau gilt für die Auswahl. Änderungen bitte im Nachweisplan prüfen und annehmen.").clicked() {
+                        lokal = Some(format!("/bemessung {aktion}"));
+                    }
+                }
+            });
+            if let Some(auftrag) = lokal {
+                let frage = std::mem::replace(&mut self.frage, auftrag);
+                if let Err(e) = self.anfordern(ui.ctx(), p, stand, wahl) {
+                    self.meldung = e;
+                }
+                self.frage = frage;
+            } else if ui
                 .button("KI-Agent fragen")
                 .on_hover_text("Enter sendet · Umschalt+Enter für neue Zeile")
                 .clicked()
@@ -3804,6 +3836,19 @@ fn grat_wand_vorschau() {
 #[test]
 fn wand_vorschau_ohne_uebernahme() {
     wand_vorschau(false);
+}
+
+#[test]
+fn str18_agent_ohne_lauf_oder_mit_freigabe_stoppt_lokal() {
+    let (p, s) = crate::bemessung::probe::drei_traeger();
+    let mut platz = Platz::start();
+    let ctx = Context::default();
+    platz.frage = "/bemessung starten".into();
+    assert!(platz.anfordern(&ctx, &p, &s, None).unwrap_err().contains("bestätigen"));
+    platz.fertig = Some((s.system.stand(&p), vollstaendig(&p, &s).unwrap()));
+    platz.frage = "/bemessung vorschau und annehmen".into();
+    assert!(platz.anfordern(&ctx, &p, &s, None).unwrap_err().contains("Übernahme"));
+    assert!(platz.ki.is_none());
 }
 
 #[cfg(test)]

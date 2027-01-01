@@ -318,6 +318,29 @@ fn fehlende_angaben_und_torsion_bleiben_offen() {
     assert!(offen(&nur, &p)[0].contains("Torsion"));
 }
 #[test]
+fn str08_torsion_im_kraeftepaar() {
+    let (p, mut f) = fall(600., 0., 0.);
+    f.lasten[0].aktion[5] = 5.;
+    let mut paar = Drehpaar {
+        hebel_mm: 200.,
+        y: false,
+        rd_kn: 25.,
+        beleg: TEST.into(),
+    };
+    f.anschluss.as_mut().unwrap().drehpaar = Some(paar.clone());
+    let e = rechne(&p, &f);
+    let b = waagrecht(&e).paar.as_ref().unwrap();
+    assert_eq!(b.kraefte_kn, [[0., -25.], [0., 25.]]);
+    assert_eq!(b.eta, 1.);
+    assert!(e.offen.iter().any(|o| o.contains("Torsion")));
+    paar.y = true;
+    let r = paar.aufteilen(f.c, [20., 0.], 5.).unwrap();
+    assert_eq!(r.kraefte_kn, [[35., 0.], [-15., 0.]]);
+    assert_eq!(r.eta, 1.4);
+    paar.hebel_mm = f.c[1];
+    assert!(paar.aufteilen(f.c, [0., 0.], 5.).is_err());
+}
+#[test]
 fn ueberwiegende_biegung_bleibt_offen() {
     // e/h = 135/100/0,35 = 3,86.
     let (p, mut f) = fall(100., 5., 135.);

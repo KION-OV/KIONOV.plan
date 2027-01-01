@@ -1,5 +1,7 @@
 # STR-07 · Bemessungslauf für Beton
 
+> Ergänzung vom 1. Januar 2027 · Für die neuen Rechenwege, Eingaben und verbleibenden Grenzen gilt die [Fachprüfung DE und AT](../STR-18/Fachpruefung-DE-AT.md). Der folgende Bericht dokumentiert den bisherigen Stand.
+
 Stand 25. Dezember 2026 · Paket STR-07, Fach Beton · nur synthetische Daten
 
 **Prüfstand:** Am 25. Dezember 2026 im Release-Bau des gemeinsamen Stands geprüft: Hauptprogramm 1935 Tests bestanden, 70 übersprungen. Bibliothek Tragwerk 412 bestanden, 13 übersprungen. Bewehrung 130 und 9, Holzwerk 18 und 1, Agent 11, Referenzhaus 5. Kein Fehler. Mit den synthetischen Berichten für Wand und Fundament (DE und AT) sind auch die Übergabe und die Übernahme eines neuen Laufs geprüft. Laufzeiten an einem ganzen Gebäude sind nicht gemessen.
@@ -88,4 +90,4 @@ Dazu je Bauteil ein Fall, in dem das Betonmaß wachsen muss, und einer, in dem e
 4. **Feld für Hinweise:** `Vorschlag` hat keinen Platz für Grenzen des Verfahrens. Ein eigenes Feld `hinweise` in `bemessung.rs` wäre klarer als der Eintrag unter den Quellen.
 5. **Nicht gesucht werden:** Träger mit räumlichem Korb, die Höhe von Plattenbalken, Stützen mit eingegebenen Schnittgrößen, Fundamente und Rahmenknoten.
 6. **Stütze:** Querkraft, Stöße, Anschlüsse und Gebrauchszustand führt der vorhandene Nachweis nicht. Der Vorschlag nennt das als Grenze.
-7. **Platte auf vier Ecklagern:** Der sonst übersprungene Integrationsfall `plan_struct_rebar` wurde mit erzeugten Dateien ausgeführt und schlägt fehl. Er erwartet, dass engere Stäbe allein alle Überschreitungen beheben. Am Ecklager bleibt aber die Querkraft über dem Vergleichswiderstand, Ausnutzung 2,98. Maßgebend ist die Spitze am Lagerknoten mit rund 300 kN/m. In den Elementmitten sind es höchstens 81 kN/m. Nachweis und Varianten sind seit dem Umzug aus REBAR unverändert. Zu klären ist, in welchem Abstand vom Punktlager die Querkraft angesetzt werden soll. Bis dahin liegen Decken auf Einzelstützen eher auf der sicheren Seite.
+7. **Platte auf vier Ecklagern.** Nachprüfung vom 1. Januar 2027 im [Plattenfall DE und AT](../STR-18/Fachpruefung-DE-AT.md#platte-p-01-auf-vier-ecklagern). Der frühere Integrationsfall verlangte irrtümlich, dass engere untere Stäbe jede Überschreitung beheben. Der Vergleich ohne Schubstahl bleibt bei allen acht Varianten überschritten. Der tatsächliche Auflagerbereich, die Netzabhängigkeit und die Nachweisschnitte sind offen. Aus dem Punktlagermodell folgt keine Freigabe.

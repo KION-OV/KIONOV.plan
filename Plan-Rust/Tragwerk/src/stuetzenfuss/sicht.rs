@@ -697,6 +697,26 @@ impl Sicht {
             ui.colored_label(ui.visuals().warn_fg_color, x);
             return;
         }
+        if matches!(f.produkt, Produkt::Hpm(_)) {
+            ui.collapsing("Zusätzliche Ausführung für die Bemessung",|ui|{
+                let mut aktiv=f.variante.is_some();
+                if ui.checkbox(&mut aktiv,"Gesondert belegte HPM-L-Variante prüfen").changed(){
+                    f.variante=aktiv.then(super::suche::Variante::default);
+                }
+                let Some(a)=f.variante.as_mut() else{return};
+                ui.small("Nur für unverändertes Ankerbild, Baustoffe und Lasten. Dicke aus dem Suchraster wählen.");
+                ui.horizontal(|ui|{
+                    ui.label("HPM L [mm]");
+                    for d in [16,20,24,30,39]{ui.selectable_value(&mut a.hpm,d,d.to_string());}
+                });
+                zahl(ui,"Plattendicke der Variante [mm]",&mut a.t_mm,1.);
+                zahl(ui,"Lochdurchmesser [mm]",&mut a.loch_mm,0.5);
+                text(ui,"Beleg für Steifigkeit, Abstützeffekte, Montage und Geltung der Variante",&mut a.quelle);
+                let key=f.variantenbezug(&b);
+                let a=f.variante.as_mut().unwrap();
+                if key!=a.bezug && ui.button("Beleg dieser Variante und dem Lauf zuordnen").clicked(){a.bezug=key;}
+            });
+        }
         let key = f.stand(&b);
         if f.bestaetigt != key {
             self.gespeichert = None;
