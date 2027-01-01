@@ -46,7 +46,7 @@ Ein nicht annehmbares Bauteil sperrt eine Sammelannahme ganz. Es gibt keine halb
 
 **Fundamente.** Ein neues oder geändertes Fundament aus Nachweis 9 geht in die Gründung und zusätzlich mit Art, Maßen, Sohlenmitte und Drehung in denselben Änderungsauftrag, im Feld `fundamente`. Es bleibt dort, bis jemand den Auftrag zurückzieht. Den Höhenbezug (Geschoss, Rohplatte oder Bodenplatte) kennt die Suche nicht. Er steht im Auftrag als offen und wird in PLAN gewählt. Hat ein Vorschlag offene Punkte, entsteht kein Auftrag.
 
-Überschneiden sich vorgeschlagene Fundamente, sind beide Bauteile gesperrt. Weichen die Lasten an den Sohlen von den Auflagerkräften ab, steht das als Hinweis unter dem Ergebnis. Er ist kein Nachweis.
+Überschneiden sich vorgeschlagene Fundamente, sind beide Bauteile gesperrt. Fehlende oder doppelte Lastzuordnung und Abweichungen der Sohlenbilanz sperren die betroffenen Gründungsvorschläge. Er ist kein Nachweis.
 
 ## Der Änderungsauftrag in PLAN
 
@@ -77,8 +77,8 @@ Der wirkliche Entwurf bleibt unverändert. Ein Hinweis nennt die erneuerten Flä
 
 - **Nach der Ausführung in PLAN** Möbel, Leitungen, Öffnungen und Anschlüsse an geänderten Bauteilen ansehen. PLAN prüft nur, was es auch sonst bei Änderungen prüft.
 - **Fundamente in PLAN** werden an keine Wandachse gebunden und folgen einer verschobenen Wand nicht. Eine als Höhenbezug gewählte Platte gilt danach als Bodenplatte der Gründung.
-- Flächenbewehrung (Nachweis 34) und weitere Nachweise ohne Platz in `fachbuch.rs` lassen sich nicht in den Fachstand übernehmen. Ihre Maße sind annehmbar, die übrigen Angaben nennt die Vorschau zum Eintragen von Hand.
-- **Decken werden damit nicht von selbst annehmbar.** Eine Decke braucht die bestätigte Angabe „Durchstanzen nicht erforderlich“ mit Begründung und Beleg und alle übrigen Angaben. Mit geführtem Durchstanznachweis, Brandpflicht oder Brandangabe bleibt sie offen. Angenommen wird nur die Dicke, die Bewehrung ist von Hand einzutragen. Der Hinweis auf den ungeprüften Lauf zählt nur bei Flächen, die der Bemessungslauf selbst erneuert hat, als Grenze. Für den endgültigen Lauf und die Freigabe bleibt er offen.
+- Die Flächenbewehrung (Nachweis 34) gehört zum Fachbuch. Die Annahme setzt die vier Bewehrungslagen und aktualisiert zugehörige Brandangaben. Sie ersetzt weder die Netz- und Lastdaten der Fachakte noch Bestätigungen. Unbekannte Fachangaben stehen weiter zur Handeingabe in der Vorschau.
+- Bei Einzelstützen werden nur die bestätigte Dicke und Verlegung mit Belegen zum Stützdetail betrachtet. Ohne Stützennachweis muss der Verzicht zum Lauf und zur Fläche belegt sein. Eine Brandpflicht erfordert den passenden Brandnachweis. [Fachprüfung DE und AT](Fachpruefung-DE-AT.md) beschreibt die Voraussetzungen und Grenzen.
 - **Lastansatz:** Nach einer Annahme mit neuen Maßen muss ihn ein Mensch erneuern und bestätigen. Ändern sich dabei die Lasten, beginnt auch der gespeicherte Verlauf neu. Ein Hin und Her über mehrere Annahmen erkennt der Lauf dann nicht.
 - **Querdruck bei Holz:** Der belegte Verzicht auf den örtlichen Querdruck ist nur ein Hinweis und sperrt nicht. Ein gerechneter Querdruck über 100 % zählt weiter als Überschreitung, und ohne Beleg rechnet das Holzmodul nicht.
 - **Überschneidungen neuer Fundamente** sperren beide Bauteile, bis Lage oder Form geklärt ist. Das gilt auch für Streifenfundamente, die sich an Wandecken kreuzen. Der Lauf schlägt dort kein gemeinsames Fundament vor. Die Grundstücksgrenze kennt er nicht. Weichen die Lasten an den Sohlen von den Auflagerkräften ab, steht das als Hinweis unter dem Ergebnis.
@@ -88,6 +88,10 @@ Der wirkliche Entwurf bleibt unverändert. Ein Hinweis nennt die erneuerten Flä
 - Die Zwischenläufe rechnen ohne feineres Kontrollnetz. Es läuft erst beim nächsten bestätigten Gesamtlauf wieder mit. Ausnahme: Müssen Flächen erneuert werden, rechnet der Zwischenlauf vollständig und dauert entsprechend länger.
 - Die Rechenzeit großer Gebäude ist nicht gemessen. Jeder Durchlauf enthält eine vollständige Gebäuderechnung.
 - Der Lauf prüft nicht, ob eine Suche fachlich richtig ist. Es gibt keine fachliche Freigabe, die unabhängige Gegenprobe ist offen.
+
+## Lokale Aufträge an den KI-Agenten
+
+Mit `/bemessung starten` läuft dieselbe Suche wie im Nachweisplan. `/bemessung anzeigen` öffnet die Übersicht und `/bemessung vorschau` prüft die Annahme für das ausgewählte Bauteil. Diese Aufträge benötigen den aktuellen bestätigten Gebäudelauf und gehen an keinen externen Dienst. Auch eine Änderung der Prüfpflichten macht eine frühere Vorschau ungültig. Die Übernahme bleibt im Nachweisplan.
 
 ## Tests
 
