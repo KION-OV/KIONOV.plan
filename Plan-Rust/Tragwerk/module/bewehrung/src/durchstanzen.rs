@@ -2,7 +2,9 @@
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::{PI, TAU};
+mod details;
 mod geometrie;
+use details::Details;
 use geometrie::*;
 mod sicht;
 pub mod ueberschlag; // LIVE-05
@@ -18,10 +20,10 @@ pub struct Kontext<'a> {
     pub lagen: [[f64; 3]; 4],
     pub faelle: &'a [String],
 }
-macro_rules! daten {($name:ident {$($key:ident:$t:ty),*$(,)?})=>{
+macro_rules! daten {($name:ident {$($(#[$attr:meta])* $key:ident:$t:ty),*$(,)?})=>{
 #[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct $name {$(pub $key:$t),*}
+pub struct $name {$($(#[$attr])* pub $key:$t),*}
 }}
 daten!(Eingabe{ausgabe:String,generation:u8,fck:f64,fyk:f64,gamma_c:f64,gamma_s:f64,alpha_cc:f64,at:Option<Oesterreich>,stuetzen:Vec<Stuetze>,stand:String});
 daten!(Oesterreich {
@@ -38,7 +40,8 @@ daten!(Oesterreich {
     kappa2: f64,
     s0_min: f64
 });
-daten!(Stuetze{name:String,x:f64,y:f64,form:String,cx:f64,cy:f64,lage:String,as_x:f64,as_y:f64,detail:String,deckung:f64,lasten:Vec<Last>,reihen:Vec<Reihe>});
+daten!(Stuetze{name:String,x:f64,y:f64,form:String,cx:f64,cy:f64,lage:String,as_x:f64,as_y:f64,detail:String,deckung:f64,lasten:Vec<Last>,reihen:Vec<Reihe>,
+    #[serde(default,skip_serializing_if="Option::is_none")] nachweis:Option<Details>});
 daten!(Last{fall:String,quelle:String,v:f64,mx:Option<f64>,my:Option<f64>,q:Option<f64>,flaeche:f64,beta:f64,kx:f64,ky:f64});
 daten!(Reihe {
     radius: f64,
@@ -53,6 +56,9 @@ pub struct Ergebnis {
     /// LIVE-05 · Größtes vEd und vRd,c je Stütze in N/mm².
     #[serde(skip)]
     pub werte: Vec<[f64; 2]>,
+    pub spitze: Option<(f64, String, String)>,
+    #[serde(skip)]
+    pub(crate) schenkel: Vec<(usize, P, f64)>,
     bilder: Vec<Bild>,
 }
 #[derive(Serialize)]
@@ -160,9 +166,7 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
     };
     ok(v.stand==stand(v,k),"Grundlage, Kombinationen, Lasten und Details nach der letzten Änderung fachlich bestätigen.")?;
     let mut e = Ergebnis::default();
-    if !de {
-        e.offen.push("AT · Nationale Anwendungsgrenzen einschließlich Mindestdicke, Momentenübertragung und Detailregeln anhand der Projektfassung prüfen.".into());
-    }
+
     e.zeilen.push(format!(
         "EC2 Gen. 1 · {} / {} · {} · Stand {}",
         k.land, k.region, v.ausgabe, v.stand
@@ -276,12 +280,14 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
             }
             e.zeilen.push(format!("{} · V {:.3} − {:.3} kN/m² × {:.4} m² = {net:.3} kN · Mx/My {mx:.3}/{my:.3} kNm · kx/ky {:.3}/{:.3} · Wx/Wy {:.1}/{:.1} mm² · β Vorgabe {:.3}, Moment {rech:.3}, maßg. {beta:.3} · vEd {ved:.4} N/mm² · ηc {:.3} · {}",l.fall,l.v,q,l.flaeche,l.kx,l.ky,innen.wx,innen.wy,l.beta,ved/vc,l.quelle));
             if de {
-                let (quer, parallel) = match lage {
-                    "Innen" => (0.125, 0.125),
-                    "Rand" => (0.25, 0.125),
-                    _ => (0.5, 0.5),
-                };
-                e.zeilen.push(format!("DE · NA.6.54.1 · Mindestmomente oben {:.3} / {:.3} kNm/m (Randfälle in Tabellenfolge nach NA.6.1.1 zuordnen) · unten {:.3} / {:.3} kNm/m · Verteilungsbreiten separat prüfen",quer*l.v,parallel*l.v,if lage=="Ecke"{quer*l.v}else{0.},if lage=="Innen"{0.}else{parallel*l.v}));
+                let y = s.nachweis.as_ref().and_then(|d| d.quer_y);
+                if s.lage != "Rand" || y.is_some() {
+                    let [ox, oy, ux, uy] = s.faktoren(y.unwrap_or(false)).map(|k| k * l.v);
+                    e.zeilen.push(format!("DE · {} · NA.6.54.1 · Mindestmomente X / Y oben {ox:.3} / {oy:.3} kNm/m · unten {ux:.3} / {uy:.3} kNm/m",l.fall));
+                } else {
+                    e.zeilen
+                        .push("DE · Mindestmomente am Rand erst nach Achsenzuordnung.".into());
+                }
             }
             if ved > vmax {
                 e.fehler.push(format!(
@@ -307,6 +313,11 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
                     "AT · Anschnitt u0,eff {ur:.2} mm · vEd,0 {v0:.4} / {:.4} N/mm²",
                     a.vmax_rand
                 ));
+                e.wert(
+                    v0 / a.vmax_rand,
+                    &l.fall,
+                    format!("{name} · Durchstanzen am Anschnitt"),
+                )?;
                 if v0 > a.vmax_rand {
                     e.fehler.push(format!(
                         "{name} · {} überschreitet den Widerstand am Anschnitt.",
@@ -316,6 +327,15 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
             }
         }
 
+        e.wert(worst / vmax, fall, format!("{name} · Durchstanzen vRd,max"))?;
+        if s.reihen.is_empty() || worst <= vc {
+            e.wert(
+                worst / vc,
+                fall,
+                format!("{name} · Durchstanzen ohne Bügel"),
+            )?;
+        }
+        e.details(s, k)?;
         e.werte.push([worst, vc]);
         let mut bild = Bild {
             name: name.into(),
@@ -397,6 +417,11 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
                 let vcs = 0.75 * vc + 1.5 * vorh * a.fyd_eff / (kap * sr * u);
                 let nr = j + 1;
                 e.zeilen.push(format!("Reihe {nr} · a {:.2} mm · {} Ø{} · st,max {st:.2} / {grenze:.2} mm · κ {kap:.2} · Asw {vorh:.2} / erf. {bedarf:.2} mm² · je Schenkel min {amin:.2} mm² · vRd,cs {vcs:.4} N/mm²",r.radius,r.anzahl,r.phi));
+                e.wert(
+                    worst / vcs,
+                    fall,
+                    format!("{name} · Durchstanzen Reihe {nr}"),
+                )?;
                 if st > grenze || vorh < bedarf || as_mm(r.phi) < amin {
                     e.fehler.push(format!(
                         "{name} · Reihe {nr} zu schwach oder zu großer Tangentialabstand."
@@ -405,6 +430,7 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
                 for p in punkte {
                     ok(g.abstand(p)>=s.deckung+r.phi/2.-1e-7&&alle.iter().all(|&(q,phi)|dist(p,q)>(phi+r.phi)/2.),"Schenkel kollidiert mit Rand, Öffnung oder anderem Schenkel. Anordnung ändern.")?;
                     alle.push((p, r.phi));
+                    e.schenkel.push((i, p, r.phi));
                     bild.punkte.push(p);
                 }
             }
@@ -419,7 +445,9 @@ pub fn rechnen(v: &Eingabe, k: &Kontext<'_>) -> R<Ergebnis> {
         zonen.push((achse, kern, rad));
         e.bilder.push(bild);
     }
-    e.offen.push("Gesondert prüfen und dokumentieren — Mindestmomente und Abreißbewehrung, Rand- und Öffnungszulagen, Verankerung, lichte Abstände und räumliche Bügelkollisionen. Keine Ausführungsfreigabe.".into());
+    if !e.schenkel.is_empty() {
+        e.offen.push(details::KOLLISION.into());
+    }
     Ok(e)
 }
 #[cfg(test)]

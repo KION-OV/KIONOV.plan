@@ -4,6 +4,7 @@ use super::*;
 /// Platte 5 × 4 m, 24 cm, C30/37 mit synthetischem Bezug zum Lauf „R“.
 fn feld(aendern: impl FnOnce(&mut Feld)) -> Feld {
     let mut f = beispiel();
+    f.id = "D-01".into();
     f.netz = vec![Element {
         id: 0,
         punkte: [[0., 0.], [5000., 0.], [0., 4000.]],
@@ -76,8 +77,8 @@ fn kleinste_plattenbewehrung() {
         assert!(w.offen.iter().any(|o| o.starts_with(x)), "{:?}", w.offen);
     }
     assert!(!w.grenzen.is_empty());
-    let neu: Feld = serde_json::from_value(w.eingabe).unwrap();
-    assert!(neu.bestaetigt.is_empty() && neu.eingabe.stab_mm == [8.; 4]);
+    let neu: Auftrag = serde_json::from_value(w.eingabe).unwrap();
+    assert_eq!(neu.stab_mm, [8.; 4]);
 }
 
 /// Querkraft 170 kN/m ohne Schubbewehrung. Bei 24 cm sind höchstens
@@ -169,15 +170,16 @@ fn erneuern_uebernimmt_lauf_und_behaelt_bewehrung() {
 }
 
 fn mit_verzicht() -> Feld {
-    feld(|f| {
+    let mut f = feld(|f| {
         f.herkunft.as_mut().unwrap().snapshot = "Stand 1".into();
         f.stanzverzicht = Some(ohne_durchstanzen::Angabe {
             grund: "Linienlager auf Wänden, keine Einzelstütze".into(),
             beleg: "Synthetischer Positionsplan".into(),
             ..Default::default()
         });
-        f.stanzverzicht_bestaetigen().unwrap();
-    })
+    });
+    f.stanzverzicht_bestaetigen().unwrap();
+    f
 }
 fn stanzen_offen(w: &[String]) -> bool {
     w.iter().any(|x| {
@@ -200,8 +202,12 @@ fn ohne_durchstanzen_mit_beleg_ist_nicht_offen() {
         .quellen
         .iter()
         .any(|x| x.contains("Synthetischer Positionsplan")));
-    let neu: Feld = serde_json::from_value(mit.eingabe).unwrap();
-    assert!(matches!(neu.ohne_durchstanzen(), Some(Ok(_))));
+    let mut stand = crate::Stand {
+        flaechen: vec![mit_verzicht()],
+        ..Default::default()
+    };
+    stand.lagen_eintragen("D-01", &mit.eingabe).unwrap();
+    assert!(matches!(stand.flaechen[0].ohne_durchstanzen(), Some(Ok(_))));
 }
 
 #[test]
@@ -209,13 +215,14 @@ fn ohne_durchstanzen_gilt_nur_fuer_bestaetigten_bezug() {
     let gut = mit_verzicht();
     let gueltig = |f: &Feld| matches!(f.ohne_durchstanzen(), Some(Ok(_)));
     assert!(gueltig(&gut));
-    // Neue Dicke, Bewehrung und neuer Lauf gehören zum Bemessungslauf.
+    // Eine Mattenvariante ändert die Art der Auflager nicht.
     let mut f = gut.clone();
     f.dicke_mm += 40.;
     f.eingabe.stab_mm = [14.; 4];
-    f.herkunft.as_mut().unwrap().lauf = "R2".into();
     assert!(gueltig(&f));
-    let aendern: [fn(&mut Feld); 6] = [
+    let aendern: [fn(&mut Feld); 8] = [
+        |f| f.herkunft.as_mut().unwrap().lauf = "R2".into(),
+        |f| f.herkunft.as_mut().unwrap().stand = "andere Lasten".into(),
         |f| f.id = "P-02".into(),
         |f| f.ringe_mm[0][2][0] += 100.,
         |f| f.herkunft.as_mut().unwrap().snapshot = "Stand 2".into(),
@@ -264,4 +271,45 @@ fn ungepruefter_lauf_bleibt_offen() {
     assert!(w.nachher.is_some());
     assert!(hat(&w.offen) && !hat(&w.grenzen));
     assert!(!hat(&suche(&feld(|_| {})).offen));
+}
+
+#[test]
+fn lagenauftrag_ist_bauteilgebunden_und_uebernimmt_keine_lasten() {
+    let mut a = feld(|_| {});
+    a.bestaetigt = a.stand();
+    let w = suche(&a);
+    let mut b = feld(|f| {
+        f.id = "D-02".into();
+        f.herkunft.as_mut().unwrap().id = "D-02".into();
+    });
+    b.bestaetigt = b.stand();
+    let mut s = crate::Stand {
+        flaechen: vec![a.clone(), b.clone()],
+        ..Default::default()
+    };
+    assert!(s.lagenauftrag("D-01", &w.eingabe, Some("R2")).is_err());
+    s.flaechen[0].eingabe.stab_mm[0] += 2.;
+    assert!(s.lagenauftrag("D-01", &w.eingabe, Some("R")).is_err());
+    s.flaechen[0] = a.clone();
+    s.flaechen[0].dicke_mm += 20.;
+    assert!(s.lagen_eintragen("D-01", &w.eingabe).is_err());
+    s.flaechen[0] = a.clone();
+    assert!(s.lagen_eintragen("D-02", &w.eingabe).is_err());
+    let mut falsch = w.eingabe.clone();
+    falsch["lasten"] = serde_json::json!([]);
+    assert!(s.lagen_eintragen("D-01", &falsch).is_err());
+    assert!(!s.lagenauftrag("D-01", &w.eingabe, Some("R")).unwrap());
+    s.lagen_eintragen("D-01", &w.eingabe).unwrap();
+    assert!(s.lagenauftrag("D-01", &w.eingabe, None).unwrap());
+    assert!(s.lagenauftrag("D-01", &w.eingabe, Some("R")).is_err());
+    assert_eq!(s.flaechen[1], b);
+    let neu = &s.flaechen[0];
+    assert_eq!(neu.quelle_hash(), a.quelle_hash());
+    assert!(neu.bestaetigt.is_empty());
+    assert_eq!(neu.eingabe.teilung_mm, [100., 100., 150., 150.]);
+    let gelesen: crate::Stand = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
+    assert_eq!(gelesen.flaechen, s.flaechen);
+    s.flaechen.push(a);
+    assert!(s.flaeche_suchen("D-01", "R").unwrap().is_err());
+    assert!(s.lagen_eintragen("D-01", &w.eingabe).is_err());
 }

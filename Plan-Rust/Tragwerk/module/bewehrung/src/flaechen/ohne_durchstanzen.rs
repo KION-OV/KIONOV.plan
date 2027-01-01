@@ -16,14 +16,16 @@ fn belegt(s: &str) -> bool {
     (5..=2000).contains(&s.trim().len())
 }
 impl Feld {
-    /// Dicke, Schnittgrößen und Bewehrung gehören nicht dazu. So bleibt die
-    /// Angabe im Bemessungslauf gültig, ein anderer Umriss hebt sie auf.
+    /// Ein Verzicht wegen reiner Linienlager gilt nur für die bestätigte
+    /// Last- und Auflagersituation. Eine andere Matte ändert diese nicht.
     fn stanzbezug(&self, a: &Angabe) -> String {
         hash(&(
-            "Ohne Durchstanzen/1",
+            "Ohne Durchstanzen/2",
             &self.id,
             &self.ringe_mm,
-            self.herkunft.as_ref().map(|h| (&h.modell, &h.snapshot)),
+            self.herkunft
+                .as_ref()
+                .map(|h| (&h.id, &h.modell, &h.snapshot, &h.lauf, &h.stand)),
             &a.grund,
             &a.beleg,
         ))
@@ -43,7 +45,7 @@ impl Feld {
                 Err("Durchstanzen nicht erforderlich · Angabe bestätigen.".into())
             }
             Some(a) if a.stand != self.stanzbezug(a) => Err(
-                "Durchstanzen nicht erforderlich · Fläche, Modellstand oder Begründung haben sich geändert. Angabe neu bestätigen.".into(),
+                "Durchstanzen nicht erforderlich · Fläche, Gebäudelauf oder Begründung haben sich geändert. Angabe neu bestätigen.".into(),
             ),
             Some(a) => Ok(a),
         })
@@ -84,7 +86,7 @@ pub(super) fn zeigen(ui: &mut egui::Ui, f: &mut Feld) {
     }
     let vollstaendig = belegt(&a.grund) && belegt(&a.beleg);
     match f.ohne_durchstanzen() {
-        Some(Ok(_)) => ui.label("Bestätigt für diese Fläche und diesen Modellstand."),
+        Some(Ok(_)) => ui.label("Bestätigt für diese Fläche und diesen Gebäudelauf."),
         Some(Err(x)) => ui.label(x),
         None => return,
     };

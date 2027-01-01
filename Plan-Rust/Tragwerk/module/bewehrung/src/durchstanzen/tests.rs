@@ -205,3 +205,63 @@ fn editor_und_plan_in_drei_groessen() {
         assert_eq!(eingabe.as_ref(), Some(&v));
     }
 }
+
+fn beleg() -> Details {
+    Details {
+        quelle: "Testquerschnitt und Streifen".into(),
+        national: "Synthetische Projektgrenzen".into(),
+        stuetzabstand_m: [6., 8.],
+        buegel: "Testdetail B".into(),
+        rand: "Testdetail A".into(),
+        minimum: [Some(62.5), Some(62.5), Some(0.), Some(0.)],
+        widerstand: [62.5, 80., 0., 0.],
+        erforderlich: [500., 500.],
+        verfuegbar: [500., 600.],
+        ..Default::default()
+    }
+}
+#[test]
+fn stuetzdetail_grenzwert_lastbezug_und_kollision() {
+    let r = [rechteck(-4000., -4000., 8000., 8000.)];
+    let f = ["K1".into()];
+    let k = kontext(&r, &f);
+    let mut v = daten();
+    v.stand = stand(&v, &k);
+    assert!(rechnen(&v, &k)
+        .unwrap()
+        .offen
+        .iter()
+        .any(|x| x.contains("Mindestmoment")));
+    v.stuetzen[0].nachweis = Some(beleg());
+    assert!(rechnen(&v, &k).is_err());
+    v.stand = stand(&v, &k);
+    let mut e = rechnen(&v, &k).unwrap();
+    // 500 kN * 0,125 = 62,5 kNm/m. Erste Lage und Verankerung genau voll ausgenutzt.
+    assert_eq!(e.spitze.as_ref().unwrap().0, 1.);
+    assert!(e
+        .zeilen
+        .iter()
+        .any(|z| z.contains("Verteilungsbreite 2.400 m")));
+    assert!(e
+        .zeilen
+        .iter()
+        .any(|z| z.contains("Verteilungsbreite 1.800 m")));
+    assert!(e.fehler.is_empty() && !e.offen.is_empty());
+    let (_, p, phi) = e.schenkel[0];
+    e.kollisionen(&[([2000., 0.], [2000., 1000.], 12., 9)]);
+    assert!(e.offen.is_empty() && e.fehler.is_empty());
+    let mut e = rechnen(&v, &k).unwrap();
+    let x = p[0] + (phi + 12.) / 2. - 0.01;
+    e.kollisionen(&[([x, p[1] - 10.], [x, p[1] + 10.], 12., 7)]);
+    assert!(e.fehler.iter().any(|x| x.contains("Position 7")));
+    let d = v.stuetzen[0].nachweis.as_mut().unwrap();
+    d.verfuegbar[1] = 499.99;
+    d.minimum[0] = Some(62.49);
+    d.widerstand[1] = 62.49;
+    v.stand = stand(&v, &k);
+    let e = rechnen(&v, &k).unwrap();
+    assert_eq!(e.fehler.len(), 3);
+    assert!(e.spitze.unwrap().0 > 1.);
+    v.stuetzen[0].lasten[0].v += 1.;
+    assert!(rechnen(&v, &k).is_err());
+}

@@ -33,6 +33,41 @@ pub struct Flaechensatz {
     pub stab_mm: [f64; 4],
     pub teilung_mm: [f64; 4],
 }
+/// Geometrie und Stahlbedarf des gerechneten Kandidaten je Meter.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Brandlage {
+    pub dicke_mm: f64,
+    pub deckung_mm: f64,
+    pub lagen: [[f64; 3]; 4],
+    pub bedarf: [f64; 4],
+    pub fck: f64,
+    pub gamma_s: f64,
+    pub land: String,
+    pub region: String,
+}
+impl Feld {
+    fn brandlage(&self, e: &Ergebnis) -> Option<Brandlage> {
+        if self.eingabe.wand || self.achsen[2][2] < 1. - 1e-8 || self.winkel_grad != 0. {
+            return None;
+        }
+        let mut lagen = ec2::lagen(&self.eingabe, self.dicke_mm).ok()?;
+        for (i, l) in lagen.iter_mut().enumerate() {
+            l[1] = e.plan.abstand_mm[i]?;
+        }
+        let [fck, _, _, gamma_s, _] = self.eingabe.material();
+        Some(Brandlage {
+            dicke_mm: self.dicke_mm,
+            deckung_mm: self.eingabe.deckung_mm[0],
+            lagen,
+            bedarf: e.nachweis.maxima,
+            fck,
+            gamma_s,
+            land: self.land.clone(),
+            region: self.region.clone(),
+        })
+    }
+}
 /// Ergebnis der Suche. Der Entwurf selbst bleibt unverändert.
 #[derive(Clone, Debug)]
 pub struct Flaechenwahl {
@@ -51,7 +86,7 @@ pub struct Flaechenwahl {
     pub offen: Vec<String>,
     /// Ausscheidungsgründe, wenn kein Kandidat genügt.
     pub gruende: BTreeSet<String>,
-    /// Unbestätigte Fläche mit den gewählten Werten.
+    /// Nur Lagen und Herkunft. Netz, Lasten und Bestätigungen bleiben in der Fachakte.
     pub eingabe: serde_json::Value,
 }
 
@@ -154,7 +189,7 @@ impl Feld {
             teilung_mm: self.eingabe.teilung_mm,
         }
     }
-    fn dicke_suchen(&self) -> Flaechenwahl {
+    fn dicke_suchen(&self, mut brand: impl FnMut(Option<&Brandlage>) -> R<()>) -> Flaechenwahl {
         let mut z = Flaechenwahl {
             lagen: self.lagnamen(),
             vorher: self.satz(),
@@ -181,14 +216,28 @@ impl Feld {
         }
         let mut laeufe = 0;
         let mut kritisch = BTreeSet::new();
-        for stufe in 0..=DICKEN {
+        // Durchstanzbelege und die Stützenkräfte gelten nur für das
+        // bestätigte Detail. Keine Suche mit fingierter Bestätigung.
+        let gebunden = self.durchstanzen.is_some();
+        if gebunden {
+            z.grenzen.push("Durchstanzen · Nur die eingegebene Dicke und Verlegung mit den bestätigten Stützdetails geprüft.".into());
+        }
+        for stufe in 0..=if gebunden { 0 } else { DICKEN } {
             let dicke = if stufe == 0 {
                 self.dicke_mm
             } else {
                 ((self.dicke_mm / SCHRITT_MM + 1e-6).floor() + stufe as f64) * SCHRITT_MM
             };
             let mut probe = self.ausschnitt(&kritisch);
-            for m in kandidaten(self.eingabe.wand) {
+            let reihe = if gebunden {
+                vec![[0, 2].map(|i| Matte {
+                    d: self.eingabe.stab_mm[i],
+                    s: self.eingabe.teilung_mm[i],
+                })]
+            } else {
+                kandidaten(self.eingabe.wand)
+            };
+            for m in reihe {
                 z.geprueft += 1;
                 if !kritisch.is_empty() {
                     einsetzen(&mut probe, dicke, m);
@@ -202,7 +251,12 @@ impl Feld {
                     return z;
                 }
                 let mut f = self.clone();
-                einsetzen(&mut f, dicke, m);
+                if gebunden {
+                    f.eingabe = f.eingabe.vorlage();
+                    f.bestaetigt.clear();
+                } else {
+                    einsetzen(&mut f, dicke, m);
+                }
                 laeufe += 1;
                 let e = match f.details(None) {
                     Ok(e) => e,
@@ -211,7 +265,7 @@ impl Feld {
                         continue;
                     }
                 };
-                let spitze = e
+                let mut spitze = e
                     .nachweis
                     .massgebend()
                     .max_by(|a, b| a.1.total_cmp(&b.1))
@@ -221,6 +275,15 @@ impl Feld {
                             (l.fall.clone(), format!("{name} · Element {}", l.element)),
                         )
                     });
+                if let Some(d) = &e.durchstanzen {
+                    if let Some((eta, fall, grund)) = &d.spitze {
+                        if spitze.as_ref().is_none_or(|x| *eta > x.0) {
+                            spitze = Some((*eta, (fall.clone(), grund.clone())));
+                        }
+                    }
+                    z.quellen.extend(d.zeilen.iter().cloned());
+                    z.offen.extend(d.offen.iter().cloned());
+                }
                 if let Some((eta, ort)) = &spitze {
                     if z.ausnutzung.is_none_or(|x| *eta < x) {
                         z.ausnutzung = Some(*eta);
@@ -252,6 +315,11 @@ impl Feld {
                     z.gruende.insert("Keine auswertbare Ausnutzung".into());
                     continue;
                 };
+                let lage = f.brandlage(&e);
+                if let Err(x) = brand(lage.as_ref()) {
+                    z.gruende.insert(x);
+                    continue;
+                }
                 z.ausnutzung = Some(eta);
                 z.massgebend = Some(ort);
                 z.gruende.clear();
@@ -266,7 +334,7 @@ impl Feld {
                     }
                 }
                 z.nachher = Some(f.satz());
-                match serde_json::to_value(&f) {
+                match serde_json::to_value(Auftrag::neu(self, &f, lage)) {
                     Ok(x) => z.eingabe = x,
                     Err(x) => z.offen.push(x.to_string()),
                 }
@@ -302,16 +370,31 @@ impl crate::Stand {
     /// angelegt ist. `run` ist der bestätigte Lauf, aus dem die Schnittgrößen
     /// stammen müssen.
     pub fn flaeche_suchen(&self, id: &str, run: &str) -> Option<Result<Flaechenwahl, String>> {
-        let f = self
+        self.flaeche_mit_brand(id, run, |_| Ok(()))
+    }
+    pub fn flaeche_mit_brand(
+        &self,
+        id: &str,
+        run: &str,
+        brand: impl FnMut(Option<&Brandlage>) -> R<()>,
+    ) -> Option<R<Flaechenwahl>> {
+        let mut treffer = self
             .flaechen
             .iter()
-            .find(|f| f.herkunft.as_ref().is_some_and(|h| h.id == id))?;
+            .filter(|f| f.id == id || f.herkunft.as_ref().is_some_and(|h| h.id == id));
+        let f = treffer.next()?;
+        if treffer.next().is_some() || f.id != id || f.herkunft.as_ref().is_none_or(|h| h.id != id)
+        {
+            return Some(Err(format!(
+                "{id} · Fläche und Herkunft müssen eindeutig übereinstimmen."
+            )));
+        }
         let aktuell = f
             .herkunft
             .as_ref()
             .is_some_and(|h| !run.is_empty() && h.lauf == run && h.stand == f.quelle_hash());
         Some(if aktuell {
-            Ok(f.dicke_suchen())
+            Ok(f.dicke_suchen(brand))
         } else {
             Err("Die Schnittgrößen der Fläche gehören nicht zu diesem Lauf. Nach dem Gebäudelauf in der Bewehrung neu übernehmen.".into())
         })
@@ -352,6 +435,118 @@ impl crate::Stand {
             }
         }
         (erneuert, offen)
+    }
+}
+
+/// Ein Auftrag enthält absichtlich keine editierbaren Schnittgrößen oder Zusagen.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Auftrag {
+    bauteil: String,
+    quelle: String,
+    modell: String,
+    land: String,
+    region: String,
+    regel: String,
+    wand: bool,
+    lauf: String,
+    ausgang: String,
+    brand: Option<Brandlage>,
+    dicke_mm: f64,
+    stab_mm: [f64; 4],
+    teilung_mm: [f64; 4],
+}
+impl Auftrag {
+    fn neu(alt: &Feld, neu: &Feld, brand: Option<Brandlage>) -> Self {
+        Self {
+            bauteil: alt.id.clone(),
+            quelle: alt.plankennung().into(),
+            modell: alt
+                .herkunft
+                .as_ref()
+                .map(|h| h.modell.clone())
+                .unwrap_or_default(),
+            land: alt.land.clone(),
+            region: alt.region.clone(),
+            regel: alt.grundlage.clone(),
+            wand: alt.eingabe.wand,
+            lauf: alt.laufkennung().unwrap_or_default().into(),
+            ausgang: alt.stand(),
+            brand,
+            dicke_mm: neu.dicke_mm,
+            stab_mm: neu.eingabe.stab_mm,
+            teilung_mm: neu.eingabe.teilung_mm,
+        }
+    }
+}
+
+impl crate::Stand {
+    /// Prüfen im Suchlauf mit exaktem Ausgangsstand. Bei der Rückführung
+    /// auf das Original sichert der Aufrufer den gesamten Stand über die
+    /// Berichtsbasis. Ein Zwischenlauf darf nur die vier Lagen liefern.
+    pub fn lagenauftrag(&self, id: &str, wert: &serde_json::Value, lauf: Option<&str>) -> R<bool> {
+        let v: Auftrag = serde_json::from_value(wert.clone())
+            .map_err(|e| format!("Flächenvorschlag unlesbar. {e}"))?;
+        let mut alle = self
+            .flaechen
+            .iter()
+            .filter(|f| f.id == id || f.herkunft.as_ref().is_some_and(|h| h.id == id));
+        let f = alle.next().ok_or("Fläche fehlt in der Bewehrung.")?;
+        let h = f.herkunft.as_ref().ok_or("Fläche ohne Gebäudebezug.")?;
+        if alle.next().is_some()
+            || v.bauteil != id
+            || f.id != id
+            || h.id != id
+            || h.quelle != v.quelle
+            || h.modell != v.modell
+            || f.land != v.land
+            || f.region != v.region
+            || f.grundlage != v.regel
+            || f.eingabe.wand != v.wand
+            || h.stand != f.quelle_hash()
+            || v.lauf.is_empty()
+            || lauf.is_some_and(|r| r != v.lauf || r != h.lauf || f.stand() != v.ausgang)
+        {
+            return Err(format!(
+                "{id} · Zuordnung, Quelle, Lauf oder Flächeneingabe hat sich geändert."
+            ));
+        }
+        let mut e = f.eingabe.vorlage();
+        e.stab_mm = v.stab_mm;
+        e.teilung_mm = v.teilung_mm;
+        ec2::lagen(&e, v.dicke_mm)?;
+        if f.durchstanzen.is_some() {
+            if f.eingabe.stab_mm != v.stab_mm
+                || f.eingabe.teilung_mm != v.teilung_mm
+                || f.dicke_mm != v.dicke_mm
+            {
+                return Err("Stützdetails sind an die bestätigte Verlegung gebunden.".into());
+            }
+            return Ok(true);
+        }
+        if !v.stab_mm.iter().all(|d| STAEBE.contains(d))
+            || !v.teilung_mm.iter().all(|s| ABSTAND.contains(s))
+        {
+            return Err("Bewehrung außerhalb des Suchrasters.".into());
+        }
+        Ok(f.eingabe.stab_mm == v.stab_mm
+            && f.eingabe.teilung_mm == v.teilung_mm
+            && f.rastergrenze.is_none())
+    }
+    pub fn lagen_eintragen(&mut self, id: &str, wert: &serde_json::Value) -> R<()> {
+        self.lagenauftrag(id, wert, None)?;
+        let v: Auftrag = serde_json::from_value(wert.clone()).map_err(|e| e.to_string())?;
+        let f = self
+            .flaechen
+            .iter_mut()
+            .find(|f| f.id == id)
+            .ok_or("Fläche fehlt.")?;
+        f.eingabe = f.eingabe.vorlage();
+        f.eingabe.stab_mm = v.stab_mm;
+        f.eingabe.teilung_mm = v.teilung_mm;
+        f.rastergrenze = None;
+        f.bestaetigt.clear();
+        Ok(())
     }
 }
 
