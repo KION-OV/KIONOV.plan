@@ -73,6 +73,9 @@ fn haus(holz: bool) -> (Plan, Vorgaben) {
 }
 /// Die Mittelwand entfällt zwischen x 2 und 4, danach liegt dort ein Träger.
 fn lauf(holz: bool, y: &[f64]) -> Vergleich {
+    mit_gewicht(holz, y, None)
+}
+fn mit_gewicht(holz: bool, y: &[f64], eigengewicht_kn_m: Option<f64>) -> Vergleich {
     let (p, v) = haus(holz);
     let (mut q, mut w) = (p.clone(), v.clone());
     q.teile.retain(|t| t.token != "mitte");
@@ -82,6 +85,7 @@ fn lauf(holz: bool, y: &[f64]) -> Vergleich {
     w.tragend.insert("rest".into());
     let abfangungen = y.iter().enumerate().map(|(i, &y)| Abfangung {
         kennung: format!("AB-{i}"),
+        eigengewicht_kn_m,
         geschoss: 0,
         linie: [[2., y], [4., y]],
     });
@@ -103,6 +107,15 @@ fn kraft(v: &Vergleich, s: usize, token: &str) -> P2 {
     let alle = auflagerkraefte(&v.staende[s].ergebnis.decken[0]);
     let da = alle.iter().filter(|(k, _)| stamm(k) == token);
     da.fold([0.; 2], |s, (_, f)| [s[0] + f[0], s[1] + f[1]])
+}
+
+#[test]
+fn str09_eigengewicht_nur_am_fuss() {
+    let v = mit_gewicht(true, &[3.4, 4.6], Some(1.25));
+    for a in &v.abfangungen {
+        nah(a.kraft.unwrap(), [9.2 + 2. * 1.25, 6.9]);
+    }
+    nah(v.staende[1].ergebnis.decken[0].reaktion, [96., 72.]);
 }
 
 #[test]
@@ -159,6 +172,28 @@ fn bestandsbeton_bekommt_keine_auslastung() {
         let d = &s.ergebnis.decken[0];
         assert!((d.last[0] - d.reaktion[0]).abs() < 1e-3 * d.last[0]);
     }
+}
+
+#[test]
+fn str09_deckenausschnitt_und_durchbruch_allein() {
+    let (p, v) = haus(true);
+    let mut ziel = p.clone();
+    let i = ziel.index("platte1").unwrap();
+    ziel.teile[i].fach.aussparungen.push(vec![[1., 1., 0.], [1., 2., 0.], [2., 2., 0.], [2., 1., 0.]]);
+    let u = Umbau { vorher: (&p, &v), nachher: (&ziel, &v), reste: BTreeMap::new(), abfangungen: vec![] };
+    let stop = AtomicBool::new(false);
+    let r = vergleichen(&u, Some(&Speicher::default()), &stop).unwrap().unwrap();
+    assert!(r.eingriffe[0].contains("platte1"));
+    assert!(r.geschosse.contains(&0));
+    nah(r.staende[0].ergebnis.decken[0].last, [96., 72.]);
+    for s in &r.staende[1..] {
+        let d = &s.ergebnis.decken[0];
+        assert!(d.offen.is_none(), "{:?}", d.offen);
+        nah(d.last, [94., 70.5]);
+    }
+    let u = Umbau { nachher: (&p, &v), ..u };
+    let r = mit_durchbruechen(&u, None, &stop, &[0].into()).unwrap().unwrap();
+    assert!(r.geschosse.contains(&0));
 }
 
 #[test]
