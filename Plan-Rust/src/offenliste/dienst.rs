@@ -58,7 +58,7 @@ pub(crate) struct Offenliste {
     heute: Option<(Marke, Instant)>,
     /// Stand, für den die Rechnung zu Ende ist, auch nach einem Fehler.
     erledigt: Option<Marke>,
-    liste: Option<(Marke, Liste)>,
+    liste: Option<(Marke, Arc<Liste>)>,
     fehler: bool,
     pub(super) auswahl: super::fenster::Auswahl,
 }
@@ -66,17 +66,23 @@ impl Offenliste {
     /// Fertige Liste genau zu diesem Planstand.
     pub(crate) fn liste(&self, revision: [u64; 2]) -> Option<&Liste> {
         let marke = (revision, crate::richtpreise::bestand::fassung());
-        self.liste.as_ref().filter(|(m, l)| *m == marke && !l.vorlaeufig).map(|(_, l)| l)
+        self.liste.as_ref().filter(|(m, l)| *m == marke && !l.vorlaeufig).map(|(_, l)| l.as_ref())
+    }
+    pub(crate) fn aufnahme(&self, revision: [u64; 2]) -> Option<Arc<Liste>> {
+        self.liste(revision)?;
+        self.liste.as_ref().map(|(_, l)| l.clone())
+    }
+    pub(crate) fn wiederholen(&mut self) {
+        if self.fehler { self.erledigt = None; self.fehler = false; }
     }
     /// Letzte Liste, auch wenn sie nicht mehr zum heutigen Stand gehört.
     pub(super) fn letzte(&self) -> Option<&Liste> {
-        self.liste.as_ref().map(|(_, l)| l)
+        self.liste.as_ref().map(|(_, l)| l.as_ref())
     }
-    pub(super) fn fehler(&self) -> Option<&'static str> {
+    pub(crate) fn fehler(&self) -> Option<&'static str> {
         self.fehler.then_some(FEHLER)
     }
     /// Rechnet mit, auch wenn die Ansicht zu ist. Für KI-15.
-    #[allow(dead_code)] // Schnittstelle für den Koordinator.
     pub(crate) fn beobachten(&mut self, an: bool) {
         self.beobachtet = an;
     }
@@ -88,13 +94,13 @@ impl Offenliste {
         while let Some(l) = &self.lauf {
             let marke = l.marke;
             match l.post.try_recv() {
-                Ok(Post::Zwischen(liste)) => self.liste = Some((marke, liste)),
+                Ok(Post::Zwischen(liste)) => self.liste = Some((marke, Arc::new(liste))),
                 Err(TryRecvError::Empty) => return,
                 Ok(Post::Ende(Ok(liste))) => {
                     self.lauf = None;
                     // Ein abgebrochener Lauf gilt nicht als erledigt.
                     if let Some(liste) = liste {
-                        (self.liste, self.erledigt, self.fehler) = (Some((marke, liste)), Some(marke), false);
+                        (self.liste, self.erledigt, self.fehler) = (Some((marke, Arc::new(liste))), Some(marke), false);
                     }
                 }
                 Ok(Post::Ende(Err(()))) | Err(TryRecvError::Disconnected) => {

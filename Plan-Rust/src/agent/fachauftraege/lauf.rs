@@ -118,7 +118,21 @@ impl Lauf {
 }
 
 fn fragen(server: Option<Arc<Backend>>, a: &Anfrage, halt: &AtomicBool) -> Ergebnis {
-    let (dienst, antwort) = lokal_fragen(server, halt, |modell| a.json(modell))?;
+    let (dienst, antwort) = lokal_fragen(server, halt, |modell| {
+        let mut paket = a.json(modell);
+        // Nur den gemeinsamen Präfix auf dem lokalen Dienst weiterverwenden.
+        if a.fach.name == "fachwahl" {
+            paket["cache_prompt"] = serde_json::Value::Bool(true);
+        }
+        paket
+    })?;
+    #[cfg(test)]
+    if a.fach.name == "fachwahl" {
+        if let Some(t) = antwort.get("timings") {
+            println!("Lokale Fachwahl · Eingabe {} Token / {} ms · Antwort {} Token / {} ms · Cache {}",
+                t["prompt_n"], t["prompt_ms"], t["predicted_n"], t["predicted_ms"], t["cache_n"]);
+        }
+    }
     Ok((Some(dienst), antworttext(&antwort)?))
 }
 

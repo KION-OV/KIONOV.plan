@@ -8,6 +8,7 @@ use crate::kern::Kind;
 
 // KI-10 · Fachaufträge der Module.
 mod fach;
+pub(crate) mod gespraech;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Rolle {
@@ -137,7 +138,7 @@ pub(crate) struct Panel {
     /// Schnittbild des offenen Vorschlags mit dem Stand, für den es gilt.
     schnitt: Option<(Schnittstand, std::sync::Arc<crate::papier::Bild>)>,
     /// KI-10 · Gewählter, laufender und offener Fachauftrag.
-    pub(crate) fach: fach::Fachzustand,
+    pub(crate) fach: Box<fach::Fachzustand>,
 }
 
 type Schnittstand = (crate::kern::Doc, [u64; 4], Option<u32>, bool);
@@ -164,8 +165,11 @@ impl Panel {
         self.unten = true;
     }
     fn sagen(&mut self, rolle: Rolle, text: impl Into<String>) {
-        self.verlauf.push(Eintrag { rolle, text: text.into(), kontext: String::new(), karte: None });
         self.unten = true;
+        let text = text.into();
+        if !text.is_empty() {
+            self.verlauf.push(Eintrag { rolle, text, kontext: String::new(), karte: None });
+        }
     }
 }
 
@@ -180,6 +184,8 @@ enum Wahl {
     Nachschaerfen(String),
     /// KI-10 · Entscheidung über einen Fachvorschlag.
     Fach(fach::Fachwahl),
+    FachNr(u64, fach::Fachwahl),
+    Fachmappe(u64),
 }
 
 /// Ein Merkmal eines Bauteils vor und nach dem Vorschlag, etwa
@@ -362,6 +368,7 @@ impl Plan {
     }
     /// Worauf sich der nächste Auftrag bezieht. Folgt der Auswahl.
     pub(crate) fn agent_kontext(&self) -> String {
+        if let Some(t)=self.agentenlauf.fenster.kontext(self){return t;}
         let geschoss = self.book.level_name(self.book.index());
         if self.group_active() {
             return format!("{} Bauteile · {geschoss}", self.highlighted().len());
@@ -422,6 +429,7 @@ impl Plan {
                 .sagen(Rolle::Agent, "Ich arbeite noch am vorigen Auftrag. Du kannst ihn oben abbrechen.");
             return;
         }
+        if self.gespraech(c, &text) { return; }
         // LIVE-04: Fragen zum letzten Schritt beantwortet PLAN selbst. Es geht nichts hinaus.
         if let Some(antwort) = self.wirkung_erklaeren(&text) {
             let kontext = self.agent_kontext();
@@ -446,7 +454,7 @@ impl Plan {
         a.wartet = true;
         a.unten = true;
         a.hinweis = hinweis;
-        self.start_ai(c);
+        self.start_ai_mit_fachwahl(c,true);
         // Der Auftrag steht im Verlauf. Die Eingabe ist frei für den nächsten.
         self.prompt.clear();
         self.agent_beobachten();
@@ -480,8 +488,14 @@ impl Plan {
             a.stand = self.book.agent.clone();
         }
         if a.verlauf.len() > GRENZE {
-            let zu_viel = a.verlauf.len() - GRENZE;
-            a.verlauf.drain(..zu_viel);
+            let mut zu_viel = a.verlauf.len() - GRENZE;
+            a.verlauf.retain(|e| {
+                if zu_viel == 0 || e.karte.as_ref().is_some_and(|k| k.zustand == Zustand::Offen) {
+                    return true;
+                }
+                zu_viel -= 1;
+                false
+            });
         }
         if a.verlauf != a.stand.0 {
             a.stand = Protokoll(a.verlauf.clone());
@@ -816,6 +830,11 @@ impl Plan {
             });
         }
         self.rahmen.agent.verlauf = verlauf;
+        self.raumfolge_auswahl(ui);
+        self.werkplan_panel(ui);
+        if let Some(t) = self.fenster_panel(ui) {
+            self.rahmen.agent.sagen(Rolle::Agent, t);
+        }
     }
 
     fn agent_eingabe(&mut self, ui: &mut Ui) {
@@ -1031,13 +1050,16 @@ impl Plan {
                     ui.separator();
                     if ui
                         .add_enabled(
-                            self.proposal.is_none() && self.rahmen.agent.fach.gesperrt().is_none(),
+                            self.proposal.is_none() && self.rahmen.agent.fach.gesperrt().is_none()
+                                && !self.rahmen.agent.fach.hat_karten(),
                             Button::new("Gespräch leeren"),
                         )
                         .clicked()
                     {
                         ui.close_menu();
                         self.rahmen.agent.verlauf.clear();
+                        self.agentenlauf.fenster=Default::default();
+                        self.rahmen.agent.fach_zuruecksetzen();
                     }
                 })
                 .response
@@ -1075,6 +1097,10 @@ impl Plan {
                 self.workspace.inspector = Some(true);
             }
             Some(Wahl::Fach(w)) => self.fach_entscheiden(w),
+            Some(Wahl::FachNr(nr, w)) => {
+                if self.rahmen.agent.fach.aktivieren(nr) { self.fach_entscheiden(w); }
+            }
+            Some(Wahl::Fachmappe(nr)) => self.fachmappe_oeffnen(Some(nr)),
             Some(Wahl::Tauschen) => self.swap = !self.swap,
             Some(Wahl::Einsetzen(text)) => {
                 self.prompt = text;

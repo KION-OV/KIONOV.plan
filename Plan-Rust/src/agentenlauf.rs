@@ -10,6 +10,14 @@
 //!
 //! Die Regeln für alle Rollen stehen in `Plan-Rust/Agenten.md`.
 
+mod werkplan;
+mod bilder;
+pub(crate) mod folge;
+mod ortung;
+mod trasse;
+mod wirkung;
+mod wirkung_kosten;
+pub(crate) mod fenster;
 mod konstruktion;
 mod koordinator;
 mod lauf;
@@ -66,11 +74,13 @@ pub(crate) struct Rolle {
 
 /// Rollen, die in der App arbeiten.
 pub(crate) fn verzeichnis() -> Vec<Arc<dyn Fachrolle>> {
-    vec![Arc::new(crate::mitrechnung::kosten::rolle::Kosten), Arc::new(konstruktion::Konstruktion)]
+    let mut rollen: Vec<Arc<dyn Fachrolle>> = vec![Arc::new(crate::mitrechnung::kosten::rolle::Kosten), Arc::new(konstruktion::Konstruktion)];
+    rollen.extend(werkplan::rollen());
+    rollen
 }
-/// Woher die Arbeit kommt. KI-16 ergänzt hier die Offenliste bis zum Werkplan.
+/// Die Offenliste verknüpft die fachlichen Gruppen mit ihren Voraussetzungen.
 fn arbeitsquellen() -> Vec<Arc<dyn Arbeitsquelle>> {
-    vec![Arc::new(konstruktion::Konstruktion), Arc::new(crate::mitrechnung::kosten::rolle::Kosten)]
+    vec![Arc::new(werkplan::Quelle)]
 }
 
 /// Ein offener Punkt, den eine Rolle bearbeiten kann.
@@ -133,6 +143,7 @@ impl Anfrage {
 pub(crate) enum Beleg {
     Quelle(String),
     Annahme(String),
+    Wirkung(wirkung::Wirkung),
 }
 
 pub(crate) type Operation = Arc<dyn Fn(&mut Plan) -> R<String> + Send + Sync>;
@@ -144,10 +155,12 @@ pub(crate) enum Schritt {
     Fachauftrag { name: &'static str, json: String },
     /// Fachoperation mit bereits geprüften Angaben.
     Operation(Operation),
+    Trasse(trasse::Trasse),
 }
 
 #[derive(Clone)]
 pub(crate) struct Vorschlag {
+    pub bilder: bilder::Bilder,
     pub titel: String,
     /// Vorschläge mit derselben Gruppe werden zusammen angeboten.
     pub gruppe: String,
@@ -169,12 +182,16 @@ pub(crate) struct Lage {
     /// Bauteile, an denen in der Detailprüfung schon gearbeitet wird.
     pub belegt: BTreeSet<u32>,
     pub katalog: Option<Arc<Katalog>>,
+    offen: Arc<crate::offenliste::Liste>,
+    werkplan: bool,
+    ortungen: OnceLock<ortung::Bedarf>,
+    vorlagen: OnceLock<werkplan::Vorlagen>,
     preise: OnceLock<R<Preislage>>,
 }
 impl Lage {
     pub(crate) fn neu(stand: Modellstand, belegt: BTreeSet<u32>) -> Self {
         let katalog = crate::mitrechnung::kosten::katalog::fuer(&stand.book);
-        Self { stand, belegt, katalog, preise: OnceLock::new() }
+        Self { stand, belegt, katalog, offen: Arc::default(), werkplan: false, ortungen:OnceLock::new(), vorlagen: OnceLock::new(), preise: OnceLock::new() }
     }
     /// Baukosten und Preislücken, einmal je Kopie gerechnet.
     pub(crate) fn preise(&self, halt: &Abbruch) -> R<&Preislage> {

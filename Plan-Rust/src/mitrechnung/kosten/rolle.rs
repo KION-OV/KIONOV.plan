@@ -60,6 +60,11 @@ impl Preislage {
         }
         Ok(Self { kosten, gruppen })
     }
+    pub(crate) fn schluessel(&self) -> impl Iterator<Item = (String, String)> + '_ {
+        self.gruppen.iter().flat_map(|(key, gruppe)| {
+            gruppe.iter().flat_map(namen).map(move |t| (format!("kosten/{t}"), key.clone()))
+        })
+    }
     fn gruppe(&self, a: &Aufgabe) -> Option<&[Luecke]> {
         self.gruppen.iter().find(|(s, _)| *s == a.schluessel).map(|(_, g)| g.as_slice())
     }
@@ -156,6 +161,7 @@ impl Fachrolle for Kosten {
         let befehl = Arc::new(befehl);
         let entwurf = befehl.clone();
         Ok(Vorschlag {
+            bilder: Vec::new(),
             titel: a.was.replacen("Preis fehlt", "Preis", 1),
             gruppe: "Fehlende Preise".into(),
             grund: gruende.join(" "),

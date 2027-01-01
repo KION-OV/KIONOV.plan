@@ -92,7 +92,7 @@ fn quelle(v: &View) -> String {
 
 /// Was die Zeichnung heute zeigt. Ein Fensterblatt gehört zu seiner Öffnung,
 /// auch wenn deren Maße sich seit dem Anlegen geändert haben.
-fn heutige(doc: &Doc, b: &Book, q: &Source) -> Source {
+pub(super) fn heutige(doc: &Doc, b: &Book, q: &Source) -> Source {
     let Source::Fach(art, objekt) = q else { return q.clone() };
     let typ = match art.as_str() {
         "fensterblatt" => typen::Art::Fenster,
@@ -602,4 +602,20 @@ pub(crate) fn pruefstand(doc: &Doc, b: &Book) -> Vec<(String, usize, bool)> {
 #[cfg(test)]
 pub(crate) fn umnummerieren(b: &mut Book) {
     b.sheets.pages.iter_mut().for_each(|p| p.nr = format!("N-{}", p.nr));
+}
+
+/// Blattpaar für die Mappe. Vorhandene Blätter behalten ihren eingefrorenen
+/// Modellstand. Die Zeichnungen entstehen im selben Layout wie beim Druck.
+pub(crate) fn blattpaare<'a>(
+    vor:&'a crate::mitrechnung::Modellstand,neu:&'a crate::app::Plan
+)->impl Iterator<Item=(String,Option<crate::planblatt::Page>,crate::planblatt::Page)>+'a{
+    let alt=&vor.book.sheets;
+    let s=&neu.book.sheets;
+    s.pages.iter().enumerate().filter_map(move |(ix,p)|{
+        let i=alt.pages.iter().position(|a|a.nr==p.nr);
+        if i.is_some_and(|i|alt.pages[i]==*p){return None}
+        let a=i.and_then(|i|layout::compose(&vor.doc,&vor.book,alt,i).ok().map(|l|l.page));
+        let b=layout::compose(&neu.doc,&neu.book,s,ix).ok()?.page;
+        Some((format!("{} · {}",p.nr,p.name),a,b))
+    })
 }

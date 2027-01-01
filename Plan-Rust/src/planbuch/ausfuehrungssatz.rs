@@ -84,7 +84,8 @@ pub(super) fn anlegen(doc: &Doc, b: &Book, s: &mut Sheets) -> R<String> {
     for art in blattarten::BLATTARTEN.iter().filter(|a| a.ausfuehrung) {
         for x in (art.angebot)(doc, b).into_iter().filter(|x| x.im_satz) {
             let q = Source::Fach(art.name.into(), x.objekt);
-            if !vorhanden(s, &q) {
+            if !s.pages.iter().filter(|p| p.ausfuehrung.is_some()).flat_map(|p| &p.views)
+                .any(|v| super::offenliste::heutige(doc, b, &v.source) == q) {
                 quellen.push((art.kuerzel, q));
             }
         }

@@ -90,6 +90,7 @@ fn sockel(id: u32) -> Operation {
 }
 fn vorschlag(titel: &str, schritte: Vec<Schritt>) -> Vorschlag {
     Vorschlag {
+        bilder: Vec::new(),
         titel: titel.into(),
         gruppe: "Sockel".into(),
         grund: "Prüfung".into(),
@@ -394,6 +395,13 @@ fn wandanschluss_auf_einem_anderen_geschoss() {
     l.modell = Some(m.clone());
     ruhig(&mut p);
     let s = format!("detail/{id}");
+    // Im Beispiel fehlt noch der Wandaufbau. Erst nach der Eingabe darf der Anschluss starten.
+    assert!(p.agentenlauf.liste.finde(&s).is_none());
+    let dicke = Basis::read(&p.book.house.as_ref().unwrap().levels[oben].plan, id).unwrap().thickness;
+    aendern(&mut p, |_, b| {
+        b.walls.insert(id, crate::detail::Spec::for_wall(dicke));
+    });
+    ruhig(&mut p);
     let e = eintrag(&p, &s);
     assert_eq!(e.aufgabe.ziel, Some((oben, id)));
     let v = e.vorschlag().unwrap_or_else(|| panic!("{:?}", e.frage()));
@@ -664,4 +672,88 @@ fn mappe_zeigt_grund_quelle_und_schaltflaechen() {
             assert!(p.agentenlauf.offen);
         }
     }
+}
+
+#[test]
+fn fachrollen_mit_projektvorlage_ortung_und_umleitung() -> R<()> {
+    use crate::{
+        ausbau::{Auftrag, Ort},
+        detail::Book,
+        kern::Pt,
+        raumdaten::RoomBook,
+    };
+    let c = egui::Context::default();
+    let mut p = Box::new(Plan::new(&c));
+    // Die echten Quellen und Fachprüfungen müssen den Schritt hergeben, einschließlich Rücknahme.
+    fn vorschlag(p: &Plan, name: &str) -> R<Vorschlag> {
+        let h = Halt::default();
+        let mut l = Lage::neu(
+            Modellstand {
+                doc: p.doc.clone(),
+                book: p.book.clone(),
+                revision: p.modellrevision(),
+            },
+            BTreeSet::new(),
+        );
+        l.werkplan = true;
+        l.offen = Arc::new(crate::offenliste::ableiten(&p.doc, &p.book));
+        let rolle = werkplan::rollen().find(|r| r.rolle().name == name).unwrap();
+        let mut fragen = vec![];
+        for a in werkplan::Quelle
+            .aufgaben(&l, &h)?
+            .into_iter()
+            .filter(|a| a.rolle == name)
+        {
+            assert!(rolle.gelesen(&l, &a, None)?.is_some());
+            match rolle.arbeiten(&l, &a, None, &h)? {
+                Arbeit::Vorschlag(v) => return pruefen(&l, rolle.rolle(), v, &h),
+                Arbeit::Frage(t) => fragen.push((a.schluessel, t)),
+                _ => panic!("Die Fachprüfung braucht kein Modell"),
+            }
+        }
+        Err(format!("Kein Vorschlag für {name}: {fragen:?}"))
+    }
+    let d = crate::beispiel::haus();
+    let mut b = Book {
+        house: Some(crate::gebaeude::House::new(&d).unwrap()),
+        ..Default::default()
+    };
+    let links = Pt::new(5., 1.6);
+    b.rooms = RoomBook::from_labels(&d, &b, &[(links, "Büro".into()), (Pt::new(6.2, 1.6), "Büro".into())])?;
+    b.ausbau = Auftrag::Anlegen {
+        ebene: 0,
+        typ: "FB-01".into(),
+        ort: Ort::Raum { punkt: links },
+        waende: vec![],
+    }
+    .anwenden(&d, &b)?
+    .0;
+    p.load_project(d, b, "BIM-17");
+    let v = vorschlag(&p, "ausbau")?;
+    pruefung::anwenden(&mut p, &v.schritte)?;
+    assert_eq!(p.book.ausbau.liste.len(), 2);
+    assert!(p.book.ausbau.liste.values().all(|a| a.typ.id == "FB-01"));
+    let d = Doc::default();
+    let b = crate::aussenleitungen::beispiel::projekt(&d, &Book::default())?;
+    p.load_project(d, b, "LAND-10");
+    let v = vorschlag(&p, "technik")?;
+    let n = p.book.aussenleitungen.ortungen.len();
+    p.gemeinsam("Ortung", |p| pruefung::anwenden(p, &v.schritte))?;
+    assert_eq!(p.book.aussenleitungen.ortungen.len(), n + v.schritte.len());
+    assert!(p.apply_step(false)?);
+    assert_eq!(p.book.aussenleitungen.ortungen.len(), n);
+    p.service_sample(&c)?;
+    let v = vorschlag(&p, "koordination")?;
+    let netz = p.book.network.clone();
+    use crate::kollision::{self, Umfang, Zustand};
+    let befunde = |p: &Plan| kollision::pruefen(&p.doc, &p.book, Umfang::Alles, &AtomicBool::new(false)).unwrap();
+    let vorher = befunde(&p);
+    p.gemeinsam("Umleitung", |p| pruefung::anwenden(p, &v.schritte))?;
+    let danach = befunde(&p);
+    assert_ne!(p.book.network, netz);
+    assert!(danach.offen() < vorher.offen());
+    assert!(!danach.befunde.iter().any(|b| matches!(b.zustand, Zustand::Angefragt | Zustand::Durchbruch(..))));
+    assert!(p.apply_step(false)?);
+    assert_eq!(p.book.network, netz);
+    Ok(())
 }

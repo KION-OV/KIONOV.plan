@@ -30,6 +30,7 @@ mod format; // PLN-18
 pub(crate) mod hoehen; // PLN-05
 mod lageplan; // PLN-05
 mod layout;
+pub(crate) mod folgen;
 pub(crate) use layout::{ansichtsmarken, schnittmarken}; // PLN-13
 mod listenblatt; // PLN-08
 pub(crate) use listenblatt::Gelegt; // PLN-08

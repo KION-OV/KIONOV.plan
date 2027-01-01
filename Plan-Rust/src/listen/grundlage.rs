@@ -59,7 +59,7 @@ pub(super) fn ebenen(book: &Book) -> usize {
     book.house.as_ref().map_or(1, |h| h.levels.len().max(1))
 }
 /// Punkte knapp vor beiden Wandseiten der Öffnung.
-pub(super) fn seiten(o: &Item, wand: &Item) -> [Pt; 2] {
+pub(crate) fn seiten(o: &Item, wand: &Item) -> [Pt; 2] {
     let mitte = (o.a + o.b) * 0.5;
     let u = (wand.b - wand.a) * (1. / wand.a.dist(wand.b).max(1e-9));
     let quer = Pt::new(-u.y, u.x) * (wand.thick * 0.5 + 0.05);

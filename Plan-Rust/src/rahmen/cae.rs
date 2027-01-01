@@ -372,6 +372,7 @@ impl Plan {
                 .desired_width(f32::INFINITY),
         );
         let filter = self.rahmen.cae.filter.trim().to_lowercase();
+        let (fenstergeschoss, kandidaten) = self.fenster_im_baum(filter.is_empty());
         let folgen = self.rahmen.cae.letzter_ast != self.sel;
         self.rahmen.cae.letzter_ast = self.sel;
         let mut wahl = None;
@@ -432,7 +433,8 @@ impl Plan {
                     if gruppen.is_empty() && raeume.is_empty() && !suchtext.is_empty() {
                         continue;
                     }
-                    let auf = if !filter.is_empty() || (folgen && aktiv == ix) {
+                    let zeige_fenster = fenstergeschoss == Some(ix);
+                    let auf = if !filter.is_empty() || (folgen && aktiv == ix) || zeige_fenster {
                         Some(true)
                     } else {
                         None
@@ -477,7 +479,7 @@ impl Plan {
                             CollapsingHeader::new(format!("{t}  ·  {}", liste.len()))
                                 .id_salt((ix, t))
                                 .default_open(gewaehlt || (ix == aktiv && t == "Fenster"))
-                                .open(if !filter.is_empty() || (folgen && gewaehlt) {
+                                .open(if !filter.is_empty() || (folgen && gewaehlt) || (zeige_fenster && t == "Fenster") {
                                     Some(true)
                                 } else {
                                     None
@@ -490,8 +492,12 @@ impl Plan {
                                         } else {
                                             code(i)
                                         };
+                                        let titel = match kandidaten.get(&i.id) {
+                                            Some(zusatz) => format!("{titel} · {zusatz}"),
+                                            None => titel,
+                                        };
                                         let r = ui.selectable_label(an, titel);
-                                        if an && folgen {
+                                        if (an && folgen) || (zeige_fenster && kandidaten.keys().next() == Some(&i.id)) {
                                             r.scroll_to_me(Some(Align::Center));
                                         }
                                         if r.clicked() {

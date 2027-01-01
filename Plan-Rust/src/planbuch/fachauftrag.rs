@@ -46,9 +46,10 @@ fn schema() -> Value {
     ]})
 }
 /// Lage eines Blatts in Worten.
-fn lage(p: &Plan, s: &Sheets, i: usize) -> R<String> {
+fn lage(p: &Plan, buch:&crate::detail::Book, i: usize) -> R<String> {
+    let s=&buch.sheets;
     let Some(nr) = s.pages[i].stand else { return Ok("folgt laufend dem Modell".into()) };
-    let l = layout::compose(&p.doc, &p.book, s, i)?;
+    let l = layout::compose(&p.doc, buch, s, i)?;
     Ok(if l.veraltet.is_empty() && !l.ohne_stand {
         format!("aktuell, Modellstand {nr:02}")
     } else {
@@ -71,7 +72,7 @@ fn auszug(p: &Plan) -> R<Value> {
     let blaetter = (0..s.pages.len())
         .map(|i| {
             let b = &s.pages[i];
-            let mut v = json!({ "nr": b.nr, "name": b.name, "index": b.index, "stand": lage(p, s, i)?, "seit_ausgabe": seit_ausgabe(p, s, i)? });
+            let mut v = json!({ "nr": b.nr, "name": b.name, "index": b.index, "stand": lage(p, &p.book, i)?, "seit_ausgabe": seit_ausgabe(p, s, i)? });
             if !b.aenderung.is_empty() {
                 v["kurztext"] = b.aenderung.clone().into();
             }
@@ -113,8 +114,8 @@ fn auszug(p: &Plan) -> R<Value> {
     }))
 }
 fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
-    let (neu, satz) = Auftrag::aus_json(text)?.anwenden(&p.doc, &p.book)?;
-    let (alt, neu) = (&p.book.sheets, &neu.sheets);
+    let (vorschlag, satz) = Auftrag::aus_json(text)?.anwenden(&p.doc, &p.book)?;
+    let (alt, neu) = (&p.book.sheets, &vorschlag.sheets);
     let mut v = Vorschau::default();
     // PLN-18: Angaben im Plankopf aller Ausführungspläne.
     let text = |t: &str| Some(t.to_owned()).filter(|t| !t.is_empty());
@@ -133,10 +134,10 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
     for i in 0..neu.pages.len() {
         let blatt = &neu.pages[i];
         let vorher = match alt.pages.iter().position(|q| q.nr == blatt.nr) {
-            Some(j) => Some(lage(p, alt, j)?),
+            Some(j) => Some(lage(p, &p.book, j)?),
             None => None,
         };
-        let nachher = lage(p, neu, i)?;
+        let nachher = lage(p, &vorschlag, i)?;
         // PLN-11: Kurztext für den Plankopf.
         let text = |s: &Sheets| s.pages.iter().find(|q| q.nr == blatt.nr).map(|q| q.aenderung.clone()).filter(|t| !t.is_empty());
         if text(alt) != text(neu) {
@@ -153,7 +154,7 @@ fn vorschau(p: &Plan, text: &str) -> R<Vorschau> {
             v.aenderungen.push(zeile(format!("{} · {}", blatt.nr, blatt.name), vorher, Some(nachher)));
             v.betroffen.push(format!("Blatt {}", blatt.nr));
         }
-        v.unsicher.extend(layout::compose(&p.doc, &p.book, neu, i)?.errors);
+        v.unsicher.extend(layout::compose(&p.doc, &vorschlag, neu, i)?.errors);
     }
     if v.betroffen.is_empty() {
         v.betroffen.push(satz);

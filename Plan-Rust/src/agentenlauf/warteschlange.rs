@@ -164,7 +164,13 @@ impl Warteschlange {
                 });
                 continue;
             };
+            let neu_blockiert = !aufgabe.abhaengig_von.is_empty() && e.aufgabe.abhaengig_von != aufgabe.abhaengig_von;
             e.aufgabe = aufgabe;
+            if neu_blockiert {
+                e.arbeiter = None;
+                e.phase = Phase::Wartet;
+                e.laeufe = 0;
+            }
             if e.bezug() != bezug {
                 vollstaendig = false;
                 continue;
@@ -214,6 +220,7 @@ impl Warteschlange {
 
     /// Aufgaben, die noch vor dieser erledigt sein müssen.
     pub fn wartet_auf(&self, a: &Aufgabe) -> Vec<&Aufgabe> {
+        if a.abhaengig_von.is_empty() { return Vec::new(); }
         let offen = self.eintraege.iter().map(|e| &e.aufgabe).chain(self.abgelehnt.iter().map(|e| &e.aufgabe));
         offen.filter(|o| a.abhaengig_von.contains(&o.schluessel)).collect()
     }

@@ -25,7 +25,7 @@ pub(crate) use probe::run;
 #[cfg(test)]
 mod tests;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Clock {
     current: u64,
     high: u64,

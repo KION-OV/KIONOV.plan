@@ -114,6 +114,9 @@ impl Fachrolle for Konstruktion {
         let mut dazu = |n: &str, w: String| {
             aus.insert(n.to_owned(), w);
         };
+        let mut anschluesse: Vec<_> = l.stand.book.detailauftraege.fuer(id).map(|o| o.anschluss.schluessel()).collect();
+        anschluesse.sort();
+        dazu("Anschlüsse", anschluesse.join(", "));
         dazu("Wandhöhe", meter(b.wall_height));
         dazu("Wanddicke", meter(b.thickness));
         dazu("Aufbau und Detailmaße", json(&werte(l, &b)));
@@ -210,6 +213,7 @@ fn vorschlag(l: &Lage, d: Draft, bezug: Option<u32>) -> Vorschlag {
     let d = Arc::new(d);
     let offen = d.clone();
     Vorschlag {
+        bilder: Vec::new(),
         titel: format!("Detail {}", d.base.title()),
         gruppe: format!("{art} · {}", book.level_name(book.level(d.base.id))),
         grund: d.reason.clone(),

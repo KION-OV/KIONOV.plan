@@ -705,6 +705,12 @@ pub(super) fn vorschau(doc: &Doc, b: &Book, s: &Sheets, v: &View) -> Result<(Vec
     let (d, _, angaben) = source(doc, b, v, s, Umfang::Abgeleitet)?;
     Ok((vorpruefung::ansicht(doc, b, &v.source, &d, &angaben), angaben))
 }
+pub(super) fn vergleich(doc: &Doc, b: &Book, q: &Source, massstab: u32) -> Result<(String, Drawing), String> {
+    let v = View::new(q.clone(), b, 0., 0., massstab);
+    let (d, _, _) = zeichnen(doc, b, &v, &b.sheets, Umfang::Abgeleitet, true)?;
+    Ok((fingerprint(&d), d))
+}
+
 fn fingerprint(d: &Drawing) -> String {
     let mut tmp = Vec::new();
     for row in &d.marks {

@@ -15,10 +15,15 @@ impl Plan {
         wahl: &mut Option<Wahl>,
     ) {
         let l = if f.italienisch { Lang::It } else { Lang::De };
-        let offen = k.zustand == Zustand::Offen && self.rahmen.agent.fach.offen.is_some();
-        let aktuell = offen && self.fach_aktuell();
+        let z = &self.rahmen.agent.fach;
+        let hier = z.finden(f.nr).filter(|_| k.zustand == Zustand::Offen);
+        let offen = hier.is_some();
+        let aktuell = hier.is_some_and(|o| Stand::neu(self, o.fach).is_ok_and(|s| s == o.stand));
+        let mut aktion = None;
+        let ziel = wahl;
+        let wahl = &mut aktion;
         let letzte = self.fach_ruecknehmbar().filter(|l| l.karte == *k);
-        let rechnet = offen && self.rahmen.agent.fach.rechnung.is_some();
+        let rechnet = offen && z.rechnung.is_some() && z.offen.as_ref().is_some_and(|o| o.nr == f.nr);
         let (status, farbe) = if rechnet {
             (l.t("Rechnung läuft", "Calcolo in corso"), TEAL)
         } else if f.auskunft {
@@ -50,7 +55,7 @@ impl Plan {
                     ui.label(bold(status, 12.).color(farbe));
                 });
                 // STR-17: Einzelauswahl, solange der Vorschlag übernehmbar ist.
-                let auswahl = match &self.rahmen.agent.fach.offen {
+                let auswahl = match hier {
                     Some(o) if aktuell => o.gewaehlt.as_slice(),
                     _ => &[],
                 };
@@ -67,7 +72,8 @@ impl Plan {
                     {
                         *wahl = Some(Wahl::Fach(Fachwahl::Verwerfen));
                     }
-                } else if offen {
+                } else if offen && !z.arbeitet() {
+                    self.fach_bild_karte(ui, f.nr, aktuell, wahl);
                     entscheidung(l, ui, aktuell, wahl);
                 } else if let Some(last) = letzte {
                     let hinweis = match last.fach.ruecknahme {
@@ -87,6 +93,12 @@ impl Plan {
                     }
                 }
             });
+        if let Some(w) = aktion {
+            *ziel = Some(match w {
+                Wahl::Fach(t) if offen => Wahl::FachNr(f.nr, t),
+                t => t,
+            });
+        }
     }
 
     /// Auswahl des Fachauftrags und die Freigabe, beides über der Eingabe.
@@ -205,6 +217,9 @@ fn inhalt(
             let an = auswahl.iter().filter(|a| **a).count();
             ui.label(txt(format!("Ausgewählt: {an} von {}", auswahl.len())));
         }
+    }
+    if f.auskunft && k.zeilen.is_empty() && f.unsicher.is_empty(){
+        ui.small(l.t("Für diesen Stand liefert die Fachprüfung keine vergleichbaren Werte.","La verifica non fornisce valori confrontabili per questo stato."));
     }
     if let Some(h) = &k.hinweis {
         ui.label(txt(h));

@@ -143,6 +143,7 @@ fn id() -> egui::Id {
     egui::Id::new("fenster-testlauf")
 }
 struct Run {
+    werkplan: bool,
     cae: bool,
     aufzug: bool,
     skizze: bool,
@@ -308,6 +309,7 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
                 .map_or_else(|| width.to_string(), |s| format!("{width}-{s}")),
         );
     let cae = std::env::args_os().any(|a| a == "--cae-probe");
+    let werkplan = std::env::args_os().any(|a| a == "--werkplanprobe");
     let aufzug = cae && std::env::args_os().any(|a| a == "--cae-kollision");
     let skizze = cae && !aufzug && std::env::args_os().any(|a| a == "--cae-skizze");
     let zonen = cae && !aufzug && !skizze && std::env::args_os().any(|a| a == "--cae-zonen");
@@ -319,7 +321,11 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
     std::fs::create_dir_all(&dir).expect("Bildbeleg");
     startzustand(p);
     let index = if cae && !aufzug && !skizze && !zonen { cae::einzelbild().unwrap_or(0) } else { 0 };
-    if aufzug {
+    if werkplan {
+        if !std::env::args_os().any(|a|a=="--sprachfolgeprobe") {
+            crate::agentenlauf::fenster::probe(p,c,0);
+        }
+    } else if aufzug {
         kollisionsbild::hotel(p, 0, width, &dir);
     } else if skizze {
         p.skizzenprobe(0).expect("Bildvorlage und leerer Entwurf");
@@ -335,6 +341,7 @@ pub(crate) fn setup(p: &mut Plan, c: &Context, width: u32) {
         d.insert_temp(
             id(),
             Arc::new(Mutex::new(Run {
+                werkplan,
                 cae: cae && !aufzug && !skizze && !zonen,
                 aufzug,
                 skizze,
@@ -623,7 +630,12 @@ impl Plan {
         names.extend(stabmodellbild::NAMEN); // STR-02, STR-05
         // KI-07: immer zuletzt, damit die Nummern der übrigen Ansichten gelten.
         names.push(ERSTSTART);
-        if r.aufzug {
+        let sprache=r.werkplan && std::env::args_os().any(|a|a=="--sprachfolgeprobe");
+        if sprache {
+            names=vec!["Sprache-Rueckfrage","Sprache-Buero","Sprache-Folgen","Sprache-Heizung","Sprache-Neupruefung","Sprache-Heizflaeche"];
+        } else if r.werkplan {
+            names=vec!["Werkplan-Agent","Werkplan-Mappe","Garten-Auswahl","Garten-Grundriss","Garten-Schnitt","Garten-3D","Garten-Planfolge","Raum-Planfolge"];
+        } else if r.aufzug {
             names = kollisionsbild::AUFZUG.to_vec();
         } else if r.skizze {
             names = Plan::skizzenbilder().to_vec();
@@ -654,7 +666,7 @@ impl Plan {
             eprintln!("{text}");
             std::process::exit(2)
         }
-        if r.start.elapsed().as_secs() > 160 {
+        if r.start.elapsed().as_secs() > if sprache {380}else{160} {
             let _ = std::fs::write(r.dir.join("Fehler.txt"), format!("Zeitlimit in {name}"));
             std::process::exit(2)
         }
@@ -663,6 +675,16 @@ impl Plan {
         if !spec.check(c) {
             r.frames = 0;
             r.awaiting = false;
+            return true;
+        }
+        // main setzt nach setup jede Fensterprobe auf den kontofreien
+        // Startzustand. Die lokale Sprachprobe beginnt erst im ersten Bild.
+        if sprache && r.index == 0 && self.konto.manual() {
+            self.sprachfolge_probe(c, 0).expect("Sprachprobe");
+            return true;
+        }
+        if sprache && !self.sprachfolge_bereit(r.index) {return true;}
+        if r.werkplan && !sprache && !crate::agentenlauf::fenster::bereit(self,r.index) {
             return true;
         }
         if !r.awaiting {
@@ -796,8 +818,17 @@ impl Plan {
             r.frames = 0;
             r.index += 1;
             if r.index>=names.len() {
+                if sprache {self.sprachfolge_probe(c,r.index).expect("Sprachprobe");}
+                else if r.werkplan {crate::agentenlauf::fenster::probe(self,c,r.index);}
                 self.allow_exit=true;
                 c.send_viewport_cmd(ViewportCommand::Close);
+                return true;
+            }
+            if r.werkplan {
+                r.awaiting=false;
+                if sprache {self.sprachfolge_probe(c,r.index).expect("Sprachprobe");}
+                else {crate::agentenlauf::fenster::probe(self,c,r.index);}
+                r.start=Instant::now();
                 return true;
             }
             if r.zonen {
