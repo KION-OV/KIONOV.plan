@@ -2,7 +2,22 @@
 
 **Synthetische Softwareprüfung. Kein Netzpaar erfüllt alle Ziele. Keine Bemessung oder Freigabe.**
 
-## PLAN-Befehl „Referenzwohnhaus“ (BIM-20)
+**BIM-20 im Menü „Referenzwohnhaus“.** Unter „Stabilität und Netzfolge“ Messorte übernehmen. In „Bilanz und 3D“ pro Dachhälfte eine Verbundlinie zwischen den bisherigen Traufarmen anlegen und die beiden einzelnen Arme entfernen. Wahlweise nur die Enden oder alle Linienknoten koppeln. Je Variante zwei Halbierungen mit integrierter Bettung und inneren Rotationen. Identische Knoten, Dreiecke, Stäbe, Lager und Knotenlasten bei 728 → 2.756 → 10.670 Knoten. G = −7.967,276 kN, vertikale Traufkraft im Ausgangsnetz jeweils 1.490,602 kN.
+
+| Traufanschluss | Feld über Ziel bei 802.464 / 3.209.856 Prüfungen | Unentschieden | uz über Ziel bei 8.736 / 33.072 Prüfungen | αcr in G |
+|---|---:|---:|---:|---|
+| Vier Punkte | 643.654 / 2.478.773 | 0 / 1 | 800 / 1.542 | 268,09 → 264,84 → 263,02 |
+| Zwei Linien | 634.136 / 2.453.110 | 0 / 0 | 310 / 397 | 263,22 → 261,60 → 260,35 |
+
+**Festes Dachfeld in G.** Bei (1,003 / 7,738 / 7,024) m fällt die letzte Änderung von Nx bei durchgehendem Verbund von 21,825 auf 1,993 kN/m, der Kantensprung von 24,150 auf 2,627 kN/m. Grenze der Änderung 0,594 kN/m. Bei (1,424 / 8,385 / 6,570) m wechselt My bei Punktstützung von +0,260 auf −3,841 kNm/m, beim Linienverbund von +1,433 auf +0,661. Bei (1,634 / 8,061 / 6,797) m steigt die Änderung von Qy von 1,002 auf 2,130 kN/m. Die Punktstützung trägt zu den Abweichungen bei. Die erste Eigenform behält ihr Maximum bei (10,68 / 4,50 / 9,291) m, MAC > 0,9999.
+
+**Offen.** Reale Traufdetails klären. Einen Schubansatz mit veränderlicher Querkraft in Spannrichtung zuerst am Kragstreifen gegen die geschlossene Lösung prüfen. Danach Dach und Streifen bei unveränderten Zielen kontrollieren. Die Varianten sind getrennte Modelle. Eine unabhängige Gesamtrechnung fehlt.
+
+**Geprüft.** Elf PLAN-Fälle einschließlich STR-13, danach Traufenvergleich und Kontrollnetz, 15 Kernfälle. Historischer STRUCT-Test separat unverändert bei 141 → 535 → 1.672 und 119.706 / 410.616 Überschreitungen. Die genauere affine Prüfung entscheidet den vormals offenen Vergleich innerhalb der Grenze. Die Folge bleibt verfehlt.
+
+<details>
+<summary>Ausgangsmodell, Streifen, Raster und frühere Kontrollwerte</summary>
+
 
 Über „Tragwerk · Probelauf“ die Prüfannahmen einsetzen. SF 01–04 stützen die Kellerplatte, SF 05–07 die Anbauplatte. Gebettete Rechteckstäbe mit 20 MN/m³, starrer Verbund auf der überdeckten Achse, elastische Überstände. Keine Bettung der beiden Platten. Das Pultdach kragt in der Probe vom östlichen Wandkopf aus. Zielweite 1,5 m vor der Teilung wegen des schmalen Stegs am Treppenloch.
 
@@ -18,9 +33,19 @@ Im Ergebnis G für Stabilität wählen. In den Annahmen „Zweites Netz mit halb
 
 Bei integrierter Bettung ist Qz im Freischnitt mit verteilter Pressung an sechs freien Enden in allen Fällen kleiner als 10⁻⁵ kN im Betrag. Die diskreten Endkräfte bleiben mitgezählt. Am 3-m-Streifen mit p = 20 (1+x) kPa und 0,65 m Breite folgen bei 1, 2, 4 und 8 Elementen 97,5 kN, 175,5 kNm und 0,273 kNm doppelte Federenergie.
 
-SF 07 bei (11,345 / 8,500 / −0,610) m, G, integrierte Bettung. Zuletzt 24,38 kN Änderung bei linearer Gewichtung der Anschlusskräfte. Mit kubischer Biegelinie und Arbeit der Momente an der Neigung bleiben 3,05 kN bei 1,74 kN Grenze. Innere Rotationen ergeben 21,20 bzw. 3,85 kN. Die Zuordnung erklärt einen Teil der Differenz. Beide Vergleiche bleiben bindend. Auch mit inneren Rotationen zuletzt 2.468.104 von 3.194.880 Feldwerten über Ziel und 83 offen. Erste Eigenform immer maximal bei (10,68 / 4,50 / 9,291) m, MAC > 0,9999. Kein Nachweis der Netzunabhängigkeit.
+SF 07 bei (11,345 / 8,500 / −0,610) m, G, integrierte Bettung. Zuletzt 24,38 kN Änderung bei linearer Gewichtung der Anschlusskräfte. Mit kubischer Biegelinie und Arbeit der Momente an der Neigung bleiben 3,05 kN bei 1,74 kN Grenze. Innere Rotationen ergeben 21,20 bzw. 3,85 kN. Die Zuordnung erklärt einen Teil der Differenz. Beide Vergleiche bleiben bindend. Vor der genaueren Auswertung der Nulldurchgänge mit inneren Rotationen zuletzt 2.468.104 von 3.194.880 Feldwerten über Ziel und 83 offen. Erste Eigenform immer maximal bei (10,68 / 4,50 / 9,291) m, MAC > 0,9999. Kein Nachweis der Netzunabhängigkeit.
 
-## Wohnhaus aus der STRUCT-Prüfdatei
+### Woher kommen die Abweichungen?
+
+Bei affinen Feldern zusätzlich die Schnittpunkte von a+b=0 mit den Dreieckskanten prüfen. Dort kann die relative Abweichung trotz unauffälliger Ecken am größten sein. Bei quadratischen Momenten muss eine gemeinsame Schranke über das ganze Teildreieck gelten. Bleibt ein Ort mehrdeutig, ist die Prüfung offen. In „Stabilität und Netzfolge“ Messorte übernehmen und unter „Annahmen“ für die Gegenprobe auswählen. Automatische Orte stammen aus den Schwerpunktwerten des ersten Paares. Sämtliche Feldvergleiche und Spitzen bleiben erhalten.
+
+Stand `af0159cb` mit integrierter Bettung und inneren Rotationen. Im letzten Paar 2.468.128 Überschreitungen und 32 offene Biegewerte. Allein im Innenfeld 477.392 von 501.804 Membranwerten, 493.351 von 501.804 Momenten und 318.681 von 334.536 rohen Querkräften über Ziel. Davon 33.660, 100.345 und 36.551 mit Gegenzeichen am Prüfpunkt. Die Kontrolle Q* zählt separat 330.571 von 334.536. Das optionale achsparallele Raster ergibt 722 → 2.732 → 10.574 Knoten. Zuletzt 1.134 von 32.784 gemeinsamen uz über Ziel gegenüber 1.513 von 32.928. Im Feld bleiben 2.454.100 von 3.179.904 Überschreitungen und 35 offene Werte. αcr 269,37 → 265,85 → 263,63, MAC > 0,9999.
+
+</details>
+
+<details>
+<summary>Wohnhaus aus der STRUCT-Prüfdatei und Gegenrechnung am zweiten Gebäude</summary>
+
 
 „Tragwerk · Probelauf“ mit synthetischen Prüfannahmen, „Bilanz und 3D“. Die vier freien Schalen sind enthalten. Die Bodenplatte bringt 24 × 8 = 192 kN in G und 48 kN in Q ein. Auflast auf Flachdach und oberer Geschossplatte, Eigengewicht der beiden Dachhälften über sechs starre Arme. G gesamt 6.671,207 kN, zwölf Fälle. Der zusätzliche Unterzug im Mischversuch bringt 22,5 kN in G und 12 kN in Q ein.
 
@@ -44,4 +69,13 @@ Dachplatte 24 × 6,5 = 156 kN, Unterzüge 12 × 3,75 = 45 kN. Die Stützenköpfe
 
 Bei durchgehendem Verbund tragen zehn Anschlüsse 156 kN. Die Stützen- und Lagersummen bleiben gleich. Gegenproben im Kern umfassen die 4-mm-Sinusplatte mit 1,232 % Wegfehler bei Teilung 20 bzw. 0,865 % mit innerer Rotation sowie NAFEMS LE5 mit −108,493 MPa im Ufermittel gegenüber −108 MPa. Die Einzelufer weichen stärker ab.
 
-37 PLAN-Prüfungen einschließlich STR-13 sowie 24 Kernprüfungen bestanden. Separat reproduziert `Tragwerk/tests/plan_netz.rs` den historischen Stand 141 → 535 → 1.672 mit 119.706 und 410.616 Überschreitungen und einem unentschiedenen Vergleich.
+</details>
+
+<details>
+<summary>Handrechnung und Elementgrenze am Kragstreifen</summary>
+
+**Kragstreifen auf einem Stab.** 4 × 2 m, 20 cm dick, ν = 0, 8 kN/m², Stirnzug 10 kN/m. Einziger Lastweg über einen starren Querarm und einen 1 m langen Kragstab. Am Stabkopf 64 kN und 128 kNm, am Fuß 192 kNm. Bei x = 4/3 m ergeben sich je Meter Nx = 10 kN, Mx = 28,444 kNm, Qx = −21,333 kN. Mit inneren Rotationen und versetzten Reihen sinkt der flächenbezogene RMS-Fehler von Qx bei Teilung 1, 2, 4 und 8 von 3,270 über 1,193 und 0,462 auf 0,206 kN/m. Im Schnitt zuletzt −21,334 kN/m, bei y = 0,137 m noch −20,991 kN/m. Die Schnittbilanz allein erfasst den lokalen Fehler nicht. Beim Standarddreieck senkt das Achsraster den letzten Qx-Fehler von 0,529 auf 0,289 kN/m und erhöht den Mx-Fehler von 0,451 auf 0,667 kNm/m. Deshalb bleibt die Rasterwahl ausdrücklich beim Bearbeiter.
+
+Das Dreieck liefert lokal Qx = A + C y. Gefordert ist Qx = −8 (4−x). Selbst bei freier Wahl von A und C je Dreieck beträgt das kleinste mittlere Fehlerquadrat 8² [Var(x) − Cov(x,y)²/Var(y)]. Flächengewichtet mit versetzten Reihen folgt bei Teilung 8 eine Untergrenze von 0,194 kN/m für den RMS-Fehler. Sie gilt für diesen Ansatz, dieses Netz und diese Last.
+
+</details>

@@ -207,7 +207,8 @@ pub(super) fn vergleichen(
         ));
     }
     let mut verbund_m = Vec::new();
-    for l in &s.verbund {
+    // Die Endpunktvariante wurde oben als Paar einzelner Arme geprüft.
+    for l in s.verbund.iter().filter(|l| !l.nur_enden) {
         verbund_m.push((
             l.id.clone(),
             l.ziel.clone(),

@@ -182,7 +182,7 @@ fn methode(a: &Annahmen) -> Methode {
     let streifen = a.integriert && a.staebe.values().any(|v| v.sohle.is_some());
     Methode {
         name: "PLAN · lineare FEM mit Stäben und Schalen".into(),
-        version: if a.achsraster || a.folge.is_some() {
+        version: if a.achsraster || a.folge.is_some() || a.flaechen.values().any(|d| d.nur_enden) {
             3
         } else if streifen {
             2

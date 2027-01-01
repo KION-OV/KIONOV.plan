@@ -622,7 +622,7 @@ pub(super) fn auswerten(
             }
         }
     }
-    z.messorte = auswahl.auswerten(orte, [a, b], grenzen, stop)?;
+    z.messorte = auswahl.auswerten(orte, &auftrag.messpunkte, [a, b], grenzen, stop)?;
     for (a0, u) in area.iter().zip(&mut fund) {
         if *a0 <= 0. || u.ort.limit <= 0. {
             z.unobserved += 1;

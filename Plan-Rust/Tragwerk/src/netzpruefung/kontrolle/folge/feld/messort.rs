@@ -47,6 +47,7 @@ impl Auswahl {
     pub(super) fn auswerten(
         self,
         orte: Option<&[Feldpunkt]>,
+        fest: &[crate::lauf::Messpunkt],
         netze: [Sichtlauf<'_>; 2],
         g: &schnitte::Grenzen,
         stop: &AtomicBool,
@@ -54,6 +55,24 @@ impl Auswahl {
         let m = netze[0].m;
         let mut aus = orte.unwrap_or_default().to_vec();
         if orte.is_none() {
+            for x in fest {
+                let h = NAMEN
+                    .iter()
+                    .position(|v| *v == x.groesse)
+                    .ok_or("Messgröße fehlt.")?;
+                aus.push(Feldpunkt {
+                    teil: x.teil.clone(),
+                    fall: x.fall.clone(),
+                    groesse: x.groesse.clone(),
+                    ort_m: x.ort_m,
+                    achsen: x.achsen,
+                    zone: 3,
+                    einheit: einheit(h).into(),
+                    werte: None,
+                    grenze: 0.,
+                    sprung: [None; 2],
+                });
+            }
             for (zone, reihe) in self.0.into_iter().enumerate() {
                 for q in reihe.into_iter().flatten() {
                     let id = &m.schalen[q.zelle].2;
@@ -78,11 +97,12 @@ impl Auswahl {
                 .iter()
                 .position(|v| *v == p.groesse)
                 .ok_or("Feldgröße fehlt.")?;
-            let k = m
-                .faelle
-                .iter()
-                .position(|v| *v == p.fall)
-                .ok_or("Bezugsfall fehlt.")?;
+            let Some(k) = m.faelle.iter().position(|v| *v == p.fall) else {
+                p.werte = None;
+                p.sprung = [None; 2];
+                p.grenze = 0.;
+                continue;
+            };
             let [a, b] = netze.map(|v| messen(v, p, h, k));
             let (x, y) = (a?, b?);
             p.sprung = [x.1, y.1];
@@ -95,6 +115,9 @@ impl Auswahl {
 type Probe = (Option<f64>, Option<f64>);
 fn messen(v: Sichtlauf<'_>, p: &Feldpunkt, h: usize, k: usize) -> R<Probe> {
     let m = v.m;
+    if h >= 11 && qfelder(v, k).is_none() {
+        return Ok((None, None));
+    }
     let passt = |i: usize| {
         m.schalen[i].2 == p.teil
             && m.basis(i, &p.teil).is_some_and(|x| {
@@ -125,6 +148,9 @@ fn messen(v: Sichtlauf<'_>, p: &Feldpunkt, h: usize, k: usize) -> R<Probe> {
     let Some(i) = treffer else {
         return Ok((None, None));
     };
+    if h >= 11 && qfelder(v, k).is_none_or(|f| f[i].is_none()) {
+        return Ok((None, None));
+    }
     let wert = |i: usize, ort: Punkt| -> R<f64> {
         if h < 8 {
             return Ok(fem::Verlauf::neu(m, &v.l.faelle[k], i)?.bei(ort)[h]);

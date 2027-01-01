@@ -169,21 +169,7 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         v.achsraster = raster;
         v.kontrollnetz = true;
         v.knickfall = Some("G".into());
-        v.folge = Some(Box::new(tragwerk::lauf::Netzauftrag {
-            paare: 2,
-            einheitlich: true,
-            begruendung: "Synthetische Prüfung der Streifengründung im BIM-20-Haus".into(),
-            grenzen: tragwerk::lauf::Grenzen {
-                relativ_prozent: 1.,
-                kraft_kn: 0.01,
-                moment_knm: 0.01,
-                weg_mm: 0.001,
-                kraft_kn_m: 0.01,
-                moment_knm_m: 0.01,
-                quelle: "Synthetische Prüfziele STR-03".into(),
-            },
-            ..Default::default()
-        }));
+        v.folge = Some(Box::new(netzauftrag()));
         let beginn = std::time::Instant::now();
         p.tragwerkslauf_starten(v, None)?;
         p.tragwerkslauf_abwarten()?;
@@ -596,5 +582,181 @@ fn bim20_mit_streifen_bis_zum_baugrund() -> R<()> {
         .gueltig(p.tragwerkslauf_revision())
         .is_none());
     assert!(p.traglauf_laden().unwrap_err().contains(&id));
+    Ok(())
+}
+
+#[cfg(test)]
+fn netzauftrag() -> tragwerk::lauf::Netzauftrag {
+    tragwerk::lauf::Netzauftrag {
+        paare: 2,
+        einheitlich: true,
+        begruendung: "Synthetische Prüfung der Streifengründung im BIM-20-Haus".into(),
+        grenzen: tragwerk::lauf::Grenzen {
+            relativ_prozent: 1.,
+            kraft_kn: 0.01,
+            moment_knm: 0.01,
+            weg_mm: 0.001,
+            kraft_kn_m: 0.01,
+            moment_knm_m: 0.01,
+            quelle: "Synthetische Prüfziele STR-03".into(),
+        },
+        ..Default::default()
+    }
+}
+
+/// Den Einfluss der Punktstützung vom Einfluss der zusätzlichen
+/// Dreieckskanten trennen. Beide Paare haben dieselben Messstellen wie
+/// die erste Untersuchung des unveränderten BIM-20-Hauses.
+#[test]
+fn bim20_traufanschluss_auf_identischen_dreiecken() -> R<()> {
+    use crate::{app::Plan, referenzwohnhaus::GEBAEUDE};
+    use tragwerk::lauf::{flaechen::projektion, Messpunkt};
+    let mut p = Box::new(Plan::new(&eframe::egui::Context::default()));
+    p.show_reference(&GEBAEUDE, crate::referenzgebaeude::bauen(&GEBAEUDE)?);
+    p.switch_floor(1);
+    let (m, _) = p.tragbild()?;
+    let mut a = super::modell::probe(&m, false);
+    a.integriert = true;
+    a.innenrotation = true;
+    let mut traufen = vec![];
+    for (id, d) in &mut a.flaechen {
+        if d.arme.is_empty() {
+            continue;
+        }
+        let xy = std::mem::take(&mut d.arme);
+        println!("Traufe {id} bei {xy:?}");
+        assert_eq!(xy.len(), 2);
+        d.verbund.push([xy[0], xy[1]]);
+        d.quelle
+            .push_str(" Synthetischer Vergleich beider Traufen auf denselben Dreiecken.");
+        traufen.push(id.clone());
+    }
+    assert_eq!(traufen.len(), 2);
+    let teil = traufen
+        .iter()
+        .find(|id| a.flaechen[*id].verbund[0][0][1] > 7.)
+        .unwrap();
+    let ring = &m.teile[m.index(teil).unwrap()].fach.kontur;
+    let mut q = netzauftrag();
+    let system =
+        |a: &Annahmen| super::annahmen::ableiten(&m, a, &p.book.tragangaben).map(|t| t.system);
+    let mut punkte = a.clone();
+    for id in &traufen {
+        punkte.flaechen.get_mut(id).unwrap().nur_enden = true;
+    }
+    for n in [1, 2, 4] {
+        let netz = |v: &Annahmen| {
+            let mut s = system(v)?;
+            s.teilung = n;
+            s.netz(&m)
+        };
+        let u = netz(&punkte)?;
+        let v = netz(&a)?;
+        assert_eq!(u.punkte, v.punkte);
+        assert_eq!(u.schalen, v.schalen);
+        assert_eq!(u.staebe, v.staebe);
+        assert_eq!(u.lager, v.lager);
+        assert_eq!(u.lasten.len(), v.lasten.len());
+        let lasten = |m: &[(usize, usize, f64, usize)]| {
+            let mut l = std::collections::BTreeMap::new();
+            for &(i, j, x, k) in m {
+                *l.entry((i, j, k)).or_insert(0.) += x;
+            }
+            l
+        };
+        let l = lasten(&u.lasten);
+        let r = lasten(&v.lasten);
+        assert_eq!(l.len(), r.len());
+        assert!(l.iter().all(|(k, f)| (f - r[k]).abs() < 1e-8));
+        let zahl = u.arme.iter().filter(|z| traufen.contains(&z.id)).count();
+        let gebunden = v.arme.iter().filter(|z| traufen.contains(&z.id)).count();
+        assert_eq!(zahl, 4);
+        assert!(gebunden > zahl);
+        println!(
+            "Teilung {n} · {} Knoten, {} Dreiecke · {zahl} bzw. {gebunden} Traufarme",
+            u.punkte.len(),
+            u.schalen.len()
+        );
+        if n == 1 {
+            let i = u.schalen.iter().position(|f| f.2 == *teil).unwrap();
+            let achsen = *u.basis(i, teil).unwrap();
+            for (groesse, xy) in [
+                ("Nx", [1.002962962963, 7.7375]),
+                ("My", [1.423703703704, 8.385]),
+                ("Qy", [1.634074074074, 8.06125]),
+            ] {
+                q.messpunkte.push(Messpunkt {
+                    teil: teil.clone(),
+                    fall: "G".into(),
+                    groesse: groesse.into(),
+                    ort_m: projektion(ring, xy).unwrap(),
+                    achsen,
+                });
+            }
+        }
+    }
+    for (punkt, mut v) in [(true, punkte), (false, a)] {
+        v.kontrollnetz = true;
+        v.knickfall = Some("G".into());
+        v.folge = Some(Box::new(q.clone()));
+        let start = std::time::Instant::now();
+        p.tragwerkslauf_starten(v, None)?;
+        p.tragwerkslauf_abwarten()?;
+        let e = p
+            .tragwerkslauf
+            .gueltig(p.tragwerkslauf_revision())
+            .ok_or("Ergebnis fehlt.")?;
+        let g = e.faelle.iter().find(|x| x.name == "G").unwrap();
+        let serie = e.konvergenz.as_ref().unwrap();
+        let fz = g
+            .verbindungen
+            .iter()
+            .filter(|x| traufen.contains(&x.0))
+            .map(|x| x.4[2])
+            .sum::<f64>();
+        println!(
+            "Punkt {punkt} · {:.3} s · G {:.8} kN · Traufkraft {fz:.6} · α {:?} · {}",
+            start.elapsed().as_secs_f64(),
+            g.last,
+            g.stabilitaet
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .map(|s| (s.faktor, s.ort_m)),
+            serie.ende
+        );
+        assert!((g.last + 7967.27566664).abs() < 1e-5);
+        assert_eq!(serie.stufen.len(), 2);
+        for (i, s) in serie.stufen.iter().enumerate() {
+            let z = &s.abgleich;
+            println!("Punkt {punkt} · {} Knoten · Feld {}/{} · {} offen · uz {:?} · α {:?} · MAC {:?} · Dacharbeit {:?}",s.knoten,s.feldueberschreitungen,s.feldpruefungen,s.unentschieden,z.gemeinsam_xyz[2],s.stabilitaet.as_ref().unwrap().as_ref().map(|x|(x.faktor,x.ort_m)),s.mac.first().and_then(|v|v.first()),z.arbeit["G"].each_ref().map(|x|x.anteile.get(teil)));
+            assert!(
+                s.durchgehend_feiner
+                    && z.last_delta
+                        .iter()
+                        .chain(&z.lager_delta)
+                        .all(|x| x.abs() < 1e-5)
+            );
+            assert!(z.arbeit["G"].iter().all(|x| x.rest().abs() < 1e-6));
+            assert_eq!(z.arme, if punkt { 4 } else { 0 });
+            for (j, m) in q.messpunkte.iter().enumerate() {
+                let x = &s.messorte[j];
+                assert_eq!(&Messpunkt::from(x), m);
+                println!(
+                    "{} {:.7?} · {:.8?} · Sprung {:.6?} · Grenze {:.7}",
+                    x.groesse, x.ort_m, x.werte, x.sprung, x.grenze
+                );
+                if i == 1 && x.werte.is_some() {
+                    assert_eq!(
+                        serie.stufen[0].messorte[j].werte.unwrap()[1],
+                        x.werte.unwrap()[0]
+                    );
+                }
+                if x.werte.is_none_or(|[u, v]| (u - v).abs() > x.grenze) {
+                    assert!(!serie.erreicht);
+                }
+            }
+        }
+    }
     Ok(())
 }

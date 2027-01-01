@@ -17,8 +17,8 @@ pub mod stab;
 pub mod streifen;
 mod vertiefung;
 pub use vertiefung::{
-    knickvergleich, Feldabweichung, Feldpunkt, Grenzen, Imperfektion, Konvergenz, Netzabgleich,
-    Netzauftrag, Netzstufe, Spitze, Vergleich,
+    knickvergleich, Feldabweichung, Feldpunkt, Grenzen, Imperfektion, Konvergenz, Messpunkt,
+    Netzabgleich, Netzauftrag, Netzstufe, Spitze, Vergleich,
 };
 
 /// Diskrete Arbeit am Endzustand des linearen Systems, kNm.
