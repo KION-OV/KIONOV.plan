@@ -44,7 +44,7 @@ impl Art {
         match self {
             Self::Einzel | Self::Ohne => true,
             Self::Stab => {
-                matches!(t.art.as_str(), "Stütze" | "Träger" | "Dachstab")
+                matches!(t.art.as_str(), "Stütze" | "Träger" | "Dachstab" | crate::lauf::streifen::ART)
                     && t.fach.bogen.is_none()
                     && t.fach.bim.is_none()
                     && t.fach.kontur.is_empty()

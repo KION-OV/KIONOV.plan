@@ -31,6 +31,8 @@ pub struct Eingabe {
     pub verbund: Vec<(f64, String)>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub durchgehend: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sohle: Option<super::streifen::Ansatz>,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum Ende {
@@ -43,7 +45,24 @@ pub enum Ende {
 }
 impl Eingabe {
     pub fn ansatz(&self, t: &Bauteil) -> R<Ansatz> {
-        if self.enden.contains(&Ende::Offen) || self.quelle.trim().len() < 8 {
+        if t.art == super::streifen::ART {
+            self.sohle
+                .as_ref()
+                .ok_or("Bettung und Verbund mit der Bezugsplatte angeben.")?
+                .pruefen()?;
+            if self.enden != [Ende::Offen, Ende::Offen]
+                || self.durchgehend
+                || !self.verbund.is_empty()
+                || self.gelenke.contains(&true)
+                || self.versatz != [0.; 3]
+                || self.quelle.trim().len() < 8
+            {
+                return Err("Streifen mit Beleg, Originalachse und genau einem Verbund zur Bezugsplatte angeben.".into());
+            }
+        } else if self.sohle.is_some()
+            || self.enden.contains(&Ende::Offen)
+            || self.quelle.trim().len() < 8
+        {
             return Err("Begründung und beide Stabenden festlegen.".into());
         }
         if t.fach.linie.is_none() || !t.fach.annahmen.is_empty() {
@@ -105,6 +124,9 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
             .linie
             .ok_or("Stabachse fehlt.")?
             .map(|x| plus(x, d.versatz));
+        if let Some(q) = &d.sohle {
+            q.koppeln(s, t).map_err(|e| format!("{id} · {e}"))?;
+        }
         let arm = |ort: Punkt, ziel: &str| -> R<Anschluss> {
             let k = s
                 .teile
@@ -119,7 +141,7 @@ pub fn koppeln(s: &mut System, p: &Plan, daten: &BTreeMap<String, Eingabe>) -> R
                 bezug: Stelle::Global(fuss),
             })
         };
-        for (e, ort) in d.enden.iter().zip([a, b]) {
+        for (e, ort) in d.enden.iter().zip([a, b]).filter(|_| d.sohle.is_none()) {
             match e {
                 Ende::Arm(ziel) => s.arme.push(arm(ort, ziel)?),
                 Ende::Lager(fix) if fix.contains(&true) => s.lager.push(Lager {
@@ -188,6 +210,12 @@ impl Rechnung {
                 .next()
                 .ok_or_else(|| format!("{id} · Stab fehlt im Netz."))?;
             let letzter = elemente.last().unwrap_or(erster);
+            if d.sohle.is_some() {
+                if !m.sohlen.contains_key(id) || m.arme.iter().filter(|v| &v.id == id).count() < 2 {
+                    return Err(format!("{id} · Bettung oder Verbund fehlt im Netz."));
+                }
+                continue;
+            }
             for (e, i) in d.enden.iter().zip([erster.0, letzter.1]) {
                 let verbunden = |ziel: &str| {
                     m.schalen

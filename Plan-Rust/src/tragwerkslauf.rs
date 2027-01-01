@@ -17,6 +17,7 @@ mod annahmen;
 mod ansicht;
 mod beleg;
 mod fenster;
+mod fundament;
 mod modell;
 #[cfg(test)]
 pub(crate) mod tests; // STR-13: Referenzhaus auch für den Tragwerksstand
@@ -120,7 +121,10 @@ fn mit_revision(
             let t = &p.teile[i];
             a.flaechen.contains_key(key) != t.frei()
                 || a.staebe.contains_key(key)
-                    != matches!(t.art.as_str(), "Träger" | "Stütze" | "Dachstab")
+                    != matches!(
+                        t.art.as_str(),
+                        "Träger" | "Stütze" | "Dachstab" | lauf::streifen::ART
+                    )
         }) {
             return Err(format!("{key} · Ansatz ohne passendes Bauteil. In der Bilanz entfernen oder Zuordnung prüfen."));
         }
@@ -211,15 +215,15 @@ fn mit_revision(
         let verbindungen = m
             .arme
             .iter()
-            .zip(&zustand.armkraefte)
-            .map(|(a, v)| {
+            .zip(m.anschlusskraefte(zustand))
+            .map(|(a, (ende, bezug))| {
                 (
                     a.id.clone(),
                     a.ziel.clone(),
                     m.punkte[a.ende],
                     m.punkte[a.bezug],
-                    v.am_ende,
-                    v.am_bezug,
+                    ende,
+                    bezug,
                 )
             })
             .collect();

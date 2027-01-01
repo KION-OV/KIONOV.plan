@@ -14,6 +14,7 @@ use std::{collections::BTreeMap, sync::atomic::AtomicBool};
 
 pub mod flaechen;
 pub mod stab;
+pub mod streifen;
 mod vertiefung;
 pub use vertiefung::{
     knickvergleich, Feldabweichung, Grenzen, Imperfektion, Konvergenz, Netzabgleich, Netzauftrag,
@@ -49,6 +50,9 @@ pub struct Rechnung {
 }
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Sohldruck {
+    /// Sohlpunkt, Einflussfläche, vertikale Reaktion und Pressung.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub streifen: Vec<(Punkt, f64, f64, f64)>,
     pub flaeche_m2: f64,
     pub kraft_kn: f64,
     pub druck_kpa: [f64; 2],
@@ -58,7 +62,8 @@ pub struct Sohldruck {
 }
 impl Rechnung {
     pub fn boden(&self, i: usize) -> BTreeMap<String, Sohldruck> {
-        self.ergebnis
+        let mut aus = self
+            .ergebnis
             .schnitte
             .pads
             .iter()
@@ -67,6 +72,7 @@ impl Rechnung {
                 Some((
                     p.pad.id.clone(),
                     Sohldruck {
+                        streifen: Vec::new(),
                         flaeche_m2: p.area_m2,
                         kraft_kn: v.at_centre[2],
                         druck_kpa: [v.min_pressure_kpa, v.max_pressure_kpa],
@@ -76,7 +82,9 @@ impl Rechnung {
                     },
                 ))
             })
-            .collect()
+            .collect();
+        streifen::druck(self.netz(), &self.lauf().faelle[i], &mut aus);
+        aus
     }
 }
 /// Die inneren Rotationen lösen zusätzlich die lokale Schubkontrolle aus.

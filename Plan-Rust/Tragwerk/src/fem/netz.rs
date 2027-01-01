@@ -63,6 +63,8 @@ pub struct Netz {
     pub arme: Vec<super::Arm>,
     /// Abhängige Knoten durchgehender Verbindungen, deren Anzahl mit dem Netz wächst.
     pub(crate) linienenden: BTreeSet<usize>,
+    /// Stabknoten, vertikaler Freiheitsgrad am Bezug, Einflussfläche in m².
+    pub(crate) sohlen: std::collections::BTreeMap<String, Vec<(usize, usize, f64)>>,
     pub staebe: Vec<Achse>,
     pub schalen: Vec<Feld>,
     pub segmentbasis: std::collections::BTreeMap<usize, [Punkt; 3]>,

@@ -117,6 +117,10 @@ fn zuordnen(s: &System, m: &Netz) -> R<Zuordnung> {
             polster.insert(n);
         }
     }
+    for (id,orte) in &m.sohlen {
+        let w=aus.entry(Herkunft::Platte(id.clone())).or_default();
+        for &(_,i,_) in orte { w.entry(i).or_default()[2]=1.; }
+    }
     let bettung = s
         .teile
         .iter()

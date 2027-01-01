@@ -77,6 +77,19 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
         }
         if let Some(v) = a.staebe.get(id) {
             let h = pruefsumme(v);
+            if let Some(b) = &v.sohle {
+                for (key, x, u) in [
+                    ("Bettung", b.ks * 1000., "kN/m³"),
+                    ("VerbundA", b.kontakt[0], "1"),
+                    ("VerbundB", b.kontakt[1], "1"),
+                    ("Länge", t.map_or(0., |t| t.laenge()), "m"),
+                ] {
+                    e.insert(
+                        format!("{id}#{key}"),
+                        Eingabe::neu(Art::Kennwert, x, u, objekt, &h),
+                    );
+                }
+            }
             for (feld, z, einheit) in [
                 ("Wichte", v.wichte, "kN/m³"),
                 ("ν", v.nu, "1"),
@@ -106,6 +119,7 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
             );
         }
     }
+    let streifen = super::fundament::unter_grundplatte(p);
     for (feld, wert, einheit) in [
         ("E", a.e_modul * 1e9, "Pa"),
         ("ν", a.querdehnzahl, "1"),
@@ -120,6 +134,9 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
         ("TreppeQ", a.treppe_q, "kN/m²"),
         ("Füllung", a.oeffnung, "kN/m²"),
     ] {
+        if streifen && feld == "Bettung" {
+            continue;
+        }
         e.insert(
             format!("tragwerk/annahmen#{feld}"),
             Eingabe::neu(
@@ -132,6 +149,12 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
         );
     }
     let mut allgemein = a.clone();
+    if streifen {
+        allgemein.bettung = 0.;
+        if !a.flaechen.values().any(|v| v.bettung > 0.) {
+            allgemein.integriert = false;
+        }
+    }
     allgemein.ergebnis = None;
     allgemein.flaechen.clear();
     allgemein.staebe.clear();
@@ -355,6 +378,12 @@ pub(super) fn fachwerte(
                 ("knotenrest", b.rest_kn),
             ] {
                 aus.insert(format!("{fall}/{id}/boden/{key}"), (v, "kN".into()));
+            }
+            for (q, a, r, d) in &b.streifen {
+                let key = format!("{fall}/{id}/boden/{}", ort(q));
+                aus.insert(format!("{key}/flaeche"), (*a, "m²".into()));
+                aus.insert(format!("{key}/Fz"), (*r, "kN".into()));
+                aus.insert(format!("{key}/druck"), (*d, "kN/m²".into()));
             }
             for (i, key) in ["min", "max"].into_iter().enumerate() {
                 aus.insert(

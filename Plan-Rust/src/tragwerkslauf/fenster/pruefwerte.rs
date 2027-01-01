@@ -100,6 +100,11 @@ pub(crate) fn bericht(e: &Ergebnis) -> String {
     for (id, b) in &e.bilanz {
         let _=writeln!(text,"{id} · {} · {:?} · {} · {:.3} m² · {:.3} m · Ziel {} · Anschlüsse {:.4?} m · Kräfte und Momente um den Ursprung {:.4?} kN, kNm",b.titel,b.funktion,b.quelle,b.flaeche,b.dicke,b.ziel,b.knoten,b.lasten);
     }
+    for (id, v) in &e.annahmen.staebe {
+        if let Some(b) = &v.sohle {
+            let _=writeln!(text,"{id} · Streifen als Rechteckstab, Verbund {:.4?} der Achslänge, Bettung {:.3} MN/m³. Volle Breite, Zug und Druck. Querbiegung, Abheben und Bodenwiderstand offen. {}",b.kontakt,b.ks,v.quelle);
+        }
+    }
     for fall in &e.faelle {
         let _ = writeln!(
             text,

@@ -452,8 +452,14 @@ fn assemblieren(
     if ids.is_empty() && m.iteration.is_none() {
         return Err("Das Modell enthält keine freien Gleichungen.".into());
     }
-    if !profil && !referenz && ids.len() > 768 {
-        let (ids, matrix) = duenn::Faktor::aufbau(m, &reduziert, &ids, stop)?;
+    if !referenz && ids.len() > 768 {
+        let (ids, matrix) = duenn::Faktor::aufbau(
+            m,
+            &reduziert,
+            &ids,
+            stop,
+            if profil { 256 } else { usize::MAX },
+        )?;
         let f = rechts
             .iter()
             .map(|v| ids.iter().map(|id| v[*id]).collect())
@@ -472,7 +478,7 @@ fn assemblieren(
     }
     // Beim Eigenproblem wird auch der verschobene Operator im Profil
     // geprüft. Die Gleichungen bleiben identisch, nur die Reihenfolge ändert sich.
-    let ids = if profil && ids.len() > 1000 {
+    let ids = if profil && ids.len() > 384 {
         profil::ordnen(m, &reduziert, ids, stop)?
     } else {
         ids
@@ -543,6 +549,9 @@ fn assemblieren(
 /// Unzerlegte lineare Steifigkeit und Transformation von den unabhängigen
 /// Gleichungen auf alle physikalischen Knotenfreiheitsgrade des Netzes.
 pub(crate) struct Knickbasis {
+    /// Knotenblock in dünner Speicherung. Die inneren Stabformen bleiben
+    /// kleine voneinander unabhängige Profilblöcke hinter den Knoten.
+    pub duenn: Option<gleichungen::Faktor>,
     pub links: Vec<usize>,
     pub elastisch: Matrix,
     pub abbildung: Vec<Vec<(usize, f64)>>,
@@ -573,8 +582,9 @@ pub(crate) fn knickbasis(
     let Aufbau {
         bindung,
         ids,
-        left,
-        rows,
+        mut left,
+        mut rows,
+        duenn,
         f,
         teile,
         stablast,
@@ -598,13 +608,23 @@ pub(crate) fn knickbasis(
     };
     let mut u = vec![0.; 6 * m.punkte.len()];
     let mut rest = lasten.clone();
-    for (i, &j) in ids.iter().enumerate() {
+    for &j in &ids {
         u[j] = wert(j);
-        for (k, &a) in rows[i].iter().enumerate() {
-            let h = left[i] + k;
-            rest[i] -= a * u[ids[h]];
-            if h != i {
-                rest[h] -= a * u[j];
+    }
+    let duenn = duenn.map(|f| f.0);
+    if let Some(matrix) = &duenn {
+        let v = ids.iter().map(|&j| u[j]).collect::<Vec<_>>();
+        matrix.rest(&v, &mut rest);
+        left = (0..ids.len()).collect();
+        rows.resize_with(ids.len(), Vec::new);
+    } else {
+        for (i, &j) in ids.iter().enumerate() {
+            for (k, &a) in rows[i].iter().enumerate() {
+                let h = left[i] + k;
+                rest[i] -= a * u[ids[h]];
+                if h != i {
+                    rest[h] -= a * u[j];
+                }
             }
         }
     }
@@ -650,6 +670,7 @@ pub(crate) fn knickbasis(
         })
         .collect();
     Ok(Knickbasis {
+        duenn,
         links: left,
         elastisch: rows,
         abbildung,

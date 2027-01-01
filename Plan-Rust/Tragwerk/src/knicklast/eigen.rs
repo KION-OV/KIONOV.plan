@@ -91,20 +91,31 @@ fn jacobi(mut a: Matrix, stop: &AtomicBool) -> R<Vec<(f64, Vec<f64>)>> {
 }
 
 struct Operator<'a> {
+    duenn: Option<gleichungen::Faktor>,
+    stop: &'a AtomicBool,
     l: Matrix,
     modell: &'a Modell,
 }
 impl Operator<'_> {
-    fn physisch(&self, x: &mut [f64]) {
-        for (i, z) in self.l.iter().enumerate().rev() {
+    fn physisch(&self, x: &mut [f64]) -> R<()> {
+        let start = if self.duenn.is_some() {
+            self.modell.grund
+        } else {
+            0
+        };
+        for (i, z) in self.l.iter().enumerate().skip(start).rev() {
             let s = self.modell.k.links[i];
             x[i] /= z[i - s];
             let f = x[i];
             add(&mut x[s..i], z, -f);
         }
+        if let Some(k) = &self.duenn {
+            k.rueckwaerts(&mut x[..start], self.stop)?;
+        }
+        Ok(())
     }
     fn anwenden(&self, mut x: Vec<f64>) -> R<Vec<f64>> {
-        self.physisch(&mut x);
+        self.physisch(&mut x)?;
         let mut v = vec![0.; x.len()];
         for p in &self.modell.g {
             let c = p.gewicht * wert(&p.b, &x);
@@ -112,7 +123,13 @@ impl Operator<'_> {
                 v[j] += c * t;
             }
         }
-        for (i, z) in self.l.iter().enumerate() {
+        let start = if let Some(k) = &self.duenn {
+            k.vorwaerts(&mut v[..self.modell.grund], self.stop)?;
+            self.modell.grund
+        } else {
+            0
+        };
+        for (i, z) in self.l.iter().enumerate().skip(start) {
             let s = self.modell.k.links[i];
             v[i] = (v[i] - dot(z, &v[s..i])) / z[i - s];
         }
@@ -307,6 +324,7 @@ impl Operator<'_> {
 /// nachgewiesen. Innere Biegefreiheitsgrade gehören stets zu einem Element.
 /// Ihre Elimination vor den Knoten vermeidet eine künstliche Profilverbreiterung.
 struct Verschoben {
+    duenn: Option<gleichungen::Faktor>,
     links: Vec<usize>,
     k: Matrix,
     innen: Vec<BTreeMap<usize, f64>>,
@@ -315,6 +333,8 @@ impl Verschoben {
     fn add(&mut self, i: usize, j: usize, x: f64) -> R<()> {
         if i >= self.k.len() {
             *self.innen[i - self.k.len()].entry(j).or_default() += x;
+        } else if let Some(k) = self.duenn.as_mut() {
+            k.ergaenzen(i, j, x)?;
         } else {
             if j < self.links[i] || j > i {
                 return Err("Profilgrenze der unabhängigen Kontrolle verletzt.".into());
@@ -325,34 +345,40 @@ impl Verschoben {
     }
     fn pivot(m: &Modell, beta: f64, stop: &AtomicBool) -> R<f64> {
         let n = m.grund;
-        let mut links = m.k.links[..n].to_vec();
-        // Für eine Exzentrizität können neue Rotationskopplungen hinzukommen.
-        for p in &m.g {
-            let min = p.b[0].0;
-            for &(j, _) in &p.b {
-                if j < n {
-                    links[j] = links[j].min(min);
+        let duenn = m.k.duenn.clone();
+        let (links, k) = if duenn.is_some() {
+            (Vec::new(), vec![Vec::new(); n])
+        } else {
+            let mut links = m.k.links[..n].to_vec();
+            // Für eine Exzentrizität können neue Rotationskopplungen hinzukommen.
+            for p in &m.g {
+                let min = p.b[0].0;
+                for &(j, _) in &p.b {
+                    if j < n {
+                        links[j] = links[j].min(min);
+                    }
                 }
             }
-        }
-        if links
-            .iter()
-            .enumerate()
-            .map(|(i, j)| i + 1 - j)
-            .sum::<usize>()
-            > 32 * 1024 * 1024
-        {
-            return Err("Profil der unabhängigen Kontrolle über 256 MiB.".into());
-        }
-        let k = links
-            .iter()
-            .enumerate()
-            .map(|(i, &s)| {
-                let mut z = vec![0.; m.k.links[i] - s];
-                z.extend_from_slice(&m.k.elastisch[i]);
-                z
-            })
-            .collect();
+            if links
+                .iter()
+                .enumerate()
+                .map(|(i, j)| i + 1 - j)
+                .sum::<usize>()
+                > 32 * 1024 * 1024
+            {
+                return Err("Profil der unabhängigen Kontrolle über 256 MiB.".into());
+            }
+            let k = links
+                .iter()
+                .enumerate()
+                .map(|(i, &s)| {
+                    let mut z = vec![0.; m.k.links[i] - s];
+                    z.extend_from_slice(&m.k.elastisch[i]);
+                    z
+                })
+                .collect();
+            (links, k)
+        };
         let innen = (n..m.k.links.len())
             .map(|i| {
                 m.k.elastisch[i]
@@ -362,7 +388,12 @@ impl Verschoben {
                     .collect()
             })
             .collect();
-        let mut a = Self { links, k, innen };
+        let mut a = Self {
+            duenn,
+            links,
+            k,
+            innen,
+        };
         for p in &m.g {
             weiter(stop)?;
             for (h, &(i, u)) in p.b.iter().enumerate() {
@@ -389,7 +420,11 @@ impl Verschoben {
                 }
             }
         }
-        Ok(min.min(profilfaktor(&mut a.k, &a.links, stop)?))
+        Ok(min.min(if let Some(k) = a.duenn.as_mut() {
+            k.pivot(stop)?
+        } else {
+            profilfaktor(&mut a.k, &a.links, stop)?
+        }))
     }
 }
 
@@ -451,7 +486,7 @@ fn formen(op: &Operator<'_>, m: &Netz, v: Vec<Vektor>, stop: &AtomicBool) -> R<V
         if rest > REST || !mu.is_finite() || x.mu * mu <= 0. || !rest.is_finite() {
             break;
         }
-        op.physisch(&mut phi);
+        op.physisch(&mut phi)?;
         erg.push(op.modell.normieren(m, &phi, 1. / mu, rest)?);
     }
     erg.sort_by(|x, y| x.faktor.abs().total_cmp(&y.faktor.abs()));
@@ -460,8 +495,29 @@ fn formen(op: &Operator<'_>, m: &Netz, v: Vec<Vektor>, stop: &AtomicBool) -> R<V
 
 pub(super) fn loesen(m: &Netz, modell: Modell, anzahl: usize, stop: &AtomicBool) -> R<Ergebnis> {
     let mut l = modell.k.elastisch.clone();
-    let pivot = profilfaktor(&mut l, &modell.k.links, stop)?;
-    let op = Operator { l, modell: &modell };
+    let mut duenn = modell.k.duenn.clone();
+    let pivot = if let Some(k) = duenn.as_mut() {
+        let n = modell.grund;
+        let links = modell.k.links[n..]
+            .iter()
+            .map(|j| {
+                j.checked_sub(n)
+                    .ok_or("Innere Biegeform ist nicht entkoppelt.")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut innen = l.split_off(n);
+        let pivot = k.pivot(stop)?.min(profilfaktor(&mut innen, &links, stop)?);
+        l.append(&mut innen);
+        pivot
+    } else {
+        profilfaktor(&mut l, &modell.k.links, stop)?
+    };
+    let op = Operator {
+        duenn,
+        stop,
+        l,
+        modell: &modell,
+    };
     let spektrum = if modell.g.is_empty() {
         Spektrum {
             positiv: vec![],
