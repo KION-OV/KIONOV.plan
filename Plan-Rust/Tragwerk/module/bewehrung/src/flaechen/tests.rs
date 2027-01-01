@@ -601,6 +601,36 @@ fn plan_struct_rebar() {
                 spitze.0
             );
         };
+        let k = e.nachweis.schubsatz().unwrap();
+        assert!(ec2::schub_nicht_erreichbar(
+            &f.eingabe.vorlage(),
+            240.,
+            land,
+            &f.region,
+            k
+        ));
+        let mut schwach = k;
+        schwach[6] = mitte;
+        schwach[7] = 0.;
+        let raster = |k| {
+            ec2::schub_am_raster(
+                &f.eingabe.vorlage(),
+                240.,
+                land,
+                &f.region,
+                k,
+                e.plan.abstand_mm,
+            )
+        };
+        assert!(raster(k));
+        assert!(!raster(schwach));
+        assert!(!ec2::schub_nicht_erreichbar(
+            &f.eingabe.vorlage(),
+            240.,
+            land,
+            &f.region,
+            schwach
+        ));
         vergleich(e.plan.abstand_mm, e.nachweis.schubspitze().unwrap().0);
         assert!(!v.ergebnisse.is_empty());
         for q in &v.ergebnisse {

@@ -171,8 +171,22 @@ impl Feld {
             .into();
         f
     }
-    fn vorpruefung(&self) -> R<()> {
+    fn vorpruefung(&self, schub: Option<[f64; 8]>) -> R<()> {
         let (plan, lasten) = self.vorbereiten()?;
+        if schub.is_some_and(|k| {
+            ec2::schub_am_raster(
+                &self.eingabe,
+                self.dicke_mm,
+                &self.land,
+                &self.region,
+                k,
+                plan.abstand_mm,
+            )
+        }) {
+            return Err(
+                "Querkraft am maßgebenden Schnitt mit ausgeführter Teilung überschritten.".into(),
+            );
+        }
         erfuellt(&ec2::vorbemessen(
             &self.eingabe,
             self.dicke_mm,
@@ -215,6 +229,40 @@ impl Feld {
             ));
         }
         let mut laeufe = 0;
+        let mut schubsatz = None;
+        // Bei veränderlichen Schalenkräften den Istzustand getrennt
+        // von der Suche ausweisen. Die Mitte ersetzt keinen Eckwert.
+        if self.lasten.iter().any(|l| l.feld.is_some()) {
+            let ist = self.vorbereiten().and_then(|(plan, lasten)| {
+                let mitte = lasten
+                    .iter()
+                    .filter(|l| l.art == "ULS_STR")
+                    .map(|l| l.werte[6].hypot(l.werte[7]))
+                    .fold(0., f64::max);
+                let n = ec2::vorbemessen(
+                    &self.eingabe.vorlage(),
+                    self.dicke_mm,
+                    &self.land,
+                    &self.region,
+                    &lasten,
+                    plan.abstand_mm,
+                )?;
+                schubsatz = n.schubsatz();
+                Ok((mitte, n.schubspitze()))
+            });
+            match ist {
+                Ok((mitte, Some((eta, text)))) => {
+                    z.quellen.push(format!("Ausgangslage · {:.1} mm · {text} · größter Betrag in den Elementmitten {mitte:.3} kN/m",self.dicke_mm));
+                    if eta > 1. {
+                        z.quellen.push("Örtliche Querkraftspitze im Schalenfeld. Auflagerfläche und Netzabhängigkeit prüfen. Die Elementmitte ersetzt keinen Nachweis.".into());
+                    }
+                }
+                Err(x) => z
+                    .quellen
+                    .push(format!("Ausgangslage nicht auswertbar · {x}")),
+                _ => (),
+            }
+        }
         let mut kritisch = BTreeSet::new();
         // Durchstanzbelege und die Stützenkräfte gelten nur für das
         // bestätigte Detail. Keine Suche mit fingierter Bestätigung.
@@ -241,7 +289,19 @@ impl Feld {
                 z.geprueft += 1;
                 if !kritisch.is_empty() {
                     einsetzen(&mut probe, dicke, m);
-                    if let Err(x) = probe.vorpruefung() {
+                    if schubsatz.is_some_and(|k| {
+                        ec2::schub_nicht_erreichbar(
+                            &probe.eingabe,
+                            dicke,
+                            &self.land,
+                            &self.region,
+                            k,
+                        )
+                    }) {
+                        z.gruende.insert("Querkraft an einer geprüften Station selbst bei der Obergrenze für ρl überschritten.".into());
+                        continue;
+                    }
+                    if let Err(x) = probe.vorpruefung(schubsatz) {
                         z.gruende.insert(x);
                         continue;
                     }

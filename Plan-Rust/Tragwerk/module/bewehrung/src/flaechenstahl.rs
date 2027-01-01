@@ -410,6 +410,11 @@ pub(crate) fn vorbemessen(
 impl Ergebnis {
     /// Der Bezugsort muss beim Variantenvergleich erhalten bleiben.
     /// Die Elementmitte ist kein Ersatz für das Maximum im Dreieck.
+    pub(crate) fn schubsatz(&self) -> Option<[f64; 8]> {
+        self.spitzen
+            .get("GZT · Querkraft ohne Schubstahl")
+            .map(|s| s.rechenwerte)
+    }
     pub(crate) fn schubspitze(&self) -> Option<(f64, String)> {
         let s = self.spitzen.get("GZT · Querkraft ohne Schubstahl")?;
         let ort = match s.baryzentrisch {
@@ -434,6 +439,27 @@ impl Ergebnis {
     }
 }
 
+pub(crate) fn schub_nicht_erreichbar(
+    v: &Eingabe,
+    h: f64,
+    land: &str,
+    region: &str,
+    k: [f64; 8],
+) -> bool {
+    v.daten(h, land, region)
+        .is_ok_and(|q| nachweise::nicht_erreichbar(v, &q, k))
+}
+pub(crate) fn schub_am_raster(
+    v: &Eingabe,
+    h: f64,
+    land: &str,
+    region: &str,
+    k: [f64; 8],
+    raster: [Option<f64>; 4],
+) -> bool {
+    v.daten(h, land, region)
+        .is_ok_and(|q| nachweise::raster_scheitert(v, q, k, raster))
+}
 fn auswerten(
     eingabe: &Eingabe,
     dicke_mm: f64,

@@ -235,24 +235,17 @@ fn gzt(v: &Eingabe, q: &Querschnitt, k: [f64; 8], out: &mut Auswertung) {
     }
 }
 
-fn schub(v: &Eingabe, q: &Querschnitt, k: [f64; 8], out: &mut Auswertung) {
-    let v_ed = k[6].hypot(k[7]);
-    if v_ed < 1e-8 {
-        return;
-    }
+const RHO_MAX: f64 = 0.02;
+struct Vergleich {
+    v_rd: f64,
+    d_min: f64,
+    faktor: f64,
+    scp: f64,
+    vmin: f64,
+    druck: f64,
+}
+fn vergleich(v: &Eingabe, q: &Querschnitt, k: [f64; 8], rho: f64) -> Vergleich {
     let r = &v.regeln;
-    let verankert = !v.verankerung.trim().is_empty();
-    if !verankert {
-        out.offen
-            .insert("Weiterführung lbd + d nicht belegt. Querkraftvergleich nur mit ρl = 0".into());
-    }
-    let rho = if verankert {
-        (0..4)
-            .map(|i| q.a[i] / (1000. * q.d[i]))
-            .fold(0.02, f64::min)
-    } else {
-        0.
-    };
     let hauptn = haupt([k[0], k[1], 2. * k[2]]);
     // Der ungünstigste Hauptzug mindert den Widerstand in allen Richtungen.
     // Günstiger Druck wird nicht angerechnet.
@@ -265,6 +258,73 @@ fn schub(v: &Eingabe, q: &Querschnitt, k: [f64; 8], out: &mut Auswertung) {
     let vmin = koeff(d_min).min(koeff(d_max)) * faktor.powf(1.5) * v.fck.sqrt();
     let v_rech = r.crdc * faktor * (100. * rho * v.fck).cbrt();
     let v_rd = (vmin.max(v_rech) + r.schub_k1 * scp) * d_min;
+    Vergleich {
+        v_rd,
+        d_min,
+        faktor,
+        scp,
+        vmin,
+        druck: -hauptn[1] / q.h,
+    }
+}
+/// Nur zum Ausscheiden. Bei vorgegebener Lagendicke und Stahlsorte
+/// kann keine engere Teilung einen größeren Widerstand ergeben.
+pub(super) fn nicht_erreichbar(v: &Eingabe, q: &Querschnitt, k: [f64; 8]) -> bool {
+    let v_ed = k[6].hypot(k[7]);
+    let grenze = vergleich(v, q, k, RHO_MAX).v_rd;
+    grenze > 0. && v_ed >= 1e-8 && v_ed / grenze > 1.
+}
+
+fn quote(q: &Querschnitt) -> f64 {
+    (0..4)
+        .map(|i| q.a[i] / (1000. * q.d[i]))
+        .fold(RHO_MAX, f64::min)
+}
+/// Vorsieb am selben Schnitt mit den tatsächlich ausgeführten Teilungen.
+/// Bei unvollständiger Geometrie entscheidet die normale Vorprüfung.
+pub(super) fn raster_scheitert(
+    v: &Eingabe,
+    mut q: Querschnitt,
+    k: [f64; 8],
+    raster: [Option<f64>; 4],
+) -> bool {
+    for (i, s) in raster.into_iter().enumerate() {
+        let Some(s) =
+            s.filter(|s| s.is_finite() && *s > v.stab_mm[i] && *s <= v.teilung_mm[i] + 1e-6)
+        else {
+            return false;
+        };
+        q.a[i] = stahlflaeche(v.stab_mm[i], s);
+    }
+    let rho = if v.verankerung.trim().is_empty() {
+        0.
+    } else {
+        quote(&q)
+    };
+    let r = vergleich(v, &q, k, rho);
+    let ved = k[6].hypot(k[7]);
+    r.v_rd > 0. && ved >= 1e-8 && ved / r.v_rd > 1.
+}
+
+fn schub(v: &Eingabe, q: &Querschnitt, k: [f64; 8], out: &mut Auswertung) {
+    let v_ed = k[6].hypot(k[7]);
+    if v_ed < 1e-8 {
+        return;
+    }
+    let verankert = !v.verankerung.trim().is_empty();
+    if !verankert {
+        out.offen
+            .insert("Weiterführung lbd + d nicht belegt. Querkraftvergleich nur mit ρl = 0".into());
+    }
+    let rho = if verankert { quote(q) } else { 0. };
+    let Vergleich {
+        v_rd,
+        d_min,
+        faktor,
+        scp,
+        vmin,
+        druck,
+    } = vergleich(v, q, k, rho);
     if v_rd <= 0. {
         out.offen.insert(
             "Bei vorliegendem Membranzug liefert (6.2) keinen positiven Querkraftwiderstand".into(),
@@ -286,7 +346,7 @@ fn schub(v: &Eingabe, q: &Querschnitt, k: [f64; 8], out: &mut Auswertung) {
             );
         }
     }
-    if -hauptn[1] / q.h >= 0.2 * q.fcd {
+    if druck >= 0.2 * q.fcd {
         out.offen.insert(
             "Hoher Membrandruck. Anwendungsbereich von (6.2) richtungsabhängig prüfen".into(),
         );
