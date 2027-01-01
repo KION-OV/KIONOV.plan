@@ -177,13 +177,18 @@ fn eingaben(p: &Gebaeude, a: &Annahmen, quellen: &Quellen) -> BTreeMap<String, E
     e
 }
 fn methode(a: &Annahmen) -> Methode {
-    // Für bisherige Modelle bleibt der belegte Stand erhalten. Erst die
-    // integrierte Streifenbettung bzw. der örtliche Vergleich der Streifen
-    // erfordert die neue Auswertung einschließlich ihrer Messwerte.
-    let neu = (a.integriert || a.folge.is_some()) && a.staebe.values().any(|v| v.sohle.is_some());
+    // Nur betroffene Läufe haben ein neues Verfahren. Aufträge zur
+    // Netzfolge benötigen den vollständigen affinen Feldvergleich.
+    let streifen = a.integriert && a.staebe.values().any(|v| v.sohle.is_some());
     Methode {
         name: "PLAN · lineare FEM mit Stäben und Schalen".into(),
-        version: if neu { 2 } else { 1 },
+        version: if a.achsraster || a.folge.is_some() {
+            3
+        } else if streifen {
+            2
+        } else {
+            1
+        },
     }
 }
 fn regel(a: &Annahmen) -> Regelversion {

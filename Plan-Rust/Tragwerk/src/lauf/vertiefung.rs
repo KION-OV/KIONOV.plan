@@ -87,12 +87,33 @@ pub struct Netzstufe {
     /// Je Einleitung, Rand und Feld. Innerhalb der Gruppe je Komponente
     /// die Zahl aller, überschrittenen und unentschiedenen Prüfungen.
     pub zonen: [std::collections::BTreeMap<String, [usize; 3]>; 3],
+    /// Überschreitung mit Gegenzeichen am maßgebenden Punkt der Zelle.
+    #[serde(default, skip_serializing_if = "leer")]
+    pub wechsel: [std::collections::BTreeMap<String, usize>; 3],
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messorte: Vec<Feldpunkt>,
     /// MAC der globalen Translationen an unveränderten Koordinaten.
     pub gemeinsam: usize,
     pub mac: Vec<Vec<Option<f64>>>,
     pub felder: Vec<Feldabweichung>,
     pub alle_felder: bool,
     pub stabilitaet: Option<R<Stabilitaet>>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Feldpunkt {
+    pub teil: String,
+    pub fall: String,
+    pub groesse: String,
+    pub einheit: String,
+    pub zone: usize,
+    pub ort_m: Punkt,
+    pub achsen: [Punkt; 3],
+    pub werte: Option<[f64; 2]>,
+    pub grenze: f64,
+    pub sprung: [Option<f64>; 2],
+}
+fn leer(v: &[std::collections::BTreeMap<String, usize>; 3]) -> bool {
+    v.iter().all(|q| q.is_empty())
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Netzabgleich {

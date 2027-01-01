@@ -87,6 +87,8 @@ pub(crate) struct Annahmen {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub innenrotation: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub achsraster: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub integriert: bool,
     pub knickfall: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -122,7 +124,7 @@ impl Annahmen {
             region: "Bayern".into(),
             teilung: 1,
             zielweite: None,
-            kontrollnetz: false,innenrotation:false,integriert:false,
+            kontrollnetz: false,innenrotation:false,achsraster:false,integriert:false,
             knickfall: None,
             folge: None,
             imperfektion: None,
@@ -167,6 +169,9 @@ impl Annahmen {
         }
         if self.zielweite.is_some_and(|h| !(0.001..=500.).contains(&h)) {
             aus.push("Zielweite von 0,001 bis 500 m");
+        }
+        if self.achsraster && self.zielweite.is_none() {
+            aus.push("Zielweite für gleichgerichtete Innenreihen");
         }
         if self.teilung == 0 {
             aus.push("Netzteilung");
@@ -247,6 +252,7 @@ pub(super) fn ableiten(p: &Plan, a: &Annahmen, belegt: &Tragangaben) -> R<Tragwe
     s.teilung = a.teilung;
     s.zielweite = a.zielweite;
     tragwerk::lauf::innere_rotationen(&mut s, a.innenrotation);
+    tragwerk::lauf::achsraster(&mut s, a.achsraster);
     if a.kontrollnetz {
         tragwerk::lauf::kontrollnetz(&mut s)?;
     }

@@ -99,6 +99,8 @@ pub struct System {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) innenrotation: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) achsraster: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) schubkontrolle: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) verdichtung: Vec<crate::netzpruefung::lokal::Bereich>,
@@ -1125,7 +1127,13 @@ impl System {
         let mut linien = crate::schnitt::sammeln(&ringe, &gemeinsam, &mut anker)?;
         crate::anschluss::linie::vorbereiten(self, &mut anker, &mut linien)?;
         crate::ideal::dachlinien(self, p, &mut anker, &mut linien)?;
-        let mut vorab = crate::polygon::gemeinsam(&ringe, &mut anker, &linien, self.zielweite)?;
+        let mut vorab = crate::polygon::vernetzen(
+            &ringe,
+            &mut anker,
+            &linien,
+            self.zielweite,
+            self.achsraster,
+        )?;
         crate::netzpruefung::lokal::mit_verbund(
             &self.verdichtung,
             self.schnitte.as_ref(),
@@ -1454,6 +1462,7 @@ impl System {
         s.teilung = self.teilung;
         s.zielweite = self.zielweite;
         s.innenrotation = self.innenrotation;
+        s.achsraster = self.achsraster;
         s.schubkontrolle = self.schubkontrolle;
         s.kontrollnetz = self.kontrollnetz.clone();
         s.netzfolge = self.netzfolge.clone();

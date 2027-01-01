@@ -7,6 +7,7 @@
 //! ganze Zelle belegen. Wo sie dafür zu weit ist, wird nur die Auswertung
 //! unterteilt. Ein unentschiedener Bereich bleibt als solcher sichtbar.
 use super::*;
+mod messort;
 const K: usize = 13;
 pub(super) const NAMEN: [&str; K] = [
     "Nx", "Ny", "Nxy", "Mx", "My", "Mxy", "Qx", "Qy", "ux", "uy", "uz", "Q*x", "Q*y",
@@ -54,6 +55,8 @@ pub(super) struct Satz {
 #[serde(rename_all = "camelCase")]
 pub(super) struct Ergebnis {
     pub zonen: [BTreeMap<String, [usize; 3]>; 3],
+    pub wechsel: [BTreeMap<String, usize>; 3],
+    pub messorte: Vec<crate::lauf::Feldpunkt>,
     pub exceeded: usize,
     pub uncertain: usize,
     pub comparisons: usize,
@@ -240,8 +243,25 @@ impl Differenz {
         }
         if gebogen {
             d.spitzen(a, b, abs, rel);
+            d.grenze(a, b, abs, rel, ECKEN, 2);
+        } else {
+            // Affin: max(|a|,|b|) wechselt nur an a=b und a=-b.
+            // Bei a=b verschwindet die Differenz. In jedem Teilpolygon
+            // ist der Quotient zweier affiner Funktionen mit positivem
+            // Nenner auf jeder Strecke monoton oder konstant. Deshalb
+            // zusätzlich alle Schnitte der Kanten mit a+b=0 prüfen.
+            for i in 0..3 {
+                let j = (i + 1) % 3;
+                let (s, t) = (a[i] + b[i], a[j] + b[j]);
+                if (s < 0. && t > 0.) || (s > 0. && t < 0.) {
+                    let l = s / (s - t);
+                    let mut n = [0.; 3];
+                    n[i] = 1. - l;
+                    n[j] = l;
+                    d.wert(n, wert(a, n), wert(b, n), abs, rel);
+                }
+            }
         }
-        d.grenze(a, b, abs, rel, ECKEN, 2);
         d.unsicher &= d.ratio <= 1.;
         d
     }
@@ -304,10 +324,11 @@ impl Teil {
         abs: f64,
         rel: f64,
         gebogen: bool,
+        lokal: bool,
         marke: &mut Fund,
         fall: usize,
         h: usize,
-    ) -> R<()> {
+    ) -> R<bool> {
         if !a.iter().chain(&b).all(|x| x.is_finite()) {
             return Err("Nicht endliches Schalenfeld in der adaptiven Netzfolge.".into());
         }
@@ -337,8 +358,34 @@ impl Teil {
         self.over += usize::from(d.ratio > 1.);
         self.unresolved += usize::from(d.unsicher);
         for (u, p) in self.rms.iter_mut().zip([a, b, abzug(a, b)]) {
-            *u += c.area * quadrat(p);
+            let integral = if gebogen {
+                quadrat(p)
+            } else {
+                let [x, y, z, ..] = p;
+                ((x + y + z).powi(2) + x * x + y * y + z * z) / 12.
+            };
+            *u += c.area * integral;
         }
+        let wechsel = d.ratio > 1. && wert(a, d.krit) * wert(b, d.krit) < 0.;
+        // Die Netzsteuerung bleibt unabhängig vom schärferen lokalen
+        // Nachweis. Dieselben Eckindikatoren und Unterteilungen der
+        // Hüllkurve wie vor dem affinen Vergleich wählen die Bereiche.
+        // Für Ziel und Bericht sind alle neuen Überschreitungen gebucht.
+        let d = if lokal && !gebogen {
+            let mut hinweis = Differenz {
+                krit: ECKEN[0],
+                spitze: ECKEN[0],
+                ..Default::default()
+            };
+            for i in 0..3 {
+                hinweis.wert(ECKEN[i], a[i], b[i], abs, rel);
+            }
+            hinweis.grenze(a, b, abs, rel, ECKEN, 2);
+            hinweis.unsicher &= hinweis.ratio <= 1.;
+            hinweis
+        } else {
+            d
+        };
         let score = if d.unsicher { 1. } else { d.ratio };
         if !score.is_finite() || !score.powi(2).is_finite() {
             return Err("Toleranz zu klein zur Skalierung der Feldabweichung.".into());
@@ -353,7 +400,7 @@ impl Teil {
                 gewicht: 0.,
             };
         }
-        Ok(())
+        Ok(wechsel)
     }
 }
 pub(super) fn auswerten(
@@ -361,6 +408,8 @@ pub(super) fn auswerten(
     a: Sichtlauf<'_>,
     b: Sichtlauf<'_>,
     feld: &flaechen::Flächen,
+    auftrag: &Auftrag,
+    orte: Option<&[crate::lauf::Feldpunkt]>,
     grenzen: &schnitte::Grenzen,
     stop: &AtomicBool,
 ) -> R<(Ergebnis, Vec<Fund>)> {
@@ -373,6 +422,10 @@ pub(super) fn auswerten(
         return Ok((z, fund));
     }
     let zonen = abgleich::zonen(s, b.m);
+    let vorher = abgleich::zonen(s, a.m);
+    let mut statistik = [[[0_usize; 4]; K]; 3];
+    let mut auswahl = messort::Auswahl::default();
+    let bezug = auftrag.knickfall.as_deref();
     let mut teile = BTreeMap::<&str, usize>::new();
     let teil =
         a.m.schalen
@@ -431,6 +484,7 @@ pub(super) fn auswerten(
                     .collect(),
             })
             .collect::<Vec<_>>();
+        let suchen = orte.is_none() && bezug.is_none_or(|v| v == name);
         for (i, c) in feld.zellen.iter().enumerate() {
             if i % 1024 == 0 {
                 abbrechen(stop)?;
@@ -445,23 +499,27 @@ pub(super) fn auswerten(
             }
             let x = polynome(&f[c.i], c.ps, alt, a.m, c.i, c.orte.map(|h| wege[h][0]));
             let y = polynome(&g[c.j], c.ps, neu, b.m, c.j, c.orte.map(|h| wege[h][1]));
+            if suchen {
+                auswahl.beachten(k, c, vorher[c.i].min(zonen[c.j]), &x, &y, alt.is_some());
+            }
             let w = &mut daten[teil[c.i]].components;
             for h in 0..if alt.is_some() { K } else { 11 } {
                 let abs = grenzen.limit(0., 0., einheit(h));
                 let (vor, offen) = (w[h].over, w[h].unresolved);
-                w[h].buchen(
+                let wechsel = w[h].buchen(
                     c,
                     x[h],
                     y[h],
                     abs,
                     rel,
                     a.m.innenrotation && (3..6).contains(&h),
+                    !auftrag.einheitlich,
                     &mut fund[c.j],
                     k,
                     h,
                 )?;
-                let gruppe = &mut z.zonen[zonen[c.j]];
-                let anzahl = gruppe.entry(NAMEN[h].into()).or_default();
+                let anzahl = &mut statistik[zonen[c.j]][h];
+                anzahl[3] += usize::from(wechsel);
                 anzahl[0] += 1;
                 anzahl[1] += w[h].over - vor;
                 anzahl[2] += w[h].unresolved - offen;
@@ -488,6 +546,15 @@ pub(super) fn auswerten(
             }
         }
     }
+    for (i, zone) in statistik.iter().enumerate() {
+        for (h, &[n, ueber, offen, wechsel]) in zone.iter().enumerate() {
+            if n > 0 {
+                z.zonen[i].insert(NAMEN[h].into(), [n, ueber, offen]);
+                z.wechsel[i].insert(NAMEN[h].into(), wechsel);
+            }
+        }
+    }
+    z.messorte = auswahl.auswerten(orte, [a, b], grenzen, stop)?;
     for (a0, u) in area.iter().zip(&mut fund) {
         if *a0 <= 0. || u.ort.limit <= 0. {
             z.unobserved += 1;
@@ -524,6 +591,11 @@ mod tests {
         assert!((quadrat([1.; 6]) - 1.).abs() < 1e-12);
         assert!((quadrat([0., 1., 0., 0., 0., 0.]) - 1. / 15.).abs() < 1e-12);
         assert!((quadrat([0., 0., 0., 0.5, 0., 0.]) - 1. / 90.).abs() < 1e-12);
+        // An Ecken und Kantenmitte innerhalb der Grenze. Die schmale
+        // Zone des Vorzeichenwechsels liegt zwischen den Stützstellen.
+        let linear = |x: f64, y: f64| [x, y, x, (x + y) / 2., (x + y) / 2., x];
+        let r = Differenz::messen(linear(-3., 97.), linear(-3.011, 96.989), 0.01, 0.01, false);
+        assert!(r.ratio > 1. && !r.unsicher && (r.krit[1] - 0.030055).abs() < 1e-10);
         let ok = Differenz::messen([0.; 6], v, 1.05, 0., true);
         assert!(!ok.unsicher && ok.ratio < 1., "{ok:?}");
     }
